@@ -1,4 +1,5 @@
 import * as S from './store.js';
+import { canjear as canjearCupon } from './canje.js';
 import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, MESES, MESES_L, toast, sheet, closeSheet, tilt, setBrand, vibrar, contar, wa, confetti, leerImagen, estrellas, avatar , pickerEstilos, ESTILOS , tarjetaFid , DISENOS, DISENO_TIPO , premioBanner , celebrarPremio } from './ui.js';
 import qrcode from '../vendor/qrcode.mjs';
 
@@ -339,7 +340,7 @@ export function render(el, [slug, sec = 'inicio']) {
       <div class="grid g3" style="margin-top:12px"><a class="btn ghost sm" target="_blank" href="${wa(c.tel, `Hola ${c.nombre.split(' ')[0]} 👋`)}">${ic('wa', 16)} Escribir</a><button class="btn ghost sm" data-vp>${ic('gift', 15)} Vender paquete</button><button class="btn sm" data-nc>${ic('cal', 15)} Agendar</button></div>
       <h3 style="margin:18px 0 6px">Fotos antes / después</h3><div class="grid g4" id="f-fotos">${(c.fotos || []).map(f => `<div style="aspect-ratio:1;border-radius:12px;background:url(${f}) center/cover"></div>`).join('')}<label style="aspect-ratio:1;border-radius:12px;border:1.5px dashed var(--line2);display:grid;place-items:center;cursor:pointer;margin:0">${ic('plus')}<input type="file" accept="image/*" id="f-ff" hidden></label></div><p class="xs dim">Solo las ve tu equipo. Pide permiso al cliente antes de tomarlas.</p>
       <h3 style="margin:18px 0 6px">Historial</h3>${bs.slice(0, 15).map(b => `<div class="li"><div class="g"><div class="sm b">${b.items.map(i => esc(S.service(i)?.nombre)).join(' + ')}</div><div class="xs mut">${S.parse(b.inicio).toLocaleDateString('es-PA')} · ${esc(S.member(b.staffId)?.nombre)} · ${S.money(b.total)}</div></div><span class="pill ${b.estado === 'completada' ? 'ok' : b.estado === 'no-show' ? 'bad' : ''}">${b.estado}</span></div>`).join('') || '<p class="mut sm">Sin visitas todavía.</p>'}`);
-    $$('.sheet [data-canje]').forEach(x => x.onclick = () => { try { S.canjearVoucher(tid, x.dataset.canje); closeSheet(); confetti(); toast('🎁 Premio entregado a ' + c.nombre.split(' ')[0], 'gift'); } catch (er) { toast(er.message, 'x'); } });
+    $$('.sheet [data-canje]').forEach(x => x.onclick = () => canjear(x.dataset.canje));
     $('[data-ec]').onclick = () => editCliente(cid);
     $('#f-ff').onchange = async e => { try { const f = await leerImagen(e.target.files[0], 700, .72); S.saveClient({ id: cid, fotos: [...(S.client(cid).fotos || []), f].slice(-8) }); ficha(cid); toast('Foto guardada'); } catch (er) { toast('No se pudo guardar la foto', 'x'); } };
     $('[data-nc]').onclick = () => { nueva(); $('#n-n').value = c.nombre; $('#n-t').value = c.tel; };
@@ -453,10 +454,8 @@ export function render(el, [slug, sec = 'inicio']) {
       S.guardar('promos', { ...p, servicios: [sid], titulo: $('#pv-t').value.trim() || S.service(sid).nombre, desc: $('#pv-d').value.trim(), normal: n, precio: pr, cupos: c, vence: $('#pv-v').value, validez: +$('#pv-u').value || 60, activa: $('#pv-a').classList.contains('on') }); closeSheet(); toast('Promo guardada', 'gift'); };
     if (id) $('#pv-del').onclick = () => { S.guardar('promos', { id, borrado: true }); closeSheet(); };
   }
-  function canjear() {
-    sheet(`<h2>Canjear cupón</h2><p class="mut sm">Escribe el código que muestra el cliente (PROMO-…).</p><div class="field"><input id="cj-c" autofocus placeholder="PROMO-XXXXX" style="text-transform:uppercase;font-size:20px;letter-spacing:.06em"></div><button class="btn w" id="cj-ok">Canjear</button>`);
-    $('#cj-ok').onclick = () => { try { const v = S.canjearVoucher(tid, $('#cj-c').value); closeSheet(); confetti(); toast(`Canjeado: ${(S.promo(v.pid)?.titulo || v.titulo)} · ${S.client(v.cid)?.nombre}`, 'check'); } catch (e) { toast(e.message, 'x'); } };
-  }
+  const canjear = (cod = '') => canjearCupon(tid, cod);
+
   function editOferta(id) {
     const o = id ? S.offers(tid).find(x => x.id === id) : { id: S.uid('f'), tid, titulo: '', desc: '', tipo: 'pct', valor: 15, servicios: [], vence: S.ymd(S.addDays(new Date(), 14)), activa: true };
     sheet(`<h2>${id ? 'Editar' : 'Nueva'} oferta</h2><div class="field"><label>Título</label><input id="o-t" value="${esc(o.titulo)}" placeholder="Ej.: Martes de barba"></div><div class="field"><label>Descripción</label><input id="o-d" value="${esc(o.desc)}"></div>

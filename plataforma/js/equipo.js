@@ -1,4 +1,5 @@
 import * as S from './store.js';
+import { canjear as canjearCupon } from './canje.js';
 import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, toast, sheet, closeSheet, tilt, setBrand, vibrar, contar, wa, avatar, estrellas, leerImagen , premioBanner, confetti } from './ui.js';
 
 export function render(el, [slug]) {
@@ -91,7 +92,7 @@ export function render(el, [slug]) {
       <h3 style="margin:16px 0 6px">Historial</h3>${hist.map(b => `<div class="li"><div style="width:62px" class="xs"><b>${S.parse(b.inicio).getDate()}/${S.parse(b.inicio).getMonth() + 1}</b></div><div class="g sm">${esc(b.items.map(i => S.service(i)?.nombre).join(' + '))}<div class="xs mut">con ${esc(S.member(b.staffId)?.nombre || '')}</div></div>${pill(b.estado)}</div>`).join('')}
       <div class="field" style="margin-top:14px"><label>Nota para la próxima vez (la ve todo el equipo)</label><textarea id="fc-n" rows="2" placeholder="Ej.: fade bajo con 1.5, no le gusta conversar">${esc(c.notas || '')}</textarea></div>
       <div class="row"><label class="btn ghost g" style="margin:0;color:var(--txt);font-size:14px">${ic('plus', 16)} Foto del corte<input type="file" accept="image/*" capture="environment" id="fc-f" hidden></label><button class="btn g" id="fc-ok">Guardar</button></div>`);
-    $$('.sheet [data-canje]').forEach(x => x.onclick = () => { try { S.canjearVoucher(t.id, x.dataset.canje); closeSheet(); confetti(); toast('🎁 Premio entregado', 'gift'); } catch (er) { toast(er.message, 'x'); } });
+    $$('.sheet [data-canje]').forEach(x => x.onclick = () => canjearCupon(t.id, x.dataset.canje));
     $('#fc-ok').onclick = () => { S.saveClient({ id: cid, notas: $('#fc-n').value.trim() }); closeSheet(); toast('Nota guardada'); };
     $('#fc-f').onchange = async e => { try { const f = await leerImagen(e.target.files[0], 700, .72); S.saveClient({ id: cid, fotos: [...(S.client(cid).fotos || []), f].slice(-8) }); ficha(cid); toast('Foto guardada'); } catch (er) { toast('No se pudo guardar la foto', 'x'); } };
   }

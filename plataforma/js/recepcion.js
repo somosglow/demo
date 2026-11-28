@@ -1,4 +1,5 @@
 import * as S from './store.js';
+import { canjear as canjearCupon } from './canje.js';
 import { $, $$, esc, ic, ini, h12, fechaL, durL, toast, sheet, closeSheet, setBrand, vibrar, confetti, wa, avatar, contar } from './ui.js';
 
 /* Recepción: la pantalla del mostrador. Quién llega, quién está en silla, la fila sin cita, citas rápidas, cobros y cupones. */
@@ -121,16 +122,12 @@ export function render(el, [slug]) {
     $('#cb-ok').onclick = () => { const r = S.cobrar(bid, { metodo: met, propina: prop }); closeSheet(); confetti([T().color, T().color2, '#fff']); toast(`Cobrado ${S.money(r.pendiente)} ✦`, 'cash'); };
   }
 
-  function canjear() {
-    sheet(`<h2>Canjear cupón</h2><p class="mut sm">Código de promo (PROMO-…) o tarjeta de regalo.</p><div class="field"><input id="cj-c" autofocus placeholder="PROMO-XXXXX" style="text-transform:uppercase;font-size:20px;letter-spacing:.06em"></div><button class="btn w" id="cj-ok">Canjear</button>`);
-    $('#cj-ok').onclick = () => { const code = $('#cj-c').value.trim().toUpperCase(); const g = S.giftcards(tid).find(x => x.codigo.toUpperCase() === code);
-      if (g) { closeSheet(); return toast(`Tarjeta de regalo con saldo ${S.money(g.saldo)}. Úsala al cobrar.`, 'gift'); }
-      try { const v = S.canjearVoucher(tid, code); closeSheet(); confetti(); toast(`Canjeado: ${(S.promo(v.pid)?.titulo || v.titulo)} · ${S.client(v.cid)?.nombre}`, 'check'); } catch (e) { toast(e.message, 'x'); } };
-  }
+  const canjear = (cod = '') => canjearCupon(tid, cod);
+
 
   function click(e) {
     const x = e.target.closest('[data-canje],[data-a],[data-f],[data-ck],[data-ns],[data-silla],[data-cob],[data-hueco],[data-qok]'); if (!x) return; vibrar(8); const d = x.dataset;
-    if (d.canje) { try { const v = S.canjearVoucher(tid, d.canje); confetti(); return toast(`🎁 Premio entregado a ${(S.client(v.cid)?.nombre || '').split(' ')[0]}`, 'gift'); } catch (er) { return toast(er.message, 'x'); } }
+    if (d.canje) return canjear(d.canje);
     if (d.f) { filtro = d.f; return pinta(); }
     if (d.ck) { S.estado(d.ck, 'llegó'); const b = S.booking(d.ck); S.msg(tid, { cid: b.cid, bid: b.id, tipo: 'Llegada', canal: 'Panel', texto: `${cli(b).nombre} llegó. Avisado a ${S.member(b.staffId)?.nombre}.` }); return toast(`Avisado a ${S.member(b.staffId)?.nombre}: llegó ${(cli(b).nombre || '').split(' ')[0]}`, 'bell'); }
     if (d.ns) { if (!x.dataset.ok) { x.dataset.ok = 1; x.textContent = '¿Seguro?'; return setTimeout(() => { delete x.dataset.ok; }, 3000); } S.estado(d.ns, 'no-show'); return toast('Marcada como no vino', 'x'); }
