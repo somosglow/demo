@@ -1,6 +1,6 @@
 /* Efectos de sonido hechos en el momento con Web Audio (sin archivos): caída, rebote, sacudida, apertura y fanfarria */
 let ctx = null;
-const mudo = () => { try { return localStorage.getItem('glow.mudo') === '1'; } catch (e) { return false; } };
+const mudo = () => false; /* siempre con sonido */
 export function audio() { if (mudo()) return null; try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); return ctx; } catch (e) { return null; } }
 export const sonidoListo = () => !!ctx && ctx.state === 'running';
 export function alternarMudo() { const m = !mudo(); try { localStorage.setItem('glow.mudo', m ? '1' : '0'); } catch (e) {} return m; }

@@ -1,5 +1,5 @@
 import qrcode from '../vendor/qrcode.mjs';
-import { audio, sfx, alternarMudo, estaMudo } from './sonido.js';
+import { audio, sfx } from './sonido.js';
 /* utilidades de interfaz: plantillas, íconos, hoja inferior, avisos, confeti, 3D */
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -180,7 +180,7 @@ export function celebrarPremio(t, { nombre = '', codigo = '', vence = '', alCerr
   const fv = vence ? parseFecha(vence) : null;
   const v = document.createElement('div'); v.className = 'gift-veil';
   v.style.setProperty('--sc', t.color || '#FF7A59'); v.style.setProperty('--sc2', t.color2 || '#FFB547');
-  v.innerHTML = `<div class="gift-rays"></div><button class="g-mute" data-mute aria-label="Sonido">${estaMudo() ? '🔇' : '🔊'}</button>
+  v.innerHTML = `<div class="gift-rays"></div>
     <div class="gift-stage"><div class="gift"><div class="g-lid"><i class="g-bow l"></i><i class="g-bow r"></i><i class="g-knot"></i></div><div class="g-box"><i class="g-rib"></i></div></div>
       <div class="g-card"><div class="g-top">🎁 Un regalo para ti · ${esc(t.nombre)}</div>
         <h2 class="g-tit">¡Lo lograste${nm ? ', ' + esc(nm) : ''}!</h2>
@@ -203,7 +203,6 @@ export function celebrarPremio(t, { nombre = '', codigo = '', vence = '', alCerr
   const cerrar = fn => { T0.forEach(clearTimeout); v.classList.add('sale'); setTimeout(() => { v.remove(); fn && fn(); }, 450); };
   v.querySelector('[data-ok]').onclick = () => { toast(demo ? 'En la app real queda guardado en Tus cupones 🎁' : 'Guardado en Tus cupones 🎁', 'gift'); cerrar(alGuardar || alCerrar); };
   v.querySelector('[data-res]').onclick = () => cerrar(alReservar || alCerrar);
-  v.querySelector('[data-mute]').onclick = e => { const m = alternarMudo(); e.currentTarget.textContent = m ? '🔇' : '🔊'; };
   return cod;
 }
 const parseFecha = s => new Date(s.length === 10 ? s + 'T12:00' : s);
