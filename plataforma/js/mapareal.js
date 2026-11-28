@@ -1,3 +1,4 @@
+import { AMERICA } from './america.js';
 import * as S from './store.js';
 import { esc, ini, h12 } from './ui.js';
 
@@ -25,6 +26,7 @@ export async function mapaReal(cont, { negocios = [], centro = [8.983, -79.52], 
   let listo = false; const to = setTimeout(() => { if (!listo) { try { map.remove(); } catch (e) {} onFallo && onFallo(); } }, 9000);
   map.on('error', e => { if (!listo && /style|Failed to fetch|NetworkError/i.test(String(e?.error?.message || e?.error || ''))) { clearTimeout(to); try { map.remove(); } catch (er) {} onFallo && onFallo(); } });
   map.addControl(new lib.NavigationControl({ visualizePitch: true, showCompass: true }), 'top-right');
+  const lejos = () => cont.classList.toggle('lejos', map.getZoom() < 11.5); map.on('zoomend', lejos);
   map.on('load', () => {
     listo = true; clearTimeout(to);
     /* edificios en 3D con un tono suave */
@@ -60,4 +62,21 @@ export function radar(cont, { negocios = [], yo, radioKm = 10, onElegir = null, 
     ${negocios.map((x, i) => { const [l, tp] = pos(x); const [r] = rating(x.t); return `<button class="rd-pin ${x.dest ? 'dest' : ''}" data-ri="${i}" style="left:${Math.max(4, Math.min(96, l))}%;top:${Math.max(6, Math.min(94, tp))}%;--c:${x.t.color};--c2:${x.t.color2};animation-delay:${.3 + i * .08}s"><span class="rd-dot">${x.t.logo ? `<i style="background-image:url(${x.t.logo})"></i>` : esc(ini(x.t.nombre))}</span>${mini ? '' : `<span class="rd-et"><b>${esc(x.t.nombre)}</b>${r ? ` ★ ${r.toFixed(1)}` : ''}</span>`}</button>`; }).join('')}</div>`;
   if (onElegir) cont.querySelectorAll('[data-ri]').forEach(b => b.onclick = e => { e.stopPropagation(); cont.querySelectorAll('.rd-pin').forEach(p => p.classList.toggle('sel', p === b)); const x = negocios[+b.dataset.ri]; onElegir(x.t, x.d); });
   return { volar: t => { const i = negocios.findIndex(x => x.t === t); cont.querySelectorAll('.rd-pin').forEach(p => p.classList.toggle('sel', +p.dataset.ri === i)); }, quitar: () => {} };
+}
+
+/* Vista país (sin internet de mapas): silueta de Panamá oscura con brillo, pines que se agrupan cuando están juntos */
+export function paisSvg(cont, { negocios = [], onElegir = null, caja = [-83.2, -77.0, 7.0, 9.8] } = {}) {
+  const W = cont.clientWidth || 390, H = cont.clientHeight || 700; const top = 130, bot = 230; const h = Math.max(200, H - top - bot);
+  const [x0, x1, y0, y1] = caja; const kx = W / (x1 - x0), ky = h / (y1 - y0); const k = Math.min(kx, ky * 1.0); const ox = (W - (x1 - x0) * k) / 2, oy = top + (h - (y1 - y0) * k) / 2;
+  const P = ([lon, lat]) => [ox + (lon - x0) * k, oy + (y1 - lat) * k];
+  const tierra = AMERICA.map(([n, rings]) => rings.map(r => { const q = r.map(P); if (q.every(([x, y]) => x < -80 || x > W + 80 || y < -80 || y > H + 80)) return ''; return `<path class="${n === 'Panama' ? 'pa' : ''}" d="M${q.map(([x, y]) => x.toFixed(1) + ',' + y.toFixed(1)).join('L')}Z"/>`; }).join('')).join('');
+  /* agrupar pines cercanos en pantalla */
+  const pts = negocios.map((x, i) => { const g = S.geoDe(x.t); const [px, py] = P([g[1], g[0]]); return { ...x, i, px, py }; });
+  const grupos = []; pts.forEach(p => { const g = grupos.find(g => Math.hypot(g.px - p.px, g.py - p.py) < 30); if (g) g.items.push(p); else grupos.push({ px: p.px, py: p.py, items: [p] }); });
+  const zona = g => { const z = (g.items[0].t.zona || '').split(',')[0]; return z; };
+  cont.classList.add('ps'); cont.innerHTML = `<svg class="ps-svg" viewBox="0 0 ${W} ${H}" width="100%" height="100%"><defs><filter id="psG"><feGaussianBlur stdDeviation="6"/></filter></defs><g class="ps-glow" filter="url(#psG)">${tierra}</g><g class="ps-land">${tierra}</g></svg>
+    ${grupos.map((g, n) => { const t = g.items[0].t; const multi = g.items.length > 1; return `<button class="ps-pin ${multi ? 'multi' : ''} ${g.items.some(x => x.dest) ? 'dest' : ''}" data-g="${n}" style="left:${g.px}px;top:${g.py}px;--c:${t.color};--c2:${t.color2};animation-delay:${.2 + n * .1}s">${multi ? `<b>${g.items.length}</b>` : `<span class="rd-dot">${esc(ini(t.nombre))}</span>`}<span class="ps-et">${multi ? `${g.items.length} negocios · ${esc(zona(g))}` : esc(t.nombre)}</span></button>`; }).join('')}`;
+  const sel = n => { cont.querySelectorAll('.ps-pin').forEach(b => b.classList.toggle('sel', +b.dataset.g === n)); };
+  cont.querySelectorAll('[data-g]').forEach(b => b.onclick = e => { e.stopPropagation(); const g = grupos[+b.dataset.g]; sel(+b.dataset.g); onElegir && onElegir(g.items[0].t, g.items[0].d); });
+  return { volar: t => { const n = grupos.findIndex(g => g.items.some(x => x.t === t)); sel(n); }, quitar: () => {} };
 }

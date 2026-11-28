@@ -20,7 +20,7 @@ export const ITBMS = 0.07;
 let db = null;
 const COLS = ['tenants', 'services', 'staff', 'clients', 'bookings', 'sales', 'waitlist', 'reviews', 'offers', 'coupons', 'giftcards', 'products', 'packages', 'cpackages', 'expenses', 'queue', 'outbox', 'promos', 'vouchers'];
 function load() {
-  try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.v === 4) { COLS.forEach(k => x[k] = x[k] || []); if (!x.extraV1) { x.extraV1 = 1; try { seedExtra(x); } catch (e) { console.warn(e); } } x.tenants.forEach(t => { t.estilo = t.estilo || estiloDe(t.tipo); if (t.fidelidad && t.fidelidad.meta === 10 && !t.fidelidad.v12) { t.fidelidad.meta = 12; t.fidelidad.v12 = 1; } if (t.demo && !x.vouchers.some(v => v.tid === t.id && v.tipo === 'premio')) seedPremios(x, t); if (t.demo && !x.promos.some(p => p.tid === t.id)) { seedPromos(x, t); if (t.slug === 'barberia-ejemplo') t.destacado = { hasta: ymd(addDays(new Date(), 6)), plan: 'Semana' }; } }); return x; } } catch (e) {}
+  try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.v === 4) { COLS.forEach(k => x[k] = x[k] || []); if (!x.extraV2) { x.extraV1 = x.extraV2 = 1; try { seedExtra(x); } catch (e) { console.warn(e); } } x.tenants.forEach(t => { t.estilo = t.estilo || estiloDe(t.tipo); if (t.fidelidad && t.fidelidad.meta === 10 && !t.fidelidad.v12) { t.fidelidad.meta = 12; t.fidelidad.v12 = 1; } if (t.demo && !x.vouchers.some(v => v.tid === t.id && v.tipo === 'premio')) seedPremios(x, t); if (t.demo && !x.promos.some(p => p.tid === t.id)) { seedPromos(x, t); if (t.slug === 'barberia-ejemplo') t.destacado = { hasta: ymd(addDays(new Date(), 6)), plan: 'Semana' }; } }); return x; } } catch (e) {}
   const s = seed(); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} return s;
 }
 function save(origen = 'local') {
@@ -358,6 +358,13 @@ const EXTRA = [
   ['Oasis Spa', 'spa', 'Costa del Este, Panamá', [9.0102, -79.4598], '#2A9D8F', '#A8E6CF', ['Mónica', 'Ernesto']],
   ['Piel Estética', 'estetica', 'Obarrio, Panamá', [8.9889, -79.5151], '#6C63FF', '#C7C3FF', ['Dra. Vega', 'Iris']],
   ['Barber Club Coronado', 'barberia', 'Coronado, Panamá', [8.5352, -79.8957], '#0F766E', '#5EEAD4', ['Iván', 'Didier']],
+  ['Brisa Nails Coronado', 'unas', 'Coronado, Panamá', [8.5296, -79.9011], '#F472B6', '#FBCFE8', ['Mayra', 'Leidy']],
+  ['Salón Marea', 'salon', 'Coronado, Panamá', [8.5401, -79.8889], '#0EA5E9', '#BAE6FD', ['Gisela', 'Tania']],
+  ['Chame Barber Studio', 'barberia', 'Chame, Panamá', [8.5762, -79.8853], '#7C2D12', '#FDBA74', ['Rolando']],
+  ['Spa Arena San Carlos', 'spa', 'San Carlos, Panamá', [8.4889, -79.9563], '#A16207', '#FDE68A', ['Elena', 'Ruth']],
+  ['Glow Lab Estética', 'estetica', 'Coronado, Panamá', [8.5331, -79.8935], '#BE185D', '#F9A8D4', ['Dra. Pinzón']],
+  ['Barbería Chiricana', 'barberia', 'David, Chiriquí', [8.4273, -82.4308], '#1E3A8A', '#93C5FD', ['Yeison', 'Abdiel']],
+  ['Santiago Nails & Spa', 'unas', 'Santiago, Veraguas', [8.1003, -80.9834], '#9D174D', '#FBCFE8', ['Ilka']],
 ];
 const TXT_R = ['Excelente atención, súper puntuales.', 'Me encantó, reservé en segundos.', 'El mejor de la zona. 10/10', 'Muy limpio y amables.', 'Siempre salgo feliz.', 'Buen ambiente y buena música.', 'Precio justo por la calidad.', 'Reservar por la app es facilísimo.'];
 export function seedExtra(dbx) {

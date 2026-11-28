@@ -767,3 +767,15 @@ table.t tr:hover td{background:color-mix(in srgb,var(--brand) 4%,transparent)}
 .mp-top2{flex-direction:row;flex-wrap:wrap}.mp-top2 .mp-chips{flex-basis:100%}
 .mp-pais{position:absolute;inset:0;padding-top:130px;background:#0B0D14}
 .mp-full .maplibregl-ctrl-top-right{top:120px}
+/* vista país */
+.ps{background:radial-gradient(120% 80% at 50% 40%,#151A2C,#090B12 70%)!important}
+.ps-svg{position:absolute;inset:0}
+.ps-land path{fill:#1C2237;stroke:rgba(255,255,255,.12);stroke-width:.8}.ps-land path.pa{fill:#262E4A;stroke:rgba(255,160,110,.6);stroke-width:1.2}
+.ps-glow path{fill:none;stroke:none}.ps-glow path.pa{fill:rgba(255,122,89,.35)}
+.ps-pin{position:absolute;transform:translate(-50%,-50%);border:0;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;animation:pinCae .7s var(--spring) both;z-index:2}
+.ps-pin.multi b{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:15px;background:linear-gradient(135deg,#FFB547,#FF7A59);border:3px solid #fff;box-shadow:0 0 0 6px rgba(255,122,89,.25),0 0 26px #FF7A59;animation:destBrillo 2.2s infinite}
+.ps-pin .rd-dot{width:30px;height:30px}
+.ps-et{font-size:11px;white-space:nowrap;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.94);color:#0F1420;font-weight:600;opacity:.0;transition:.25s}
+.ps-pin.multi .ps-et,.ps-pin.sel .ps-et{opacity:1}.ps-pin.sel{z-index:5}.ps-pin.sel .rd-dot,.ps-pin.sel b{transform:scale(1.2)}
+.mr.lejos .mr-et{display:none}
+.ps-pin.multi:not(.sel) .ps-et{opacity:0}.ps-pin.multi:hover .ps-et{opacity:1}
