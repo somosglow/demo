@@ -136,7 +136,7 @@ export function render(el, [slug]) {
     const bq = $('#buscar', el); if (bq) bq.oninput = () => { st.q = bq.value; const y = scrollY, p = bq.selectionStart; inicio(); scrollTo(0, y); const n = $('#buscar', el); n.focus(); n.setSelectionRange(p, p); };
   }
   const vchKey = 'glow.vch.' + tid;
-  const misVch = () => { let ids = []; try { ids = JSON.parse(localStorage.getItem(vchKey)) || []; } catch (e) {} return S.vouchers(tid).filter(v => ids.includes(v.id) && v.estado === 'activo'); };
+  const misVch = () => { let ids = []; try { ids = JSON.parse(localStorage.getItem(vchKey)) || []; } catch (e) {} const c = miCliente(); return S.vouchers(tid).filter(v => v.estado === 'activo' && (ids.includes(v.id) || (c && v.tipo === 'premio' && v.cid === c.id))); };
   function promoCard(p) {
     const q = p.cupos - (p.vendidos || 0), ok = S.promoDisponible(p), pct = Math.round((1 - p.precio / p.normal) * 100), dias = p.vence ? Math.max(0, Math.ceil((S.parse(p.vence + 'T23:59') - new Date()) / 864e5)) : null;
     return `<div class="promo ${ok ? '' : 'agot'}" data-promo="${p.id}"><div class="row sp"><span class="pill br">-${pct}%</span>${dias !== null && ok ? `<span class="xs mut">${dias === 0 ? 'Termina hoy' : dias === 1 ? 'Termina mañana' : 'Quedan ' + dias + ' días'}</span>` : ''}</div>
@@ -161,7 +161,7 @@ export function render(el, [slug]) {
     });
   }
   function verVch(id) {
-    const v = S.vouchers(tid).find(x => x.id === id); const p = S.promo(v.pid); const qr = qrcode(0, 'M'); qr.addData(v.codigo); qr.make();
+    const v = S.vouchers(tid).find(x => x.id === id); if (v.tipo === 'premio') { closeSheet(); return abrirPremio(v); } const p = S.promo(v.pid); const qr = qrcode(0, 'M'); qr.addData(v.codigo); qr.make();
     sheet(`<div class="pass tilt"><div class="hd"><div class="row sp"><b>${esc(T().nombre)}</b><span class="pill">Cupón pagado</span></div><h2 style="margin-top:10px;color:#fff">${esc(p?.titulo || 'Promo')}</h2><div class="sm" style="opacity:.9">Pagado ${S.money(v.precio)} · ${esc(v.metodo)}</div></div><div class="cut"></div>
       <div class="c" style="padding:18px"><div class="qr" style="border:1px solid var(--line)">${qr.createSvgTag({ cellSize: 5, margin: 1, scalable: true }).replace('<svg ', '<svg style="width:170px;height:170px" ')}</div><div class="b" style="font-size:22px;letter-spacing:.08em;margin-top:10px">${v.codigo}</div><div class="xs mut">${v.vence ? 'Válido hasta el ' + S.parse(v.vence + 'T00:00').getDate() + ' ' + MESES[S.parse(v.vence + 'T00:00').getMonth()] : ''} · Muéstralo al llegar</div></div></div>
       <button class="btn w" style="margin-top:14px" data-a="scrollsvc">${ic('cal', 17)} Reservar mi cita</button>`);

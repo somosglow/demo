@@ -26,8 +26,18 @@ export const sfx = {
   rebote() { tono({ f: 220, f2: 520, d: .18, v: .12, tipo: 'triangle' }); },
   sacudida() { for (let i = 0; i < 6; i++) { ruido({ t: i * .07, d: .05, v: .08, desde: 1800, hasta: 2400, q: 3 }); } },
   sello() { tono({ f: 660, f2: 990, d: .12, v: .12, tipo: 'triangle' }); tono({ f: 1320, t: .05, d: .15, v: .06 }); },
-  abrir() { ruido({ d: .18, v: .3, desde: 800, hasta: 6000, q: .6 }); tono({ f: 300, f2: 1200, d: .22, v: .18, tipo: 'sawtooth' }); },
-  campanas() { [1047, 1319, 1568, 2093, 2637].forEach((f, i) => { tono({ f, t: .08 + i * .09, d: .7, v: .14, tipo: 'triangle' }); tono({ f: f * 2, t: .08 + i * .09, d: .4, v: .04 }); }); },
-  fanfarria() { [[523, 659, 784], [587, 740, 880], [659, 831, 988, 1319]].forEach((ac, i) => ac.forEach(f => tono({ f, t: .55 + i * .22, d: i === 2 ? 1.2 : .25, v: .07, tipo: 'square' }))); },
-  brillo() { for (let i = 0; i < 8; i++) tono({ f: 2000 + Math.random() * 2500, t: Math.random() * 1.2, d: .25, v: .04, tipo: 'sine' }); },
+  abrir() { ruido({ d: .45, v: .16, desde: 400, hasta: 5000, q: .5 }); tono({ f: 82, f2: 70, d: .6, v: .25 }); },
+  /* revelación elegante: acorde cálido (Cmaj9) que florece, campana suave y destellos con eco */
+  revelar() {
+    const a = audio(); if (!a) return; const t0 = a.currentTime + .05;
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, t0); lp.frequency.linearRampToValueAtTime(3200, t0 + 1.2);
+    const eco = a.createDelay(); eco.delayTime.value = .23; const fb = a.createGain(); fb.gain.value = .32; const mezcla = a.createGain(); mezcla.gain.value = .35;
+    eco.connect(fb).connect(eco); eco.connect(mezcla).connect(a.destination); lp.connect(a.destination); lp.connect(eco);
+    [261.63, 329.63, 392, 493.88, 587.33].forEach((f, i) => [-4, 4].forEach(det => { const o = a.createOscillator(), g = a.createGain(); o.type = i < 2 ? 'triangle' : 'sine'; o.frequency.value = f; o.detune.value = det;
+      const ti = t0 + i * .06; g.gain.setValueAtTime(0, ti); g.gain.linearRampToValueAtTime(.045, ti + .35); g.gain.exponentialRampToValueAtTime(.0001, ti + 3.2); o.connect(g).connect(lp); o.start(ti); o.stop(ti + 3.3); }));
+    [[1046.5, .35], [1568, .6], [2093, .85]].forEach(([f, dt]) => { const o = a.createOscillator(), o2 = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o2.type = 'sine'; o.frequency.value = f; o2.frequency.value = f * 2.76;
+      const ti = t0 + dt; g.gain.setValueAtTime(0, ti); g.gain.linearRampToValueAtTime(.05, ti + .01); g.gain.exponentialRampToValueAtTime(.0001, ti + 1.6); const g2 = a.createGain(); g2.gain.value = .25;
+      o.connect(g); o2.connect(g2).connect(g); g.connect(a.destination); g.connect(eco); o.start(ti); o2.start(ti); o.stop(ti + 1.7); o2.stop(ti + 1.7); });
+  },
+  brillo() { for (let i = 0; i < 6; i++) tono({ f: 2600 + Math.random() * 1800, t: .4 + Math.random() * 1.4, d: .35, v: .018, tipo: 'sine' }); },
 };

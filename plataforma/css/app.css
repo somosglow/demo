@@ -481,3 +481,6 @@ table.t tr:hover td{background:color-mix(in srgb,var(--brand) 4%,transparent)}
 .prem-ban .pb-ic{font-size:24px;animation:latido 1.6s infinite}.prem-ban .btn{background:#2B1B02;color:#FCE7A2;box-shadow:none}
 .pill.prem{background:linear-gradient(135deg,#FFF1C7,#F7D774);color:#5A3E05;border-color:#EBC970}
 .avisos{margin-bottom:14px;padding:12px 14px;border-radius:20px;background:var(--surf);border:1px solid var(--line);box-shadow:var(--sh)}
+.g-card{overflow-x:hidden;scrollbar-width:none}.g-card::-webkit-scrollbar{display:none}
+.g-cod{font-size:clamp(15px,4.6vw,19px)!important;white-space:normal!important;word-break:break-all}
+.g-ok{display:inline-flex;align-items:center;gap:6px}
