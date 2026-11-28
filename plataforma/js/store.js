@@ -20,7 +20,7 @@ export const ITBMS = 0.07;
 let db = null;
 const COLS = ['tenants', 'services', 'staff', 'clients', 'bookings', 'sales', 'waitlist', 'reviews', 'offers', 'coupons', 'giftcards', 'products', 'packages', 'cpackages', 'expenses', 'queue', 'outbox', 'promos', 'vouchers'];
 function load() {
-  try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.v === 4) { COLS.forEach(k => x[k] = x[k] || []); x.tenants.forEach(t => { t.estilo = t.estilo || estiloDe(t.tipo); if (t.fidelidad && t.fidelidad.meta === 10 && !t.fidelidad.v12) { t.fidelidad.meta = 12; t.fidelidad.v12 = 1; } if (t.demo && !x.promos.some(p => p.tid === t.id)) { seedPromos(x, t); if (t.slug === 'barberia-ejemplo') t.destacado = { hasta: ymd(addDays(new Date(), 6)), plan: 'Semana' }; } }); return x; } } catch (e) {}
+  try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.v === 4) { COLS.forEach(k => x[k] = x[k] || []); x.tenants.forEach(t => { t.estilo = t.estilo || estiloDe(t.tipo); if (t.fidelidad && t.fidelidad.meta === 10 && !t.fidelidad.v12) { t.fidelidad.meta = 12; t.fidelidad.v12 = 1; } if (t.demo && !x.vouchers.some(v => v.tid === t.id && v.tipo === 'premio')) seedPremios(x, t); if (t.demo && !x.promos.some(p => p.tid === t.id)) { seedPromos(x, t); if (t.slug === 'barberia-ejemplo') t.destacado = { hasta: ymd(addDays(new Date(), 6)), plan: 'Semana' }; } }); return x; } } catch (e) {}
   const s = seed(); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} return s;
 }
 function save(origen = 'local') {
@@ -80,6 +80,21 @@ export function canjearVoucher(tid, codigo) {
 /* anuncios: 2 cupos por semana para cada tipo de negocio (barbería, salón, spa, uñas, estética) */
 export const CUPOS_DEST = 2;
 export const destacadosDe = tipo => db.tenants.filter(x => x.tipo === tipo && destacado(x));
+/* premio de fidelidad: se guarda como cupón PREMIO-… con QR, para canjearlo en recepción o caja */
+export function crearPremio(t, c) {
+  let codigo; do { codigo = 'PREMIO-' + Math.random().toString(36).slice(2, 6).toUpperCase(); } while (db.vouchers.some(v => v.codigo === codigo));
+  const v = { id: uid('v'), tid: t.id, cid: c.id, tipo: 'premio', titulo: t.fidelidad?.premio || 'Servicio gratis', codigo, precio: 0, metodo: 'Fidelidad', estado: 'activo', creado: iso(new Date()), vence: ymd(addDays(new Date(), 90)) };
+  db.vouchers.push(v); save();
+  msg(t.id, { cid: c.id, tipo: 'Premio de fidelidad', texto: `🎁 ¡${c.nombre.split(' ')[0]}, completaste tu tarjeta en ${t.nombre}! Tu regalo: ${v.titulo}. Código ${codigo}. Ábrelo en la app y muéstralo en tu próxima visita 💛` });
+  msg(t.id, { cid: c.id, tipo: 'Premio listo', canal: 'Panel', texto: `🎁 ${c.nombre} completó su tarjeta. Tiene listo: ${v.titulo} (${codigo}).` });
+  return v;
+}
+export const premiosDe = (tid, cid) => vouchers(tid).filter(v => v.tipo === 'premio' && v.cid === cid && v.estado === 'activo' && (!v.vence || v.vence >= ymd(new Date())));
+export const premiosPendientes = tid => vouchers(tid).filter(v => v.tipo === 'premio' && v.estado === 'activo' && (!v.vence || v.vence >= ymd(new Date())));
+export function seedPremios(dbx, t) {
+  const hoy = ymd(new Date()); const cs = [...new Set(dbx.bookings.filter(x => x.tid === t.id && x.inicio.startsWith(hoy) && x.estado === 'confirmada').map(x => x.cid))].slice(0, 2);
+  cs.forEach(cid => { const c = dbx.clients.find(z => z.id === cid); if (!c) return; dbx.vouchers.push({ id: uid('v'), tid: t.id, cid, tipo: 'premio', titulo: t.fidelidad?.premio || 'Servicio gratis', codigo: 'PREMIO-' + Math.random().toString(36).slice(2, 6).toUpperCase(), precio: 0, metodo: 'Fidelidad', estado: 'activo', creado: iso(addDays(new Date(), -3)), vence: ymd(addDays(new Date(), 87)) }); c.premios = (c.premios || 0) + 1; });
+}
 export const destacado = t => !!(t?.destacado?.hasta && t.destacado.hasta >= ymd(new Date()));
 export function seedPromos(dbx, t) {
   const sv = dbx.services.filter(s => s.tid === t.id && !s.borrado); if (sv.length < 3) return;
@@ -144,7 +159,9 @@ export function estado(bid, estado, extra = {}) {
   put('bookings', { id: bid, estado, ['t_' + estado]: iso(new Date()), ...extra });
   if (estado === 'completada' && b.estado !== 'completada') {
     const c = client(b.cid); const t = tenant(b.tid);
-    if (c) put('clients', { id: c.id, sellos: ((c.sellos || 0) + 1) % (t.fidelidad?.meta || 12) === 0 ? 0 : (c.sellos || 0) + 1, premios: ((c.sellos || 0) + 1) % (t.fidelidad?.meta || 12) === 0 ? (c.premios || 0) + 1 : (c.premios || 0) });
+    if (c) { const lleno = ((c.sellos || 0) + 1) % (t.fidelidad?.meta || 12) === 0;
+      put('clients', { id: c.id, sellos: lleno ? 0 : (c.sellos || 0) + 1, premios: lleno ? (c.premios || 0) + 1 : (c.premios || 0) });
+      if (lleno) crearPremio(t, c); }
   }
 }
 /** Cobro en caja: cita (opcional) + productos, con descuento, propina, tarjeta de regalo y paquete. */
@@ -324,7 +341,8 @@ function seed() {
   a.sucursales = [{ id: 'principal', nombre: 'San Francisco', dir: 'Calle 74, San Francisco' }, { id: 'costa', nombre: 'Costa del Este', dir: 'Av. Centenario, Costa del Este' }];
   db.staff.filter(m => m.tid === a.id)[2].sucursal = 'costa';
   [a, b, c].forEach(t => historia(t.id));
-  [a, b, c].forEach(t => seedPromos(db, t)); a.destacado = { hasta: ymd(addDays(new Date(), 6)), plan: 'Semana' };
+  [a, b, c].forEach(t => seedPromos(db, t));
+  [a, b, c].forEach(t => seedPremios(db, t));
   [a, b, c].forEach(t => db.clients.filter(c2 => c2.tid === t.id).slice(0, 7).forEach((c2, i) => { if (t.membresias[i % 2]) c2.membresia = t.membresias[i % 2].nombre; }));
   return db;
 }

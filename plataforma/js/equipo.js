@@ -1,5 +1,5 @@
 import * as S from './store.js';
-import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, toast, sheet, closeSheet, tilt, setBrand, vibrar, contar, wa, avatar, estrellas, leerImagen } from './ui.js';
+import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, toast, sheet, closeSheet, tilt, setBrand, vibrar, contar, wa, avatar, estrellas, leerImagen , premioBanner, confetti } from './ui.js';
 
 export function render(el, [slug]) {
   const t = S.tenant(slug); if (!t) { location.hash = '#/'; return; }
@@ -78,19 +78,20 @@ export function render(el, [slug]) {
   function resumenCli(cid, m) {
     const c = S.client(cid); if (!c) return ''; const hist = S.bookings(t.id).filter(b => b.cid === cid && b.estado === 'completada').sort((a, b) => b.inicio.localeCompare(a.inicio));
     const ult = hist[0]; const conmigo = hist.filter(b => b.staffId === m.id).length; const cumple = (c.cumple || '').slice(5, 7) === String(new Date().getMonth() + 1).padStart(2, '0');
-    const tags = [hist.length ? `${hist.length} visita${hist.length > 1 ? 's' : ''}${conmigo ? ' · ' + conmigo + ' contigo' : ''}` : 'Primera vez', c.membresia ? '💳 ' + c.membresia : '', cumple ? '🎂 Cumple este mes' : '', c.sellos ? `🎟️ ${c.sellos}/${t.fidelidad?.meta || 12} sellos` : ''].filter(Boolean);
-    return `<div class="row wrapx" style="gap:6px;margin-top:10px">${tags.map(x => `<span class="pill">${esc(x)}</span>`).join('')}</div>
+    const tags = [hist.length ? `${hist.length} visita${hist.length > 1 ? 's' : ''}${conmigo ? ' · ' + conmigo + ' contigo' : ''}` : 'Primera vez', c.membresia ? '💳 ' + c.membresia : '', cumple ? '🎂 Cumple este mes' : '', c.sellos ? `🎟️ ${c.sellos}/${t.fidelidad?.meta || 12} sellos` : '', S.premiosDe(t.id, cid).length ? '🎁 Premio listo' : ''].filter(Boolean);
+    return `<div class="row wrapx" style="gap:6px;margin-top:10px">${tags.map(x => `<span class="pill ${x.startsWith('🎁') ? 'prem' : ''}">${esc(x)}</span>`).join('')}</div>
       ${ult ? `<div class="xs mut" style="margin-top:8px">Última vez: ${S.parse(ult.inicio).getDate()} ${['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][S.parse(ult.inicio).getMonth()]} · ${esc(ult.items.map(i => S.service(i)?.nombre).join(' + '))} con ${esc(S.member(ult.staffId)?.nombre || '')}</div>` : ''}
       ${c.notas ? `<div class="sm" style="margin-top:6px">📝 ${esc(c.notas)}</div>` : ''}`;
   }
   function ficha(cid) {
     const c = S.client(cid); const m = S.member(yo); const hist = S.bookings(t.id).filter(b => b.cid === cid && b.estado !== 'cancelada').sort((a, b) => b.inicio.localeCompare(a.inicio)).slice(0, 6);
     sheet(`<div class="row">${avatar(c, 'lg r')}<div class="g"><h2>${esc(c.nombre)}</h2><div class="xs mut">${esc(c.tel || '')}</div></div>${c.tel ? `<a class="ico" target="_blank" href="${wa(c.tel, `Hola ${c.nombre.split(' ')[0]}, soy ${m.nombre} de ${t.nombre}.`)}">${ic('wa', 18)}</a>` : ''}</div>
-      ${resumenCli(cid, m)}
+      ${resumenCli(cid, m)}${premioBanner(S.premiosDe(t.id, cid))}
       ${(c.fotos || []).length ? `<h3 style="margin:16px 0 8px">Fotos de sus cortes</h3><div class="grid g4">${c.fotos.map(f => `<div style="aspect-ratio:1;border-radius:12px;background:url(${f}) center/cover"></div>`).join('')}</div>` : ''}
       <h3 style="margin:16px 0 6px">Historial</h3>${hist.map(b => `<div class="li"><div style="width:62px" class="xs"><b>${S.parse(b.inicio).getDate()}/${S.parse(b.inicio).getMonth() + 1}</b></div><div class="g sm">${esc(b.items.map(i => S.service(i)?.nombre).join(' + '))}<div class="xs mut">con ${esc(S.member(b.staffId)?.nombre || '')}</div></div>${pill(b.estado)}</div>`).join('')}
       <div class="field" style="margin-top:14px"><label>Nota para la próxima vez (la ve todo el equipo)</label><textarea id="fc-n" rows="2" placeholder="Ej.: fade bajo con 1.5, no le gusta conversar">${esc(c.notas || '')}</textarea></div>
       <div class="row"><label class="btn ghost g" style="margin:0;color:var(--txt);font-size:14px">${ic('plus', 16)} Foto del corte<input type="file" accept="image/*" capture="environment" id="fc-f" hidden></label><button class="btn g" id="fc-ok">Guardar</button></div>`);
+    $$('.sheet [data-canje]').forEach(x => x.onclick = () => { try { S.canjearVoucher(t.id, x.dataset.canje); closeSheet(); confetti(); toast('🎁 Premio entregado', 'gift'); } catch (er) { toast(er.message, 'x'); } });
     $('#fc-ok').onclick = () => { S.saveClient({ id: cid, notas: $('#fc-n').value.trim() }); closeSheet(); toast('Nota guardada'); };
     $('#fc-f').onchange = async e => { try { const f = await leerImagen(e.target.files[0], 700, .72); S.saveClient({ id: cid, fotos: [...(S.client(cid).fotos || []), f].slice(-8) }); ficha(cid); toast('Foto guardada'); } catch (er) { toast('No se pudo guardar la foto', 'x'); } };
   }

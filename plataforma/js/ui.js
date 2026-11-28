@@ -1,3 +1,5 @@
+import qrcode from '../vendor/qrcode.mjs';
+import { audio, sfx, alternarMudo, estaMudo } from './sonido.js';
 /* utilidades de interfaz: plantillas, íconos, hoja inferior, avisos, confeti, 3D */
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -154,40 +156,57 @@ const on0 = c => c.querySelectorAll('.fs.on').length;
 /* llena la tarjeta sello por sello (para ver cómo se siente completarla) */
 export function llenarFid(cont, t, nombre, desde = 0) {
   const meta = t.fidelidad?.meta || 12; let n = desde;
-  const paso = () => { n++; cont.innerHTML = tarjetaFid(t, { nombre, n, nuevo: n - 1 }); animarFid(cont, { sonar: false }); vibrar(n === meta ? [30, 60, 30, 60, 80] : 18);
-    if (n < meta) setTimeout(paso, n > meta - 3 ? 650 : 420); else setTimeout(() => celebrarPremio(t, { nombre, alCerrar: () => { cont.innerHTML = tarjetaFid(t, { nombre, n: 0 }); cont.querySelector('.fid').classList.add('renueva'); animarFid(cont, { sonar: false }); toast('Tu tarjeta empieza de nuevo ✦', 'gift'); } }), 900); };
+  const paso = () => { n++; cont.innerHTML = tarjetaFid(t, { nombre, n, nuevo: n - 1 }); animarFid(cont, { sonar: false }); vibrar(n === meta ? [30, 60, 30, 60, 80] : 18); audio(); sfx.sello();
+    if (n < meta) setTimeout(paso, n > meta - 3 ? 650 : 420); else setTimeout(() => celebrarPremio(t, { nombre, demo: true, alCerrar: () => { cont.innerHTML = tarjetaFid(t, { nombre, n: 0 }); cont.querySelector('.fid').classList.add('renueva'); animarFid(cont, { sonar: false }); toast('Tu tarjeta empieza de nuevo ✦', 'gift'); } }), 900); };
   setTimeout(paso, 300);
 }
 
 /* celebración al completar la tarjeta: el regalo cae, rebota, gira, se abre y sale la tarjeta de felicitación; luego la tarjeta empieza de nuevo */
 export const FRASES = [
-  '{nombre}, gracias por elegirnos {meta} veces. Cada visita tuya nos hace mejores. Este regalo es para ti 💛',
-  '{nombre}, eres parte de la familia de {negocio}. Gracias por tu confianza. ¡Disfruta tu premio!',
-  'Lo lograste, {nombre}. {meta} visitas, {meta} veces que nos alegraste el día. Te lo mereces ✨',
-  '{nombre}, clientes como tú son la razón por la que abrimos cada día. ¡Gracias de corazón!',
+  '{nombre}, completaste tus {meta} visitas y no queríamos dejarlo pasar sin decirte gracias. Cada vez que llegas nos alegras el día. Este regalo es para ti, con todo nuestro cariño.',
+  'Hay clientes que se vuelven familia, {nombre}, y tú eres uno de ellos. Gracias por confiar en {negocio} {meta} veces. Te preparamos algo especial porque te lo mereces.',
+  '{nombre}, {meta} visitas después solo nos queda decirte una cosa: gracias. Tu confianza es lo que nos impulsa a dar lo mejor cada día. Disfruta tu regalo, te lo ganaste.',
 ];
+export const nombrePropio = n => String(n || '').trim().split(/\s+/)[0].toLowerCase().replace(/^\p{L}/u, c => c.toUpperCase());
 export function frasePremio(t, nombre) {
-  const f = t.fidelidad || {}; const base = f.frase?.trim() || FRASES[(nombre || '').length % FRASES.length];
-  return base.replaceAll('{nombre}, ', (nombre || '').split(' ')[0] ? (nombre || '').split(' ')[0] + ', ' : '').replaceAll('{nombre}', (nombre || '').split(' ')[0] || 'tú').replaceAll('{negocio}', t.nombre).replaceAll('{meta}', f.meta || 12).replaceAll('{premio}', f.premio || 'tu premio');
+  const f = t.fidelidad || {}; const nm = nombrePropio(nombre); const base = f.frase?.trim() || FRASES[(nm || 'x').length % FRASES.length];
+  return base.replaceAll('{nombre}, ', nm ? nm + ', ' : '').replaceAll(', {nombre}', nm ? ', ' + nm : '').replaceAll('{nombre}', nm || 'tú').replaceAll('{negocio}', t.nombre).replaceAll('{meta}', f.meta || 12).replaceAll('{premio}', f.premio || 'tu regalo').replace(/^\p{Ll}/u, c => c.toUpperCase());
 }
-export function celebrarPremio(t, { nombre = 'Cliente', codigo = '', alCerrar = null } = {}) {
+/* el regalo: cae con sonido, rebota, se sacude, se abre con campanas y sale la tarjeta con QR y código para reclamarlo */
+export function celebrarPremio(t, { nombre = '', codigo = '', vence = '', alCerrar = null, alReservar = null, demo = false } = {}) {
   if (/^tu nombre/i.test(nombre || '')) nombre = '';
-  const f = t.fidelidad || {}; const cod = codigo || 'PREMIO-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+  const f = t.fidelidad || {}; const cod = codigo || 'PREMIO-' + Math.random().toString(36).slice(2, 6).toUpperCase(); const nm = nombrePropio(nombre);
+  const q = qrcode(0, 'M'); q.addData(cod); q.make(); const qr = q.createSvgTag({ cellSize: 4, margin: 1, scalable: true }).replace('<svg ', '<svg style="width:118px;height:118px;display:block" ');
+  const fv = vence ? parseFecha(vence) : null;
   const v = document.createElement('div'); v.className = 'gift-veil';
   v.style.setProperty('--sc', t.color || '#FF7A59'); v.style.setProperty('--sc2', t.color2 || '#FFB547');
-  v.innerHTML = `<div class="gift-rays"></div>
+  v.innerHTML = `<div class="gift-rays"></div><button class="g-mute" data-mute aria-label="Sonido">${estaMudo() ? '🔇' : '🔊'}</button>
     <div class="gift-stage"><div class="gift"><div class="g-lid"><i class="g-bow l"></i><i class="g-bow r"></i><i class="g-knot"></i></div><div class="g-box"><i class="g-rib"></i></div></div>
-      <div class="g-card"><div class="xs" style="letter-spacing:.14em;opacity:.8">${esc(t.nombre).toUpperCase()}</div><h2 class="g-tit">¡Felicidades${nombre ? ', ' + esc(nombre.split(' ')[0]) : ''}!</h2>
+      <div class="g-card"><div class="g-top">🎁 Un regalo para ti · ${esc(t.nombre)}</div>
+        <h2 class="g-tit">¡Lo lograste${nm ? ', ' + esc(nm) : ''}!</h2>
         <p class="g-frase">${esc(frasePremio(t, nombre))}</p>
-        <div class="g-prem"><div class="xs" style="opacity:.75">Tu regalo</div><div class="b" style="font-size:20px">${esc(f.premio || 'Servicio gratis')}</div></div>
-        <div class="g-cod">${cod}</div><div class="xs" style="opacity:.8">Muéstrale esta pantalla en caja para reclamarlo</div>
-        <button class="btn w" style="margin-top:14px;background:#2B1B02;color:#FCE7A2" data-ok>¡Gracias! 💛</button></div></div>
-    <div class="g-tap xs">Toca el regalo</div>`;
+        <div class="g-prem"><div class="g-lbl">Tu regalo</div><div class="g-pn">${esc(f.premio || 'Servicio gratis')}</div></div>
+        <div class="g-claim"><div class="g-qr">${qr}</div><div class="g-ct"><div class="g-lbl">Tu código</div><div class="g-cod">${cod}</div><div class="g-how">Muéstralo en recepción en tu próxima visita y listo.${fv ? ` Válido hasta el ${fv.getDate()} de ${MESES_L[fv.getMonth()]}.` : ''}</div></div></div>
+        ${demo ? '<div class="g-demo">Vista de ejemplo</div>' : ''}
+        <button class="btn w g-res" data-res>Reservar para usar mi regalo</button>
+        <button class="g-ok" data-ok>Guardarlo para después</button></div></div>
+    <div class="g-tap">Toca el regalo para abrirlo ✨</div>`;
   document.body.append(v);
-  const gift = v.querySelector('.gift'); let abierto = false;
-  const abrir = () => { if (abierto) return; abierto = true; v.classList.add('abre'); vibrar([20, 40, 20, 40, 60]); setTimeout(() => { confetti(['#F7D774', '#FCE7A2', t.color || '#FF7A59', '#fff', t.color2 || '#FFB547']); vibrar(80); }, 650); setTimeout(() => v.classList.add('carta'), 900); };
-  setTimeout(() => vibrar(25), 600); setTimeout(() => vibrar(15), 950); setTimeout(() => v.classList.add('listo'), 1500);
-  setTimeout(abrir, 3200); gift.onclick = abrir;
-  v.querySelector('[data-ok]').onclick = () => { v.classList.add('sale'); setTimeout(() => { v.remove(); alCerrar && alCerrar(); }, 450); };
+  const gift = v.querySelector('.gift'); let abierto = false; const T0 = [];
+  const tm = (fn, ms) => T0.push(setTimeout(fn, ms));
+  audio(); sfx.caida(); tm(() => { sfx.golpe(.55); vibrar(25); }, 800); tm(() => { sfx.rebote(); }, 1000); tm(() => { sfx.golpe(.3); vibrar(12); }, 1250);
+  tm(() => { v.classList.add('listo'); }, 1500); [1550, 2650].forEach(ms => tm(() => { if (!abierto) sfx.sacudida(); }, ms));
+  const abrir = () => { if (abierto) return; abierto = true; audio(); v.classList.add('abre'); sfx.abrir(); vibrar([20, 40, 20, 40, 60]);
+    setTimeout(() => { sfx.campanas(); sfx.fanfarria(); sfx.brillo(); confetti(['#F7D774', '#FCE7A2', t.color || '#FF7A59', '#fff', t.color2 || '#FFB547']); vibrar(80); }, 600);
+    setTimeout(() => v.classList.add('carta'), 900); };
+  tm(abrir, 3000); gift.onclick = abrir;
+  const cerrar = fn => { T0.forEach(clearTimeout); v.classList.add('sale'); setTimeout(() => { v.remove(); fn && fn(); }, 450); };
+  v.querySelector('[data-ok]').onclick = () => cerrar(alCerrar);
+  v.querySelector('[data-res]').onclick = () => cerrar(alReservar || alCerrar);
+  v.querySelector('[data-mute]').onclick = e => { const m = alternarMudo(); e.currentTarget.textContent = m ? '🔇' : '🔊'; };
   return cod;
 }
+const parseFecha = s => new Date(s.length === 10 ? s + 'T12:00' : s);
+
+/* aviso de premio listo en el perfil del cliente (dueño, recepción y equipo) */
+export const premioBanner = (vs, attr = 'data-canje') => vs.map(v => `<div class="prem-ban"><span class="pb-ic">🎁</span><div class="g"><div class="b sm">Premio listo para reclamar</div><div class="xs">${esc(v.titulo)} · ${v.codigo}${v.vence ? ' · vence ' + v.vence.slice(8) + '/' + v.vence.slice(5, 7) : ''}</div></div><button class="btn sm" ${attr}="${v.codigo}">Entregar</button></div>`).join('');

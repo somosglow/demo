@@ -455,3 +455,29 @@ table.t tr:hover td{background:color-mix(in srgb,var(--brand) 4%,transparent)}
 .mvm-svg .dot-hoy,.mvm-svg .dot-pulse{vector-effect:non-scaling-stroke}
 .mvm-svg{height:220px}.mvm-dot{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff;border:3px solid var(--brand);opacity:0;animation:aparece .3s 1.6s forwards,pulsoD 2s 1.9s infinite}
 @keyframes pulsoD{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--brand) 55%,transparent)}100%{box-shadow:0 0 0 14px transparent}}
+/* tarjeta de felicitación v2 */
+.g-card{padding:22px 20px 16px;max-height:calc(100dvh - 40px);overflow:auto}
+.gift-stage{height:min(600px,calc(100dvh - 30px))}
+.g-top{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+.g-tit{font-size:32px!important;margin:6px 0 10px!important;line-height:1.05;font-family:Poppins,sans-serif!important;text-transform:none!important;letter-spacing:-.035em!important;font-weight:800!important}
+.g-frase{font-size:15px;line-height:1.5;margin:0 0 14px;font-weight:500}
+.g-prem{background:rgba(255,255,255,.5);border-radius:16px;padding:10px 12px;margin-bottom:10px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.6)}
+.g-lbl{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;opacity:.7;font-weight:600}
+.g-pn{font-size:21px;font-weight:800;letter-spacing:-.02em}
+.g-claim{display:flex;gap:12px;align-items:center;text-align:left;background:#fff;border-radius:18px;padding:10px;box-shadow:0 6px 16px -8px rgba(80,50,0,.5)}
+.g-qr{flex:none;border-radius:10px;overflow:hidden}
+.g-ct{min-width:0}.g-cod{font-size:19px!important;letter-spacing:.06em!important;margin:2px 0 4px!important;white-space:nowrap}
+.g-how{font-size:12px;line-height:1.35;opacity:.85}
+.g-demo{font-size:10.5px;margin-top:8px;opacity:.6}
+.g-res{margin-top:14px;background:#2B1B02!important;color:#FCE7A2!important;box-shadow:0 10px 22px -10px rgba(43,27,2,.8)!important}
+.g-ok{margin-top:8px;background:none;border:0;font:inherit;font-weight:600;font-size:14px;color:#2B1B02;opacity:.8;cursor:pointer;padding:8px}
+.g-mute{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:6;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);font-size:18px;cursor:pointer}
+.g-tap{font-size:14px!important;font-weight:600;color:rgba(255,255,255,.85)!important}
+.gift-veil.carta .gift{display:none}
+.g-card{bottom:auto;top:50%;transform:translateY(calc(-50% + 140px)) scale(.3)}
+.gift-veil.carta .g-card{transform:translateY(-50%) scale(1)}
+.gift-stage{display:block}.gift{position:absolute;left:50%;bottom:90px;margin-left:-75px}
+.prem-ban{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:16px;margin-top:10px;background:linear-gradient(135deg,#FFF6DA,#FCE7A2);border:1px solid #EBC970;color:#3B2A08;animation:in .5s var(--ease) both}
+.prem-ban .pb-ic{font-size:24px;animation:latido 1.6s infinite}.prem-ban .btn{background:#2B1B02;color:#FCE7A2;box-shadow:none}
+.pill.prem{background:linear-gradient(135deg,#FFF1C7,#F7D774);color:#5A3E05;border-color:#EBC970}
+.avisos{margin-bottom:14px;padding:12px 14px;border-radius:20px;background:var(--surf);border:1px solid var(--line);box-shadow:var(--sh)}
