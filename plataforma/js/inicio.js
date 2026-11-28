@@ -27,26 +27,27 @@ export function render(el) {
     <a class="btn ghost sm hide-m" href="#ex-mapa-sec">${ic('globe', 16)} Mapa</a><a class="btn ghost sm" href="#/negocios">${ic('bolt', 16)} Para negocios</a>
   </div></header>
   <main class="ex" style="padding-bottom:90px">
-    <section class="ex-hero2"><div class="ex-mesh"><i></i><i></i><i></i><i></i></div><div class="ex-grano"></div>
-      <div class="wide ex-hero-in">
-        <div class="ex-hero-txt">
-          <span class="ex-live in"><i></i> <b id="ex-cnt">0</b> citas reservadas hoy en Glow</span>
-          <h1 class="in2">Reserva <span class="ex-rot"><span id="ex-pal">${PAL[0]}</span></span><br>en segundos.</h1>
-          <p class="in3">Las mejores barberías, salones, uñas, spas y estéticas cerca de ti. Estrellas reales, horas libres al instante y promos que no encuentras en otro lado.</p>
-          <div class="ex-buscar in3"><span>${ic('search', 20)}</span><input id="q" placeholder="Corte, uñas acrílicas, masaje, barbería…" autocomplete="off"><button class="ex-loc" data-a="ubic">${ic('globe', 15)} <span id="loc-n"></span></button></div>
-          <div class="ex-sug in4">${['Corte', 'Barba', 'Acrílicas', 'Masaje', 'Facial', 'Color'].map(x => `<button data-sug="${x}">${x}</button>`).join('')}</div>
-        </div>
-        <div class="ex-flota" id="ex-flota"></div>
+    <section class="ex-hero2" id="ex-hero"><div class="ex-mesh"><i></i><i></i><i></i><i></i></div><div class="ex-grano"></div><div class="ex-luz"></div><div class="ex-estrellas">${Array.from({ length: 40 }, (_, i) => `<i style="left:${(i * 37) % 100}%;top:${(i * 53) % 100}%;animation-delay:${(i % 7) * .6}s;--s:${1 + (i % 3)}px"></i>`).join('')}</div>
+      <div class="wide ex-v3">
+        <span class="ex-live in"><i></i> <b id="ex-cnt">0</b> citas reservadas hoy en Glow</span>
+        <h1 class="in2">Reserva <span class="ex-rot"><span id="ex-pal">${PAL[0]}</span></span><br>en segundos.</h1>
+        <div class="ai-box in3" id="ai-box"><div class="ai-lbl"><span class="ai-orb"></span> Asistente Glow <span class="ai-tag">IA</span></div>
+          <div class="ai-in"><input id="q" autocomplete="off" aria-label="Dime qué buscas"><span class="ai-ph" id="ai-ph"></span><button class="ai-go" data-a="ai" aria-label="Buscar">${ic('next', 20)}</button></div>
+          <div class="ai-ej">${['Corte hoy después de las 5', 'Uñas acrílicas mañana', 'Masaje barato cerca', 'La barbería mejor calificada'].map(x => `<button data-ej="${x}">${x}</button>`).join('')}<button class="ex-loc" data-a="ubic">${ic('globe', 14)} <span id="loc-n"></span></button></div>
+          <div id="ai-res"></div></div>
       </div>
+      <div class="ex-orb-w in4"><div class="ex-orb" id="ex-orb"></div><div class="ex-orb-piso"></div><div class="ex-orb-tip">Arrastra para girar · toca para entrar</div></div>
     </section>
     <div class="wide">
       <div class="ex-stats in" id="ex-stats"></div>
+      <section class="rv" style="margin-top:26px"><div class="row sp"><h2>Historias</h2><span class="xs mut">lo nuevo de los negocios cerca</span></div><div class="ex-hist" id="ex-hist"></div></section>
       <div id="ex-mias"></div>
       <section style="margin-top:34px"><div class="row sp"><h2>¿Qué te quieres hacer hoy?</h2></div><div class="ex-cats2" id="ex-cats"></div></section>
       <div id="ex-cuerpo"></div>
       <section style="margin-top:46px"><h2 class="c">Así de fácil</h2><div class="ex-pasos">${[['search', 'Encuentra', 'Busca por servicio o mira el mapa. Ves estrellas reales, precios y horas libres.'], ['cal', 'Reserva', 'Elige profesional y hora en 3 toques. Te llega la confirmación por WhatsApp.'], ['gift', 'Disfruta y gana', 'Cada visita suma un sello. Al completar tu tarjeta, te llevas un regalo.']].map(([i, t, d], n) => `<div class="ex-paso tilt"><div class="ex-pn">${n + 1}</div><div class="ex-pi">${ic(i, 26)}</div><h3>${t}</h3><p class="sm mut">${d}</p></div>`).join('')}</div></section>
       <section style="margin-top:46px" id="ex-voces"></section>
       <section class="ex-negcta" style="margin-top:46px"><div class="ex-mesh suave"><i></i><i></i><i></i></div><div class="ex-negin"><span class="pill" style="background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.25)">Glow para negocios</span><h2>¿Tienes una barbería, salón o spa?</h2><p>Recibe reservas 24/7, cobra con Yappy, fideliza con tarjetas de sellos y aparece aquí, frente a miles de clientes cerca de ti.</p><a class="btn" href="#/negocios" style="background:#fff;color:#0F1420">Conoce Glow para negocios ${ic('next', 16)}</a></div></section>
+      <nav class="ex-nav"><a href="#/" data-nav="top">${ic('home', 20)}<span>Inicio</span></a><a href="#/" data-nav="ai">${ic('spark', 20)}<span>Asistente</span></a><a href="#/" data-nav="mapa">${ic('globe', 20)}<span>Mapa</span></a><a href="#/" data-nav="promos">${ic('gift', 20)}<span>Promos</span></a></nav>
       <p class="c dim xs" style="margin-top:26px">Glow · Hecho en Panamá para Latinoamérica · Versión demo: los negocios marcados como ejemplo son de muestra.</p>
     </div>
   </main>`;
@@ -96,6 +97,99 @@ export function render(el) {
   }
   function cuenta(f) { const ms = Math.max(0, new Date(f + 'T23:59:59') - new Date()); const dd = Math.floor(ms / 864e5), hh = Math.floor(ms % 864e5 / 36e5), mm = Math.floor(ms % 36e5 / 6e4); return dd > 0 ? `${dd}d ${hh}h` : `${hh}h ${mm}m`; }
 
+  /* ===== Asistente Glow: entiende lo que escribes (servicio, día, hora, precio, cerca, mejor) ===== */
+  const SVC_KW = [['corte', /cort|fade|degrad|pelo|cabello/], ['barba', /barba/], ['uñas', /uñ|unas|manicur|pedicur|acr[ií]lic|gel|esmalt/], ['masaje', /masaj|relaj|descontract/], ['facial', /facial|limpieza|hidrafacial|piel/], ['cejas', /ceja|pesta/], ['color', /color|tinte|mechas|balayage|rubio/], ['keratina', /keratin|alisad/], ['depilación', /depil|cera/]];
+  function entender(txt) {
+    const t = txt.toLowerCase(); const r = { svc: null, re: null, dia: 0, desde: null, hasta: null, max: null, orden: 'cerca', tipo: null };
+    for (const [n, re] of SVC_KW) if (re.test(t)) { r.svc = n; r.re = re; break; }
+    if (/barber/.test(t)) r.tipo = 'barberia'; else if (/spa\b/.test(t)) r.tipo = 'spa'; else if (/sal[oó]n/.test(t)) r.tipo = 'salon'; else if (/est[eé]tica/.test(t)) r.tipo = 'estetica';
+    if (/pasado ma[nñ]ana/.test(t)) r.dia = 2; else if (/ma[nñ]ana/.test(t) && !/en la ma[nñ]ana|por la ma[nñ]ana/.test(t)) r.dia = 1;
+    const m = t.match(/(despu[eé]s de las|desde las|a partir de las|a las|tipo|como a las)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
+    if (m) { let h = +m[2]; if (!m[4] && h <= 8) h += 12; if (m[4] === 'pm' && h < 12) h += 12; r.desde = h * 60 + (+m[3] || 0); if (/^a las|tipo|como/.test(m[1])) r.hasta = r.desde + 60; }
+    else if (/en la tarde|por la tarde/.test(t)) { r.desde = 13 * 60; r.hasta = 18 * 60; } else if (/en la ma[nñ]ana|por la ma[nñ]ana/.test(t)) { r.desde = 8 * 60; r.hasta = 12 * 60; } else if (/noche/.test(t)) r.desde = 17 * 60; else if (/ahora|ya mismo|lo antes/.test(t)) r.desde = -1;
+    const p = t.match(/(menos de|hasta|m[aá]ximo|no m[aá]s de)\s*\$?\s*(\d+)/); if (p) r.max = +p[2];
+    if (/barat|econ[oó]mic/.test(t)) r.orden = 'precio'; if (/mejor|top|calificad|recomend/.test(t)) r.orden = 'mejor';
+    return r;
+  }
+  function asistente(txt) {
+    txt = (txt || '').trim(); const box = $('#ai-box', el), res = $('#ai-res', el); if (!txt) { $('#q', el).focus(); return; }
+    const q0 = entender(txt); box.classList.add('abierto');
+    res.innerHTML = `<div class="ai-pensando"><span></span><span></span><span></span> Buscando lo mejor para ti…</div>`;
+    setTimeout(() => {
+      const { lista } = datos(); const ahora = new Date(); const m0 = ahora.getHours() * 60 + ahora.getMinutes();
+      const buscar = (off, conHora) => { const dia = S.addDays(ahora, off); const hoy = off === 0; const o = [];
+        lista.filter(x => !q0.tipo || x.t.tipo === q0.tipo).forEach(({ t, d }) => {
+          const svs = S.services(t.id).filter(sv => !q0.re || q0.re.test((sv.nombre + ' ' + (sv.cat || '')).toLowerCase())).filter(sv => !q0.max || sv.precio <= q0.max);
+          svs.slice(0, 3).forEach(sv => { const desde = Math.max(conHora ? (q0.desde > 0 ? q0.desde : 0) : 0, hoy ? m0 + 15 : 0); const sl = S.slots(t.id, [sv.id], null, dia).find(x => S.toMin(x.hora) >= desde && (!conHora || !q0.hasta || S.toMin(x.hora) <= q0.hasta)); if (sl) o.push({ t, d, sv, sl, r: rating(t)[0] }); });
+        }); return o; };
+      /* si ese día ya no hay espacio, busca el siguiente día con espacio (y avisa) */
+      let off = q0.dia, out = buscar(off, true), nota = '';
+      const NOMD = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+      for (let k = 1; !out.length && k <= 5; k++) { out = buscar(q0.dia + k, true); if (out.length) { off = q0.dia + k; nota = `${q0.dia === 0 ? 'Hoy' : q0.dia === 1 ? 'Mañana' : 'Ese día'} ya no hay espacio${q0.desde > 0 ? ' a esa hora' : ''}. Lo más pronto es el ${NOMD[S.addDays(ahora, off).getDay()]}:`; } }
+      if (!out.length) { out = buscar(q0.dia, false); if (out.length) { off = q0.dia; nota = 'A esa hora no hay espacio, pero tengo estas horas:'; } }
+      const dia = S.addDays(ahora, off);
+      const uno = {}; out = out.filter(x => (uno[x.t.id] = (uno[x.t.id] || 0) + 1) <= 1);
+      out.sort(q0.orden === 'precio' ? (a, b) => a.sv.precio - b.sv.precio : q0.orden === 'mejor' ? (a, b) => b.r - a.r || a.d - b.d : (a, b) => a.d - b.d || a.sl.hora.localeCompare(b.sl.hora));
+      const DIAS = ['Hoy', 'Mañana', 'Pasado mañana']; const diaTxt = off <= 1 || (off === 2 && !nota) ? DIAS[off] : NOMD[dia.getDay()].replace(/^./, c => c.toUpperCase()) + ' ' + dia.getDate();
+      const chips = [q0.svc && `${{ corte: '✂️', barba: '🧔', 'uñas': '💅', masaje: '💆', facial: '✨', cejas: '👁️', color: '🎨', keratina: '💇', 'depilación': '🪒' }[q0.svc] || '✦'} ${q0.svc}`, q0.tipo && '🏠 ' + (S.TIPOS[q0.tipo] || q0.tipo), '📅 ' + DIAS[q0.dia], q0.desde > 0 && `🕔 ${q0.hasta && q0.hasta - q0.desde <= 60 ? 'a las ' : 'desde '}${h12(S.fromMin(q0.desde))}`, q0.desde === -1 && '⚡ lo antes posible', q0.max && `💲 hasta $${q0.max}`, q0.orden === 'precio' && '💸 más barato', q0.orden === 'mejor' && '🏆 mejor calificado', q0.orden === 'cerca' && '📍 más cerca'].filter(Boolean);
+      res.innerHTML = `<div class="ai-res"><div class="row sp"><div class="ai-ent">${chips.map(c => `<span>${esc(c)}</span>`).join('')}</div><button class="ex-x" data-a="aicerrar" style="position:static">${ic('x', 15)}</button></div>
+        ${out.length ? `<div class="xs" style="opacity:.85;margin:10px 0 8px">${nota || `Encontré ${out.length} opci${out.length > 1 ? 'ones' : 'ón'} para ti:`}</div><div class="ai-lista">${out.slice(0, 6).map((x, i) => `<a class="ai-op" style="--c:${x.t.color};--c2:${x.t.color2};animation-delay:${i * .07}s" href="#/s/${x.t.slug}?svc=${x.sv.id}&dia=${S.ymd(dia)}&hora=${x.sl.hora}&pro=${x.sl.staffId}">
+          ${i === 0 ? '<span class="ai-best">✦ Mejor opción</span>' : ''}<div class="row" style="gap:10px">${logo(x.t, '')}<div class="g" style="min-width:0"><div class="b sm">${esc(x.sv.nombre)} · ${S.money(x.sv.precio)}</div><div class="xs" style="opacity:.75">${esc(x.t.nombre)} · ${km(x.d)}${x.r ? ' · ★ ' + x.r.toFixed(1) : ''}</div></div></div>
+          <div class="ai-hora"><b>${diaTxt} ${h12(x.sl.hora)}</b><span>con ${esc(S.member(x.sl.staffId)?.nombre || '')}</span><span class="ai-cta">Reservar ${ic('next', 14)}</span></div></a>`).join('')}</div>`
+        : `<p class="sm" style="margin:12px 0 4px">No encontré espacios con eso${q0.desde ? ' a esa hora' : ''}. Prueba otro día, otra hora o un radio más grande.</p>`}</div>`;
+    }, 650);
+  }
+
+  /* ===== Órbita 3D de negocios en el héroe: gira sola, se arrastra y se toca ===== */
+  let orbStop = null;
+  function orbita(lista) {
+    const o = $('#ex-orb', el); if (!o) return; orbStop && orbStop();
+    const xs = lista.slice(0, 12); const n = Math.max(xs.length, 1); const w = innerWidth < 700 ? 150 : 210; const R = Math.max(w * n / (2 * Math.PI) * 1.12, innerWidth < 700 ? 230 : 380);
+    o.style.setProperty('--w', w + 'px');
+    o.innerHTML = `<div class="ex-ring" id="ex-ring">${xs.map(({ t, d }, i) => { const [r] = rating(t); const pr = S.promos(t.id).filter(S.promoDisponible)[0]; return `<a class="ex-oc" href="#/s/${t.slug}" style="transform:rotateY(${i * 360 / n}deg) translateZ(${R}px);--c:${t.color};--c2:${t.color2}">${portada(t, innerWidth < 700 ? 74 : 104)}<div class="ex-oc-b">${logo(t, 'ex-oc-l')}<div class="b" style="font-size:13px;line-height:1.2">${esc(t.nombre)}</div><div class="xs" style="opacity:.75">${r ? '★ ' + r.toFixed(1) + ' · ' : ''}${km(d)}</div>${pr ? `<span class="ex-oc-p">-${Math.round((1 - pr.precio / pr.normal) * 100)}% ${esc(pr.titulo)}</span>` : ''}</div></a>`; }).join('')}</div>`;
+    const ring = o.querySelector('#ex-ring'); let ang = 0, vel = .12, arr = false, lx = 0, mov = 0, raf;
+    const loop = () => { if (!arr) { ang += vel; vel += (.12 - vel) * .02; } ring.style.transform = `translateZ(-${R}px) rotateX(-6deg) rotateY(${ang}deg)`; raf = requestAnimationFrame(loop); };
+    const down = e => { arr = true; lx = e.clientX; mov = 0; o.setPointerCapture?.(e.pointerId); };
+    const move = e => { if (!arr) return; const dx = e.clientX - lx; lx = e.clientX; mov += Math.abs(dx); ang += dx * .25; vel = dx * .25; };
+    const up = () => { arr = false; };
+    o.onpointerdown = down; o.onpointermove = move; o.onpointerup = up; o.onpointercancel = up; o.onclick = e => { if (mov > 6) { e.preventDefault(); e.stopPropagation(); } };
+    raf = requestAnimationFrame(loop); orbStop = () => cancelAnimationFrame(raf);
+  }
+
+  /* ===== Historias: lo nuevo de cada negocio, a pantalla completa ===== */
+  let histT = null, histOn = null;
+  const cerrarHist = () => { clearTimeout(histT); histOn && histOn.remove(); histOn = null; };
+  let histLista = [];
+  function historias(todos) {
+    histLista = todos.slice().sort((a, b) => (S.destacado(b.t) - S.destacado(a.t)) || a.d - b.d).slice(0, 12);
+    let vistos = []; try { vistos = JSON.parse(sessionStorage.getItem('glow.hist') || '[]'); } catch (e) {}
+    $('#ex-hist', el).innerHTML = histLista.map(({ t }, i) => `<button class="ex-h ${vistos.includes(t.id) ? 'visto' : ''}" data-hist="${i}" style="--c:${t.color};--c2:${t.color2}"><span class="ex-h-ring">${logo(t, 'ex-h-av')}</span><span class="xs">${esc(t.nombre.split(' ').slice(0, 2).join(' '))}</span>${S.destacado(t) ? '<i class="ex-h-ad">Destacado</i>' : ''}</button>`).join('');
+  }
+  function slidesDe(t) {
+    const [r, n] = rating(t); const pr = S.promos(t.id).filter(S.promoDisponible); const sv = S.services(t.id).slice(0, 4); const rv = S.reviews(t.id).filter(x => x.texto).slice(-1)[0];
+    const out = [`<div class="hs-c">${logo(t, 'hs-logo')}<div class="hs-t">${esc(t.nombre)}</div><div class="hs-s">${esc(S.TIPOS[t.tipo] || '')} · ${esc((t.zona || '').split(',')[0])}</div>${r ? `<div class="hs-big">★ ${r.toFixed(1)}</div><div class="hs-s">${n} reseñas verificadas</div>` : ''}</div>`];
+    pr.slice(0, 2).forEach(p => out.push(`<div class="hs-c"><div class="hs-pct">-${Math.round((1 - p.precio / p.normal) * 100)}%</div><div class="hs-t">${esc(p.titulo)}</div><div class="hs-big">${S.money(p.precio)} <s style="font-size:22px;opacity:.6">${S.money(p.normal)}</s></div><div class="hs-s">🔥 Quedan ${p.cupos - (p.vendidos || 0)} de ${p.cupos}</div><a class="hs-btn" href="#/s/${t.slug}?promo=${p.id}">Comprar cupón</a></div>`));
+    if (sv.length) out.push(`<div class="hs-c"><div class="hs-t">Lo que más piden</div><div class="hs-lista">${sv.map(x => `<div><span>${esc(x.nombre)}</span><b>${S.money(x.precio)}</b></div>`).join('')}</div></div>`);
+    if (rv) out.push(`<div class="hs-c"><div style="font-size:30px;color:#FFD166;letter-spacing:4px">${'★'.repeat(rv.estrellas)}</div><div class="hs-q">“${esc(rv.texto)}”</div><div class="hs-s">${esc((S.client(rv.cid)?.nombre || 'Cliente').split(' ')[0])}, cliente verificado</div></div>`);
+    return out;
+  }
+  function abrirHist(idx) {
+    cerrarHist(); let bi = idx, si = 0;
+    const v = document.createElement('div'); v.className = 'hs-veil'; document.body.append(v); histOn = v;
+    const marcar = t => { let vs = []; try { vs = JSON.parse(sessionStorage.getItem('glow.hist') || '[]'); } catch (e) {} if (!vs.includes(t.id)) { vs.push(t.id); sessionStorage.setItem('glow.hist', JSON.stringify(vs)); } $(`.ex-h[data-hist="${bi}"]`, el)?.classList.add('visto'); };
+    const ver = () => { const x = histLista[bi]; if (!x) return cerrarHist(); const t = x.t; const sl = slidesDe(t); if (si >= sl.length) { bi++; si = 0; return ver(); } if (si < 0) { bi = Math.max(0, bi - 1); si = 0; return ver(); }
+      marcar(t); if (S.destacado(t)) anuncioEvento(t.id, 'v');
+      v.innerHTML = `<div class="hs" style="--c:${t.color};--c2:${t.color2}"><div class="hs-bg pat-${t.tipo}"></div><div class="hs-barras">${sl.map((_, i) => `<i class="${i < si ? 'ok' : i === si ? 'va' : ''}"><b></b></i>`).join('')}</div>
+        <div class="hs-top">${logo(t, 'ex-xs')}<b class="sm">${esc(t.nombre)}</b>${S.destacado(t) ? '<span class="hs-ad">Destacado</span>' : ''}<button class="hs-x" data-hx>${ic('x', 18)}</button></div>
+        <div class="hs-slide" data-k="${si}">${sl[si]}</div><button class="hs-prev" data-hp></button><button class="hs-next" data-hn></button>
+        <a class="hs-res" href="#/s/${t.slug}" ${S.destacado(t) ? `data-adc="${t.id}"` : ''}>Reservar en ${esc(t.nombre)} ${ic('next', 16)}</a></div>`;
+      clearTimeout(histT); histT = setTimeout(() => { si++; ver(); }, 4500); };
+    v.onclick = e => { if (e.target.closest('[data-hx]') || e.target === v) return cerrarHist(); if (e.target.closest('[data-hn]')) { si++; return ver(); } if (e.target.closest('[data-hp]')) { si--; return ver(); }
+      const a = e.target.closest('a'); if (a) { if (a.dataset.adc) anuncioEvento(a.dataset.adc, 'c'); cerrarHist(); } };
+    let y0 = null; v.ontouchstart = e => { y0 = e.touches[0].clientY; }; v.ontouchend = e => { if (y0 !== null && e.changedTouches[0].clientY - y0 > 90) cerrarHist(); y0 = null; };
+    ver();
+  }
+
   function pinta() {
     const { u, yo, lista, dest, promos } = datos();
     $('#loc-n', el).textContent = innerWidth < 640 ? (u.nombre || 'Aquí').split(' ').slice(-1)[0] : (u.nombre || 'Tu ubicación');
@@ -107,14 +201,7 @@ export function render(el) {
     const hoyCnt = S.tenants().reduce((a, t) => a + S.bookings(t.id).filter(b => b.inicio.startsWith(S.ymd(new Date()))).length, 0);
     const rProm = todos.length ? (todos.map(x => rating(x.t)[0]).filter(Boolean).reduce((a, b, _, arr) => a + b / arr.length, 0)) : 0;
 
-    /* tarjetas flotantes del héroe, con datos reales */
-    const f1 = libres[0], f2 = promos[0], f3 = resenas[0], f4 = dest[0] || lista[0];
-    $('#ex-flota', el).innerHTML = `
-      ${f1 ? `<div class="fl fl1"><div class="row" style="gap:10px"><span class="fl-ok">${ic('check', 16)}</span><div><div class="b sm">¡Cita confirmada!</div><div class="xs mut">${esc(f1.sv.nombre)} · Hoy ${h12(f1.hora)}</div></div></div><div class="row xs" style="gap:6px;margin-top:8px">${logo(f1.t, 'ex-xs')}${esc(f1.t.nombre)}</div></div>` : ''}
-      ${f2 ? `<div class="fl fl2" style="--c:${f2.t.color};--c2:${f2.t.color2}"><span class="ex-pct">-${Math.round((1 - f2.p.precio / f2.p.normal) * 100)}%</span><div class="b" style="margin-top:6px">${esc(f2.p.titulo)}</div><div class="row" style="gap:6px;align-items:baseline"><b style="font-size:22px">${S.money(f2.p.precio)}</b><s class="xs dim">${S.money(f2.p.normal)}</s></div><div class="xs" style="color:var(--bad);font-weight:600">🔥 Quedan ${f2.p.cupos - (f2.p.vendidos || 0)}</div></div>` : ''}
-      ${f3 ? `<div class="fl fl3"><div style="color:#F5A623;letter-spacing:2px">${'★'.repeat(f3.r.estrellas)}</div><div class="sm" style="margin-top:4px">“${esc(f3.r.texto)}”</div><div class="xs mut" style="margin-top:4px">${esc((S.client(f3.r.cid)?.nombre || 'Cliente').split(' ')[0])} · ${esc(f3.t.nombre)}</div></div>` : ''}
-      <div class="fl fl4"><div class="xs b" style="opacity:.85;letter-spacing:.08em">TU TARJETA</div><div class="fl-st">${Array.from({ length: 6 }, (_, i) => `<i class="${i < 4 ? 'on' : ''}" style="animation-delay:${1 + i * .25}s"></i>`).join('')}</div><div class="xs" style="margin-top:6px">4 de 12 · 🎁 regalo al completarla</div></div>
-      ${f4 ? `<div class="fl fl5">${portada(f4.t, 90)}<div style="padding:10px 12px"><div class="row" style="gap:8px">${logo(f4.t, 'ex-xs')}<b class="sm">${esc(f4.t.nombre)}</b></div><div class="xs mut" style="margin-top:2px">${km(f4.d)} · ★ ${rating(f4.t)[0].toFixed(1)}</div></div></div>` : ''}`;
+    orbita(lista.length ? lista : todos); historias(todos);
     $('#ex-stats', el).innerHTML = `<div><b data-n="${todos.length}">0</b><span>negocios cerca de ti</span></div><div><b data-n="${todos.reduce((a, x) => a + S.reviews(x.t.id).length, 0)}">0</b><span>reseñas verificadas</span></div><div><b>${rProm ? rProm.toFixed(1) : '—'} ★</b><span>calificación promedio</span></div><div><b data-n="${promos.length}">0</b><span>promos con cupos</span></div>`;
     contarN($('#ex-stats', el)); contarN($('#ex-live', el)); const cnt = $('#ex-cnt', el); if (cnt) animarNum(cnt, hoyCnt);
     const mias = misCitas();
@@ -126,7 +213,7 @@ export function render(el) {
         <div class="scroll-x ex-dest" style="margin-top:12px">${dest.map(x => { const [r, n] = rating(x.t); const pr = S.promos(x.t.id).filter(S.promoDisponible)[0]; const sv = S.services(x.t.id).slice(0, 3); return `<a class="ex-big tilt" href="#/s/${x.t.slug}" data-t="${x.t.id}" data-ad="1">${portada(x.t, 190)}<span class="tag-dest">Destacado</span>
           <div class="ex-big-b">${logo(x.t, 'lg')}<div class="g" style="min-width:0"><div class="b" style="font-size:19px">${esc(x.t.nombre)}</div><div class="xs mut">${esc(S.TIPOS[x.t.tipo] || '')} · ${km(x.d)}${r ? ` · <b style="color:var(--txt)">★ ${r.toFixed(1)}</b> (${n})` : ''}</div></div></div>
           <div class="ex-big-s">${sv.map(z => `<span>${esc(z.nombre)} <b>${S.money(z.precio)}</b></span>`).join('')}</div>${pr ? `<div class="promo-mini" style="margin:0 14px 14px"><span class="xs"><b style="color:${x.t.color}">-${Math.round((1 - pr.precio / pr.normal) * 100)}%</b> ${esc(pr.titulo)} · quedan ${pr.cupos - (pr.vendidos || 0)}</span></div>` : ''}</a>`; }).join('')}</div></section>` : ''}
-      ${promos.length ? `<section style="margin-top:34px"><div class="row sp"><h2>🔥 Promos con cupos</h2><span class="xs mut">${promos.length} disponibles</span></div>
+      ${promos.length ? `<section style="margin-top:34px" id="ex-promos"><div class="row sp"><h2>🔥 Promos con cupos</h2><span class="xs mut">${promos.length} disponibles</span></div>
         <div class="scroll-x" style="margin-top:12px">${promos.slice(0, 12).map(({ p, t, d }) => { const q = p.cupos - (p.vendidos || 0); return `<a class="ex-promo tilt" href="#/s/${t.slug}?promo=${p.id}" style="--c:${t.color};--c2:${t.color2}"><div class="row sp"><span class="ex-pct">-${Math.round((1 - p.precio / p.normal) * 100)}%</span>${p.vence ? `<span class="ex-reloj" data-vence="${p.vence}">⏱ ${cuenta(p.vence)}</span>` : ''}</div>
           <div class="b" style="margin-top:10px;font-size:16px">${esc(p.titulo)}</div><div class="row xs mut" style="gap:6px;margin-top:3px">${logo(t, 'ex-xs')}${esc(t.nombre)} · ${km(d)}</div>
           <div class="row" style="gap:8px;align-items:baseline;margin-top:10px"><b style="font-size:26px">${S.money(p.precio)}</b><s class="xs dim">${S.money(p.normal)}</s></div>
@@ -164,18 +251,30 @@ export function render(el) {
   }
   el.onclick = e => {
     const ad = e.target.closest('[data-ad]'); if (ad) anuncioEvento(ad.dataset.t, 'c');
-    const sg = e.target.closest('[data-sug]'); if (sg) { $('#q', el).value = sg.dataset.sug; st.q = sg.dataset.sug; pinta(); return $('#ex-mapa-sec', el)?.scrollIntoView({ behavior: 'smooth' }); }
+    const nv = e.target.closest('[data-nav]'); if (nv) { e.preventDefault(); const k = nv.dataset.nav; if (k === 'top') scrollTo({ top: 0, behavior: 'smooth' }); if (k === 'ai') { $('#ai-box', el).scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => $('#q', el).focus(), 500); } if (k === 'mapa') $('#ex-mapa-sec', el)?.scrollIntoView({ behavior: 'smooth' }); if (k === 'promos') ($('#ex-promos', el) || $('#ex-mapa-sec', el))?.scrollIntoView({ behavior: 'smooth' }); return; }
+    const ej = e.target.closest('[data-ej]'); if (ej) { $('#q', el).value = ej.dataset.ej; return asistente(ej.dataset.ej); }
+    const hs = e.target.closest('[data-hist]'); if (hs) return abrirHist(+hs.dataset.hist);
+    if (e.target.closest('[data-a=ai]')) return asistente($('#q', el).value);
+    if (e.target.closest('[data-a=aicerrar]')) { $('#ai-res', el).innerHTML = ''; $('#ai-box', el).classList.remove('abierto'); return; }
     const x = e.target.closest('[data-cat],[data-r],[data-a]'); if (!x) return;
     if (x.dataset.cat) { st.cat = x.dataset.cat; sessionStorage.setItem('glow.cat', st.cat); pinta(); return $('#ex-mapa-sec', el)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     if (x.dataset.r) { st.radio = +x.dataset.r; sessionStorage.setItem('glow.radio', st.radio); return pinta(); }
     if (x.dataset.a === 'ubic') return cambiarUbic();
     if (x.dataset.a === 'cerrarpop') { $('#ex-pop', cuerpo).innerHTML = ''; $$('.ex-card', cuerpo).forEach(c => c.classList.remove('sel')); }
   };
-  let tq = null; $('#q', el).oninput = e => { clearTimeout(tq); tq = setTimeout(() => { st.q = e.target.value; pinta(); }, 300); };
+  $('#q', el).onkeydown = e => { if (e.key === 'Enter') asistente(e.target.value); };
   pinta();
-  const flota = $('#ex-flota', el); const par = e => { if (!flota) return; const x = e.clientX / innerWidth - .5, y = e.clientY / innerHeight - .5; flota.style.setProperty('--px', x); flota.style.setProperty('--py', y); };
+  const hero = $('#ex-hero', el); const par = e => { if (!hero) return; const r = hero.getBoundingClientRect(); hero.style.setProperty('--mx', (e.clientX - r.left) + 'px'); hero.style.setProperty('--my', (e.clientY - r.top) + 'px'); };
   addEventListener('pointermove', par);
+  /* aparecer al hacer scroll */
+  const io = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { x.target.classList.add('vis'); io.unobserve(x.target); } }), { threshold: .12 });
+  const observar = () => $$('.rv:not(.vis), #ex-cuerpo > section, #ex-voces, .ex-pasos, .ex-negcta', el).forEach(x => { x.classList.add('rv'); io.observe(x); });
+  observar(); new MutationObserver(observar).observe(cuerpo, { childList: true });
+  /* el placeholder del asistente se escribe solo */
+  const EJ = ['Quiero un corte hoy después de las 5…', 'Uñas acrílicas para mañana…', 'Un masaje barato cerca de mí…', 'Diseño de barba en la tarde…', 'La barbería mejor calificada…'];
+  let ei = 0, ec = 0, borrando = false; const ph = $('#ai-ph', el);
+  const itPh = setInterval(() => { if (!ph) return; const q0 = $('#q', el); ph.style.display = q0.value || document.activeElement === q0 ? 'none' : ''; const w = EJ[ei]; if (!borrando) { ec++; if (ec > w.length + 18) borrando = true; } else { ec -= 2; if (ec <= 0) { borrando = false; ec = 0; ei = (ei + 1) % EJ.length; } } ph.textContent = w.slice(0, Math.min(ec, w.length)); }, 55);
   const itReloj = setInterval(() => $$('[data-vence]', el).forEach(r => r.textContent = '⏱ ' + cuenta(r.dataset.vence)), 30000);
   if (!ubic() && navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(r => { if (r.state === 'granted') navigator.geolocation.getCurrentPosition(p => { sessionStorage.setItem('glow.ubic', JSON.stringify({ lat: p.coords.latitude, lng: p.coords.longitude, nombre: 'Tu ubicación' })); pinta(); }); }).catch(() => {});
-  return () => { mr && mr.quitar(); pararSvg && pararSvg(); clearInterval(itPal); clearInterval(itReloj); removeEventListener('pointermove', par); };
+  return () => { mr && mr.quitar(); pararSvg && pararSvg(); clearInterval(itPal); clearInterval(itReloj); clearInterval(itPh); io.disconnect(); orbStop && orbStop(); cerrarHist(); removeEventListener('pointermove', par); };
 }

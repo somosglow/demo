@@ -470,6 +470,8 @@ export function render(el, [slug]) {
     const y = scrollY; if (st.paso === 2) hora(); else if (st.paso === 0) inicio(); scrollTo(0, y);
   });
   inicio(); revisarPremio();
+  /* enlace directo desde el Asistente Glow: servicio + día + hora + profesional ya elegidos */
+  const svcQ = qs.get('svc'); if (svcQ && S.service(svcQ)?.tid === tid) { st.items = [svcQ]; if (qs.get('dia') && qs.get('hora')) { st.fecha = qs.get('dia'); st.hora = qs.get('hora'); st.asignado = qs.get('pro') || null; st.staffId = null; if (st.asignado && S.libre(tid, st.asignado, st.fecha + 'T' + st.hora, S.service(svcQ).dur)) confirmar(); else hora(); } else profesional(); }
   const promoQ = qs.get('promo'); if (promoQ && S.promo(promoQ)?.tid === tid) setTimeout(() => comprar(promoQ), 500);
   const cita = qs.get('cita'); if (cita) { const b = S.bookings(tid).find(x => x.codigo === cita); b && verPase(b.id); }
   return () => { off(); el.onclick = null; };
