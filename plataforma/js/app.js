@@ -9,6 +9,7 @@ const rutas = [
   [/^#\/s\/([^/]+)\/equipo\/?$/, () => import('./equipo.js')],
   [/^#\/s\/([^/]+)\/panel(?:\/(\w+))?\/?$/, () => import('./dueno.js')],
   [/^#\/glow(?:\/(\w+))?\/?$/, () => import('./glow.js')],
+  [/^#\/negocios\/?$/, () => import('./negocios.js')],
   [/^#\/s\/([^/]+)\/tv\/?$/, () => import('./tv.js')],
   [/^#\/s\/([^/]+)\/recepcion\/?$/, () => import('./recepcion.js')],
   [/^#\/s\/([^/]+)\/accesos\/?$/, () => import('./accesos.js')],

@@ -7,6 +7,7 @@ const PALETAS = [['#FF7A59', '#FFB547'], ['#FF5C8A', '#FFB3C7'], ['#7C5CFF', '#B
 export function render(el, [sub]) {
   setBrand(null); document.title = 'Glow · Panel';
   if (sub === 'nuevo') return nuevo(el);
+  if (sub === 'anuncios') return anuncios(el);
   const pintar = () => {
     const ts = S.tenants(); const act = ts.filter(t => t.estado === 'activo');
     const mrr = act.reduce((a, t) => a + (PRECIO[t.plan] || 0), 0);
@@ -15,6 +16,7 @@ export function render(el, [sub]) {
     const app = ts.reduce((a, t) => a + S.bookings(t.id).filter(b => b.inicio.startsWith(mes) && b.origen === 'app').length, 0);
     el.innerHTML = `<header class="top"><div class="wide in-top"><a class="logo" href="#/"><img src="img/glow-logo-dark.png" style="height:26px" alt="Glow"></a><span class="pill br">Panel maestro</span><div class="g"></div><a class="btn sm" href="#/glow/nuevo">${ic('plus', 16)} Nuevo negocio</a></div></header>
     <main class="wide" style="padding:22px 20px 80px">
+      <div class="seg in" style="margin-bottom:14px;width:max-content"><a class="on" href="#/glow">Negocios</a><a href="#/glow/anuncios">Anuncios</a></div>
       <h1 class="in" style="font-size:32px">Todos los negocios</h1><p class="mut in">Cada salón es un espacio separado dentro de Glow. Tú ves todo; cada dueño solo ve lo suyo.</p>
       <div class="grid g4 stagger" style="margin-top:16px">
         <div class="kpi"><div class="l">Ingreso mensual (MRR)</div><div class="v grad-t" data-n="${mrr}" data-pre="$">0</div><div class="xs mut">meta $20,000</div></div>
@@ -116,4 +118,42 @@ function nuevo(el) {
   el.oninput = e => { if (e.target.id === 'd-c' || e.target.id === 'd-c2') { leer(); setBrand({ color: d.color, color2: d.color2 }); } };
   pinta();
   return () => { el.onclick = null; el.oninput = null; };
+}
+
+/* ===== Panel de anuncios de Glow: 2 cupos por semana para cada tipo de negocio ===== */
+const PLANES_AD = { Semana: 15, Quincena: 25, Mes: 45 };
+const TIPOS_AD = [['barberia', 'Barberías', '✂️'], ['salon', 'Salones', '💇'], ['unas', 'Uñas', '💅'], ['spa', 'Spa', '🌿'], ['estetica', 'Estética', '✨']];
+function anuncios(el) {
+  const pintar = () => {
+    let ads = {}; try { ads = JSON.parse(localStorage.getItem('glow.ads') || '{}'); } catch (e) {}
+    const hoy = S.ymd(new Date()); const ts = S.tenants().filter(t => t.estado === 'activo');
+    const activos = ts.filter(S.destacado); const ing = activos.reduce((a, t) => a + (PLANES_AD[t.destacado.plan] || 15), 0);
+    const V = activos.reduce((a, t) => a + (ads[t.id]?.v || 0), 0), C = activos.reduce((a, t) => a + (ads[t.id]?.c || 0), 0);
+    const cuposTot = TIPOS_AD.length * S.CUPOS_DEST;
+    const fmt = d => d.slice(8) + '/' + d.slice(5, 7);
+    el.innerHTML = `<header class="top"><div class="wide in-top"><a class="logo" href="#/"><img src="img/glow-logo-dark.png" style="height:26px" alt="Glow"></a><span class="pill br">Panel maestro</span><div class="g"></div><a class="btn ghost sm" href="#/" target="_blank">${ic('globe', 16)} Ver Glow como cliente</a></div></header>
+    <main class="wide" style="padding:22px 20px 80px">
+      <div class="seg in" style="margin-bottom:14px;width:max-content"><a href="#/glow">Negocios</a><a class="on" href="#/glow/anuncios">Anuncios</a></div>
+      <h1 class="in" style="font-size:32px">Anuncios destacados</h1><p class="mut in" style="max-width:680px">Los negocios pagan para salir primero en "Destacados cerca de ti" y en el mapa, siempre con la etiqueta <b>Destacado</b>. Hay ${S.CUPOS_DEST} cupos por semana para cada tipo de negocio, para que los clientes no vean solo anuncios.</p>
+      <div class="grid g4 stagger" style="margin-top:16px">
+        <div class="kpi"><div class="l">Ingreso por anuncios activos</div><div class="v grad-t" data-n="${ing}" data-pre="$">0</div><div class="xs mut">≈ ${S.money(ing * 4.3)} al mes si se mantienen</div></div>
+        <div class="kpi"><div class="l">Cupos ocupados</div><div class="v">${activos.length}<span class="sm mut">/${cuposTot}</span></div><div class="xs mut">${cuposTot - activos.length} libres esta semana</div></div>
+        <div class="kpi"><div class="l">Vistas</div><div class="v" data-n="${V}">0</div><div class="xs mut">veces que se mostraron</div></div>
+        <div class="kpi"><div class="l">Clics</div><div class="v">${C}</div><div class="xs mut">${V ? (C / V * 100).toFixed(1) : '0'}% de las vistas</div></div>
+      </div>
+      <div class="grid rsp" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:14px">
+        ${TIPOS_AD.map(([k, n, e]) => { const occ = S.destacadosDe(k); const cand = ts.filter(t => t.tipo === k && !S.destacado(t));
+          return `<div class="card flat in2"><div class="row sp"><h3>${e} ${n}</h3><span class="pill ${occ.length >= S.CUPOS_DEST ? 'bad' : 'ok'}">${occ.length}/${S.CUPOS_DEST} cupos</span></div>
+            <div class="col" style="gap:8px;margin-top:12px">${Array.from({ length: S.CUPOS_DEST }, (_, i) => { const t = occ[i]; if (!t) return `<div class="ad-slot libre"><span class="xs mut">Cupo libre</span>${cand.length ? `<select data-asig="${k}" style="width:auto;padding:7px 10px;font-size:12.5px"><option value="">Dar a…</option>${cand.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select>` : ''}</div>`;
+              const a = ads[t.id] || { v: 0, c: 0 }; const dias = Math.max(0, Math.ceil((S.parse(t.destacado.hasta + 'T23:59') - new Date()) / 864e5));
+              return `<div class="ad-slot"><div class="av" style="--c:linear-gradient(135deg,${t.color2},${t.color});width:38px;height:38px;font-size:12px">${esc(ini(t.nombre))}</div><div class="g" style="min-width:0"><div class="b sm">${esc(t.nombre)}</div><div class="xs mut">${t.destacado.plan} · ${S.money(PLANES_AD[t.destacado.plan] || 15)} · hasta ${fmt(t.destacado.hasta)} (${dias} d)</div><div class="xs mut">${a.v} vistas · ${a.c} clics</div></div><button class="ico" data-quitar="${t.id}" title="Quitar anuncio">${ic('x', 15)}</button></div>`; }).join('')}</div></div>`; }).join('')}
+      </div>
+      <div class="card flat in3" style="margin-top:12px"><h3>Precios</h3><div class="row wrapx" style="gap:10px;margin-top:10px">${Object.entries(PLANES_AD).map(([k, v]) => `<div class="kpi" style="min-width:150px"><div class="l">${k}</div><div class="v">${S.money(v)}</div></div>`).join('')}</div><p class="xs mut" style="margin-top:10px">El dueño lo compra desde su panel (Ofertas y regalos o Marketing → Anunciarme). Si los cupos de su tipo están llenos, le decimos cuándo se libera el próximo. Demo: el cobro es simulado; vistas y clics se cuentan en este navegador.</p></div>
+    </main>`;
+    tilt(el); contar(el);
+    el.querySelectorAll('[data-asig]').forEach(sel => sel.onchange = () => { if (!sel.value) return; S.saveTenant({ id: sel.value, destacado: { hasta: S.ymd(S.addDays(new Date(), 7)), plan: 'Semana' } }); toast('Anuncio activado por una semana', 'bolt'); });
+  };
+  el.onclick = e => { const x = e.target.closest('[data-quitar]'); if (!x) return; if (!x.dataset.ok) { x.dataset.ok = 1; x.innerHTML = '¿Seguro?'; x.style.width = 'auto'; x.style.padding = '0 10px'; return; } S.saveTenant({ id: x.dataset.quitar, destacado: null }); toast('Anuncio quitado'); };
+  const off = S.onChange(pintar); pintar();
+  return () => { off(); el.onclick = null; };
 }

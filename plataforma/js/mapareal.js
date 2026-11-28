@@ -1,0 +1,52 @@
+import * as S from './store.js';
+import { esc, ini, h12 } from './ui.js';
+
+/* Mapa real en 3D (MapLibre + calles de OpenStreetMap vía OpenFreeMap, sin llave).
+   Pines con el logo y las estrellas de cada negocio; los destacados brillan. Si no hay internet o WebGL, avisa con onFallo. */
+let cargando = null;
+function cargarLib() {
+  if (window.maplibregl) return Promise.resolve(window.maplibregl);
+  if (cargando) return cargando;
+  cargando = new Promise((ok, mal) => {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'vendor/maplibre/maplibre-gl.css'; document.head.append(css);
+    const s = document.createElement('script'); s.src = 'vendor/maplibre/maplibre-gl.js'; s.onload = () => ok(window.maplibregl); s.onerror = mal; document.head.append(s);
+  });
+  return cargando;
+}
+const ESTILO = 'https://tiles.openfreemap.org/styles/liberty';
+
+export function rating(t) { const r = S.reviews(t.id); return r.length ? [r.reduce((a, x) => a + x.estrellas, 0) / r.length, r.length] : [0, 0]; }
+
+export async function mapaReal(cont, { negocios = [], centro = [8.983, -79.52], zoom = 12.5, yo = null, radioKm = 0, onElegir = null, onFallo = null } = {}) {
+  let lib; try { lib = await cargarLib(); } catch (e) { onFallo && onFallo(); return null; }
+  if (!lib.supported || (lib.supported && !lib.supported())) { onFallo && onFallo(); return null; }
+  cont.innerHTML = ''; cont.classList.add('mr');
+  const map = new lib.Map({ container: cont, style: ESTILO, center: [centro[1], centro[0]], zoom: zoom - 1.5, pitch: 0, bearing: 0, attributionControl: { compact: true }, cooperativeGestures: matchMedia('(pointer:coarse)').matches });
+  let listo = false; const to = setTimeout(() => { if (!listo) { try { map.remove(); } catch (e) {} onFallo && onFallo(); } }, 9000);
+  map.on('error', e => { if (!listo && /style|Failed to fetch|NetworkError/i.test(String(e?.error?.message || e?.error || ''))) { clearTimeout(to); try { map.remove(); } catch (er) {} onFallo && onFallo(); } });
+  map.addControl(new lib.NavigationControl({ visualizePitch: true, showCompass: true }), 'top-right');
+  map.on('load', () => {
+    listo = true; clearTimeout(to);
+    /* edificios en 3D con un tono suave */
+    try { (map.getStyle().layers || []).forEach(l => { if (l.type === 'fill-extrusion') { map.setPaintProperty(l.id, 'fill-extrusion-color', ['interpolate', ['linear'], ['get', 'render_height'], 0, '#ECE9E3', 60, '#DCD6CC', 200, '#C9C1B4']); map.setPaintProperty(l.id, 'fill-extrusion-opacity', .85); } }); } catch (e) {}
+    if (yo && radioKm) {
+      const pts = Array.from({ length: 65 }, (_, i) => { const a = i / 64 * Math.PI * 2; return [yo[1] + radioKm / (111.32 * Math.cos(yo[0] * Math.PI / 180)) * Math.cos(a), yo[0] + radioKm / 110.57 * Math.sin(a)]; });
+      map.addSource('radio', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [pts] } } });
+      map.addLayer({ id: 'radio-f', type: 'fill', source: 'radio', paint: { 'fill-color': '#FF7A59', 'fill-opacity': .07 } });
+      map.addLayer({ id: 'radio-l', type: 'line', source: 'radio', paint: { 'line-color': '#FF7A59', 'line-width': 1.5, 'line-dasharray': [2, 2], 'line-opacity': .7 } });
+    }
+    /* entrada de cámara: se inclina y gira hasta la vista 3D */
+    map.easeTo({ zoom, pitch: 55, bearing: -18, duration: 2200, easing: t => 1 - Math.pow(1 - t, 3) });
+  });
+  const bounds = new lib.LngLatBounds();
+  if (yo) { const el = document.createElement('div'); el.className = 'mr-yo'; el.innerHTML = '<i></i>'; new lib.Marker({ element: el }).setLngLat([yo[1], yo[0]]).addTo(map); bounds.extend([yo[1], yo[0]]); }
+  const marcadores = negocios.map(({ t, d, dest }, i) => {
+    const g = S.geoDe(t); const [r] = rating(t); bounds.extend([g[1], g[0]]);
+    const el = document.createElement('button'); el.className = 'mr-pin' + (dest ? ' dest' : ''); el.style.setProperty('--c', t.color); el.style.setProperty('--c2', t.color2); el.style.animationDelay = (.6 + i * .12) + 's';
+    el.innerHTML = `<span class="mr-cab">${t.logo ? `<i style="background-image:url(${t.logo})"></i>` : `<b>${esc(ini(t.nombre))}</b>`}</span><span class="mr-et"><span class="mr-n">${esc(t.nombre)}</span>${r ? `<span class="mr-s">★ ${r.toFixed(1)}</span>` : ''}</span>${dest ? '<span class="mr-d">Destacado</span>' : ''}<span class="mr-punta"></span>`;
+    el.onclick = ev => { ev.stopPropagation(); map.flyTo({ center: [g[1], g[0]], zoom: Math.max(map.getZoom(), 15.5), pitch: 60, bearing: map.getBearing() - 25, duration: 1400 }); onElegir && onElegir(t, d); };
+    return new lib.Marker({ element: el, anchor: 'bottom' }).setLngLat([g[1], g[0]]).addTo(map);
+  });
+  if (!bounds.isEmpty() && negocios.length > 1) map.once('load', () => map.fitBounds(bounds, { padding: { top: 90, bottom: 60, left: 50, right: 50 }, maxZoom: 15, pitch: 55, bearing: -18, duration: 2200 }));
+  return { map, volar: (t) => { const g = S.geoDe(t); map.flyTo({ center: [g[1], g[0]], zoom: 16, pitch: 62, bearing: map.getBearing() - 30, duration: 1600 }); }, quitar: () => { clearTimeout(to); marcadores.forEach(m => m.remove()); try { map.remove(); } catch (e) {} } };
+}

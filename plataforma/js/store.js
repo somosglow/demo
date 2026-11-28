@@ -20,7 +20,7 @@ export const ITBMS = 0.07;
 let db = null;
 const COLS = ['tenants', 'services', 'staff', 'clients', 'bookings', 'sales', 'waitlist', 'reviews', 'offers', 'coupons', 'giftcards', 'products', 'packages', 'cpackages', 'expenses', 'queue', 'outbox', 'promos', 'vouchers'];
 function load() {
-  try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.v === 4) { COLS.forEach(k => x[k] = x[k] || []); x.tenants.forEach(t => { t.estilo = t.estilo || estiloDe(t.tipo); if (t.fidelidad && t.fidelidad.meta === 10 && !t.fidelidad.v12) { t.fidelidad.meta = 12; t.fidelidad.v12 = 1; } if (t.demo && !x.vouchers.some(v => v.tid === t.id && v.tipo === 'premio')) seedPremios(x, t); if (t.demo && !x.promos.some(p => p.tid === t.id)) { seedPromos(x, t); if (t.slug === 'barberia-ejemplo') t.destacado = { hasta: ymd(addDays(new Date(), 6)), plan: 'Semana' }; } }); return x; } } catch (e) {}
+  try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.v === 4) { COLS.forEach(k => x[k] = x[k] || []); if (!x.extraV1) { x.extraV1 = 1; try { seedExtra(x); } catch (e) { console.warn(e); } } x.tenants.forEach(t => { t.estilo = t.estilo || estiloDe(t.tipo); if (t.fidelidad && t.fidelidad.meta === 10 && !t.fidelidad.v12) { t.fidelidad.meta = 12; t.fidelidad.v12 = 1; } if (t.demo && !x.vouchers.some(v => v.tid === t.id && v.tipo === 'premio')) seedPremios(x, t); if (t.demo && !x.promos.some(p => p.tid === t.id)) { seedPromos(x, t); if (t.slug === 'barberia-ejemplo') t.destacado = { hasta: ymd(addDays(new Date(), 6)), plan: 'Semana' }; } }); return x; } } catch (e) {}
   const s = seed(); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} return s;
 }
 function save(origen = 'local') {
@@ -343,8 +343,36 @@ function seed() {
   [a, b, c].forEach(t => historia(t.id));
   [a, b, c].forEach(t => seedPromos(db, t));
   [a, b, c].forEach(t => seedPremios(db, t));
+  seedExtra(db);
   [a, b, c].forEach(t => db.clients.filter(c2 => c2.tid === t.id).slice(0, 7).forEach((c2, i) => { if (t.membresias[i % 2]) c2.membresia = t.membresias[i % 2].nombre; }));
   return db;
+}
+/* más negocios de ejemplo (livianos) para que el buscador de Glow se vea real */
+const EXTRA = [
+  ['Barbería El Clásico', 'barberia', 'Bella Vista, Panamá', [8.9842, -79.5269], '#C8202F', '#F2C14E', ['Luis', 'Pedro']],
+  ['The Fade Lab', 'barberia', 'Costa del Este, Panamá', [9.0128, -79.4655], '#111827', '#9CA3AF', ['Jhon', 'Alex', 'Rey']],
+  ['Studio Nails Obarrio', 'unas', 'Obarrio, Panamá', [8.9903, -79.5182], '#E0218A', '#FF9ACB', ['Daniela', 'Karla']],
+  ['Glam Uñas', 'unas', 'El Dorado, Panamá', [9.0071, -79.5462], '#9B5DE5', '#F15BB5', ['Yesenia']],
+  ['Salón Aurora', 'salon', 'San Francisco, Panamá', [8.9951, -79.5031], '#B8860B', '#F5D77A', ['Aurora', 'Nicole', 'Fran']],
+  ['Bella Donna Salón', 'salon', 'Vía España, Panamá', [8.9996, -79.5228], '#D4547A', '#F7C6D3', ['Rosa', 'Lili']],
+  ['Oasis Spa', 'spa', 'Costa del Este, Panamá', [9.0102, -79.4598], '#2A9D8F', '#A8E6CF', ['Mónica', 'Ernesto']],
+  ['Piel Estética', 'estetica', 'Obarrio, Panamá', [8.9889, -79.5151], '#6C63FF', '#C7C3FF', ['Dra. Vega', 'Iris']],
+  ['Barber Club Coronado', 'barberia', 'Coronado, Panamá', [8.5352, -79.8957], '#0F766E', '#5EEAD4', ['Iván', 'Didier']],
+];
+const TXT_R = ['Excelente atención, súper puntuales.', 'Me encantó, reservé en segundos.', 'El mejor de la zona. 10/10', 'Muy limpio y amables.', 'Siempre salgo feliz.', 'Buen ambiente y buena música.', 'Precio justo por la calidad.', 'Reservar por la app es facilísimo.'];
+export function seedExtra(dbx) {
+  const prev = db; db = dbx;
+  EXTRA.forEach(([nombre, tipo, zona, geo, color, color2, equipo], k) => {
+    const slug = nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if (dbx.tenants.some(t => t.slug === slug)) return;
+    const t = crearNegocio({ nombre, tipo, zona, color, color2, equipo, plan: ['Esencial', 'Pro', 'Pro', 'Negocio'][k % 4] }); t.slug = slug; t.demo = true; t.extra = true; t.geo = geo;
+    const ms = dbx.staff.filter(m => m.tid === t.id); const n = 4 + (k * 7) % 9;
+    for (let i = 0; i < n; i++) { const c = { id: uid('c'), tid: t.id, nombre: NOM[(i * 5 + k) % NOM.length] + ' ' + APE[(i * 3 + k) % APE.length], tel: '+507 6' + String(100 + rnd(899)) + '-' + String(1000 + rnd(8999)), creado: iso(addDays(new Date(), -60 - i)), sellos: rnd(8) };
+      dbx.clients.push(c); dbx.reviews.push({ id: uid('r'), tid: t.id, staffId: ms[i % ms.length]?.id, cid: c.id, estrellas: (i + k) % 5 === 4 ? 4 : 5, texto: TXT_R[(i + k) % TXT_R.length], fecha: iso(addDays(new Date(), -i * 4 - 1)) }); }
+    if (k % 3 !== 1) seedPromos(dbx, t);
+    if (k === 1 || k === 6) t.destacado = { hasta: ymd(addDays(new Date(), 5 + k)), plan: 'Semana' };
+  });
+  db = prev;
 }
 function crearNegocioSeed(o, slug) { const t = crearNegocio(o); t.slug = slug; t.demo = true; return t; }
 const NOM = ['María', 'José', 'Ana', 'Luis', 'Carmen', 'Jorge', 'Gabriela', 'Ricardo', 'Paola', 'Daniel', 'Valeria', 'Andrés', 'Lucía', 'Fernando', 'Isabel', 'Miguel', 'Sara', 'Diego', 'Natalia', 'Roberto', 'Camila', 'Kevin', 'Yariela', 'Eduardo', 'Melissa', 'Óscar', 'Daniela', 'Alexis', 'Katherine', 'Iván'];

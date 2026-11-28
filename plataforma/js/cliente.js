@@ -470,6 +470,7 @@ export function render(el, [slug]) {
     const y = scrollY; if (st.paso === 2) hora(); else if (st.paso === 0) inicio(); scrollTo(0, y);
   });
   inicio(); revisarPremio();
+  const promoQ = qs.get('promo'); if (promoQ && S.promo(promoQ)?.tid === tid) setTimeout(() => comprar(promoQ), 500);
   const cita = qs.get('cita'); if (cita) { const b = S.bookings(tid).find(x => x.codigo === cita); b && verPase(b.id); }
   return () => { off(); el.onclick = null; };
 }
