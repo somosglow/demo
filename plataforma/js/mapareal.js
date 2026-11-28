@@ -50,3 +50,14 @@ export async function mapaReal(cont, { negocios = [], centro = [8.983, -79.52], 
   if (!bounds.isEmpty() && negocios.length > 1) map.once('load', () => map.fitBounds(bounds, { padding: { top: 90, bottom: 60, left: 50, right: 50 }, maxZoom: 15, pitch: 55, bearing: -18, duration: 2200 }));
   return { map, volar: (t) => { const g = S.geoDe(t); map.flyTo({ center: [g[1], g[0]], zoom: 16, pitch: 62, bearing: map.getBearing() - 30, duration: 1600 }); }, quitar: () => { clearTimeout(to); marcadores.forEach(m => m.remove()); try { map.remove(); } catch (e) {} } };
 }
+
+/* Radar Glow: vista futurista sin internet de mapas. Anillos por distancia, barrido que gira y cada negocio en su dirección real. */
+export function radar(cont, { negocios = [], yo, radioKm = 10, onElegir = null, mini = false } = {}) {
+  const R = radioKm; const anillos = [R / 4, R / 2, R * 3 / 4, R].map(x => Math.round(x * 10) / 10);
+  const pos = ({ t }) => { const g = S.geoDe(t); const dy = (g[0] - yo[0]) * 110.57, dx = (g[1] - yo[1]) * 111.32 * Math.cos(yo[0] * Math.PI / 180); const k = Math.min(1, Math.hypot(dx, dy) / R) * 46 / Math.max(Math.hypot(dx, dy) / R, .0001) * Math.min(1, Math.hypot(dx, dy) / R); return [50 + dx / R * 46, 50 - dy / R * 46]; };
+  cont.classList.add('rd'); if (mini) cont.classList.add('rd-mini');
+  cont.innerHTML = `<div class="rd-in"><div class="rd-grid"></div>${anillos.map((a, i) => `<i class="rd-ring" style="--k:${(i + 1) / 4}"><span>${a < 1 ? Math.round(a * 1000) + ' m' : a + ' km'}</span></i>`).join('')}<div class="rd-sweep"></div><div class="rd-yo"><i></i></div>
+    ${negocios.map((x, i) => { const [l, tp] = pos(x); const [r] = rating(x.t); return `<button class="rd-pin ${x.dest ? 'dest' : ''}" data-ri="${i}" style="left:${Math.max(4, Math.min(96, l))}%;top:${Math.max(6, Math.min(94, tp))}%;--c:${x.t.color};--c2:${x.t.color2};animation-delay:${.3 + i * .08}s"><span class="rd-dot">${x.t.logo ? `<i style="background-image:url(${x.t.logo})"></i>` : esc(ini(x.t.nombre))}</span>${mini ? '' : `<span class="rd-et"><b>${esc(x.t.nombre)}</b>${r ? ` ★ ${r.toFixed(1)}` : ''}</span>`}</button>`; }).join('')}</div>`;
+  if (onElegir) cont.querySelectorAll('[data-ri]').forEach(b => b.onclick = e => { e.stopPropagation(); cont.querySelectorAll('.rd-pin').forEach(p => p.classList.toggle('sel', p === b)); const x = negocios[+b.dataset.ri]; onElegir(x.t, x.d); });
+  return { volar: t => { const i = negocios.findIndex(x => x.t === t); cont.querySelectorAll('.rd-pin').forEach(p => p.classList.toggle('sel', +p.dataset.ri === i)); }, quitar: () => {} };
+}

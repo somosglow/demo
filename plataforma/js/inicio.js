@@ -1,7 +1,7 @@
 import * as S from './store.js';
 import { $, $$, esc, ic, ini, setBrand, tilt, estrellas, toast, h12 } from './ui.js';
 import { mapa, CSS_MAPA, animarMapa, CIUDADES } from './mapa.js';
-import { mapaReal, rating } from './mapareal.js';
+import { mapaReal, rating, radar } from './mapareal.js';
 
 /* Glow para clientes: buscar, explorar en el mapa, destacados (anuncios) y promos con cupos de los negocios cercanos */
 const CATS = [['todos', 'Todo', '✦'], ['barberia', 'Barberías', '✂️'], ['salon', 'Salones', '💇'], ['unas', 'Uñas', '💅'], ['spa', 'Spa', '🌿'], ['estetica', 'Estética', '✨']];
@@ -24,7 +24,7 @@ export function render(el) {
   el.innerHTML = `
   <header class="top ex-top"><div class="wide in-top">
     <a class="logo" href="#/"><img src="img/glow-logo.png" alt="Glow" style="height:28px;display:block"></a><div class="g"></div>
-    <a class="btn ghost sm hide-m" href="#ex-mapa-sec">${ic('globe', 16)} Mapa</a><a class="btn ghost sm" href="#/negocios">${ic('bolt', 16)} Para negocios</a>
+    <button class="btn ghost sm hide-m" data-a="mapa">${ic('globe', 16)} Mapa</button><a class="btn ghost sm" href="#/negocios">${ic('bolt', 16)} Para negocios</a>
   </div></header>
   <main class="ex" style="padding-bottom:90px">
     <section class="ex-hero2" id="ex-hero"><div class="ex-mesh"><i></i><i></i><i></i><i></i></div><div class="ex-grano"></div><div class="ex-luz"></div><div class="ex-estrellas">${Array.from({ length: 40 }, (_, i) => `<i style="left:${(i * 37) % 100}%;top:${(i * 53) % 100}%;animation-delay:${(i % 7) * .6}s;--s:${1 + (i % 3)}px"></i>`).join('')}</div>
@@ -43,6 +43,7 @@ export function render(el) {
       <section class="rv" style="margin-top:26px"><div class="row sp"><h2>Historias</h2><span class="xs mut">lo nuevo de los negocios cerca</span></div><div class="ex-hist" id="ex-hist"></div></section>
       <div id="ex-mias"></div>
       <section style="margin-top:34px"><div class="row sp"><h2>¿Qué te quieres hacer hoy?</h2></div><div class="ex-cats2" id="ex-cats"></div></section>
+      <section class="rv"><button class="ex-mapa-prev" id="ex-mapa-prev" data-a="mapa"></button></section>
       <div id="ex-cuerpo"></div>
       <section style="margin-top:46px"><h2 class="c">Así de fácil</h2><div class="ex-pasos">${[['search', 'Encuentra', 'Busca por servicio o mira el mapa. Ves estrellas reales, precios y horas libres.'], ['cal', 'Reserva', 'Elige profesional y hora en 3 toques. Te llega la confirmación por WhatsApp.'], ['gift', 'Disfruta y gana', 'Cada visita suma un sello. Al completar tu tarjeta, te llevas un regalo.']].map(([i, t, d], n) => `<div class="ex-paso tilt"><div class="ex-pn">${n + 1}</div><div class="ex-pi">${ic(i, 26)}</div><h3>${t}</h3><p class="sm mut">${d}</p></div>`).join('')}</div></section>
       <section style="margin-top:46px" id="ex-voces"></section>
@@ -219,27 +220,33 @@ export function render(el) {
           <div class="row" style="gap:8px;align-items:baseline;margin-top:10px"><b style="font-size:26px">${S.money(p.precio)}</b><s class="xs dim">${S.money(p.normal)}</s></div>
           <div class="bar-c"><i style="width:${Math.min(100, (p.vendidos || 0) / p.cupos * 100)}%;background:linear-gradient(90deg,${t.color2},${t.color})"></i></div><div class="xs ${q <= 15 ? 'b' : 'mut'}" style="margin-top:6px;${q <= 15 ? 'color:var(--bad)' : ''}">${q <= 15 ? '🔥 ' : ''}Quedan ${q} de ${p.cupos}</div></a>`; }).join('')}</div></section>` : ''}
       ${rts.length ? `<section style="margin-top:34px"><h2>Los mejor calificados</h2><div class="ex-top5" style="margin-top:12px">${rts.map((x, i) => `<a class="ex-rank" href="#/s/${x.t.slug}"><span class="ex-med m${i}">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>${logo(x.t, '')}<div class="g" style="min-width:0"><div class="b sm">${esc(x.t.nombre)}</div><div class="xs mut">${esc(S.TIPOS[x.t.tipo] || '')} · ${km(x.d)}</div></div><div style="text-align:right"><b>${x.r[0].toFixed(1)}</b> <span style="color:#F5A623">★</span><div class="xs mut">${x.r[1]} reseñas</div></div></a>`).join('')}</div></section>` : ''}
-      <section style="margin-top:34px" id="ex-mapa-sec"><div class="row sp wrapx" style="gap:10px"><div><h2>Explora en el mapa</h2><p class="mut sm" style="margin:2px 0 0">${lista.length} negocio${lista.length === 1 ? '' : 's'} a menos de ${st.radio} km de ${esc(u.nombre || 'ti')}${st.cat !== 'todos' ? ' · ' + CATS.find(c => c[0] === st.cat)[1] : ''}</p></div>
+      <section style="margin-top:34px" id="ex-mapa-sec"><div class="row sp wrapx" style="gap:10px"><div><h2>Cerca de ti</h2><p class="mut sm" style="margin:2px 0 0">${lista.length} negocio${lista.length === 1 ? '' : 's'} a menos de ${st.radio} km de ${esc(u.nombre || 'ti')}${st.cat !== 'todos' ? ' · ' + CATS.find(c => c[0] === st.cat)[1] : ''}</p></div>
         <div class="seg">${[3, 5, 10, 25].map(r => `<button class="${r === st.radio ? 'on' : ''}" data-r="${r}">${r} km</button>`).join('')}</div></div>
-        <div class="ex-split" style="margin-top:14px">
-          <div class="ex-mapa-w"><div id="ex-mapa" class="ex-mapa"><div class="ex-cargando">${ic('globe', 22)} Cargando mapa…</div></div><div id="ex-pop"></div></div>
-          <div class="ex-lista">${lista.length ? lista.map(tarjeta).join('') : `<div class="card flat c" style="padding:30px"><h3>No encontramos negocios${st.q ? ` para “${esc(st.q)}”` : ''} a menos de ${st.radio} km</h3><p class="mut sm">Prueba otra categoría o un radio más grande.</p><button class="btn ghost sm" data-r="25">Ver hasta 25 km</button></div>`}</div>
-        </div></section>`;
+        <div class="ex-lista" style="margin-top:14px">${lista.length ? lista.map(tarjeta).join('') : `<div class="card flat c" style="padding:30px"><h3>No encontramos negocios a menos de ${st.radio} km</h3><p class="mut sm">Prueba otra categoría o un radio más grande.</p><button class="btn ghost sm" data-r="25">Ver hasta 25 km</button></div>`}</div></section>`;
     $('#ex-voces', el).innerHTML = resenas.length ? `<h2 class="c">Lo que dicen los clientes</h2><div class="ex-marq"><div class="ex-marq-in">${[...resenas, ...resenas].map(({ r, t }) => `<div class="ex-voz"><div style="color:#F5A623;letter-spacing:2px">${'★'.repeat(r.estrellas)}</div><p>“${esc(r.texto)}”</p><div class="row xs mut" style="gap:6px">${logo(t, 'ex-xs')}<b style="color:var(--txt)">${esc((S.client(r.cid)?.nombre || 'Cliente').split(' ')[0])}</b> en ${esc(t.nombre)}</div></div>`).join('')}</div></div>` : '';
     tilt(el);
     $$('[data-ad]', cuerpo).forEach(a => anuncioEvento(a.dataset.t, 'v'));
-    const box = $('#ex-mapa', cuerpo);
-    const fallback = () => { box.innerHTML = mapa({ centro: yo, radio: st.radio, ids: lista.map(x => x.t.id), alto: box.clientHeight || 440 }); pararSvg = animarMapa(box); };
-    mapaReal(box, { negocios: lista, centro: yo, yo: ubic() ? yo : null, radioKm: st.radio, zoom: st.radio <= 3 ? 14.2 : st.radio <= 5 ? 13.4 : st.radio <= 10 ? 12.4 : 11, onElegir: (t, d) => mostrar(t, d), onFallo: fallback }).then(m => { mr = m; });
+    /* vista previa animada del mapa (abre el mapa a pantalla completa) */
+    const prev = $('#ex-mapa-prev', el); if (prev) { prev.innerHTML = `<div class="mp-svg" id="mp-radar"></div><div class="mp-cap"><div><span class="ex-live" style="background:rgba(15,20,32,.75);color:#fff;border:0"><i></i> En vivo</span><h2>El mapa de Glow</h2><p>${lista.length} negocios cerca con su estrella, promos y horas libres. Toca un pin y reserva.</p></div><span class="btn">${ic('globe', 17)} Abrir el mapa</span></div>`; radar(prev.querySelector('#mp-radar'), { negocios: lista, yo, radioKm: st.radio, mini: innerWidth < 700 }); }
   }
-  function mostrar(t, d) {
-    const [r, n] = rating(t); const p = prox(t); const pr = S.promos(t.id).filter(S.promoDisponible)[0];
-    const pop = $('#ex-pop', cuerpo); pop.innerHTML = `<div class="ex-pop"><button class="ex-x" data-a="cerrarpop">${ic('x', 16)}</button><div class="row">${logo(t, 'lg')}<div class="g"><div class="b" style="font-size:17px">${esc(t.nombre)}</div><div class="xs mut">${esc(S.TIPOS[t.tipo] || '')} · ${km(d)}</div>${r ? `<div class="sm" style="margin-top:2px">${estrellas(r, 13)} <b>${r.toFixed(1)}</b> <span class="xs mut">(${n} reseñas)</span></div>` : ''}</div></div>
-      <div class="row wrapx" style="gap:6px;margin-top:10px">${p ? `<span class="pill ok">${p}</span>` : ''}${pr ? `<span class="pill br">-${Math.round((1 - pr.precio / pr.normal) * 100)}% ${esc(pr.titulo)}</span>` : ''}</div>
-      <div class="row" style="margin-top:12px"><a class="btn g" href="#/s/${t.slug}">Reservar</a><a class="btn ghost" target="_blank" href="https://waze.com/ul?ll=${S.geoDe(t)[0]},${S.geoDe(t)[1]}&navigate=yes"><span class="wz">W</span> Waze</a></div></div>`;
-    $$('.ex-card', cuerpo).forEach(c => c.classList.toggle('sel', c.dataset.t === t.id));
-    const c = $(`.ex-card[data-t="${t.id}"]`, cuerpo); if (c && innerWidth > 1000) c.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  /* ===== Mapa a pantalla completa: mapa 3D + tarjetas abajo sincronizadas (desliza y el mapa vuela) ===== */
+  function abrirMapa() {
+    const { yo, lista } = datos(); const v = document.createElement('div'); v.className = 'mp-full';
+    v.innerHTML = `<div class="mp-map" id="mp-map"><div class="ex-cargando">${ic('globe', 22)} Cargando mapa…</div></div>
+      <div class="mp-top"><button class="mp-b" data-mp="cerrar">${ic('back', 18)}</button><div class="mp-chips">${CATS.map(([k, n, e]) => `<button class="${st.cat === k ? 'on' : ''}" data-mpcat="${k}">${e} ${n}</button>`).join('')}</div></div>
+      <div class="mp-cards" id="mp-cards">${lista.map(({ t, d, dest }, i) => { const [r, n] = rating(t); const p = prox(t); const pr = S.promos(t.id).filter(S.promoDisponible)[0]; return `<div class="mp-card ${i === 0 ? 'on' : ''}" data-i="${i}">${portada(t, 86)}${dest ? '<span class="tag-dest">Destacado</span>' : ''}<div class="mp-cb">${logo(t, 'ex-logo')}<div class="g" style="min-width:0"><div class="b">${esc(t.nombre)}</div><div class="xs mut">${esc(S.TIPOS[t.tipo] || '')} · ${km(d)}${r ? ` · <b style="color:var(--txt)">★ ${r.toFixed(1)}</b> (${n})` : ''}</div><div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${p ? `<span class="pill ok">${p}</span>` : ''}${pr ? `<span class="pill br">-${Math.round((1 - pr.precio / pr.normal) * 100)}%</span>` : ''}</div></div></div><div class="row mp-acc"><a class="btn sm g" href="#/s/${t.slug}">Reservar</a><a class="btn ghost sm" target="_blank" href="https://waze.com/ul?ll=${S.geoDe(t)[0]},${S.geoDe(t)[1]}&navigate=yes"><span class="wz">W</span></a></div></div>`; }).join('') || '<div class="mp-card"><div class="mp-cb">No hay negocios en esta categoría cerca.</div></div>'}</div>`;
+    document.body.append(v); document.body.style.overflow = 'hidden'; let m = null, svg = null;
+    const box = v.querySelector('#mp-map'), cards = v.querySelector('#mp-cards');
+    const cerrar = () => { m && m.quitar(); svg && svg(); v.remove(); document.body.style.overflow = ''; };
+    const marcar = i => { cards.querySelectorAll('.mp-card').forEach(c => c.classList.toggle('on', +c.dataset.i === i)); };
+    const ir = i => { const c = cards.querySelector(`[data-i="${i}"]`); c && c.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); marcar(i); };
+    mapaReal(box, { negocios: lista, centro: yo, yo: ubic() ? yo : null, radioKm: st.radio, zoom: st.radio <= 5 ? 13.6 : 12.6, onElegir: t => ir(lista.findIndex(x => x.t === t)),
+      onFallo: () => { box.innerHTML = ''; m = radar(box, { negocios: lista, yo, radioKm: st.radio, onElegir: t => ir(lista.findIndex(x => x.t === t)) }); if (lista[0]) m.volar(lista[0].t); } }).then(x => { if (x) m = x; });
+    let tsc = null; cards.onscroll = () => { clearTimeout(tsc); tsc = setTimeout(() => { const r = cards.getBoundingClientRect(); const cx = r.left + r.width / 2; let best = 0, bd = 1e9; cards.querySelectorAll('.mp-card[data-i]').forEach(c => { const b = c.getBoundingClientRect(); const dd = Math.abs(b.left + b.width / 2 - cx); if (dd < bd) { bd = dd; best = +c.dataset.i; } }); marcar(best); if (m && lista[best]) m.volar(lista[best].t); }, 140); };
+    v.onclick = e => { if (e.target.closest('[data-mp=cerrar]')) { if (history.state?.mapa) history.back(); else cerrar(); return; } const c = e.target.closest('[data-mpcat]'); if (c) { st.cat = c.dataset.mpcat; sessionStorage.setItem('glow.cat', st.cat); cerrar(); pinta(); return abrirMapa(); } if (e.target.closest('a')) cerrar(); };
+    history.pushState({ mapa: 1 }, ''); const pop = () => { cerrar(); removeEventListener('popstate', pop); }; addEventListener('popstate', pop); const cerrar0 = cerrar;
   }
+
   function cambiarUbic() {
     const s = document.createElement('div'); s.className = 'ex-ubic';
     s.innerHTML = `<div class="card"><h3>¿Dónde buscas?</h3><button class="btn w" data-a="gps" style="margin-top:12px">${ic('globe', 17)} Usar mi ubicación</button><div class="field" style="margin-top:12px"><select id="zona-sel"><option value="">…o elige una ciudad</option>${Object.entries(CIUDADES).map(([p, cs]) => `<optgroup label="${esc(p)}">${cs.map(([nm, la, lo]) => `<option value="${la},${lo}">${esc(nm)}</option>`).join('')}</optgroup>`).join('')}</select></div><p class="xs dim">Tu ubicación solo se usa en este celular para mostrarte lo que tienes cerca. No se guarda.</p><button class="btn ghost sm w" data-a="cerrarubic">Cerrar</button></div>`;
@@ -251,7 +258,7 @@ export function render(el) {
   }
   el.onclick = e => {
     const ad = e.target.closest('[data-ad]'); if (ad) anuncioEvento(ad.dataset.t, 'c');
-    const nv = e.target.closest('[data-nav]'); if (nv) { e.preventDefault(); const k = nv.dataset.nav; if (k === 'top') scrollTo({ top: 0, behavior: 'smooth' }); if (k === 'ai') { $('#ai-box', el).scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => $('#q', el).focus(), 500); } if (k === 'mapa') $('#ex-mapa-sec', el)?.scrollIntoView({ behavior: 'smooth' }); if (k === 'promos') ($('#ex-promos', el) || $('#ex-mapa-sec', el))?.scrollIntoView({ behavior: 'smooth' }); return; }
+    const nv = e.target.closest('[data-nav]'); if (nv) { e.preventDefault(); const k = nv.dataset.nav; if (k === 'top') scrollTo({ top: 0, behavior: 'smooth' }); if (k === 'ai') { $('#ai-box', el).scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => $('#q', el).focus(), 500); } if (k === 'mapa') abrirMapa(); if (k === 'promos') ($('#ex-promos', el) || $('#ex-mapa-sec', el))?.scrollIntoView({ behavior: 'smooth' }); return; }
     const ej = e.target.closest('[data-ej]'); if (ej) { $('#q', el).value = ej.dataset.ej; return asistente(ej.dataset.ej); }
     const hs = e.target.closest('[data-hist]'); if (hs) return abrirHist(+hs.dataset.hist);
     if (e.target.closest('[data-a=ai]')) return asistente($('#q', el).value);
@@ -260,6 +267,7 @@ export function render(el) {
     if (x.dataset.cat) { st.cat = x.dataset.cat; sessionStorage.setItem('glow.cat', st.cat); pinta(); return $('#ex-mapa-sec', el)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     if (x.dataset.r) { st.radio = +x.dataset.r; sessionStorage.setItem('glow.radio', st.radio); return pinta(); }
     if (x.dataset.a === 'ubic') return cambiarUbic();
+    if (x.dataset.a === 'mapa') return abrirMapa();
     if (x.dataset.a === 'cerrarpop') { $('#ex-pop', cuerpo).innerHTML = ''; $$('.ex-card', cuerpo).forEach(c => c.classList.remove('sel')); }
   };
   $('#q', el).onkeydown = e => { if (e.key === 'Enter') asistente(e.target.value); };

@@ -722,3 +722,40 @@ table.t tr:hover td{background:color-mix(in srgb,var(--brand) 4%,transparent)}
 @media(max-width:760px){.ex{padding-bottom:120px!important}.ex-promo{width:76vw}.ex-big{width:86vw}}
 @media(max-width:640px){.ai-ej{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-left:-14px;margin-right:-14px;padding:0 14px}.ai-ej button{flex:none}.ai-ej .ex-loc{margin-left:0}.ai-box{padding:12px;border-radius:24px}.ai-in input,.ai-ph{font-size:15.5px}}
 @media(max-width:500px){.hs{height:100dvh;width:100vw}.hs-veil{background:#000}}
+/* vista previa del mapa */
+.ex-mapa-prev{display:block;width:100%;position:relative;border:0;padding:0;border-radius:clamp(22px,3vw,32px);overflow:hidden;cursor:pointer;background:#0B0D14;box-shadow:0 30px 60px -30px rgba(15,20,32,.6);text-align:left;font:inherit}
+.mp-svg{pointer-events:none;transform:scale(1.04);transition:transform 1.2s var(--ease)}.ex-mapa-prev:hover .mp-svg{transform:scale(1.08)}
+.mp-cap{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:flex-end;justify-content:space-between;gap:14px;padding:clamp(16px,3vw,28px);background:linear-gradient(180deg,transparent,rgba(11,13,20,.85));color:#fff;flex-wrap:wrap}
+.mp-cap h2{color:#fff;margin:10px 0 4px}.mp-cap p{margin:0;color:rgba(255,255,255,.8);font-size:14px;max-width:440px}.mp-cap .btn{flex:none}
+/* mapa a pantalla completa */
+.mp-full{position:fixed;inset:0;z-index:180;background:#EDEAE4;animation:fade .3s both}
+.mp-map{position:absolute;inset:0}.mp-map>div:not(.ex-cargando){height:100%}
+.mp-top{position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;display:flex;gap:10px;align-items:center;z-index:5}
+.mp-b{flex:none;width:46px;height:46px;border-radius:16px;border:0;background:#fff;box-shadow:0 10px 24px -10px rgba(0,0,0,.4);display:grid;place-items:center;cursor:pointer;color:#0F1420}
+.mp-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:4px 2px}.mp-chips button{flex:none;border:0;border-radius:999px;padding:10px 14px;background:rgba(255,255,255,.95);box-shadow:0 8px 20px -10px rgba(0,0,0,.35);font:inherit;font-size:13.5px;font-weight:600;color:#0F1420;cursor:pointer}.mp-chips button.on{background:#0F1420;color:#fff}
+.mp-cards{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));z-index:5;display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 7vw;scrollbar-width:none}
+.mp-card{flex:none;width:min(340px,86vw);scroll-snap-align:center;border-radius:22px;overflow:hidden;background:var(--surf);box-shadow:0 20px 40px -16px rgba(0,0,0,.45);position:relative;transition:transform .3s var(--spring),opacity .3s;opacity:.85;transform:scale(.95)}
+.mp-card.on{opacity:1;transform:none}
+.mp-cb{display:flex;gap:12px;padding:0 14px;margin-top:-22px;position:relative}.mp-acc{padding:12px 14px 14px;gap:8px}
+.mp-full .ex-cargando{z-index:1}
+.mp-full .maplibregl-ctrl-top-right{top:70px}
+/* radar Glow */
+.rd{position:relative;background:radial-gradient(circle at 50% 50%,#1A1F33,#0B0D14 70%);overflow:hidden;color:#fff}
+.mp-svg.rd{height:clamp(260px,38vw,380px);transform:none!important}
+.rd-in{position:absolute;inset:0;margin:auto;aspect-ratio:1;max-width:100%;max-height:100%;height:100%}
+.mp-full .rd-in{height:min(100%,100vw)}
+.rd-grid{position:absolute;inset:-50%;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:32px 32px}
+.rd-ring{position:absolute;left:50%;top:50%;width:calc(var(--k) * 92%);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:1px solid rgba(255,160,110,.28)}
+.rd-ring span{position:absolute;top:-8px;left:50%;transform:translateX(-50%);font-size:9.5px;color:rgba(255,255,255,.45);background:#0F1322;padding:0 4px;border-radius:4px}
+.rd-sweep{position:absolute;left:50%;top:50%;width:92%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:conic-gradient(from 0deg,rgba(255,122,89,.0) 0deg,rgba(255,122,89,.0) 290deg,rgba(255,122,89,.45) 360deg);animation:barrido2 4s linear infinite;mask-image:radial-gradient(circle,#000 70%,transparent 71%)}
+@keyframes barrido2{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.rd-yo{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#2F80ED;border:3px solid #fff;box-shadow:0 0 18px #2F80ED;z-index:3}.rd-yo i{position:absolute;inset:-3px;border-radius:50%;border:2px solid #2F80ED;animation:pulsoYo 2s infinite}
+.rd-pin{position:absolute;transform:translate(-50%,-50%);border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;z-index:2;animation:pinCae .7s var(--spring) both}
+.rd-dot{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;font-size:11px;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--c2),var(--c));border:2px solid #fff;box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 30%,transparent),0 0 22px var(--c);transition:transform .25s var(--spring)}
+.rd-dot i{width:100%;height:100%;border-radius:10px;background:#fff center/contain no-repeat}
+.rd-pin.dest .rd-dot{width:42px;height:42px;animation:destBrillo 2s infinite}.rd-pin.sel .rd-dot{transform:scale(1.35)}.rd-pin.sel{z-index:4}
+.rd-et{font-size:10.5px;white-space:nowrap;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.92);color:#0F1420}
+.rd-mini .rd-dot{width:24px;height:24px;font-size:8px;border-radius:8px}
+.mp-map.rd{position:absolute!important;inset:0}
+.rd-et{opacity:0;transform:translateY(-4px);transition:.25s;pointer-events:none}.rd-pin.sel .rd-et,.rd-pin:hover .rd-et{opacity:1;transform:none}.rd-pin.sel{z-index:5}
+.mp-full .rd-in{transform:translateY(-70px)}
