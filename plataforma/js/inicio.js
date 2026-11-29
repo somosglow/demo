@@ -1,7 +1,8 @@
 import * as S from './store.js';
 import { $, $$, esc, ic, ini, setBrand, tilt, estrellas, toast, h12 } from './ui.js';
 import { mapa, CSS_MAPA, animarMapa, CIUDADES } from './mapa.js';
-import { mapaReal, mapaPlano, rating, radar, paisSvg } from './mapareal.js';
+import { rating, radar } from './mapareal.js';
+import { mapaGlow } from './mapaglow.js';
 
 /* Glow para clientes: buscar, explorar en el mapa, destacados (anuncios) y promos con cupos de los negocios cercanos */
 const CATS = [['todos', 'Todo', '✦'], ['barberia', 'Barberías', '✂️'], ['salon', 'Salones', '💇'], ['unas', 'Uñas', '💅'], ['spa', 'Spa', '🌿'], ['estetica', 'Estética', '✨']];
@@ -227,7 +228,7 @@ export function render(el) {
     tilt(el);
     $$('[data-ad]', cuerpo).forEach(a => anuncioEvento(a.dataset.t, 'v'));
     /* vista previa animada del mapa (abre el mapa a pantalla completa) */
-    const prev = $('#ex-mapa-prev', el); if (prev) { prev.innerHTML = `<div class="mp-svg" id="mp-radar"></div><div class="mp-cap"><div><span class="ex-live" style="background:rgba(15,20,32,.75);color:#fff;border:0"><i></i> En vivo</span><h2>El mapa de Glow</h2><p>${lista.length} negocios cerca con su estrella, promos y horas libres. Toca un pin y reserva.</p></div><span class="btn">${ic('globe', 17)} Abrir el mapa</span></div>`; const mini = prev.querySelector('#mp-radar'); mapaPlano(mini, { negocios: lista.slice(0, 12), centro: yo, zoom: st.radio <= 5 ? 13.5 : 12, yo: ubic() ? yo : null, radioKm: st.radio, estatico: true, onFallo: () => radar(mini, { negocios: lista, yo, radioKm: st.radio, mini: innerWidth < 700 }) }).then(x => { mrPrev = x; }); }
+    const prev = $('#ex-mapa-prev', el); if (prev) { prev.innerHTML = `<div class="mp-svg" id="mp-radar"></div><div class="mp-cap"><div><span class="ex-live" style="background:rgba(15,20,32,.75);color:#fff;border:0"><i></i> En vivo</span><h2>El mapa de Glow</h2><p>${lista.length} negocios cerca con su estrella, promos y horas libres. Toca un pin y reserva.</p></div><span class="btn">${ic('globe', 17)} Abrir el mapa</span></div>`; const mini = prev.querySelector('#mp-radar'); mapaGlow(mini, { negocios: lista.slice(0, 14), centro: yo, zoom: st.radio <= 5 ? 13.2 : st.radio <= 10 ? 12.2 : 11, yo: ubic() ? yo : null, radioKm: st.radio, estatico: true }).then(x => { mrPrev = x; }); }
   }
   /* ===== Mapa a pantalla completa: mapa 3D + tarjetas abajo sincronizadas (desliza y el mapa vuela) ===== */
   function abrirMapa(modo = 'cerca') {
@@ -248,9 +249,7 @@ export function render(el) {
     const marcar = i => { cards.querySelectorAll('.mp-card').forEach(c => c.classList.toggle('on', +c.dataset.i === i)); };
     const ir = i => { const c = cards.querySelector(`[data-i="${i}"]`); c && c.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); marcar(i); };
     const pais = modo === 'pais';
-    mapaReal(box, { negocios: lista, centro: pais ? [8.6, -80.1] : yo, yo: ubic() ? yo : null, radioKm: pais ? 0 : radioV, zoom: pais ? 7.2 : radioV <= 5 ? 13.6 : radioV <= 10 ? 12.6 : radioV <= 25 ? 11.2 : 9.6, onElegir: t => ir(lista.findIndex(x => x.t === t)),
-      onFallo: () => { box.innerHTML = ''; if (pais) { m = paisSvg(box, { negocios: lista, onElegir: t => ir(lista.findIndex(x => x.t === t)) }); if (lista[0]) m.volar(lista[0].t); return; }
-        m = radar(box, { negocios: lista, yo, radioKm: radioV, onElegir: t => ir(lista.findIndex(x => x.t === t)) }); if (lista[0]) m.volar(lista[0].t); } }).then(x => { if (x) m = x; });
+    mapaGlow(box, { negocios: lista, centro: pais ? [8.6, -80.1] : yo, yo: ubic() ? yo : null, radioKm: pais ? 0 : radioV, zoom: pais ? 7.5 : radioV <= 5 ? 13.4 : radioV <= 10 ? 12.4 : radioV <= 25 ? 11 : 9.4, vista: pais ? 'pais' : null, onElegir: t => ir(lista.findIndex(x => x.t === t)) }).then(x => { m = x; if (m && lista[0] && !pais) setTimeout(() => {}, 0); });
     let tsc = null; cards.onscroll = () => { clearTimeout(tsc); tsc = setTimeout(() => { const r = cards.getBoundingClientRect(); const cx = r.left + r.width / 2; let best = 0, bd = 1e9; cards.querySelectorAll('.mp-card[data-i]').forEach(c => { const b = c.getBoundingClientRect(); const dd = Math.abs(b.left + b.width / 2 - cx); if (dd < bd) { bd = dd; best = +c.dataset.i; } }); marcar(best); if (m && lista[best]) m.volar(lista[best].t); }, 140); };
     v.onclick = e => { if (e.target.closest('[data-mp=cerrar]')) { if (history.state?.mapa) history.back(); else cerrar(); return; } const mm = e.target.closest('[data-mpm]'); if (mm) { cerrar(); return abrirMapa(mm.dataset.mpm); } const c = e.target.closest('[data-mpcat]'); if (c) { st.cat = c.dataset.mpcat; sessionStorage.setItem('glow.cat', st.cat); cerrar(); pinta(); return abrirMapa(modo); } if (e.target.closest('a')) cerrar(); };
     if (!history.state?.mapa) history.pushState({ mapa: 1 }, ''); const pop = () => { cerrar(); }; addEventListener('popstate', pop); v._pop = pop;
