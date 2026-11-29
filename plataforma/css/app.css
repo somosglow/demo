@@ -779,3 +779,9 @@ table.t tr:hover td{background:color-mix(in srgb,var(--brand) 4%,transparent)}
 .ps-pin.multi .ps-et,.ps-pin.sel .ps-et{opacity:1}.ps-pin.sel{z-index:5}.ps-pin.sel .rd-dot,.ps-pin.sel b{transform:scale(1.2)}
 .mr.lejos .mr-et{display:none}
 .ps-pin.multi:not(.sel) .ps-et{opacity:0}.ps-pin.multi:hover .ps-et{opacity:1}
+.mr-li{background:none!important;border:0!important}.mr-li .mr-pin{animation:pinCae .7s var(--spring) both}
+.mr-plano .leaflet-control-zoom a{border-radius:12px!important;width:38px;height:38px;line-height:38px}
+.mr-plano .leaflet-control-zoom{border:0!important;box-shadow:0 10px 24px -10px rgba(0,0,0,.35)!important;border-radius:14px;overflow:hidden}
+.mp-svg.mr{height:clamp(260px,38vw,380px)}.mp-svg.mr-plano{pointer-events:none}
+.mp-full .leaflet-top.leaflet-right{top:120px}
+.leaflet-container{font-family:inherit;background:#EEF1F5}

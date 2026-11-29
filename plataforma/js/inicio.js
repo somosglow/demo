@@ -1,7 +1,7 @@
 import * as S from './store.js';
 import { $, $$, esc, ic, ini, setBrand, tilt, estrellas, toast, h12 } from './ui.js';
 import { mapa, CSS_MAPA, animarMapa, CIUDADES } from './mapa.js';
-import { mapaReal, rating, radar, paisSvg } from './mapareal.js';
+import { mapaReal, mapaPlano, rating, radar, paisSvg } from './mapareal.js';
 
 /* Glow para clientes: buscar, explorar en el mapa, destacados (anuncios) y promos con cupos de los negocios cercanos */
 const CATS = [['todos', 'Todo', '✦'], ['barberia', 'Barberías', '✂️'], ['salon', 'Salones', '💇'], ['unas', 'Uñas', '💅'], ['spa', 'Spa', '🌿'], ['estetica', 'Estética', '✨']];
@@ -18,7 +18,7 @@ export function render(el) {
   setBrand(null); document.title = 'Glow · Reserva en barberías, salones y spas';
   const st = { cat: sessionStorage.getItem('glow.cat') || 'todos', q: '', radio: +(sessionStorage.getItem('glow.radio') || 10), sel: null };
   const ubic = () => { try { return JSON.parse(sessionStorage.getItem('glow.ubic')); } catch (e) { return null; } };
-  let mr = null, pararSvg = null;
+  let mr = null, pararSvg = null, mrPrev = null;
 
   const PAL = ['tu corte', 'tus uñas', 'tu masaje', 'tu barba', 'tu facial', 'tu color'];
   el.innerHTML = `
@@ -194,7 +194,7 @@ export function render(el) {
   function pinta() {
     const { u, yo, lista, dest, promos } = datos();
     $('#loc-n', el).textContent = innerWidth < 640 ? (u.nombre || 'Aquí').split(' ').slice(-1)[0] : (u.nombre || 'Tu ubicación');
-    mr && mr.quitar(); mr = null; pararSvg && pararSvg(); pararSvg = null;
+    mr && mr.quitar(); mr = null; pararSvg && pararSvg(); pararSvg = null; mrPrev && mrPrev.quitar(); mrPrev = null;
     const todos = S.tenants().filter(t => t.estado === 'activo').map(t => ({ t, d: S.km(yo, S.geoDe(t)) })).filter(x => x.d <= st.radio);
     const libres = libresHoy(lista);
     const rts = todos.map(x => ({ ...x, r: rating(x.t) })).filter(x => x.r[1] >= 3).sort((a, b) => b.r[0] - a.r[0] || b.r[1] - a.r[1]).slice(0, 5);
@@ -227,7 +227,7 @@ export function render(el) {
     tilt(el);
     $$('[data-ad]', cuerpo).forEach(a => anuncioEvento(a.dataset.t, 'v'));
     /* vista previa animada del mapa (abre el mapa a pantalla completa) */
-    const prev = $('#ex-mapa-prev', el); if (prev) { prev.innerHTML = `<div class="mp-svg" id="mp-radar"></div><div class="mp-cap"><div><span class="ex-live" style="background:rgba(15,20,32,.75);color:#fff;border:0"><i></i> En vivo</span><h2>El mapa de Glow</h2><p>${lista.length} negocios cerca con su estrella, promos y horas libres. Toca un pin y reserva.</p></div><span class="btn">${ic('globe', 17)} Abrir el mapa</span></div>`; radar(prev.querySelector('#mp-radar'), { negocios: lista, yo, radioKm: st.radio, mini: innerWidth < 700 }); }
+    const prev = $('#ex-mapa-prev', el); if (prev) { prev.innerHTML = `<div class="mp-svg" id="mp-radar"></div><div class="mp-cap"><div><span class="ex-live" style="background:rgba(15,20,32,.75);color:#fff;border:0"><i></i> En vivo</span><h2>El mapa de Glow</h2><p>${lista.length} negocios cerca con su estrella, promos y horas libres. Toca un pin y reserva.</p></div><span class="btn">${ic('globe', 17)} Abrir el mapa</span></div>`; const mini = prev.querySelector('#mp-radar'); mapaPlano(mini, { negocios: lista.slice(0, 12), centro: yo, zoom: st.radio <= 5 ? 13.5 : 12, yo: ubic() ? yo : null, radioKm: st.radio, estatico: true, onFallo: () => radar(mini, { negocios: lista, yo, radioKm: st.radio, mini: innerWidth < 700 }) }).then(x => { mrPrev = x; }); }
   }
   /* ===== Mapa a pantalla completa: mapa 3D + tarjetas abajo sincronizadas (desliza y el mapa vuela) ===== */
   function abrirMapa(modo = 'cerca') {

@@ -16,19 +16,65 @@ function cargarLib() {
 }
 const ESTILO = 'https://tiles.openfreemap.org/styles/liberty';
 
+const webgl = () => { try { const c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { return false; } };
+let cargandoL = null;
+function cargarLeaflet() {
+  if (window.L?.map) return Promise.resolve(window.L);
+  if (cargandoL) return cargandoL;
+  cargandoL = new Promise((ok, mal) => { const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'vendor/leaflet/leaflet.css'; document.head.append(css);
+    const s = document.createElement('script'); s.src = 'vendor/leaflet/leaflet.js'; s.onload = () => ok(window.L); s.onerror = mal; document.head.append(s); });
+  return cargandoL;
+}
+/* Mapa de calles plano (Leaflet + calles de CARTO/OpenStreetMap). Funciona en cualquier celular, en toda América. */
+export async function mapaPlano(cont, { negocios = [], centro = [8.983, -79.52], zoom = 12.5, yo = null, radioKm = 0, onElegir = null, onFallo = null, estatico = false } = {}) {
+  let L; try { L = await cargarLeaflet(); } catch (e) { onFallo && onFallo(); return null; }
+  cont.innerHTML = ''; cont.classList.add('mr', 'mr-plano');
+  const map = L.map(cont, { zoomControl: false, attributionControl: !estatico, center: centro, zoom: Math.round(zoom), zoomSnap: .5, dragging: !estatico, scrollWheelZoom: !estatico, doubleClickZoom: !estatico, touchZoom: !estatico, keyboard: !estatico, tap: !estatico });
+  if (!estatico) L.control.zoom({ position: 'topright' }).addTo(map);
+  let ok = false; const capa = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 20, attribution: '© OpenStreetMap · © CARTO' });
+  capa.on('tileload', () => { ok = true; }); capa.addTo(map);
+  const to = setTimeout(() => { if (!ok) { try { map.remove(); } catch (e) {} cont.classList.remove('mr', 'mr-plano'); onFallo && onFallo(); } }, 12000);
+  if (yo && radioKm) L.circle(yo, { radius: radioKm * 1000, color: '#FF7A59', weight: 1.5, dashArray: '6 6', fillColor: '#FF7A59', fillOpacity: .06 }).addTo(map);
+  if (yo) L.marker(yo, { icon: L.divIcon({ className: '', html: '<div class="mr-yo"><i></i></div>', iconSize: [22, 22] }) }).addTo(map);
+  const b = []; negocios.forEach(({ t, d, dest }, i) => { const g = S.geoDe(t); const [r] = rating(t); b.push(g);
+    const html = `<div class="mr-pin${dest ? ' dest' : ''}" style="--c:${t.color};--c2:${t.color2};animation-delay:${.2 + i * .08}s"><span class="mr-cab">${t.logo ? `<i style="background-image:url(${t.logo})"></i>` : `<b>${esc(ini(t.nombre))}</b>`}</span><span class="mr-et"><span class="mr-n">${esc(t.nombre)}</span>${r ? `<span class="mr-s">★ ${r.toFixed(1)}</span>` : ''}</span>${dest ? '<span class="mr-d">Destacado</span>' : ''}<span class="mr-punta"></span></div>`;
+    L.marker(g, { icon: L.divIcon({ className: 'mr-li', html, iconSize: [54, 62], iconAnchor: [27, 60] }) }).addTo(map).on('click', () => { map.flyTo(g, Math.max(map.getZoom(), 16), { duration: 1.1 }); onElegir && onElegir(t, d); }); });
+  if (b.length > 1) map.fitBounds(b.concat(yo ? [yo] : []), { padding: [80, 60], maxZoom: 15 });
+  const lejos = () => cont.classList.toggle('lejos', map.getZoom() < 11.5); map.on('zoomend', lejos); lejos();
+  setTimeout(() => map.invalidateSize(), 300);
+  return { map, volar: t => { const g = S.geoDe(t); map.flyTo(g, 16, { duration: 1.2 }); }, quitar: () => { clearTimeout(to); try { map.remove(); } catch (e) {} } };
+}
+
 export function rating(t) { const r = S.reviews(t.id); return r.length ? [r.reduce((a, x) => a + x.estrellas, 0) / r.length, r.length] : [0, 0]; }
 
 export async function mapaReal(cont, { negocios = [], centro = [8.983, -79.52], zoom = 12.5, yo = null, radioKm = 0, onElegir = null, onFallo = null } = {}) {
-  let lib; try { lib = await cargarLib(); } catch (e) { onFallo && onFallo(); return null; }
-  if (!lib.supported || (lib.supported && !lib.supported())) { onFallo && onFallo(); return null; }
+  const opts = { negocios, centro, zoom, yo, radioKm, onElegir, onFallo };
+  const plan_b = () => mapaPlano(cont, opts);   /* si el 3D no puede, mapa de calles normal (Leaflet) */
+  let lib; try { lib = await cargarLib(); } catch (e) { return plan_b(); }
+  if (!webgl()) return plan_b();
   cont.innerHTML = ''; cont.classList.add('mr');
   const map = new lib.Map({ container: cont, style: ESTILO, center: [centro[1], centro[0]], zoom: zoom - 1.5, pitch: 0, bearing: 0, attributionControl: { compact: true }, cooperativeGestures: matchMedia('(pointer:coarse)').matches });
-  let listo = false; const to = setTimeout(() => { if (!listo) { try { map.remove(); } catch (e) {} onFallo && onFallo(); } }, 9000);
-  map.on('error', e => { if (!listo && /style|Failed to fetch|NetworkError/i.test(String(e?.error?.message || e?.error || ''))) { clearTimeout(to); try { map.remove(); } catch (er) {} onFallo && onFallo(); } });
+  const h = { impl: null }; let listo = false, cayo = false; const caer = () => { if (cayo || listo) return; cayo = true; clearTimeout(to); try { map.remove(); } catch (e) {} cont.classList.remove('mr'); h.impl = null; plan_b().then(x => { h.impl = x; }); };
+  const to = setTimeout(caer, 15000);
+  /* solo si falla el estilo completo (no por un cuadrito de mapa que no bajó) */
+  map.on('error', e => { if (!listo && !map.isStyleLoaded() && !e.sourceId && !e.tile) caer(); });
   map.addControl(new lib.NavigationControl({ visualizePitch: true, showCompass: true }), 'top-right');
   const lejos = () => cont.classList.toggle('lejos', map.getZoom() < 11.5); map.on('zoomend', lejos);
   map.on('load', () => {
     listo = true; clearTimeout(to);
+    /* colores tipo Waze: agua azul viva, parques verdes, avenidas amarillas, calles blancas */
+    try { (map.getStyle().layers || []).forEach(l => { const id = l.id; const set = (k, v) => { try { map.setPaintProperty(id, k, v); } catch (e) {} };
+      if (l.type === 'background') set('background-color', '#EEF1F5');
+      if (l.type === 'fill' && /water/.test(id)) set('fill-color', '#8FD1F7');
+      if (l.type === 'fill' && /park|wood|grass|forest|landcover|landuse_(park|cemetery|grass)/.test(id)) { set('fill-color', '#BFE8B0'); set('fill-opacity', .9); }
+      if (l.type === 'fill' && /residential|landuse/.test(id) && !/park|grass/.test(id)) set('fill-color', '#F3EEE6');
+      if (l.type === 'line' && /water|river|stream/.test(id)) set('line-color', '#8FD1F7');
+      if (l.type === 'line' && /(motorway|trunk)/.test(id) && !/casing|link|tunnel/.test(id)) set('line-color', '#FFB300');
+      if (l.type === 'line' && /primary/.test(id) && !/casing|tunnel/.test(id)) set('line-color', '#FFD54F');
+      if (l.type === 'line' && /secondary|tertiary/.test(id) && !/casing|tunnel/.test(id)) set('line-color', '#FFF3C4');
+      if (l.type === 'line' && /casing/.test(id)) set('line-color', '#D6CFC2');
+      if (l.type === 'fill' && /building/.test(id)) set('fill-color', '#E3DDD3');
+    }); } catch (e) {}
     /* edificios en 3D con un tono suave */
     try { (map.getStyle().layers || []).forEach(l => { if (l.type === 'fill-extrusion') { map.setPaintProperty(l.id, 'fill-extrusion-color', ['interpolate', ['linear'], ['get', 'render_height'], 0, '#ECE9E3', 60, '#DCD6CC', 200, '#C9C1B4']); map.setPaintProperty(l.id, 'fill-extrusion-opacity', .85); } }); } catch (e) {}
     if (yo && radioKm) {
@@ -50,7 +96,8 @@ export async function mapaReal(cont, { negocios = [], centro = [8.983, -79.52], 
     return new lib.Marker({ element: el, anchor: 'bottom' }).setLngLat([g[1], g[0]]).addTo(map);
   });
   if (!bounds.isEmpty() && negocios.length > 1) map.once('load', () => map.fitBounds(bounds, { padding: { top: 90, bottom: 60, left: 50, right: 50 }, maxZoom: 15, pitch: 55, bearing: -18, duration: 2200 }));
-  return { map, volar: (t) => { const g = S.geoDe(t); map.flyTo({ center: [g[1], g[0]], zoom: 16, pitch: 62, bearing: map.getBearing() - 30, duration: 1600 }); }, quitar: () => { clearTimeout(to); marcadores.forEach(m => m.remove()); try { map.remove(); } catch (e) {} } };
+  const propio = { map, volar: (t) => { const g = S.geoDe(t); map.flyTo({ center: [g[1], g[0]], zoom: 16, pitch: 62, bearing: map.getBearing() - 30, duration: 1600 }); }, quitar: () => { clearTimeout(to); marcadores.forEach(m => m.remove()); try { map.remove(); } catch (e) {} } };
+  h.impl = propio; return { volar: t => h.impl?.volar(t), quitar: () => { clearTimeout(to); h.impl?.quitar(); } };
 }
 
 /* Radar Glow: vista futurista sin internet de mapas. Anillos por distancia, barrido que gira y cada negocio en su dirección real. */
