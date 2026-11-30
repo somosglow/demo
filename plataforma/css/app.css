@@ -802,3 +802,21 @@ table.t tr:hover td{background:color-mix(in srgb,var(--brand) 4%,transparent)}
 .mp-map.mg>.mg-ctrl{height:auto}.mp-map.mg>.mg-pins{height:auto;inset:0}.mp-map.mg>.mg-attr{height:auto}
 .mp-full .mg-ctrl{top:auto;bottom:250px;transform:none}
 .mp-full .mg-attr{top:auto;bottom:236px;left:12px}
+/* Mapa Glow 3D */
+.mg-fx{position:absolute;inset:0;pointer-events:none}
+.mg[data-tema=noche]{background:#060A17}
+.mg-pin{transform:translate(-50%,-100%) scale(var(--s,1));transform-origin:50% 100%;transition:left .05s linear}
+.mg-sombra{position:absolute;bottom:-6px;left:50%;width:30px;height:9px;margin-left:-15px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.35),transparent)}
+.mg[data-tema=noche] .mr-cab{box-shadow:0 0 0 2px rgba(255,255,255,.15),0 0 22px var(--c),0 10px 22px -6px rgba(0,0,0,.6)}
+.mg[data-tema=noche] .mr-et{background:rgba(10,14,32,.85);color:#E8ECFF;border:1px solid rgba(124,231,255,.25)}
+.mg-grp{transform:translate(-50%,-50%) scale(var(--s,1))}.mg-grp span{position:relative;z-index:1}
+.mg-grp::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(255,122,89,.6);animation:pulsoYo 2s infinite}
+.mg-ctrl button.mg-3d{font-size:13px;font-weight:800}.mg-ctrl button.on{background:linear-gradient(135deg,#FFB547,#FF7A59);color:#fff}
+.mg[data-tema=noche] .mg-ctrl button{background:rgba(16,22,44,.92);color:#E8ECFF;border-bottom-color:rgba(255,255,255,.06)}
+.mg-brujula{position:absolute;left:14px;bottom:250px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 8px 18px -8px rgba(0,0,0,.4);display:grid;place-items:center;perspective:80px;z-index:4}
+.mg-brujula i{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:16px solid #E5484D;transition:transform .2s}
+.mp-svg .mg-brujula{display:none}
+.mg-spin{width:22px;height:22px;border-radius:50%;border:3px solid rgba(43,74,99,.2);border-top-color:#FF7A59;animation:girar2 .8s linear infinite;margin-right:10px;display:inline-block;vertical-align:middle}
+.mg[data-tema=noche] .mg-attr{color:rgba(255,255,255,.35)}
+.mp-map.mg>.mg-brujula{height:40px!important;top:auto!important}
+.mp-svg.mg .mr-et,.mp-svg.mg .mr-d{display:none}
