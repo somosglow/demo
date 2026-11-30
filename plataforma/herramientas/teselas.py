@@ -17,7 +17,13 @@ def add(k, cs, item, tol, extra=None):
     tx, ty = tes(*cs[0]); ox, oy = tx * TS - 180, ty * TS - 90
     d = T.setdefault((tx, ty), {'c': [], 'v': [], 'a': [], 'e': []}); e = enc(cs, tol, ox, oy)
     d[k].append([extra, e] if extra is not None else e)
+LUG = {'city': 1, 'town': 2, 'suburb': 3, 'village': 3, 'neighbourhood': 4, 'quarter': 4, 'hamlet': 5}
 class H(osmium.SimpleHandler):
+    def node(s, n):
+        k = n.tags.get('place')
+        if k in LUG and n.tags.get('name'):
+            tx, ty = tes(n.location.lon, n.location.lat); d = T.setdefault((tx, ty), {'c': [], 'v': [], 'a': [], 'e': []})
+            d.setdefault('l', []).append([LUG[k], n.tags['name'], round(n.location.lon, 5), round(n.location.lat, 5)])
     def way(s, w):
         t = w.tags
         try: cs = [(n.lon, n.lat) for n in w.nodes]

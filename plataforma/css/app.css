@@ -820,3 +820,20 @@ table.t tr:hover td{background:color-mix(in srgb,var(--brand) 4%,transparent)}
 .mg[data-tema=noche] .mg-attr{color:rgba(255,255,255,.35)}
 .mp-map.mg>.mg-brujula{height:40px!important;top:auto!important}
 .mp-svg.mg .mr-et,.mp-svg.mg .mr-d{display:none}
+/* Mapa Glow: acabado comercial */
+.mg-ctrl{background:rgba(255,255,255,.72);backdrop-filter:blur(14px) saturate(1.6);border:1px solid rgba(255,255,255,.6);border-radius:18px;gap:2px;padding:4px;overflow:visible}
+.mg-ctrl button{background:transparent!important;border:0!important;border-radius:12px;width:40px;height:40px;font-size:18px;transition:background .2s}
+.mg-ctrl button:hover{background:rgba(15,20,32,.06)!important}
+.mg-ctrl button.on{background:linear-gradient(135deg,#FFB547,#FF7A59)!important;color:#fff}
+.mg[data-tema=noche] .mg-ctrl{background:rgba(12,18,40,.7);border-color:rgba(124,231,255,.18)}.mg[data-tema=noche] .mg-ctrl button{color:#E8ECFF}
+.mg-brujula{background:rgba(255,255,255,.72);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.6)}
+.mg[data-tema=noche] .mg-brujula{background:rgba(12,18,40,.7);border-color:rgba(124,231,255,.18)}
+.mg-pin .mr-cab{border-radius:16px;box-shadow:0 0 0 3px #fff,0 12px 26px -8px rgba(0,0,0,.45),0 0 0 7px color-mix(in srgb,var(--c) 22%,transparent)}
+.mg-pin .mr-punta{background:#fff}
+.mg-sombra{bottom:-8px;width:34px;height:12px;margin-left:-17px;background:radial-gradient(closest-side,color-mix(in srgb,var(--c) 55%,transparent),transparent)}
+.mg-pin.sel .mg-sombra{animation:base 1.6s ease-out infinite}@keyframes base{0%{transform:scale(.6);opacity:1}100%{transform:scale(2.4);opacity:0}}
+.mg-pin .mr-et{backdrop-filter:blur(10px);background:rgba(255,255,255,.88)}
+.mg-grp{background:radial-gradient(circle at 30% 30%,#FFD08A,#FF7A59 70%);box-shadow:0 0 0 4px rgba(255,255,255,.9),0 0 30px rgba(255,122,89,.7)}
+.mg::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 120px rgba(15,30,60,.18);z-index:1}
+.mg[data-tema=noche]::after{box-shadow:inset 0 0 160px rgba(0,0,0,.6)}
+.mg-pins{z-index:2}.mg-ctrl,.mg-brujula,.mg-attr{z-index:3}
