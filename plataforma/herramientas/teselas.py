@@ -31,7 +31,7 @@ class H(osmium.SimpleHandler):
         if len(cs) < 2: return
         h = t.get('highway')
         if h in TIPO:
-            k = TIPO[h]; nm = t.get('name', '') if k <= 3 else ''
+            k = TIPO[h]; nm = t.get('name', '')
             add('c', cs, None, .00002, [k, nm] if nm else [k])
             if k <= 2: BASE.append([k, [round(v, 4) for xy in LineString(cs).simplify(.0003).coords for v in xy]])
         elif w.is_closed() and len(cs) >= 4:

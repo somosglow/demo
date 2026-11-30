@@ -111,19 +111,32 @@ export async function mapaGlow(cont, { negocios = [], centro = [8.98, -79.52], z
     const neon = (fn, col) => { if (c.glow) { ctx.shadowColor = col || c.v1; ctx.shadowBlur = 12; } fn(); ctx.shadowBlur = 0; };
     if (calles && z >= 12) {
       const w = base => Math.max(.6, Math.min(base * 1.7, base * Math.pow(1.55, z - 14)));
-      lineas(calles.calles, c.v3b, w(4.4), v, f => f.t >= 3 && (z >= 13.5 || f.t <= 3)); lineas(calles.calles, c.v3, w(3.2), v, f => f.t >= 3 && (z >= 13.5 || f.t <= 3));
-      lineas(calles.calles, c.v2b, w(5.6), v, f => f.t === 2); neon(() => lineas(calles.calles, c.v2, w(4.3), v, f => f.t === 2, null, vias));
-      lineas(calles.calles, c.v1b, w(6.4), v, f => f.t === 1); neon(() => lineas(calles.calles, c.v1, w(5), v, f => f.t === 1, null, vias));
+      const res = f => f.t >= 3 && (z >= 13.5 || f.t <= 3);
+      lineas(calles.calles, c.v3b, w(4.4), v, res); lineas(calles.calles, c.v2b, w(5.6), v, f => f.t === 2); lineas(calles.calles, c.v1b, w(6.4), v, f => f.t === 1);
+      lineas(calles.calles, c.v3, w(3.2), v, res); neon(() => lineas(calles.calles, c.v2, w(4.3), v, f => f.t === 2, null, vias), c.v2); neon(() => lineas(calles.calles, c.v1, w(5), v, f => f.t === 1, null, vias));
     }
     const rw = t => Math.max(.8, (t === 1 ? 2.8 : 1.9) * Math.min(3.2, Math.pow(1.35, z - 7)));
     if (PA.base && z >= 8.5 && !calles) { lineas(PA.base, c.v2b, rw(2) + 1.6, v, f => f.t === 2); neon(() => lineas(PA.base, c.v2, rw(2), v, f => f.t === 2, null, vias)); lineas(PA.base, c.v1b, rw(1) + 1.8, v, f => f.t === 1); neon(() => lineas(PA.base, c.v1, rw(1), v, f => f.t === 1, null, vias)); }
     if (z >= 4 && !(PA.base && z >= 8.5)) { lineas(D.roads, c.v2b, rw(2) + 1.6, v, f => f.t >= 2 && z >= 6); neon(() => lineas(D.roads, c.v2, rw(2), v, f => f.t >= 2 && z >= 6, null, vias)); lineas(D.roads, c.v1b, rw(1) + 1.8, v, f => f.t === 1); neon(() => lineas(D.roads, c.v1, rw(1), v, f => f.t === 1, null, vias)); }
     /* edificios en 3D (cuando hay calles detalladas) */
-    if (calles && z >= 15.5 && calles.edif.length) { const lev = Math.min(14, (z - 15) * 6) * SA; ctx.lineJoin = 'round';
-      const sh = []; for (const e of calles.edif) { if (!ve(e.b, v)) continue; const a = e.a, pts = []; for (let i = 0; i < a.length; i += 2) pts.push(pr(a[i], a[i + 1])); sh.push(pts); }
-      ctx.beginPath(); for (const pts of sh) { pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); } ctx.fillStyle = tema === 'noche' ? 'rgba(0,0,0,.45)' : 'rgba(120,105,85,.28)'; ctx.fill();
-      ctx.beginPath(); for (const pts of sh) { pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1] - lev) : ctx.moveTo(p[0], p[1] - lev)); ctx.closePath(); } ctx.fillStyle = c.edif; ctx.fill(); ctx.strokeStyle = tema === 'noche' ? 'rgba(124,231,255,.25)' : 'rgba(150,135,115,.45)'; ctx.lineWidth = .7; ctx.stroke(); }
-    if (calles && z >= 15) { let n = 0; const rotul = []; for (const f of calles.calles) { if (!f.n || f.t > 3 || !ve(f.b, v) || n > 40) continue; const m = Math.floor(f.a.length / 4) * 2; const [x, y, fz] = pr(f.a[m], f.a[m + 1]); if (x < 20 || y < H * .3 || x > W - 20 || y > H - 20 || fz < .8) continue; if (rotul.some(r => r === f.n || false)) continue; rotul.push(f.n); etiqueta(f.n, x, y, 10.5, 500, tema === 'noche' ? '#9AA6D6' : '#6B6457'); n++; } }
+    if (calles && z >= 15.3 && calles.edif.length) { const alto = Math.min(26, (z - 15) * 9) * Math.max(.25, SA); const lista = [];
+      for (const e of calles.edif) { if (!ve(e.b, v)) continue; const a = e.a, pts = []; for (let i = 0; i < a.length; i += 2) pts.push(pr(a[i], a[i + 1])); const h0 = alto * (.6 + ((e.a.length * 7) % 10) / 12); lista.push([pts, pts.reduce((m, p) => Math.max(m, p[1]), 0), h0]); }
+      lista.sort((a, b) => a[1] - b[1]); const noche = tema === 'noche';
+      for (const [pts, , h0] of lista) { const n = pts.length; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fillStyle = noche ? 'rgba(0,0,0,.5)' : 'rgba(90,80,65,.18)'; ctx.fill();
+        for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; const nx = q[1] - p[1]; if (nx <= 0 && SA > .2) continue; const luz = Math.max(0, Math.min(1, (q[0] - p[0]) / (Math.hypot(q[0] - p[0], q[1] - p[1]) || 1) * .5 + .5));
+          ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.lineTo(q[0], q[1] - h0 * p[2]); ctx.lineTo(p[0], p[1] - h0 * p[2]); ctx.closePath();
+          ctx.fillStyle = noche ? `rgb(${22 + luz * 20},${32 + luz * 26},${70 + luz * 40})` : `rgb(${214 + luz * 26},${206 + luz * 26},${192 + luz * 26})`; ctx.fill(); }
+        ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1] - h0 * p[2]) : ctx.moveTo(p[0], p[1] - h0 * p[2])); ctx.closePath(); ctx.fillStyle = noche ? '#1E2D5E' : '#FBF8F3'; ctx.fill(); ctx.strokeStyle = noche ? 'rgba(124,231,255,.35)' : 'rgba(170,155,135,.6)'; ctx.lineWidth = .6; ctx.stroke(); } }
+    if (calles && z >= 14.5) { const rot = new Set(), cajas = []; ctx.save(); ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+      const largas = calles.calles.filter(f => f.n && (f.t <= 3 || z >= 16) && ve(f.b, v)).sort((a, b) => a.t - b.t);
+      for (const f of largas) { if (rot.has(f.n) || cajas.length > 45) continue; const a = f.a; let best = null, bl = 0;
+        for (let i = 2; i < a.length; i += 2) { const p0 = pr(a[i - 2], a[i - 1]), p1 = pr(a[i], a[i + 1]); const l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); if (l > bl && p0[2] > .75) { bl = l; best = [p0, p1]; } }
+        if (!best) continue; const tm = f.t <= 2 ? 11.5 : 10.5; ctx.font = `600 ${tm}px Poppins, system-ui`; const tw = ctx.measureText(f.n).width; if (bl < tw + 16) continue;
+        const [p0, p1] = best; const cx = (p0[0] + p1[0]) / 2, cy = (p0[1] + p1[1]) / 2; if (cx < 30 || cx > W - 70 || cy < H * .22 || cy > H - 40) continue;
+        let ang = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]); if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI;
+        const bw = Math.abs(Math.cos(ang)) * tw + 12, bh = Math.abs(Math.sin(ang)) * tw + 14; if (cajas.some(b => Math.abs(b[0] - cx) < (b[2] + bw) / 2 && Math.abs(b[1] - cy) < (b[3] + bh) / 2)) continue; cajas.push([cx, cy, bw, bh]); rot.add(f.n);
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang); ctx.lineWidth = 3.2; ctx.strokeStyle = c.halo; ctx.strokeText(f.n, 0, 0); ctx.fillStyle = tema === 'noche' ? '#9FB0E8' : (f.t <= 2 ? '#7A5200' : '#6E675C'); ctx.fillText(f.n, 0, 0); ctx.restore(); }
+      ctx.restore(); }
     if (z < 7) { const vistos = new Set(); for (const p of D.countries) { if (vistos.has(p.n) || !ve(p.b, v)) continue; const bw = (p.b[2] - p.b[0]) * escala(); if (bw < 60) continue; vistos.add(p.n); const [x, y, f] = pr((p.b[0] + p.b[2]) / 2, (p.b[1] + p.b[3]) / 2); etiqueta(p.n.toUpperCase(), x, y, Math.min(16, 9 + bw / 60) * Math.min(1, f), 700, tema === 'noche' ? 'rgba(160,175,240,.6)' : 'rgba(90,80,70,.7)'); } }
     const ocup = [];
     if (calles && calles.lug.length) { const lim = z < 13 ? 3 : z < 14.5 ? 4 : 5; for (const p of calles.lug.sort((a, b) => a.r - b.r)) { if (p.r > lim || p.r <= 1) continue; const [x, y, f] = pr(p.x, p.y); if (x < 30 || y < H * .18 || x > W - 30 || y > H - 30 || f < .6) continue; const tm = (p.r <= 3 ? 12.5 : 11) * Math.min(1.1, f); const t0 = p.n.toUpperCase(); const w = t0.length * tm * .68; if (x - w / 2 < 10 || x + w / 2 > W - 64) continue; if (ocup.some(o => Math.abs(o[0] - x) < (o[2] + w) / 2 + 8 && Math.abs(o[1] - y) < 18)) continue; ocup.push([x, y, w]);
@@ -133,7 +146,7 @@ export async function mapaGlow(cont, { negocios = [], centro = [8.98, -79.52], z
       ctx.beginPath(); ctx.arc(x, y, p.cap ? 4 : 3, 0, 7); ctx.fillStyle = p.cap ? '#E5484D' : (tema === 'noche' ? '#7CE7FF' : '#5B6170'); ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = tema === 'noche' ? '#060A17' : '#fff'; ctx.stroke(); etiqueta(p.n, x, y - 13, tm, p.cap ? 700 : 600); }
     if (yo && radioKm) { const wy = MY(yo[0]), wx = MX(yo[1]); const rw0 = radioKm / (40075 * Math.cos(yo[0] * Math.PI / 180)) * 256; ctx.beginPath(); for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2; const p = pr(wx + Math.cos(a) * rw0, wy + Math.sin(a) * rw0); i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); } ctx.fillStyle = 'rgba(255,122,89,.07)'; ctx.fill(); ctx.setLineDash([6, 6]); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,122,89,.75)'; ctx.stroke(); ctx.setLineDash([]); }
     /* niebla en el horizonte */
-    if (cam.tilt > 5) { const hz = CY - F * CA / SA * .0 - H * .62; const g = ctx.createLinearGradient(0, 0, 0, H * .55); g.addColorStop(0, c.niebla + '1)'); g.addColorStop(.35, c.niebla + (.55 * cam.tilt / 55).toFixed(2) + ')'); g.addColorStop(1, c.niebla + '0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H * .55); }
+    if (cam.tilt > 5) { const hy = Math.max(0, CY - F * CA / Math.max(.05, SA) * .9); const k = cam.tilt / 60; const g = ctx.createLinearGradient(0, 0, 0, H * .42); g.addColorStop(0, c.niebla + (.95 * k).toFixed(2) + ')'); g.addColorStop(.45, c.niebla + (.35 * k).toFixed(2) + ')'); g.addColorStop(1, c.niebla + '0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H * .42); }
     pines(); armarTrafico();
     const br = cont.querySelector('.mg-brujula i'); if (br) br.style.transform = `rotateX(${cam.tilt}deg)`;
     const b3 = cont.querySelector('.mg-3d'); if (b3) b3.classList.toggle('on', cam.tilt > 10);
@@ -143,7 +156,7 @@ export async function mapaGlow(cont, { negocios = [], centro = [8.98, -79.52], z
   let parts = [];
   function armarTrafico() {
     const tr = vias.map(p => { const L = [0]; for (let i = 2; i < p.length; i += 2) L.push(L[L.length - 1] + Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1])); return { p, L, tot: L[L.length - 1] }; }).filter(x => x.tot > 25);
-    const tot = tr.reduce((a, x) => a + x.tot, 0); const n = Math.min(estatico ? 50 : 160, Math.floor(tot / 28)); parts = [];
+    const tot = tr.reduce((a, x) => a + x.tot, 0); const n = Math.min(estatico ? 30 : 90, Math.floor(tot / 45)); parts = [];
     for (let i = 0; i < n; i++) { let r = Math.random() * tot, k = 0; while (k < tr.length - 1 && r > tr[k].tot) { r -= tr[k].tot; k++; } if (tr[k]) parts.push({ t: tr[k], s: r, v: (.35 + Math.random() * .6) * (Math.random() < .5 ? 1 : -1), c: Math.random() < .7 ? 0 : 1 }); }
   }
   const punto = (t, s) => { const L = t.L; let i = 1; while (i < L.length - 1 && L[i] < s) i++; const k = (s - L[i - 1]) / Math.max(1e-6, L[i] - L[i - 1]); const p = t.p; return [p[2 * i - 2] + (p[2 * i] - p[2 * i - 2]) * k, p[2 * i - 1] + (p[2 * i + 1] - p[2 * i - 1]) * k]; };
@@ -152,8 +165,8 @@ export async function mapaGlow(cont, { negocios = [], centro = [8.98, -79.52], z
     if (!vivo) return; fxRaf = requestAnimationFrame(efectos); const dt = Math.min(50, now - t0); t0 = now; const c = T();
     fctx.setTransform(dpr, 0, 0, dpr, 0, 0); fctx.clearRect(0, 0, W, H);
     fctx.globalCompositeOperation = 'lighter';
-    for (const q of parts) { q.s += q.v * dt * .06; if (q.s < 0) q.s += q.t.tot; if (q.s > q.t.tot) q.s -= q.t.tot; const [x, y] = punto(q.t, q.s); const [x2, y2] = punto(q.t, Math.max(0, Math.min(q.t.tot, q.s - q.v * 9)));
-      const col = c.trafico[q.c]; fctx.strokeStyle = col; fctx.globalAlpha = tema === 'noche' ? .9 : .75; fctx.lineWidth = 2.2; fctx.lineCap = 'round'; fctx.beginPath(); fctx.moveTo(x2, y2); fctx.lineTo(x, y); fctx.stroke(); fctx.globalAlpha = 1; fctx.fillStyle = '#fff'; fctx.beginPath(); fctx.arc(x, y, 1.4, 0, 7); fctx.fill(); }
+    for (const q of parts) { q.s += q.v * dt * .06; if (q.s < 0) q.s += q.t.tot; if (q.s > q.t.tot) q.s -= q.t.tot; const [x, y] = punto(q.t, q.s); const [x2, y2] = punto(q.t, Math.max(0, Math.min(q.t.tot, q.s - q.v * 22)));
+      const col = c.trafico[q.c]; fctx.strokeStyle = col; fctx.globalAlpha = tema === 'noche' ? .9 : .75; fctx.lineWidth = 2.6; fctx.lineCap = 'round'; fctx.beginPath(); fctx.moveTo(x2, y2); fctx.lineTo(x, y); fctx.stroke(); fctx.globalAlpha = 1; fctx.fillStyle = '#fff'; fctx.beginPath(); fctx.arc(x, y, 1.4, 0, 7); fctx.fill(); }
     fctx.globalCompositeOperation = 'source-over';
     /* onda de radar desde tu ubicación */
     if (yo) { prepCam(); const [x, y] = pr(MX(yo[1]), MY(yo[0])); const ph = (now % 2600) / 2600; for (const off of [0, .5]) { const k = (ph + off) % 1; fctx.beginPath(); fctx.ellipse(x, y, 10 + k * 90, (10 + k * 90) * (CA * .9 + .1), 0, 0, 7); fctx.strokeStyle = `rgba(47,128,237,${(1 - k) * .6})`; fctx.lineWidth = 2; fctx.stroke(); } }
@@ -185,7 +198,7 @@ export async function mapaGlow(cont, { negocios = [], centro = [8.98, -79.52], z
   /* entrada: de América hasta tu zona, inclinándose a 3D */
   const zFin = cam.z; if (!estatico) { cam.z = Math.max(3, zFin - 7); cam.tilt = 0; } dibujar(); efectos(performance.now());
   if (vista === 'pais') encuadrar(pinsDatos.map(p => [p.wx, p.wy]).concat([[MX(-83), MY(9.6)], [MX(-77.2), MY(7.2)]]), 24, 9, 35);
-  else if (!estatico) { if (pinsDatos.length > 1 && !yo) encuadrar(pinsDatos.map(p => [p.wx, p.wy])); else volarA(cam.x, cam.y, zFin, 2200, 52); }
+  else if (!estatico) { if (pinsDatos.length > 1 && !yo) encuadrar(pinsDatos.map(p => [p.wx, p.wy])); else volarA(cam.x, cam.y, zFin, 2400, 45); }
 
   /* ===== gestos: arrastrar, pellizcar, inclinar con dos dedos, rueda, doble toque ===== */
   if (!estatico) {
@@ -194,15 +207,19 @@ export async function mapaGlow(cont, { negocios = [], centro = [8.98, -79.52], z
     const pan = (dx, dy) => { prepCam(); const k = escala(); cam.x -= dx / k; cam.y -= dy / (k * Math.max(.35, CA)); };
     cv.addEventListener('pointerdown', e => { cancelAnimationFrame(anim); cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); if (ptrs.size === 1) last = [e.clientX, e.clientY, e.button === 2 || e.ctrlKey]; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: cam.z, my: (a[1] + b[1]) / 2, tilt: cam.tilt }; } });
     cv.addEventListener('pointermove', e => { if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
-      if (ptrs.size === 2 && pinch) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); const my = (a[1] + b[1]) / 2; cam.z = Math.max(2.5, Math.min(18, pinch.z + Math.log2(d / pinch.d))); if (Math.abs(d - pinch.d) < 30) cam.tilt = Math.max(0, Math.min(60, pinch.tilt + (pinch.my - my) * .35)); redibujar(); return; }
-      if (last) { const dx = e.clientX - last[0], dy = e.clientY - last[1]; if (last[2]) { cam.tilt = Math.max(0, Math.min(60, cam.tilt - dy * .3)); } else { pan(dx, dy); vel = [dx, dy]; tMov = performance.now(); } last = [e.clientX, e.clientY, last[2]]; redibujar(); } });
+      if (ptrs.size === 2 && pinch) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); const my = (a[1] + b[1]) / 2; const r0 = cv.getBoundingClientRect(); zoomEn((a[0] + b[0]) / 2 - r0.left, my - r0.top, pinch.z + Math.log2(d / pinch.d)); if (Math.abs(d - pinch.d) < 30) cam.tilt = Math.max(0, Math.min(58, pinch.tilt + (pinch.my - my) * .35)); redibujar(); return; }
+      if (last) { const dx = e.clientX - last[0], dy = e.clientY - last[1]; if (last[2]) { cam.tilt = Math.max(0, Math.min(58, cam.tilt - dy * .3)); } else { pan(dx, dy); vel = [dx, dy]; tMov = performance.now(); } last = [e.clientX, e.clientY, last[2]]; redibujar(); } });
     const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (ptrs.size === 1) last = [...[...ptrs.values()][0], false]; if (ptrs.size === 0) { const giro = last?.[2]; last = null; if (!giro && performance.now() - tMov < 60 && Math.hypot(...vel) > 2) { let [vx, vy] = vel; const ine = () => { vx *= .93; vy *= .93; pan(vx, vy); dibujar(); if (Math.hypot(vx, vy) > .3) anim = requestAnimationFrame(ine); }; anim = requestAnimationFrame(ine); } } };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('contextmenu', e => e.preventDefault());
-    cv.addEventListener('wheel', e => { e.preventDefault(); cam.z = Math.max(2.5, Math.min(18, cam.z - e.deltaY * .0025)); redibujar(); }, { passive: false });
-    cv.addEventListener('dblclick', () => volarA(cam.x, cam.y, Math.min(18, cam.z + 1.5), 500));
+    /* zoom hacia donde apuntas, suave */
+    const zoomEn = (sx, sy, nz) => { prepCam(); const k0 = escala(); const wx = cam.x + (sx - W / 2) / k0, wy = cam.y + (sy - CY) / (k0 * Math.max(.35, CA)); cam.z = Math.max(2.5, Math.min(18.5, nz)); prepCam(); const k1 = escala(); cam.x = wx - (sx - W / 2) / k1; cam.y = wy - (sy - CY) / (k1 * Math.max(.35, CA)); };
+    let zObj = null, zAnim = 0, zPt = [0, 0];
+    cv.addEventListener('wheel', e => { e.preventDefault(); cancelAnimationFrame(anim); const r = cv.getBoundingClientRect(); zPt = [e.clientX - r.left, e.clientY - r.top]; zObj = Math.max(2.5, Math.min(18.5, (zObj ?? cam.z) - e.deltaY * .004));
+      if (!zAnim) { const paso = () => { const d = zObj - cam.z; if (Math.abs(d) < .005) { zAnim = 0; zObj = null; return; } zoomEn(zPt[0], zPt[1], cam.z + d * .22); dibujar(); zAnim = requestAnimationFrame(paso); }; zAnim = requestAnimationFrame(paso); } }, { passive: false });
+    cv.addEventListener('dblclick', e => { const r = cv.getBoundingClientRect(); prepCam(); const k = escala(); volarA(cam.x + (e.clientX - r.left - W / 2) / k, cam.y + (e.clientY - r.top - CY) / (k * Math.max(.35, CA)), Math.min(18.5, cam.z + 1.3), 600); });
     cont.querySelector('.mg-ctrl').onclick = e => { const b = e.target.closest('[data-z]'); if (!b) return; const k = b.dataset.z;
       if (k === 'yo') { if (yo) volarA(MX(yo[1]), MY(yo[0]), 14.5, 1400, 52); return; }
-      if (k === '3d') { volarA(cam.x, cam.y, cam.z, 700, cam.tilt > 10 ? 0 : 52); return; }
+      if (k === '3d') { volarA(cam.x, cam.y, cam.z, 700, cam.tilt > 10 ? 0 : 45); return; }
       if (k === 'tema') { tema = tema === 'noche' ? 'dia' : 'noche'; cont.dataset.tema = tema; try { localStorage.setItem('glow.mapaTema', tema); } catch (er) {} b.textContent = tema === 'noche' ? '☀' : '☾'; dibujar(); return; }
       volarA(cam.x, cam.y, Math.max(2.5, Math.min(18, cam.z + +k)), 350); };
   }
