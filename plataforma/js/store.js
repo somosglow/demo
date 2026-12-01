@@ -1,6 +1,7 @@
 /* Glow Plataforma — capa de datos multi-negocio.
    Modo demo: todo vive en este navegador (localStorage) y se sincroniza en vivo entre pestañas.
    La forma de los datos es la misma que tendrá la base real (Firestore): cada documento lleva tid (id del negocio). */
+import { flujo, rellenar } from './flujos.js';
 const KEY = 'glow.plataforma.v5';
 const bc = 'BroadcastChannel' in window ? new BroadcastChannel('glow-plataforma') : null;
 const subs = new Set();
@@ -18,12 +19,16 @@ export const money = n => '$' + (Math.round(n * 100) / 100).toFixed(2).replace(/
 export const ITBMS = 0.07;
 
 let db = null;
-const COLS = ['tenants', 'services', 'staff', 'clients', 'bookings', 'sales', 'waitlist', 'reviews', 'offers', 'coupons', 'giftcards', 'products', 'packages', 'cpackages', 'expenses', 'queue', 'outbox', 'promos', 'vouchers'];
+const COLS = ['tenants', 'services', 'staff', 'clients', 'bookings', 'sales', 'waitlist', 'reviews', 'offers', 'coupons', 'giftcards', 'products', 'packages', 'cpackages', 'expenses', 'queue', 'outbox', 'promos', 'vouchers', 'aliados', 'pagos', 'comisiones'];
 function load() {
-  try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.v === 4) { COLS.forEach(k => x[k] = x[k] || []); if (!x.extraV2) { x.extraV1 = x.extraV2 = 1; try { seedExtra(x); } catch (e) { console.warn(e); } } x.tenants.forEach(t => { t.estilo = t.estilo || estiloDe(t.tipo); if (t.fidelidad && t.fidelidad.meta === 10 && !t.fidelidad.v12) { t.fidelidad.meta = 12; t.fidelidad.v12 = 1; } if (t.demo && !x.vouchers.some(v => v.tid === t.id && v.tipo === 'premio')) seedPremios(x, t); if (t.demo && !x.promos.some(p => p.tid === t.id)) { seedPromos(x, t); if (t.slug === 'barberia-ejemplo') t.destacado = { hasta: ymd(addDays(new Date(), 6)), plan: 'Semana' }; } }); return x; } } catch (e) {}
-  const s = seed(); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} return s;
+  try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.v === 4) { COLS.forEach(k => x[k] = x[k] || []); if (!x.aliadosV1) { x.aliadosV1 = 1; try { seedGlow(x); } catch (e) { console.warn(e); } } if (!x.extraV2) { x.extraV1 = x.extraV2 = 1; try { seedExtra(x); } catch (e) { console.warn(e); } } x.tenants.forEach(t => { t.estilo = t.estilo || estiloDe(t.tipo); if (t.fidelidad && t.fidelidad.meta === 10 && !t.fidelidad.v12) { t.fidelidad.meta = 12; t.fidelidad.v12 = 1; } if (t.demo && !x.vouchers.some(v => v.tid === t.id && v.tipo === 'premio')) seedPremios(x, t); if (t.demo && !x.promos.some(p => p.tid === t.id)) { seedPromos(x, t); if (t.slug === 'barberia-ejemplo') t.destacado = { hasta: ymd(addDays(new Date(), 6)), plan: 'Semana' }; } }); return x; } } catch (e) {}
+  const s = seed(); COLS.forEach(k => s[k] = s[k] || []); s.aliadosV1 = 1; try { seedGlow(s); } catch (e) {} try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} return s;
 }
+let lote = 0, pendiente = false;
+/** Agrupa muchos cambios en un solo guardado (para el motor de automatizaciones). */
+export function enLote(fn) { lote++; try { return fn(); } finally { lote--; if (!lote && pendiente) { pendiente = false; save(); } } }
 function save(origen = 'local') {
+  if (lote) { pendiente = true; return; }
   try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {}
   if (bc && origen === 'local') bc.postMessage('cambio');
   subs.forEach(f => { try { f(); } catch (e) { console.error(e); } });
@@ -68,7 +73,7 @@ export function comprarPromo(pid, cliente, metodo = 'Tarjeta') {
   const c = upsertClient(p.tid, cliente); let codigo; do { codigo = 'PROMO-' + Math.random().toString(36).slice(2, 7).toUpperCase(); } while (db.vouchers.some(v => v.codigo === codigo));
   const v = { id: uid('v'), tid: p.tid, pid, cid: c.id, codigo, precio: p.precio, metodo, estado: 'activo', creado: iso(new Date()), vence: p.validez ? ymd(addDays(new Date(), p.validez)) : '' };
   db.vouchers.push(v); put('promos', { id: p.id, vendidos: (p.vendidos || 0) + 1 });
-  msg(p.tid, { cid: c.id, tipo: 'Cupón de promo', texto: `¡Listo ${c.nombre.split(' ')[0]}! Compraste "${p.titulo}" por ${money(p.precio)}. Tu cupón: ${codigo}. Muéstralo en ${tenant(p.tid).nombre} al llegar.` });
+  disparar(p.tid, 'cupon_promo', { c, v: { promo: p.titulo, cupon: codigo } });
   return v;
 }
 export function canjearVoucher(tid, codigo) {
@@ -85,8 +90,7 @@ export function crearPremio(t, c) {
   let codigo; do { codigo = 'PREMIO-' + Math.random().toString(36).slice(2, 6).toUpperCase(); } while (db.vouchers.some(v => v.codigo === codigo));
   const v = { id: uid('v'), tid: t.id, cid: c.id, tipo: 'premio', titulo: t.fidelidad?.premio || 'Servicio gratis', codigo, precio: 0, metodo: 'Fidelidad', estado: 'activo', creado: iso(new Date()), vence: ymd(addDays(new Date(), 90)) };
   db.vouchers.push(v); save();
-  msg(t.id, { cid: c.id, tipo: 'Premio de fidelidad', texto: `🎁 ¡${c.nombre.split(' ')[0]}, completaste tu tarjeta en ${t.nombre}! Tu regalo: ${v.titulo}. Código ${codigo}. Ábrelo en la app y muéstralo en tu próxima visita 💛` });
-  msg(t.id, { cid: c.id, tipo: 'Premio listo', canal: 'Panel', texto: `🎁 ${c.nombre} completó su tarjeta. Tiene listo: ${v.titulo} (${codigo}).` });
+  disparar(t.id, 'premio', { c, v: { cupon: codigo, premio: v.titulo } }); disparar(t.id, 'premio_dueno', { c, v: { cupon: codigo, premio: v.titulo } });
   return v;
 }
 export const premiosDe = (tid, cid) => vouchers(tid).filter(v => v.tipo === 'premio' && v.cid === cid && v.estado === 'activo' && (!v.vence || v.vence >= ymd(new Date())));
@@ -118,6 +122,90 @@ export const saveBooking = b => put('bookings', b);
 export const addWait = w => put('waitlist', { id: uid('w'), creado: iso(new Date()), ...w });
 export const guardar = (col, obj) => put(col, obj.id ? obj : { id: uid(col[0]), ...obj });
 export const msg = (tid, o) => put('outbox', { id: uid('o'), tid, fecha: iso(new Date()), canal: 'WhatsApp', estado: 'enviado', ...o });
+/* ---------- motor de automatizaciones ----------
+   disparar(tid, flujo, contexto) arma el mensaje con la plantilla del negocio y lo deja en la cola (outbox).
+   En la versión real un servidor lee la cola y lo envía por WhatsApp oficial / notificación. */
+const DIAS_ES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+export const fechaTxt = s => { const d = parse(s.length > 10 ? s : s + 'T00:00'); return `${DIAS_ES[d.getDay()]} ${d.getDate()} de ${MES_ES[d.getMonth()]}`; };
+export const hora12 = h => { let [H, M] = h.split(':').map(Number); const ap = H >= 12 ? 'pm' : 'am'; H = H % 12 || 12; return `${H}:${pad(M)} ${ap}`; };
+export const linkNegocio = t => (typeof location !== 'undefined' ? location.href.split('#')[0] : '') + '#/s/' + t.slug;
+export function flujoActivo(t, k) {
+  const f = flujo(k); if (!t || !f) return false; if (f.fijo) return true;
+  const legacy = { rec24: 'h24', gracias: 'gracias' }[k]; if (legacy && (t.avisos || {})[legacy] === false) return false;
+  return (t.auto || {})[k]?.on !== false;
+}
+export function textoFlujo(t, k) { return (t.auto || {})[k]?.texto || flujo(k)?.t || ''; }
+export function varsFlujo(t, ctx = {}) {
+  const b = ctx.b; const c = ctx.c || (b && client(b.cid)); const m = ctx.m || (b && member(b.staffId));
+  const v = { negocio: t.nombre, link: linkNegocio(t), nombre: (c?.nombre || ctx.nombre || '').split(' ')[0], cliente: c?.nombre || ctx.nombre || '',
+    profesional: (m?.nombre || '').split(' ')[0], meta: t.fidelidad?.meta || 12, premio: t.fidelidad?.premio || 'un servicio gratis' };
+  if (b) Object.assign(v, { link_cita: v.link + '?cita=' + (b.codigo || ''), link_confirmar: v.link + '?confirmar=' + (b.codigo || ''), link_resena: v.link + '?resena=' + (b.codigo || ''), fecha: fechaTxt(b.inicio), hora: hora12(b.inicio.slice(11)), servicio: (b.items || []).map(i => service(i)?.nombre).filter(Boolean).join(' + '), codigo: b.codigo || '', origen: b.origen || '' });
+  return Object.assign(v, ctx.v || {});
+}
+export function disparar(tid, k, ctx = {}) {
+  const t = tenant(tid); const f = flujo(k); if (!flujoActivo(t, k)) return null;
+  const b = ctx.b; const c = ctx.c || (b && client(b.cid)); const m = ctx.m || (b && member(b.staffId));
+  const texto = rellenar(textoFlujo(t, k), varsFlujo(t, { ...ctx, c, m }));
+  return msg(tid, { flujo: k, tipo: f.n, canal: f.canal || 'WhatsApp', para: f.para, grupo: f.g, cid: f.para === 'cliente' ? c?.id || null : (c?.id || null), bid: b?.id || null,
+    staffId: f.para === 'equipo' ? m?.id || null : null, tel: f.para === 'equipo' ? m?.tel || '' : (ctx.tel || c?.tel || ''), texto });
+}
+/** Revisa lo que depende del tiempo (recordatorios, reseñas, cumpleaños, clientes que no vuelven...). En la versión real corre en el servidor cada pocos minutos. */
+const ultimaRevision = {};
+export function procesarAuto(tid, forzar = false) {
+  const t0 = tenant(tid); if (!t0) return; const ahora = new Date();
+  if (!forzar && ultimaRevision[tid] && ahora - ultimaRevision[tid] < 60000) return; ultimaRevision[tid] = ahora;
+  enLote(() => revisar(tid, ahora));
+}
+function revisar(tid, ahora) {
+  const t = tenant(tid);
+  const a = t.avisos || {}; const hoy = ymd(ahora);
+  const marca = (col, id, k, val = 1) => { const o = db[col].find(x => x.id === id); put(col, { id, auto: { ...(o?.auto || {}), [k]: val } }); };
+  bookings(tid).filter(b => b.estado === 'confirmada').forEach(b => {
+    const c = client(b.cid); if (!c) return; const min = (parse(b.inicio) - ahora) / 60000; const au = b.auto || {}; const av = b.avisos || {};
+    if (min > 0 && min <= 1440 && !au.rec24 && !av.h24 && b.creado < iso(addDays(ahora, -0.04))) { disparar(tid, 'rec24', { b }); marca('bookings', b.id, 'rec24'); }
+    if (min > 0 && min <= (a.antes || 120) && !au.antes && !av.antes) { disparar(tid, 'rec_antes', { b }); marca('bookings', b.id, 'antes'); }
+  });
+  /* mensajes de marketing (reseñas y recuperar clientes) con tope diario para cuidar el número de WhatsApp */
+  const tope = t.autoTope || 25; let usados = outbox(tid).filter(m => ['Recuperar clientes'].includes(m.grupo) || m.flujo === 'resena_2').filter(m => m.fecha.startsWith(hoy)).length;
+  const revisadas = new Set(reviews(tid).map(r => r.bid));
+  bookings(tid).filter(b => b.estado === 'completada' && !(b.auto || {}).resena2).forEach(b => {
+    const dias = (ahora - parse(b.inicio)) / 864e5; if (dias < 2) return;
+    if (dias <= 4 && !revisadas.has(b.id)) { if (usados >= tope) return; if (disparar(tid, 'resena_2', { b })) usados++; }
+    marca('bookings', b.id, 'resena2');
+  });
+  vouchers(tid).filter(v => v.estado === 'activo' && v.vence && !(v.auto || {}).vence).forEach(v => {
+    const dias = (parse(v.vence + 'T23:59') - ahora) / 864e5; const lim = v.tipo === 'premio' ? 7 : 3; if (dias > lim || dias < 0) return;
+    const c = client(v.cid); const p = v.pid ? promo(v.pid) : null;
+    disparar(tid, v.tipo === 'premio' ? 'premio_vence' : 'cupon_vence', { c, v: { cupon: v.codigo, vence: fechaTxt(v.vence), promo: p?.titulo || '', premio: v.titulo || t.fidelidad?.premio } }); marca('vouchers', v.id, 'vence');
+  });
+  /* recuperar clientes */
+  const ult = {}; bookings(tid).forEach(b => { if (b.estado === 'completada' && (!ult[b.cid] || b.inicio > ult[b.cid])) ult[b.cid] = b.inicio; });
+  const futuro = new Set(bookings(tid).filter(b => b.estado === 'confirmada' && b.inicio >= iso(ahora)).map(b => b.cid));
+  const ciclo = a.tetoca || 21; const mmdd = hoy.slice(5);
+  clients(tid).forEach(c => {
+    if (usados >= tope) return; const au = c.auto || {};
+    if ((c.cumple || '').slice(5) === mmdd && au.cumple !== hoy.slice(0, 4)) { if (disparar(tid, 'cumple', { c })) usados++; marca('clients', c.id, 'cumple', hoy.slice(0, 4)); return; }
+    const u = ult[c.id]; if (!u || futuro.has(c.id)) return; const dias = (ahora - parse(u)) / 864e5;
+    if (dias >= 45 && dias < 120 && au.extr !== u) { if (disparar(tid, 'extranamos', { c })) usados++; marca('clients', c.id, 'extr', u); return; }
+    if (dias >= ciclo && dias < 45 && au.tetoca !== u) { if (disparar(tid, 'tetoca', { c })) usados++; marca('clients', c.id, 'tetoca', u); }
+  });
+  /* resumen nocturno para el dueño */
+  if (ahora.getHours() >= 20 && (t.auto || {}).resumenDia !== hoy) {
+    const bs = bookings(tid).filter(b => b.inicio.startsWith(hoy)); const ventas = sales(tid).filter(s => s.fecha.startsWith(hoy)).reduce((x, s) => x + s.total, 0);
+    disparar(tid, 'resumen_dia', { v: { citas: bs.filter(b => b.estado === 'completada').length, ventas: money(ventas), noshow: bs.filter(b => b.estado === 'no-show').length, nuevos: clients(tid).filter(c => (c.creado || '').startsWith(hoy)).length } });
+    put('tenants', { id: tid, auto: { ...(t.auto || {}), resumenDia: hoy } });
+  }
+}
+export const procesarAvisos = tid => procesarAuto(tid);
+/** El cliente confirma que va (desde el link del recordatorio o respondiendo al WhatsApp en la versión real). */
+export function confirmarCita(bid) { const b = booking(bid); if (!b || b.confirmo) return; put('bookings', { id: bid, confirmo: iso(new Date()) }); msg(b.tid, { canal: 'Panel', estado: 'entregado', tipo: 'Confirmó', cid: b.cid, bid, texto: `✅ ${client(b.cid)?.nombre || 'Un cliente'} confirmó su cita de las ${hora12(b.inicio.slice(11))}.` }); }
+/** Al liberarse un espacio: avisa a quienes se anotaron en lista de espera para ese día. */
+function avisarEspera(tid, fecha) {
+  waitlist(tid).filter(w => w.fecha === fecha && !w.avisado).slice(0, 3).forEach(w => {
+    disparar(tid, 'espera_libre', { nombre: w.nombre, tel: w.tel, v: { fecha: fechaTxt(fecha) } }); put('waitlist', { id: w.id, avisado: iso(new Date()) });
+  });
+}
 export const addReview = r => put('reviews', { id: uid('r'), fecha: iso(new Date()), ...r });
 
 export function upsertClient(tid, { nombre, tel, email }) {
@@ -149,19 +237,28 @@ export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, n
   if (origen === 'app' && reg > 0 && !c.bienvenida) { const cc = client(c.id); put('clients', { id: c.id, sellos: Math.min((t.fidelidad?.meta || 12) - 1, (cc.sellos || 0) + reg), bienvenida: iso(new Date()) }); b.bienvenida = reg; }
   put('bookings', b);
   if (q.cupon) put('coupons', { id: q.cupon.id, usos: (q.cupon.usos || 0) + 1 });
-  msg(tid, { cid: c.id, bid: b.id, tipo: 'Confirmación', texto: `Hola ${c.nombre.split(' ')[0]} ✨ Tu cita en ${t.nombre} quedó confirmada: ${inicio.slice(0, 10)} a las ${inicio.slice(11)}. Código ${b.codigo}.${b.bienvenida ? ` 🎁 Te regalamos ${b.bienvenida} sellos de bienvenida en tu tarjeta de fidelidad.` : ''}` });
+  disparar(tid, 'confirmacion', { b });
+  if (b.bienvenida) disparar(tid, 'bienvenida_sellos', { b, v: { sellos: b.bienvenida } });
+  disparar(tid, 'nueva_cita_equipo', { b }); disparar(tid, 'nueva_cita_dueno', { b });
   return b;
 }
 function codigo(t) { return (t.nombre.match(/\b\w/g) || ['G']).join('').slice(0, 2).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase(); }
 
-export function estado(bid, estado, extra = {}) {
-  const b = booking(bid); if (!b) return;
+export function estado(bid, estado, extra = {}, opts = {}) {
+  const b = booking(bid); if (!b) return; const antes = b.estado;
   put('bookings', { id: bid, estado, ['t_' + estado]: iso(new Date()), ...extra });
-  if (estado === 'completada' && b.estado !== 'completada') {
-    const c = client(b.cid); const t = tenant(b.tid);
-    if (c) { const lleno = ((c.sellos || 0) + 1) % (t.fidelidad?.meta || 12) === 0;
-      put('clients', { id: c.id, sellos: lleno ? 0 : (c.sellos || 0) + 1, premios: lleno ? (c.premios || 0) + 1 : (c.premios || 0) });
-      if (lleno) crearPremio(t, c); }
+  const t = tenant(b.tid); const bb = booking(bid);
+  if (estado === 'cancelada' && antes !== 'cancelada') {
+    if (!opts.silencio) disparar(b.tid, 'cancelacion', { b: bb });
+    disparar(b.tid, 'cancelacion_equipo', { b: bb }); avisarEspera(b.tid, b.inicio.slice(0, 10));
+  }
+  if (estado === 'no-show' && antes !== 'no-show' && !opts.silencio) disparar(b.tid, 'no_show', { b: bb });
+  if (estado === 'llegó' && antes !== 'llegó') disparar(b.tid, 'llegada_equipo', { b: bb });
+  if (estado === 'completada' && antes !== 'completada') {
+    const c = client(b.cid);
+    if (c) { const meta = t.fidelidad?.meta || 12; const nuevos = (c.sellos || 0) + 1; const lleno = nuevos % meta === 0;
+      put('clients', { id: c.id, sellos: lleno ? 0 : nuevos, premios: lleno ? (c.premios || 0) + 1 : (c.premios || 0) });
+      if (lleno) crearPremio(t, client(c.id)); else if (meta - nuevos <= 2) disparar(b.tid, 'tarjeta_casi', { b: bb, v: { faltan: meta - nuevos } }); }
   }
 }
 /** Cobro en caja: cita (opcional) + productos, con descuento, propina, tarjeta de regalo y paquete. */
@@ -180,7 +277,8 @@ export function cobrar(bid, { metodo, propina = 0, descuento = 0, productos = []
   if (usoPaquete) put('cpackages', { id: usoPaquete.id, restantes: usoPaquete.restantes - 1 });
   put('sales', { id: uid('v'), tid, bid: bid || null, cid: b?.cid || cid, staffId: b?.staffId || staffId, fecha: iso(new Date()), sub, servicios, productos: prods.map(x => ({ pid: x.pid, nombre: x.p.nombre, qty: x.qty, precio: x.p.precio })), itbms, propina: Number(propina || 0), total, cobrado: pendiente, gift: pagoGift, paquete: !!usoPaquete, metodo });
   if (b) { estado(bid, 'completada', { pago: { ...b.pago, pagado: total, metodo } });
-    const c = client(b.cid); const t = tenant(tid); if (c && t.avisos?.gracias !== false) msg(tid, { cid: c.id, bid, tipo: 'Gracias + reseña', texto: `¡Gracias por venir a ${t.nombre}, ${c.nombre.split(' ')[0]}! 💛 ¿Nos dejas tu reseña? Te toma 1 minuto.` }); }
+    disparar(tid, 'gracias', { b: booking(bid) }); }
+  prods.forEach(x => { const p = product(x.pid); if (p && p.stock > 3 && (p.auto || {}).stock) put('products', { id: p.id, auto: { ...(p.auto || {}), stock: 0 } }); if (p && p.stock <= 3 && !(p.auto || {}).stock) { disparar(tid, 'stock_bajo', { v: { producto: p.nombre, stock: p.stock } }); put('products', { id: p.id, auto: { ...(p.auto || {}), stock: 1 } }); } });
   return { sub, itbms, total, pendiente, pagoGift };
 }
 export function venderRegalo(tid, { monto, de, para, tel, metodo }) {
@@ -196,16 +294,6 @@ export function venderPaquete(tid, { pkgId, cid, metodo }) {
 /* fila de clientes sin cita */
 export function unirseFila(tid, { nombre, tel, servicio }) { const n = queue(tid).filter(q => q.creado.startsWith(ymd(new Date()))).length + 1; return put('queue', { id: uid('q'), tid, nombre, tel, servicio, numero: n, estado: 'esperando', creado: iso(new Date()) }); }
 export function esperaFila(tid) { const w = queue(tid).filter(q => q.estado === 'esperando' && q.creado.startsWith(ymd(new Date()))); const libres = Math.max(1, staff(tid).filter(m => m.estadoFila !== 'almorzando').length); return w.map((q, i) => ({ ...q, pos: i + 1, min: Math.round((i + 1) * 30 / libres) })); }
-/* avisos automáticos (en la versión real los manda el servidor; aquí se generan al abrir) */
-export function procesarAvisos(tid) {
-  const t = tenant(tid); const a = t.avisos || {}; const ahora = new Date();
-  bookings(tid).filter(b => b.estado === 'confirmada' && !b.cid.startsWith('x')).forEach(b => {
-    const f = parse(b.inicio); const min = (f - ahora) / 60000; const av = b.avisos || {}; const c = client(b.cid); if (!c) return;
-    if (a.h24 !== false && min > 0 && min <= 1440 && !av.h24 && b.creado < iso(addDays(ahora, -0.04))) { msg(tid, { cid: c.id, bid: b.id, tipo: 'Recordatorio 24 h', texto: `Hola ${c.nombre.split(' ')[0]} 👋 Te esperamos mañana a las ${b.inicio.slice(11)} en ${t.nombre}. Responde 1 para confirmar o 2 para cambiar.` }); av.h24 = 1; put('bookings', { id: b.id, avisos: av }); }
-    if (min > 0 && min <= (a.antes || 120) && !av.antes) { msg(tid, { cid: c.id, bid: b.id, tipo: `Recordatorio ${a.antes || 120} min`, texto: `¡Hoy es tu cita! ${b.inicio.slice(11)} en ${t.nombre}. Al llegar toca "Ya llegué" en tu pase.` }); av.antes = 1; put('bookings', { id: b.id, avisos: av }); }
-  });
-}
-
 /* ---------- disponibilidad ---------- */
 export function horarioDe(tid, staffId, fecha) {
   const t = tenant(tid); const dow = fecha.getDay();
@@ -294,12 +382,13 @@ const PRODUCTOS = {
   spa: [['Aceite de masaje', 18, 10], ['Vela aromática', 15, 8], ['Crema corporal', 20, 12]],
   estetica: [['Sérum de pestañas', 28, 7], ['Gel de cejas', 12, 10], ['Desmaquillante', 14, 9]] };
 export const estiloDe = tipo => ({ barberia: 'elegante', spa: 'natural', unas: 'vibrante', salon: 'clasico', estetica: 'natural' }[tipo] || 'claro');
-export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#FF7A59', color2 = '#FFB547', tel = '', equipo = ['Ana', 'Luis'], plan = 'Esencial', demo = false, servicios = null, estilo = '' }) {
+export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#FF7A59', color2 = '#FFB547', tel = '', equipo = ['Ana', 'Luis'], plan = 'Esencial', demo = false, servicios = null, estilo = '', ref = '' }) {
   const tid = uid('t');
   let slug = nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'negocio';
   while (tenant(slug)) slug += '-' + Math.floor(Math.random() * 9);
   const anio = new Date().getFullYear();
-  const t = { id: tid, slug, nombre, tipo, zona, color, color2, tel, plan, estilo: estilo || estiloDe(tipo), estado: 'activo', creado: iso(new Date()), demo,
+  const t = { id: tid, slug, nombre, tipo, zona, color, color2, tel, plan, estilo: estilo || estiloDe(tipo), estado: 'activo', creado: iso(new Date()), demo, ref: ref ? String(ref).toUpperCase() : '',
+    cobro: demo ? null : { alta: ymd(new Date()), instPagada: '', proximo: '', mesGratis: !!(ref && aliado(ref)), avisos: {} },
     horario: HOR(), deposito: { activo: tipo !== 'barberia', pct: 20 }, politica: 'Puedes cancelar o cambiar gratis hasta 4 horas antes.',
     fidelidad: { meta: 12, premio: 'Servicio gratis', regalo: 2, sello: 'logo', fondo: 'marca' }, referidos: { activo: true, pct: 10 }, avisos: { h24: true, antes: 120, gracias: true, tetoca: 21 },
     sucursales: [{ id: 'principal', nombre: zona ? zona.split(',')[0] : 'Principal', dir: zona }], fila: true, idiomas: ['es', 'en'],
@@ -317,6 +406,8 @@ export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#F
   (PRODUCTOS[tipo] || PRODUCTOS.barberia).forEach(([n, p, st]) => db.products.push({ id: uid('p'), tid, nombre: n, precio: p, stock: st, minimo: 5, costo: +(p * 0.45).toFixed(2), vendidos: 0 }));
   db.coupons.push({ id: uid('u'), tid, codigo: 'BIENVENIDA10', tipo: 'pct', valor: 10, activo: true, usos: 0, max: 0, vence: '', nota: 'Primera visita' });
   db.packages.push({ id: uid('k'), tid, nombre: '5 visitas de ' + (db.services.find(x => x.id === sids[0])?.nombre || 'servicio'), servicio: sids[0], sesiones: 5, precio: +((db.services.find(x => x.id === sids[0])?.precio || 10) * 4.5).toFixed(2), dias: 120, activo: true });
+  if (!demo) { msg('glow', { canal: 'Panel', estado: 'entregado', tipo: 'Nuevo salón', texto: `${nombre} (${zona || tipo}) creó su app${t.ref ? ' con el link de ' + (aliado(t.ref)?.nombre || t.ref) : ''}. Falta cobrar la instalación.` });
+    if (t.ref && aliado(t.ref)) msg('aliado:' + aliado(t.ref).codigo, { canal: 'WhatsApp', para: 'aliado', tipo: 'Nuevo registro', texto: `🙌 ${nombre} creó su app con tu link. Cuando pague la instalación, tu comisión queda confirmada.` }); }
   save(); return t;
 }
 
@@ -372,7 +463,7 @@ export function seedExtra(dbx) {
   EXTRA.forEach(([nombre, tipo, zona, geo, color, color2, equipo], k) => {
     const slug = nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     if (dbx.tenants.some(t => t.slug === slug)) return;
-    const t = crearNegocio({ nombre, tipo, zona, color, color2, equipo, plan: ['Esencial', 'Pro', 'Pro', 'Negocio'][k % 4] }); t.slug = slug; t.demo = true; t.extra = true; t.geo = geo;
+    const t = crearNegocio({ nombre, tipo, zona, color, color2, equipo, plan: ['Esencial', 'Pro', 'Pro', 'Negocio'][k % 4], demo: true }); t.slug = slug; t.demo = true; t.extra = true; t.geo = geo;
     const ms = dbx.staff.filter(m => m.tid === t.id); const n = 4 + (k * 7) % 9;
     for (let i = 0; i < n; i++) { const c = { id: uid('c'), tid: t.id, nombre: NOM[(i * 5 + k) % NOM.length] + ' ' + APE[(i * 3 + k) % APE.length], tel: '+507 6' + String(100 + rnd(899)) + '-' + String(1000 + rnd(8999)), creado: iso(addDays(new Date(), -60 - i)), sellos: rnd(8) };
       dbx.clients.push(c); dbx.reviews.push({ id: uid('r'), tid: t.id, staffId: ms[i % ms.length]?.id, cid: c.id, estrellas: (i + k) % 5 === 4 ? 4 : 5, texto: TXT_R[(i + k) % TXT_R.length], fecha: iso(addDays(new Date(), -i * 4 - 1)) }); }
@@ -381,7 +472,7 @@ export function seedExtra(dbx) {
   });
   db = prev;
 }
-function crearNegocioSeed(o, slug) { const t = crearNegocio(o); t.slug = slug; t.demo = true; return t; }
+function crearNegocioSeed(o, slug) { const t = crearNegocio({ ...o, demo: true }); t.slug = slug; t.demo = true; return t; }
 const NOM = ['María', 'José', 'Ana', 'Luis', 'Carmen', 'Jorge', 'Gabriela', 'Ricardo', 'Paola', 'Daniel', 'Valeria', 'Andrés', 'Lucía', 'Fernando', 'Isabel', 'Miguel', 'Sara', 'Diego', 'Natalia', 'Roberto', 'Camila', 'Kevin', 'Yariela', 'Eduardo', 'Melissa', 'Óscar', 'Daniela', 'Alexis', 'Katherine', 'Iván'];
 const APE = ['González', 'Rodríguez', 'Pérez', 'Castillo', 'Díaz', 'Herrera', 'Ríos', 'Vega', 'Moreno', 'Ortiz', 'Núñez', 'Batista', 'Samaniego', 'Quintero', 'Arosemena', 'Chen', 'Barría', 'Pinzón', 'Jaén', 'Méndez', 'Sánchez', 'De León', 'Tejada', 'Cedeño'];
 function rnd(n) { return Math.floor(Math.random() * n); }
@@ -414,6 +505,65 @@ function historia(tid) {
     });
   }
   ['Excelente atención, súper puntuales.', 'Me encantó, reservé en segundos.', 'El mejor de la zona. 10/10', 'Muy limpio y amables.', 'Siempre salgo feliz, recomendadísimo.', 'Rápido y sin esperar, como debe ser.', 'Me recordaron la cita y llegué a tiempo 🙌', 'Buen ambiente y buena música.', 'Precio justo por la calidad.'].forEach((txt, i) => db.reviews.push({ id: uid('r'), tid, staffId: ms[i % ms.length].id, cid: cs[i].id, estrellas: i % 4 === 3 ? 4 : 5, texto: txt, fecha: iso(addDays(new Date(), -i * 3)) }));
+}
+
+/* ================= GLOW COMO NEGOCIO: cobros a los salones, aliados y comisiones ================= */
+export const PRECIOS = { instalacion: 250, Esencial: 35, Pro: 79, Negocio: 149 };
+export const aliados = () => db.aliados.filter(a => !a.borrado);
+export const aliado = cod => db.aliados.find(a => a.codigo.toUpperCase() === String(cod || '').toUpperCase());
+export const pagos = tid => tid ? db.pagos.filter(p => p.tid === tid) : db.pagos;
+export const comisiones = cod => cod ? db.comisiones.filter(c => c.aliado === cod) : db.comisiones;
+export const saveAliado = a => put('aliados', { id: a.id || uid('al'), creado: iso(new Date()), bonos: [[10, 100], [25, 300], [50, 750]], ...a });
+export const BONOS_DEF = [[10, 100], [25, 300], [50, 750]];
+/** Link de venta del aliado: el salón entra, crea su app y queda marcado como venta del aliado. */
+export const linkAliado = a => (typeof location !== 'undefined' ? location.href.split('#')[0] : '') + '#/unete/' + a.codigo;
+export const referidos = cod => db.tenants.filter(t => (t.ref || '').toUpperCase() === String(cod).toUpperCase());
+/** Estado de cobro de un salón. */
+export function estadoCobro(t) {
+  const c = t.cobro; if (!c) return { k: 'demo', l: 'Ejemplo', dias: null };
+  if (!c.instPagada) return { k: 'instalar', l: 'Instalación pendiente', dias: null };
+  const dias = Math.round((parse(c.proximo + 'T00:00') - parse(ymd(new Date()) + 'T00:00')) / 864e5);
+  if (dias < 0) return { k: 'atrasado', l: `Atrasado ${-dias} día${dias === -1 ? '' : 's'}`, dias };
+  if (dias <= 3) return { k: 'pronto', l: dias === 0 ? 'Vence hoy' : `Vence en ${dias} día${dias === 1 ? '' : 's'}`, dias };
+  return { k: 'ok', l: 'Al día', dias };
+}
+const msgGlow = (para, o) => msg(para, { canal: 'Panel', estado: 'entregado', ...o });
+/** Registra un pago de un salón a Glow (instalación o mensualidad). Si vino por un aliado, genera su comisión y sus bonos. */
+export function registrarPago(tid, { concepto = 'mensualidad', monto, metodo = 'Yappy', nota = '' }) {
+  const t = tenant(tid); const c = { ...(t.cobro || {}) }; const hoy = new Date();
+  monto = Number(monto ?? (concepto === 'instalacion' ? PRECIOS.instalacion : PRECIOS[t.plan] || 35));
+  put('pagos', { id: uid('pg'), tid, concepto, monto, metodo, nota, fecha: iso(hoy) });
+  if (concepto === 'instalacion' && !c.instPagada) {
+    c.instPagada = iso(hoy); c.proximo = ymd(addDays(hoy, c.mesGratis ? 60 : 30));
+    if (t.ref) { const a = aliado(t.ref); if (a) {
+      put('comisiones', { id: uid('cm'), aliado: a.codigo, tid, concepto: 'Venta: ' + t.nombre, monto: a.comision ?? 62.5, estado: 'pendiente', fecha: iso(hoy) });
+      const n = referidos(a.codigo).filter(x => x.id === tid || x.cobro?.instPagada).length;
+      (a.bonos || BONOS_DEF).forEach(([meta, bono]) => { if (n === meta) put('comisiones', { id: uid('cm'), aliado: a.codigo, tid: null, concepto: `Bono por ${meta} salones`, monto: bono, estado: 'pendiente', fecha: iso(hoy) }); });
+      msg('aliado:' + a.codigo, { canal: 'WhatsApp', para: 'aliado', tipo: 'Venta confirmada', tel: a.tel || '', texto: `🎉 ¡Venta confirmada! ${t.nombre} pagó su instalación. Ganaste ${money(a.comision ?? 62.5)}. Llevas ${n} salón${n === 1 ? '' : 'es'} con Glow.` });
+      msgGlow('glow', { tipo: 'Comisión por pagar', texto: `${a.nombre} vendió ${t.nombre}: comisión de ${money(a.comision ?? 62.5)} pendiente.` }); } }
+  } else if (concepto === 'mensualidad') {
+    const base = c.proximo && parse(c.proximo + 'T00:00') > hoy ? parse(c.proximo + 'T00:00') : hoy; c.proximo = ymd(addDays(base, 30));
+    if (t.estado === 'pausado') put('tenants', { id: tid, estado: 'activo' });
+  }
+  put('tenants', { id: tid, cobro: { ...c, avisos: {} } });
+  msg(tid, { canal: 'WhatsApp', para: 'dueno', tipo: 'Pago recibido', tel: t.tel, texto: `✅ Recibimos tu pago de ${money(monto)} (${concepto === 'instalacion' ? 'instalación' : 'mensualidad ' + t.plan}). ¡Gracias por confiar en Glow! Próximo cobro: ${fechaTxt(c.proximo)}.` });
+}
+export function pagarComision(id, metodo = 'Yappy') {
+  const c = db.comisiones.find(x => x.id === id); if (!c || c.estado === 'pagada') return; put('comisiones', { id, estado: 'pagada', pagada: iso(new Date()), metodo });
+  const a = aliado(c.aliado); msg('aliado:' + c.aliado, { canal: 'WhatsApp', para: 'aliado', tipo: 'Comisión pagada', tel: a?.tel || '', texto: `💸 Te pagamos ${money(c.monto)} por ${c.concepto.replace('Venta: ', '')} (${metodo}). ¡Gracias por crecer con Glow!` });
+}
+/** Recordatorios de cobro a los dueños y avisos a Glow. En la versión real corre cada día en el servidor. */
+export function procesarGlow() {
+  enLote(() => db.tenants.filter(t => t.cobro && !t.demo).forEach(t => {
+    const e = estadoCobro(t); const av = t.cobro.avisos || {}; const k = t.cobro.proximo;
+    const aviso = (clave, texto, glow) => { if (av[clave] === k) return; msg(t.id, { canal: 'WhatsApp', para: 'dueno', tipo: 'Cobro Glow', tel: t.tel, texto }); if (glow) msgGlow('glow', { tipo: 'Cobro', texto: glow }); put('tenants', { id: t.id, cobro: { ...t.cobro, avisos: { ...av, [clave]: k } } }); };
+    if (e.k === 'pronto' && e.dias === 3) aviso('d3', `Hola 👋 Tu mensualidad de Glow (${money(PRECIOS[t.plan])}) vence el ${fechaTxt(k)}. Puedes pagar por Yappy o transferencia. ¡Gracias!`);
+    if (e.k === 'pronto' && e.dias === 0) aviso('d0', `Hoy vence tu mensualidad de Glow (${money(PRECIOS[t.plan])}). Cuando pagues, envíanos el comprobante por aquí 🙏`);
+    if (e.k === 'atrasado' && e.dias <= -5) aviso('d5', `Tu mensualidad de Glow tiene 5 días de atraso. Para que tus clientes sigan reservando sin interrupción, ponte al día hoy 🙏`, `${t.nombre} tiene 5 días de atraso.`);
+  }));
+}
+function seedGlow(dbx) {
+  if (!dbx.aliados.some(a => a.codigo === 'DIVAS')) dbx.aliados.push({ id: uid('al'), nombre: "Diva's Beauty Supply", codigo: 'DIVAS', tel: '', pin: '4444', comision: 62.5, bonos: BONOS_DEF, beneficio: 'Primer mes gratis', creado: iso(new Date()), demo: true });
 }
 
 /* arrancar al final: todas las funciones ya existen */

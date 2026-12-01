@@ -1,0 +1,80 @@
+/* Glow — catálogo de automatizaciones.
+   Cada flujo es: un disparador (cuándo), un destinatario (a quién), un canal y una plantilla editable por el negocio.
+   El motor (store.js → disparar / procesarAuto) deja cada mensaje en la cola "outbox".
+   En la versión real, un servidor toma esa cola y la envía por WhatsApp oficial, notificación o correo. */
+
+export const GRUPOS = ['Citas', 'Después de la visita', 'Fidelidad', 'Ventas', 'Recuperar clientes', 'Para tu equipo', 'Para ti'];
+
+export const PARA = { cliente: 'Cliente', equipo: 'Profesional', dueno: 'Dueño', espera: 'Lista de espera' };
+
+export const FLUJOS = [
+  { k: 'confirmacion', n: 'Confirmación de cita', g: 'Citas', para: 'cliente', cuando: 'Al reservar', fijo: true,
+    t: 'Hola {nombre} ✨ Tu cita en {negocio} quedó confirmada: {fecha} a las {hora} con {profesional}. Código {codigo}.' },
+  { k: 'rec24', n: 'Recordatorio 24 h', g: 'Citas', para: 'cliente', cuando: '24 horas antes',
+    t: 'Hola {nombre} 👋 Te esperamos mañana a las {hora} en {negocio}. Confirma o cambia tu cita aquí 👉 {link_confirmar}' },
+  { k: 'rec_antes', n: 'Recordatorio del día', g: 'Citas', para: 'cliente', cuando: 'Unas horas antes (lo eliges abajo)',
+    t: '¡Hoy es tu cita! {hora} en {negocio} con {profesional}. Tu pase 👉 {link_cita}' },
+  { k: 'cambio_hora', n: 'Cambio de hora', g: 'Citas', para: 'cliente', cuando: 'Cuando el negocio cambia la hora',
+    t: 'Hola {nombre}, tu cita en {negocio} se movió al {fecha} a las {hora}. Si no te queda bien, cámbiala aquí 👉 {link_cita}' },
+  { k: 'cancelacion', n: 'Cita cancelada', g: 'Citas', para: 'cliente', cuando: 'Cuando se cancela una cita',
+    t: 'Hola {nombre}, tu cita del {fecha} a las {hora} en {negocio} quedó cancelada. ¿Te buscamos otra hora? 👉 {link}' },
+  { k: 'espera_libre', n: 'Se liberó un espacio', g: 'Citas', para: 'espera', cuando: 'Cuando se libera un espacio el día que alguien esperaba',
+    t: 'Hola {nombre} 🎉 Se liberó un espacio el {fecha} en {negocio}. ¿Lo apartamos? 👉 {link}' },
+  { k: 'no_show', n: 'No vino', g: 'Citas', para: 'cliente', cuando: 'Cuando se marca «No vino»',
+    t: 'Hola {nombre}, hoy te esperábamos a las {hora} en {negocio} 😔 ¿Todo bien? Si quieres, reagenda aquí 👉 {link}' },
+
+  { k: 'gracias', n: 'Gracias + reseña', g: 'Después de la visita', para: 'cliente', cuando: 'Al cobrar el servicio',
+    t: '¡Gracias por venir a {negocio}, {nombre}! 💛 ¿Nos dejas tu reseña? Te toma 1 minuto 👉 {link_resena}' },
+  { k: 'resena_2', n: 'Segundo pedido de reseña', g: 'Después de la visita', para: 'cliente', cuando: '2 días después, si no dejó reseña',
+    t: 'Hola {nombre} ✦ ¿Cómo te fue con tu {servicio} en {negocio}? Tu opinión nos ayuda muchísimo 🙏 👉 {link_resena}' },
+
+  { k: 'bienvenida_sellos', n: 'Sellos de bienvenida', g: 'Fidelidad', para: 'cliente', cuando: 'En su primera reserva por la app',
+    t: '🎁 {nombre}, por ser nuevo en {negocio} te regalamos {sellos} sellos en tu tarjeta de fidelidad. ¡Completa los {meta} y gana {premio}!' },
+  { k: 'tarjeta_casi', n: 'Tarjeta casi completa', g: 'Fidelidad', para: 'cliente', cuando: 'Cuando le faltan 2 sellos o menos',
+    t: '¡{nombre}, ya casi! ✨ Te faltan {faltan} sellos para ganar {premio} en {negocio}. Reserva tu próxima visita 👉 {link}' },
+  { k: 'premio', n: 'Premio ganado', g: 'Fidelidad', para: 'cliente', cuando: 'Al completar la tarjeta',
+    t: '🎁 ¡{nombre}, completaste tu tarjeta en {negocio}! Tu regalo: {premio}. Código {cupon}. Muéstralo en tu próxima visita 💛' },
+  { k: 'premio_vence', n: 'Premio por vencer', g: 'Fidelidad', para: 'cliente', cuando: '7 días antes de que venza su premio',
+    t: 'Hola {nombre} 🎁 Tu premio en {negocio} ({premio}) vence el {vence}. ¡Reserva y úsalo! 👉 {link}' },
+
+  { k: 'cupon_promo', n: 'Cupón de promo', g: 'Ventas', para: 'cliente', cuando: 'Al comprar una promo',
+    t: '¡Listo {nombre}! Compraste «{promo}». Tu cupón: {cupon}. Muéstralo en {negocio} al llegar.' },
+  { k: 'cupon_vence', n: 'Cupón por vencer', g: 'Ventas', para: 'cliente', cuando: '3 días antes de que venza un cupón',
+    t: 'Hola {nombre} ⏳ Tu cupón {cupon} de «{promo}» vence el {vence}. Reserva tu hora en {negocio} 👉 {link}' },
+
+  { k: 'tetoca', n: '«Te toca tu cita»', g: 'Recuperar clientes', para: 'cliente', cuando: 'Días después de su última visita (lo eliges abajo), si no tiene cita',
+    t: 'Hola {nombre} ✂️ ¡Ya te toca! Aparta tu hora en {negocio} en 10 segundos 👉 {link}' },
+  { k: 'extranamos', n: 'Te extrañamos', g: 'Recuperar clientes', para: 'cliente', cuando: '45 días sin venir',
+    t: 'Hola {nombre} 👋 ¡Te extrañamos en {negocio}! Esta semana tienes 10% con el código VUELVE10. Reserva aquí 👉 {link}' },
+  { k: 'cumple', n: 'Feliz cumpleaños', g: 'Recuperar clientes', para: 'cliente', cuando: 'El día de su cumpleaños',
+    t: '¡Feliz cumpleaños, {nombre}! 🎉 En {negocio} te regalamos un detalle en tu próxima visita este mes. Reserva 👉 {link}' },
+
+  { k: 'nueva_cita_equipo', n: 'Nueva cita', g: 'Para tu equipo', para: 'equipo', canal: 'Equipo', cuando: 'Cuando le reservan una cita',
+    t: '📅 Nueva cita: {cliente} · {servicio} · {fecha} a las {hora}.' },
+  { k: 'cancelacion_equipo', n: 'Cita cancelada', g: 'Para tu equipo', para: 'equipo', canal: 'Equipo', cuando: 'Cuando le cancelan una cita',
+    t: '❌ Se canceló: {cliente} · {fecha} a las {hora}. Ese espacio quedó libre.' },
+  { k: 'llegada_equipo', n: 'Tu cliente llegó', g: 'Para tu equipo', para: 'equipo', canal: 'Equipo', cuando: 'Cuando su cliente llega',
+    t: '👋 {cliente} ya llegó para su {servicio} de las {hora}.' },
+
+  { k: 'nueva_cita_dueno', n: 'Reserva nueva', g: 'Para ti', para: 'dueno', canal: 'Panel', cuando: 'Cada reserva nueva',
+    t: '📅 {cliente} reservó {servicio} con {profesional} · {fecha} {hora} ({origen}).' },
+  { k: 'premio_dueno', n: 'Premio por entregar', g: 'Para ti', para: 'dueno', canal: 'Panel', cuando: 'Cuando un cliente completa su tarjeta',
+    t: '🎁 {cliente} completó su tarjeta. Tiene listo: {premio} ({cupon}).' },
+  { k: 'stock_bajo', n: 'Poco inventario', g: 'Para ti', para: 'dueno', canal: 'Panel', cuando: 'Cuando un producto queda con 3 o menos',
+    t: '📦 Quedan {stock} de «{producto}». Es buen momento para pedir más.' },
+  { k: 'resumen_dia', n: 'Resumen del día', g: 'Para ti', para: 'dueno', canal: 'Panel', cuando: 'Cada noche, desde las 8 pm',
+    t: '🌙 Tu día en {negocio}: {citas} citas atendidas, {ventas} vendidos, {noshow} no vinieron y {nuevos} clientes nuevos.' },
+];
+
+export const flujo = k => FLUJOS.find(f => f.k === k);
+
+export const VARIABLES = {
+  nombre: 'Primer nombre del cliente', cliente: 'Nombre completo del cliente', negocio: 'Nombre de tu negocio',
+  fecha: 'Fecha de la cita', hora: 'Hora de la cita', profesional: 'Quién atiende', servicio: 'Servicio',
+  codigo: 'Código de la cita', link: 'Link para reservar', link_cita: 'Link a su pase de la cita', link_confirmar: 'Link para confirmar la cita', link_resena: 'Link para dejar su reseña', premio: 'Premio de la tarjeta',
+  faltan: 'Sellos que le faltan', sellos: 'Sellos de regalo', meta: 'Sellos para completar', cupon: 'Código del cupón',
+  promo: 'Nombre de la promo', vence: 'Fecha en que vence',
+};
+
+/** Rellena {variables}. Las que no existan quedan vacías. */
+export const rellenar = (txt, v) => String(txt || '').replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '').replace(/ {2,}/g, ' ').trim();

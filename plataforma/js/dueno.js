@@ -2,9 +2,10 @@ import * as S from './store.js';
 import { canjear as canjearCupon } from './canje.js';
 import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, MESES, MESES_L, toast, sheet, closeSheet, tilt, setBrand, vibrar, contar, wa, confetti, leerImagen, estrellas, avatar , pickerEstilos, ESTILOS , tarjetaFid , DISENOS, DISENO_TIPO , premioBanner , celebrarPremio } from './ui.js';
 import qrcode from '../vendor/qrcode.mjs';
+import { FLUJOS, GRUPOS, PARA, VARIABLES, flujo, rellenar } from './flujos.js';
 
 const BASICO = ['inicio', 'vivo', 'agenda', 'caja', 'clientes', 'catalogo', 'ajustes'];
-const SECC = [['inicio', 'home', 'Inicio'], ['vivo', 'bolt', 'Día a día'], ['agenda', 'cal', 'Agenda'], ['fila', 'users', 'Fila sin cita'], ['caja', 'cash', 'Caja'], ['clientes', 'heart', 'Clientes'], ['promos', 'gift', 'Ofertas y regalos'], ['marketing', 'spark', 'Marketing'], ['mensajes', 'bell', 'Mensajes'], ['catalogo', 'scissors', 'Servicios y productos'], ['equipo', 'user', 'Equipo'], ['reportes', 'chart', 'Reportes'], ['ajustes', 'gear', 'Ajustes']];
+const SECC = [['inicio', 'home', 'Inicio'], ['vivo', 'bolt', 'Día a día'], ['agenda', 'cal', 'Agenda'], ['fila', 'users', 'Fila sin cita'], ['caja', 'cash', 'Caja'], ['clientes', 'heart', 'Clientes'], ['promos', 'gift', 'Ofertas y regalos'], ['marketing', 'spark', 'Marketing'], ['mensajes', 'bell', 'Automatizaciones'], ['catalogo', 'scissors', 'Servicios y productos'], ['equipo', 'user', 'Equipo'], ['reportes', 'chart', 'Reportes'], ['ajustes', 'gear', 'Ajustes']];
 const GRUPO = { inicio: 'Hoy', clientes: 'Clientes y ventas', catalogo: 'Tu negocio' };
 const METODOS = ['Yappy', 'Tarjeta', 'Efectivo', 'Transferencia'];
 
@@ -213,7 +214,7 @@ export function render(el, [slug, sec = 'inicio']) {
         const b = S.booking(ev.dataset.b); const nueva = a0 + Math.round(ev.offsetTop / H / 15) * 15;
         const destCol = document.elementsFromPoint(e.clientX, e.clientY).map(n => n.closest && n.closest('[data-col]')).find(Boolean) || col0; const sid = destCol.dataset.col;
         const ini0 = `${st.dia}T${S.fromMin(nueva)}`;
-        if (S.libre(tid, sid, ini0, b.dur, b.id)) { S.saveBooking({ id: b.id, inicio: ini0, staffId: sid }); S.msg(tid, { cid: b.cid, bid: b.id, tipo: 'Cambio de hora', texto: `Hola ${S.client(b.cid)?.nombre.split(' ')[0]}, movimos tu cita a las ${S.fromMin(nueva)} con ${S.member(sid).nombre}. ¿Te queda bien?` }); toast(`Movida a ${h12(S.fromMin(nueva))} · ${S.member(sid).nombre} (cliente avisado)`, 'cal'); }
+        if (S.libre(tid, sid, ini0, b.dur, b.id)) { S.saveBooking({ id: b.id, inicio: ini0, staffId: sid }); S.disparar(tid, 'cambio_hora', { b: S.booking(b.id) }); toast(`Movida a ${h12(S.fromMin(nueva))} · ${S.member(sid).nombre} (cliente avisado)`, 'cal'); }
         else { agenda(); toast('Ese espacio está ocupado o fuera de horario', 'x'); }
       };
     });
@@ -230,7 +231,6 @@ export function render(el, [slug, sec = 'inicio']) {
         <button class="btn ghost" data-x="ficha">${ic('user', 16)} Ficha</button>
         ${b.estado !== 'completada' ? `<button class="btn danger" data-x="no-show">No vino</button><button class="btn danger" data-x="cancelada">${ic('x', 16)} Cancelar</button>` : ''}</div>`);
     $$('[data-x]').forEach(x => x.onclick = () => { const k = x.dataset.x; if (k === 'cobrar') return cobrar(id); if (k === 'ficha') return ficha(c.id); S.estado(id, k);
-      if (k === 'cancelada') S.msg(tid, { cid: c.id, bid: id, tipo: 'Cancelación', texto: `Hola ${c.nombre.split(' ')[0]}, tu cita del ${fechaL(S.parse(b.inicio))} quedó cancelada. ¿Te buscamos otra hora? 👉 ${location.href.split('#')[0]}#/s/${t.slug}` });
       closeSheet(); toast({ cancelada: 'Cita cancelada (cliente avisado)', 'no-show': 'Marcada: no vino', 'llegó': 'Llegada registrada', 'en curso': 'En curso' }[k]); });
   }
   function nueva(pre = {}) {
@@ -510,17 +510,45 @@ export function render(el, [slug, sec = 'inicio']) {
 
   /* ================= MENSAJES ================= */
   function mensajes() {
-    const t = T(); const a = t.avisos || {}; const ms = S.outbox(tid).slice().reverse().slice(0, 60);
+    const t = T(); const a = t.avisos || {}; const hoy = S.ymd(new Date()); const sem = S.iso(S.addDays(new Date(), -7));
+    S.procesarAuto(tid);
     S.outbox(tid).filter(m => m.canal === 'Panel' && !m.visto).forEach(m => S.guardar('outbox', { id: m.id, visto: true }));
-    layout(`${head('Mensajes automáticos', 'Lo que Glow les envía a tus clientes por ti. En la versión real salen por WhatsApp oficial del negocio.')}
-      <div class="grid g2 rsp"><div class="card flat in"><h3>Qué se envía</h3>
-        ${[['conf', 'Confirmación al reservar', true], ['h24', 'Recordatorio 24 horas antes (con botones Confirmo / Cambiar)', a.h24 !== false], ['gracias', 'Gracias + pedir reseña al terminar', a.gracias !== false]].map(([k, l, on]) => `<div class="row sp" style="margin:12px 0"><span class="sm">${l}</span><div class="switch ${on ? 'on' : ''}" data-av="${k}"></div></div>`).join('')}
-        <div class="row sp" style="margin:12px 0"><span class="sm">Segundo recordatorio</span><select data-ant style="width:auto;padding:8px">${[30, 60, 120, 180].map(m => `<option value="${m}" ${(a.antes || 120) === m ? 'selected' : ''}>${m < 60 ? m + ' min' : m / 60 + ' h'} antes</option>`).join('')}</select></div>
-        <div class="row sp" style="margin:12px 0"><span class="sm">«Te toca tu corte» después de</span><select data-tt style="width:auto;padding:8px">${[14, 21, 28, 35, 45].map(m => `<option value="${m}" ${(a.tetoca || 21) === m ? 'selected' : ''}>${m} días</option>`).join('')}</select></div></div>
-      <div class="card flat in2"><div class="row sp"><h3>Enviados</h3><span class="pill">${S.outbox(tid).length}</span></div><div style="max-height:60vh;overflow:auto">${ms.map(m => `<div class="li" style="align-items:flex-start"><div class="ico" style="width:34px;height:34px">${ic(m.canal === 'Panel' ? 'bell' : 'wa', 16)}</div><div class="g"><div class="row sp"><span class="xs b">${esc(m.tipo)}</span><span class="xs dim">${m.fecha.slice(5, 16).replace('T', ' ')}</span></div><div class="xs mut">${m.cid ? esc(S.client(m.cid)?.nombre || '') + ': ' : ''}${esc(m.texto)}</div></div></div>`).join('') || '<div class="empty">Aún no hay mensajes</div>'}</div></div></div>`);
-    $$('[data-av]', el).forEach(s => s.onclick = () => { s.classList.toggle('on'); if (s.dataset.av !== 'conf') S.saveTenant({ id: tid, avisos: { ...T().avisos, [s.dataset.av]: s.classList.contains('on') } }); });
-    $('[data-ant]', el).onchange = e => S.saveTenant({ id: tid, avisos: { ...T().avisos, antes: +e.target.value } });
-    $('[data-tt]', el).onchange = e => S.saveTenant({ id: tid, avisos: { ...T().avisos, tetoca: +e.target.value } });
+    const todos = S.outbox(tid); const act = FLUJOS.filter(f => S.flujoActivo(t, f.k)).length;
+    const cuenta = k => todos.filter(m => m.flujo === k).length;
+    const paraChip = p => `<span class="pill" style="font-size:11px">${PARA[p]}</span>`;
+    const ajuste = g => g === 'Citas' ? `<div class="row sp" style="margin:10px 0 2px"><span class="sm mut">Recordatorio del día</span><select data-ant style="width:auto;padding:8px">${[30, 60, 120, 180].map(m => `<option value="${m}" ${(a.antes || 120) === m ? 'selected' : ''}>${m < 60 ? m + ' min' : m / 60 + ' h'} antes</option>`).join('')}</select></div>`
+      : g === 'Recuperar clientes' ? `<div class="row sp" style="margin:10px 0 2px"><span class="sm mut">«Te toca» después de</span><select data-tt style="width:auto;padding:8px">${[14, 21, 28, 35].map(m => `<option value="${m}" ${(a.tetoca || 21) === m ? 'selected' : ''}>${m} días</option>`).join('')}</select></div><div class="row sp" style="margin:6px 0 2px"><span class="sm mut">Máximo por día (cuida tu número)</span><select data-tope style="width:auto;padding:8px">${[10, 25, 50, 100].map(m => `<option value="${m}" ${(t.autoTope || 25) === m ? 'selected' : ''}>${m}</option>`).join('')}</select></div>` : '';
+    const flujos = `<div class="grid g2 rsp stagger">${GRUPOS.map(g => `<div class="card flat"><h3 style="margin:0 0 6px">${g}</h3>${FLUJOS.filter(f => f.g === g).map(f => `<div class="li" style="align-items:center"><div class="g"><div class="row" style="gap:6px;flex-wrap:wrap"><span class="sm b">${esc(f.n)}</span>${paraChip(f.para)}</div><div class="xs mut">${esc(f.cuando)}${cuenta(f.k) ? ` · ${cuenta(f.k)} enviados` : ''}</div></div><button class="btn ghost sm" data-ed="${f.k}" aria-label="Editar mensaje">${ic('edit', 15)}</button>${f.fijo ? '<span class="xs dim" style="width:46px;text-align:center">Siempre</span>' : `<div class="switch ${S.flujoActivo(t, f.k) ? 'on' : ''}" data-fl="${f.k}" role="switch" aria-label="${esc(f.n)}"></div>`}</div>`).join('')}${ajuste(g)}</div>`).join('')}</div>`;
+    const fil = st.mfil || ''; const ms = todos.filter(m => !fil || m.flujo === fil).slice().reverse().slice(0, 80);
+    const hist = `<div class="card flat"><div class="row sp wrapx" style="gap:8px"><h3 style="margin:0">Historial</h3><select data-mf style="width:auto;padding:8px"><option value="">Todos los mensajes</option>${FLUJOS.map(f => `<option value="${f.k}" ${fil === f.k ? 'selected' : ''}>${esc(f.n)} · ${PARA[f.para]}</option>`).join('')}</select></div>
+      <div style="max-height:62vh;overflow:auto;margin-top:8px">${ms.map(m => `<div class="li" style="align-items:flex-start"><div class="ico" style="width:34px;height:34px">${ic(m.canal === 'WhatsApp' ? 'wa' : m.canal === 'Equipo' ? 'user' : 'bell', 16)}</div><div class="g"><div class="row sp"><span class="xs b">${esc(m.tipo || '')}${m.para ? ' · ' + PARA[m.para] : ''}</span><span class="xs dim">${m.fecha.slice(5, 16).replace('T', ' ')}</span></div><div class="xs mut">${m.para === 'equipo' && m.staffId ? esc(S.member(m.staffId)?.nombre || '') + ': ' : m.cid ? esc(S.client(m.cid)?.nombre || '') + ': ' : ''}${esc(m.texto)}</div></div></div>`).join('') || '<div class="empty">Aún no hay mensajes</div>'}</div></div>`;
+    const tab = st.mtab || 'flujos';
+    layout(`${head('Automatizaciones', 'Glow les escribe a tus clientes, a tu equipo y a ti en el momento justo. Tú decides qué se envía y con qué palabras.')}
+      <div class="grid g3 in" style="margin-bottom:14px"><div class="kpi"><div class="l">Automatizaciones activas</div><div class="v">${act} de ${FLUJOS.length}</div></div><div class="kpi"><div class="l">Mensajes hoy</div><div class="v">${todos.filter(m => m.fecha.startsWith(hoy)).length}</div></div><div class="kpi"><div class="l">Últimos 7 días</div><div class="v">${todos.filter(m => m.fecha >= sem).length}</div></div></div>
+      <div class="seg in" style="margin-bottom:14px"><button class="${tab === 'flujos' ? 'on' : ''}" data-mt="flujos">Qué se envía</button><button class="${tab === 'hist' ? 'on' : ''}" data-mt="hist">Historial</button></div>
+      ${tab === 'flujos' ? flujos : hist}
+      <p class="xs dim c" style="margin-top:14px">En esta demo los mensajes quedan en la cola de Glow. Al conectar el WhatsApp oficial de tu negocio, salen solos con estas mismas palabras.</p>`);
+    $$('[data-mt]', el).forEach(b => b.onclick = () => { st.mtab = b.dataset.mt; mensajes(); });
+    $$('[data-fl]', el).forEach(s => s.onclick = () => { const k = s.dataset.fl; const on = !s.classList.contains('on'); s.classList.toggle('on', on); const au = T().auto || {}; const av = { ...(T().avisos || {}) }; if (k === 'rec24') av.h24 = on; if (k === 'gracias') av.gracias = on; S.saveTenant({ id: tid, avisos: av, auto: { ...au, [k]: { ...(au[k] || {}), on } } }); toast(on ? 'Activada' : 'Pausada'); });
+    $$('[data-ed]', el).forEach(b => b.onclick = () => editarFlujo(b.dataset.ed));
+    $('[data-ant]', el) && ($('[data-ant]', el).onchange = e => S.saveTenant({ id: tid, avisos: { ...T().avisos, antes: +e.target.value } }));
+    $('[data-tt]', el) && ($('[data-tt]', el).onchange = e => S.saveTenant({ id: tid, avisos: { ...T().avisos, tetoca: +e.target.value } }));
+    $('[data-tope]', el) && ($('[data-tope]', el).onchange = e => S.saveTenant({ id: tid, autoTope: +e.target.value }));
+    $('[data-mf]', el) && ($('[data-mf]', el).onchange = e => { st.mfil = e.target.value; mensajes(); });
+  }
+  function editarFlujo(k) {
+    const f = flujo(k); const t = T(); const usadas = Object.keys(VARIABLES).filter(v => f.t.includes('{' + v + '}') || ['nombre', 'negocio', 'link'].includes(v));
+    const ej = { nombre: 'María', cliente: 'María González', negocio: t.nombre, fecha: 'jueves 10 de diciembre', hora: '3:00 pm', profesional: (S.staff(tid)[0]?.nombre || 'Ana').split(' ')[0], servicio: S.services(tid)[0]?.nombre || 'Corte', codigo: 'AB-12CD', link: S.linkNegocio(t), link_cita: S.linkNegocio(t) + '?cita=AB-12CD', link_confirmar: S.linkNegocio(t) + '?confirmar=AB-12CD', link_resena: S.linkNegocio(t) + '?resena=AB-12CD', premio: t.fidelidad?.premio || 'un servicio gratis', faltan: 2, sellos: 2, meta: t.fidelidad?.meta || 12, cupon: 'PROMO-7K2PQ', promo: 'Corte + barba', vence: 'lunes 14 de diciembre', citas: 18, ventas: '$342', noshow: 1, nuevos: 3, stock: 2, producto: 'Cera mate', origen: 'app' };
+    sheet(`<h2>${esc(f.n)}</h2><p class="mut sm" style="margin:4px 0 12px">${esc(f.cuando)} · para: ${PARA[f.para]}</p>
+      <div class="field"><label>Mensaje</label><textarea id="fl-t" rows="5">${esc(S.textoFlujo(t, k))}</textarea></div>
+      <p class="xs mut" style="margin:6px 0">Toca para agregar un dato que Glow llena solo:</p><div class="row wrapx" style="gap:6px">${usadas.map(v => `<button class="chip" data-var="${v}" title="${esc(VARIABLES[v])}">{${v}}</button>`).join('')}</div>
+      <label style="margin-top:14px">Así lo verá</label><div class="card flat" id="fl-prev" style="white-space:pre-wrap;font-size:14px;background:var(--surf)"></div>
+      <div class="row" style="gap:8px;margin-top:14px"><button class="btn ghost" id="fl-r">Restaurar original</button><button class="btn w" id="fl-ok">${ic('check', 16)} Guardar</button></div>`);
+    const ta = $('#fl-t'); const prev = () => $('#fl-prev').textContent = rellenar(ta.value, ej); prev(); ta.oninput = prev;
+    $$('[data-var]').forEach(b => b.onclick = () => { const p = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, p) + '{' + b.dataset.var + '}' + ta.value.slice(ta.selectionEnd ?? p); ta.focus(); prev(); });
+    const guardar = txt => { const au = T().auto || {}; S.saveTenant({ id: tid, auto: { ...au, [k]: { ...(au[k] || {}), texto: txt } } }); closeSheet(); toast('Mensaje guardado ✦'); mensajes(); };
+    $('#fl-ok').onclick = () => { if (!ta.value.trim()) return toast('Escribe el mensaje', 'x'); guardar(ta.value.trim() === f.t ? '' : ta.value.trim()); };
+    $('#fl-r').onclick = () => guardar('');
   }
 
   /* ================= REPORTES ================= */

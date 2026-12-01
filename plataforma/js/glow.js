@@ -2,12 +2,16 @@ import * as S from './store.js';
 import { $, $$, esc, ic, ini, toast, tilt, setBrand, contar, confetti, vibrar, sheet, closeSheet, leerImagen , pickerEstilos } from './ui.js';
 
 const PRECIO = { Esencial: 35, Pro: 79, Negocio: 149 };
+const NAV = act => `<div class="seg in" style="margin-bottom:14px;width:max-content;max-width:100%;overflow:auto">${[['', 'Negocios'], ['cobros', 'Cobros'], ['aliados', 'Aliados'], ['anuncios', 'Anuncios']].map(([k, l]) => `<a class="${act === k ? 'on' : ''}" href="#/glow${k ? '/' + k : ''}">${l}</a>`).join('')}</div>`;
+
 const PALETAS = [['#FF7A59', '#FFB547'], ['#FF5C8A', '#FFB3C7'], ['#7C5CFF', '#B9A8FF'], ['#2EC5FF', '#9BE7FF'], ['#3DDC97', '#B8F5D9'], ['#E8C26E', '#F7E3B0'], ['#FFFFFF', '#9AA3B5'], ['#FF3B3B', '#FF9A6B']];
 
 export function render(el, [sub]) {
   setBrand(null); document.title = 'Glow · Panel';
   if (sub === 'nuevo') return nuevo(el);
   if (sub === 'anuncios') return anuncios(el);
+  if (sub === 'cobros') return cobros(el);
+  if (sub === 'aliados') return aliadosP(el);
   const pintar = () => {
     const ts = S.tenants(); const act = ts.filter(t => t.estado === 'activo');
     const mrr = act.reduce((a, t) => a + (PRECIO[t.plan] || 0), 0);
@@ -16,7 +20,7 @@ export function render(el, [sub]) {
     const app = ts.reduce((a, t) => a + S.bookings(t.id).filter(b => b.inicio.startsWith(mes) && b.origen === 'app').length, 0);
     el.innerHTML = `<header class="top"><div class="wide in-top"><a class="logo" href="#/"><img src="img/glow-logo-dark.png" style="height:26px" alt="Glow"></a><span class="pill br">Panel maestro</span><div class="g"></div><a class="btn sm" href="#/glow/nuevo">${ic('plus', 16)} Nuevo negocio</a></div></header>
     <main class="wide" style="padding:22px 20px 80px">
-      <div class="seg in" style="margin-bottom:14px;width:max-content"><a class="on" href="#/glow">Negocios</a><a href="#/glow/anuncios">Anuncios</a></div>
+      ${NAV('')}
       <h1 class="in" style="font-size:32px">Todos los negocios</h1><p class="mut in">Cada salón es un espacio separado dentro de Glow. Tú ves todo; cada dueño solo ve lo suyo.</p>
       <div class="grid g4 stagger" style="margin-top:16px">
         <div class="kpi"><div class="l">Ingreso mensual (MRR)</div><div class="v grad-t" data-n="${mrr}" data-pre="$">0</div><div class="xs mut">meta $20,000</div></div>
@@ -78,6 +82,7 @@ function nuevo(el) {
   const listo = (t, n) => {
     el.innerHTML = `<main class="wrap c" style="padding-top:50px"><div class="orb tilt in" style="width:200px"><div class="ring"></div><div class="core"></div><div class="glyph" style="font-size:44px">${esc(ini(t.nombre))}</div></div>
       <h1 class="in2" style="font-size:34px">¡${esc(t.nombre)} ya tiene su app!</h1><p class="mut in2">${S.services(t.id).length} servicios, ${S.staff(t.id).length} en el equipo${n ? ` y ${n} clientes importados` : ''}. PIN del dueño: <b>${S.staff(t.id)[0]?.pin}</b></p>
+      <div class="card flat in3" style="margin-top:16px;text-align:left"><div class="b">Siguiente paso: la instalación</div><div class="sm mut" style="margin-top:4px">Te escribimos por WhatsApp para dejar todo listo en tu local. La instalación es de ${S.money(S.PRECIOS.instalacion)} por Yappy o transferencia${t.cobro?.mesGratis ? ', y tu primer mes es gratis' : ''}.</div></div>
       <div class="col in3" style="margin-top:20px"><a class="btn w" href="#/s/${t.slug}">${ic('user', 18)} Ver la app de mis clientes</a><a class="btn ghost w" href="#/s/${t.slug}/panel">${ic('chart', 18)} Ir a mi panel</a><a class="btn ghost w" href="#/glow">Volver al panel Glow</a></div></main>`;
     tilt(el); confetti([t.color2, t.color, '#0F1420']);
   };
@@ -108,7 +113,9 @@ function nuevo(el) {
       if (paso < 4) { paso++; return pinta(); }
       const eq = d.equipo.split(',').map(z => z.trim()).filter(Boolean);
       try {
-        const t = S.crearNegocio({ ...d, equipo: eq.length ? eq : ['Dueño'], servicios: d.servicios });
+        let ref = ''; try { ref = localStorage.getItem('glow.ref') || ''; } catch (e) {}
+        const t = S.crearNegocio({ ...d, equipo: eq.length ? eq : ['Dueño'], servicios: d.servicios, ref });
+        try { localStorage.removeItem('glow.ref'); } catch (e) {}
         S.saveTenant({ id: t.id, logo: d.logo, portada: d.portada, modoInicio: true });
         let n = 0; d.clientes.split(/\r?\n/).map(l => l.split(/[,;\t]/).map(z => z.trim())).filter(l => l[0]).forEach(([nombre, tel = '']) => { S.guardar('clients', { tid: t.id, nombre, tel, email: '', cumple: '', notas: '', etiquetas: 'importado', creado: S.iso(new Date()), sellos: 0, premios: 0 }); n++; });
         listo(S.tenant(t.id), n);
@@ -133,7 +140,7 @@ function anuncios(el) {
     const fmt = d => d.slice(8) + '/' + d.slice(5, 7);
     el.innerHTML = `<header class="top"><div class="wide in-top"><a class="logo" href="#/"><img src="img/glow-logo-dark.png" style="height:26px" alt="Glow"></a><span class="pill br">Panel maestro</span><div class="g"></div><a class="btn ghost sm" href="#/" target="_blank">${ic('globe', 16)} Ver Glow como cliente</a></div></header>
     <main class="wide" style="padding:22px 20px 80px">
-      <div class="seg in" style="margin-bottom:14px;width:max-content"><a href="#/glow">Negocios</a><a class="on" href="#/glow/anuncios">Anuncios</a></div>
+      ${NAV('anuncios')}
       <h1 class="in" style="font-size:32px">Anuncios destacados</h1><p class="mut in" style="max-width:680px">Los negocios pagan para salir primero en "Destacados cerca de ti" y en el mapa, siempre con la etiqueta <b>Destacado</b>. Hay ${S.CUPOS_DEST} cupos por semana para cada tipo de negocio, para que los clientes no vean solo anuncios.</p>
       <div class="grid g4 stagger" style="margin-top:16px">
         <div class="kpi"><div class="l">Ingreso por anuncios activos</div><div class="v grad-t" data-n="${ing}" data-pre="$">0</div><div class="xs mut">≈ ${S.money(ing * 4.3)} al mes si se mantienen</div></div>
@@ -154,6 +161,66 @@ function anuncios(el) {
     el.querySelectorAll('[data-asig]').forEach(sel => sel.onchange = () => { if (!sel.value) return; S.saveTenant({ id: sel.value, destacado: { hasta: S.ymd(S.addDays(new Date(), 7)), plan: 'Semana' } }); toast('Anuncio activado por una semana', 'bolt'); });
   };
   el.onclick = e => { const x = e.target.closest('[data-quitar]'); if (!x) return; if (!x.dataset.ok) { x.dataset.ok = 1; x.innerHTML = '¿Seguro?'; x.style.width = 'auto'; x.style.padding = '0 10px'; return; } S.saveTenant({ id: x.dataset.quitar, destacado: null }); toast('Anuncio quitado'); };
+  const off = S.onChange(pintar); pintar();
+  return () => { off(); el.onclick = null; };
+}
+
+/* ================= COBROS A LOS SALONES ================= */
+const ESTC = { ok: 'ok', pronto: 'warn', atrasado: 'bad', instalar: 'warn', demo: '' };
+function top(el, act, cuerpo) {
+  el.innerHTML = `<header class="top"><div class="wide in-top"><a class="logo" href="#/"><img src="img/glow-logo-dark.png" style="height:26px" alt="Glow"></a><span class="pill br">Panel maestro</span><div class="g"></div><a class="btn sm" href="#/glow/nuevo">${ic('plus', 16)} Nuevo negocio</a></div></header>
+    <main class="wide" style="padding:22px 20px 80px">${NAV(act)}${cuerpo}</main>`;
+  tilt(el); contar(el);
+}
+function cobros(el) {
+  const pintar = () => {
+    S.procesarGlow();
+    const ts = S.tenants().filter(t => t.cobro && !t.demo); const mes = S.ymd(new Date()).slice(0, 7);
+    const cobrado = S.pagos().filter(p => p.fecha.startsWith(mes)).reduce((a, p) => a + p.monto, 0);
+    const est = ts.map(t => [t, S.estadoCobro(t)]);
+    const porCobrar = est.filter(([, e]) => ['pronto', 'atrasado', 'instalar'].includes(e.k)).reduce((a, [t, e]) => a + (e.k === 'instalar' ? S.PRECIOS.instalacion : PRECIO[t.plan]), 0);
+    const avisos = S.outbox('glow').slice(-8).reverse();
+    top(el, 'cobros', `<h1 class="in" style="font-size:32px">Cobros a los salones</h1><p class="mut in">Instalaciones y mensualidades. Glow les recuerda solo a los dueños 3 días antes, el día del cobro y si se atrasan.</p>
+      <div class="grid g3 stagger" style="margin-top:16px"><div class="kpi"><div class="l">Cobrado este mes</div><div class="v grad-t" data-n="${cobrado}" data-pre="$">0</div></div><div class="kpi"><div class="l">Por cobrar</div><div class="v" data-n="${porCobrar}" data-pre="$">0</div></div><div class="kpi"><div class="l">Atrasados</div><div class="v" data-n="${est.filter(([, e]) => e.k === 'atrasado').length}">0</div></div></div>
+      <div class="card flat pad0 in2" style="margin-top:12px">${ts.length ? `<table class="t"><thead><tr><th>Salón</th><th class="hide-m">Plan</th><th>Estado</th><th class="hide-m">Próximo cobro</th><th></th></tr></thead><tbody>${est.map(([t, e]) => `<tr><td><div class="b">${esc(t.nombre)}</div><div class="xs mut">${t.ref ? 'Vendido por ' + esc(S.aliado(t.ref)?.nombre || t.ref) : 'Venta directa'}${t.cobro.mesGratis ? ' · 1er mes gratis' : ''}</div></td><td class="hide-m">${t.plan} · $${PRECIO[t.plan]}</td><td><span class="pill ${ESTC[e.k]}">${e.l}</span></td><td class="hide-m">${t.cobro.proximo ? S.fechaTxt(t.cobro.proximo) : '—'}</td><td><button class="btn sm" data-pago="${t.id}" aria-label="Registrar pago">${ic('cash', 15)}<span class="hide-m"> Registrar pago</span></button></td></tr>`).join('')}</tbody></table>` : '<div class="empty" style="padding:24px">Cuando un salón cree su app (no los de ejemplo), aparece aquí para cobrarle.</div>'}</div>
+      <div class="card flat in3" style="margin-top:12px"><h3 style="margin:0 0 6px">${ic('bell', 18)} Avisos de Glow</h3>${avisos.length ? avisos.map(m => `<div class="li"><div class="g"><div class="xs b">${esc(m.tipo)}</div><div class="xs mut">${esc(m.texto)}</div></div><span class="xs dim">${m.fecha.slice(5, 16).replace('T', ' ')}</span></div>`).join('') : '<p class="mut sm">Aquí ves salones nuevos, comisiones por pagar y atrasos.</p>'}</div>`);
+    el.onclick = e => { const b = e.target.closest('[data-pago]'); if (!b) return; pago(b.dataset.pago); };
+  };
+  const pago = tid => { const t = S.tenant(tid); const inst = !t.cobro.instPagada; let met = 'Yappy';
+    sheet(`<h2>Registrar pago</h2><p class="mut sm" style="margin:4px 0 12px">${esc(t.nombre)} · plan ${t.plan}</p>
+      <div class="field"><label>Concepto</label><select id="pg-c"><option value="instalacion" ${inst ? 'selected' : ''}>Instalación</option><option value="mensualidad" ${inst ? '' : 'selected'}>Mensualidad</option></select></div>
+      <div class="field"><label>Monto</label><input id="pg-m" type="number" inputmode="decimal" value="${inst ? S.PRECIOS.instalacion : PRECIO[t.plan]}"></div>
+      <div class="row wrapx" style="margin:10px 0">${['Yappy', 'Transferencia', 'Efectivo', 'Tarjeta'].map(k => `<button class="chip g ${k === met ? 'on' : ''}" data-met="${k}">${k}</button>`).join('')}</div>
+      ${t.ref && inst ? `<p class="xs mut">Al registrar la instalación se crea la comisión de ${esc(S.aliado(t.ref)?.nombre || t.ref)} (${S.money(S.aliado(t.ref)?.comision ?? 62.5)}).</p>` : ''}
+      <button class="btn w" id="pg-ok" style="margin-top:10px">${ic('check', 16)} Guardar pago</button>`);
+    $('#pg-c').onchange = e => $('#pg-m').value = e.target.value === 'instalacion' ? S.PRECIOS.instalacion : PRECIO[t.plan];
+    $$('[data-met]').forEach(x => x.onclick = () => { met = x.dataset.met; $$('[data-met]').forEach(y => y.classList.toggle('on', y === x)); });
+    $('#pg-ok').onclick = () => { S.registrarPago(tid, { concepto: $('#pg-c').value, monto: +$('#pg-m').value, metodo: met }); closeSheet(); toast('Pago registrado ✦ (dueño avisado)'); }; };
+  const off = S.onChange(pintar); pintar();
+  return () => { off(); el.onclick = null; };
+}
+/* ================= ALIADOS ================= */
+function aliadosP(el) {
+  const pintar = () => {
+    const as = S.aliados(); const pend = S.comisiones().filter(c => c.estado === 'pendiente');
+    top(el, 'aliados', `<div class="row sp wrapx"><div><h1 class="in" style="font-size:32px">Aliados</h1><p class="mut in">Negocios que venden Glow con su link y ganan comisión. Cada uno tiene su propio panel.</p></div><button class="btn sm" data-a="nuevo">${ic('plus', 16)} Nuevo aliado</button></div>
+      <div class="grid g2 rsp stagger" style="margin-top:14px">${as.map(a => { const ref = S.referidos(a.codigo); const v = ref.filter(t => t.cobro?.instPagada).length; const cm = S.comisiones(a.codigo); const p = cm.filter(c => c.estado === 'pendiente').reduce((x, c) => x + c.monto, 0);
+        return `<div class="card flat"><div class="row sp"><h3 style="margin:0">${esc(a.nombre)}</h3><span class="pill br">${esc(a.codigo)}</span></div><div class="xs mut" style="margin:4px 0 10px">Comisión ${S.money(a.comision ?? 62.5)} por salón · ${esc(a.beneficio || '')}</div>
+          <div class="grid g3" style="gap:8px"><div class="kpi"><div class="l">Registrados</div><div class="v">${ref.length}</div></div><div class="kpi"><div class="l">Vendidos</div><div class="v">${v}</div></div><div class="kpi"><div class="l">Por pagarle</div><div class="v">${S.money(p)}</div></div></div>
+          <div class="row wrapx" style="gap:8px;margin-top:10px"><a class="btn ghost sm" href="#/aliado/${a.codigo}">${ic('user', 15)} Su panel</a><button class="btn ghost sm" data-copy="${esc(S.linkAliado(a))}">${ic('copy', 15)} Copiar su link</button></div></div>`; }).join('')}</div>
+      <h3 style="margin:22px 0 8px">Comisiones por pagar</h3><div class="card flat">${pend.length ? pend.map(c => `<div class="li"><div class="g"><div class="sm b">${esc(S.aliado(c.aliado)?.nombre || c.aliado)} · ${esc(c.concepto)}</div><div class="xs mut">${c.fecha.slice(0, 10)}</div></div><b>${S.money(c.monto)}</b><button class="btn sm" data-pc="${c.id}">Marcar pagada</button></div>`).join('') : '<p class="mut sm">No hay comisiones pendientes.</p>'}</div>`);
+    el.onclick = e => { const x = e.target.closest('[data-a],[data-copy],[data-pc]'); if (!x) return;
+      if (x.dataset.copy) navigator.clipboard?.writeText(x.dataset.copy).then(() => toast('Link copiado ✦'), () => toast(x.dataset.copy));
+      if (x.dataset.pc) { S.pagarComision(x.dataset.pc); toast('Comisión pagada (aliado avisado)'); }
+      if (x.dataset.a === 'nuevo') nuevoAliado(); };
+  };
+  const nuevoAliado = () => { sheet(`<h2>Nuevo aliado</h2><div class="field"><label>Nombre del negocio</label><input id="al-n" placeholder="Ej.: Distribuidora Belleza Total"></div>
+      <div class="grid g2"><div class="field"><label>Código (sin espacios)</label><input id="al-c" placeholder="BELLEZA"></div><div class="field"><label>PIN de su panel</label><input id="al-p" inputmode="numeric" maxlength="4" placeholder="4 números"></div></div>
+      <div class="grid g2"><div class="field"><label>Comisión por salón</label><input id="al-m" type="number" value="62.5"></div><div class="field"><label>WhatsApp</label><input id="al-t" inputmode="tel" placeholder="6000-0000"></div></div>
+      <div class="field"><label>Beneficio para sus salones</label><input id="al-b" value="Primer mes gratis"></div><button class="btn w" id="al-ok">${ic('check', 16)} Crear aliado</button>`);
+    $('#al-ok').onclick = () => { const cod = ($('#al-c').value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); const n = $('#al-n').value.trim(); const pin = ($('#al-p').value || '').replace(/\D/g, '');
+      if (!n || !cod || pin.length !== 4) return toast('Completa nombre, código y un PIN de 4 números', 'x'); if (S.aliado(cod)) return toast('Ese código ya existe', 'x');
+      S.saveAliado({ nombre: n, codigo: cod, pin, comision: +$('#al-m').value || 62.5, tel: $('#al-t').value, beneficio: $('#al-b').value }); closeSheet(); toast('Aliado creado ✦'); }; };
   const off = S.onChange(pintar); pintar();
   return () => { off(); el.onclick = null; };
 }

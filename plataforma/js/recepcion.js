@@ -52,7 +52,7 @@ export function render(el, [slug]) {
     };
     if (!filtro) filtro = grupos.ahora.length ? 'ahora' : 'proximas';
     const lista = grupos[filtro];
-    const pill = b => tarde(b) ? '<span class="pill bad">Tarde</span>' : b.estado === 'llegó' ? '<span class="pill ok">Llegó</span>' : b.estado === 'en curso' ? '<span class="pill br">En silla</span>' : b.estado === 'completada' ? '<span class="pill">Pagada</span>' : b.estado === 'no-show' ? '<span class="pill bad">No vino</span>' : '<span class="pill">Confirmada</span>';
+    const pill = b => tarde(b) ? '<span class="pill bad">Tarde</span>' : b.estado === 'llegó' ? '<span class="pill ok">Llegó</span>' : b.estado === 'en curso' ? '<span class="pill br">En silla</span>' : b.estado === 'completada' ? '<span class="pill">Pagada</span>' : b.estado === 'no-show' ? '<span class="pill bad">No vino</span>' : b.confirmo ? '<span class="pill ok">✓ Confirmó</span>' : '<span class="pill">Sin confirmar</span>';
     const acciones = b => b.estado === 'confirmada' ? `<button class="btn ok sm" data-ck="${b.id}">${ic('check', 15)} Llegó</button><button class="btn ghost sm" data-ns="${b.id}">No vino</button><a class="ico" title="Escribirle" target="_blank" href="${wa(cli(b).tel, `Hola ${(cli(b).nombre || '').split(' ')[0]}, te esperamos en ${t.nombre} a las ${h12(b.inicio.slice(11))} ✨`)}">${ic('wa', 17)}</a>`
       : b.estado === 'llegó' ? `<button class="btn sm" data-silla="${b.id}">${ic('scissors', 15)} A la silla</button><button class="btn ghost sm" data-cob="${b.id}">Cobrar</button>`
       : b.estado === 'en curso' ? `<button class="btn sm" data-cob="${b.id}">${ic('cash', 15)} Cobrar</button>` : '';

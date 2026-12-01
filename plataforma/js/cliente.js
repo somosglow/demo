@@ -236,7 +236,7 @@ export function render(el, [slug]) {
     const t = T(); const c = q(); const dep = t.deposito?.activo ? Math.ceil(c.total * (t.deposito.pct || 20) / 100) : 0;
     const hacer = (metodo) => {
       try {
-        if (st.reag) S.estado(st.reag, 'cancelada', { nota: 'Reagendada por el cliente' });
+        if (st.reag) S.estado(st.reag, 'cancelada', { nota: 'Reagendada por el cliente' }, { silencio: true });
         const b = S.crearCita(tid, { items: st.items, extras: st.extras, staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, cliente: { nombre, tel }, nota, deposito: dep, metodo, origen: 'app', cupon: st.cupon, sucursal: st.suc });
         st.reag = null; listo(b);
       } catch (e) { toast(e.message, 'x'); st.hora = null; hora(); }
@@ -474,5 +474,7 @@ export function render(el, [slug]) {
   const svcQ = qs.get('svc'); if (svcQ && S.service(svcQ)?.tid === tid) { st.items = [svcQ]; if (qs.get('dia') && qs.get('hora')) { st.fecha = qs.get('dia'); st.hora = qs.get('hora'); st.asignado = qs.get('pro') || null; st.staffId = null; if (st.asignado && S.libre(tid, st.asignado, st.fecha + 'T' + st.hora, S.service(svcQ).dur)) confirmar(); else hora(); } else profesional(); }
   const promoQ = qs.get('promo'); if (promoQ && S.promo(promoQ)?.tid === tid) setTimeout(() => comprar(promoQ), 500);
   const cita = qs.get('cita'); if (cita) { const b = S.bookings(tid).find(x => x.codigo === cita); b && verPase(b.id); }
+  const conf = qs.get('confirmar'); if (conf) { const b = S.bookings(tid).find(x => x.codigo === conf); if (b && b.estado === 'confirmada') { S.confirmarCita(b.id); verPase(b.id); toast('¡Gracias! Tu cita quedó confirmada ✦'); } }
+  const res = qs.get('resena'); if (res) { const b = S.bookings(tid).find(x => x.codigo === res); if (b && b.estado === 'completada' && !S.reviews(tid).some(r => r.bid === b.id)) setTimeout(() => resena(b.id, S.client(b.cid)), 400); }
   return () => { off(); el.onclick = null; };
 }

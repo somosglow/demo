@@ -42,6 +42,7 @@ export function render(el, [slug]) {
       const mins = sig ? Math.round((S.parse(sig.inicio) - new Date()) / 60000) : null;
       body = `<div class="row sp in" style="margin:18px 0 6px"><div><div class="mut sm">Hola, ${esc(m.nombre)} 👋</div><h2>${dia === 0 ? 'Tu día de hoy' : fechaL(f)}</h2></div>
         <div class="row"><button class="ico" data-d="-1">${ic('back')}</button><button class="ico" data-d="1">${ic('next')}</button></div></div>
+        ${dia === 0 ? (() => { const av = S.outbox(t.id).filter(x => x.canal === 'Equipo' && x.staffId === m.id && !x.visto).slice(-4).reverse(); return av.length ? `<div class="avisos in2" style="margin-top:10px"><div class="row sp" style="margin-bottom:6px"><b>🔔 Avisos para ti</b><button class="btn ghost sm" data-a="visto">Entendido</button></div>${av.map(x => `<div class="sm" style="margin:6px 0">${esc(x.texto)}</div>`).join('')}</div>` : ''; })() : ''}
         ${sig && dia === 0 ? `<div class="card glass tilt in2" style="margin-top:10px"><div class="pop"><div class="row sp"><span class="pill br">${sig.estado === 'en curso' ? 'En curso' : mins > 0 ? `En ${mins >= 60 ? Math.floor(mins / 60) + ' h ' : ''}${mins % 60} min` : 'Ahora'}</span><span class="b">${h12(sig.inicio.slice(11))}</span></div>
           <h2 style="margin:12px 0 2px">${esc(S.client(sig.cid)?.nombre)}</h2><div class="mut sm">${sig.items.map(i => esc(S.service(i)?.nombre)).join(' + ')} · ${durL(sig.dur)}</div>
           ${resumenCli(sig.cid, m)}
@@ -102,6 +103,7 @@ export function render(el, [slug]) {
   function top(m) { const n = {}; S.bookings(t.id).filter(b => b.staffId === m.id && b.estado === 'completada').forEach(b => n[b.cid] = (n[b.cid] || 0) + 1); return Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([c, k]) => [S.client(c), k]).filter(x => x[0]); }
   function onClick(e) {
     const x = e.target.closest('[data-e],[data-fc],[data-v],[data-d],[data-a],[data-unb],[data-libre]'); if (!x) return; vibrar(8);
+    if (x.dataset.a === 'visto') { S.outbox(t.id).filter(o => o.canal === 'Equipo' && o.staffId === yo && !o.visto).forEach(o => S.guardar('outbox', { id: o.id, visto: true })); return app(); }
     if (x.dataset.fc && !e.target.closest('[data-e]')) return ficha(x.dataset.fc);
     if (x.dataset.libre) { const m = S.member(yo); S.saveStaff({ id: m.id, libres: [...(m.libres || []), x.dataset.libre] }); S.msg(S.tenant(slug).id, { tipo: 'Día libre', canal: 'Panel', texto: `${m.nombre} tomó libre el ${x.dataset.libre}.` }); toast('Día libre marcado: ya no se puede reservar contigo ese día'); return; }
     if (x.dataset.v) { vista = x.dataset.v; return app(); }
