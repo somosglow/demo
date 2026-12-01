@@ -1,0 +1,138 @@
+/* Glow · Asistente IA (plan Pro) — webhook único para WhatsApp Cloud API, Instagram y Facebook Messenger.
+   Flujo: Meta manda el mensaje → buscamos el negocio dueño de ese número/página → si es Pro y el asistente está
+   encendido, Claude responde usando herramientas que leen y escriben la agenda real → contestamos por el mismo canal. */
+import * as DB from './db.js';
+
+const GRAPH = 'https://graph.facebook.com/v21.0';
+
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    if (url.pathname !== '/webhook') return new Response('Glow asistente ✦', { status: 200 });
+    // 1) Verificación del webhook (Meta la pide una sola vez al configurarlo)
+    if (req.method === 'GET') {
+      const ok = url.searchParams.get('hub.mode') === 'subscribe' && url.searchParams.get('hub.verify_token') === env.META_VERIFY_TOKEN;
+      return new Response(ok ? url.searchParams.get('hub.challenge') : 'no', { status: ok ? 200 : 403 });
+    }
+    if (req.method !== 'POST') return new Response('no', { status: 405 });
+    // 2) Firma: solo aceptamos mensajes que de verdad vienen de Meta
+    const cuerpo = await req.text();
+    if (!(await firmaValida(cuerpo, req.headers.get('x-hub-signature-256'), env.META_APP_SECRET))) return new Response('firma', { status: 401 });
+    const data = JSON.parse(cuerpo);
+    // Meta exige responder 200 rápido: el trabajo sigue en segundo plano
+    ctx.waitUntil(procesar(data, env).catch(e => console.error('asistente', e)));
+    return new Response('ok');
+  },
+};
+
+/* ---------- leer mensajes de los 3 canales ---------- */
+function entrantes(data) {
+  const out = [];
+  if (data.object === 'whatsapp_business_account') {
+    for (const e of data.entry || []) for (const c of e.changes || []) {
+      const v = c.value || {}; const nombres = Object.fromEntries((v.contacts || []).map(x => [x.wa_id, x.profile?.name]));
+      for (const m of v.messages || []) if (m.type === 'text') out.push({ canal: 'whatsapp', cuenta: v.metadata?.phone_number_id, de: m.from, nombre: nombres[m.from] || '', texto: m.text.body, id: m.id });
+    }
+  }
+  if (data.object === 'page' || data.object === 'instagram') {
+    const canal = data.object === 'page' ? 'facebook' : 'instagram';
+    for (const e of data.entry || []) for (const m of e.messaging || []) {
+      if (m.message?.text && !m.message.is_echo) out.push({ canal, cuenta: e.id, de: m.sender.id, nombre: '', texto: m.message.text, id: m.message.mid });
+    }
+  }
+  return out;
+}
+
+async function procesar(data, env) {
+  for (const m of entrantes(data)) {
+    const negocio = await DB.negocioPorCuenta(env, m.canal, m.cuenta);
+    if (!negocio) continue;
+    if (!['Pro', 'Negocio'].includes(negocio.plan) || negocio.asistente?.activo === false) continue; // Esencial: lo atiende el dueño
+    if (await DB.yaProcesado(env, m.id)) continue; // Meta a veces reenvía el mismo mensaje
+    const chat = await DB.chat(env, negocio.id, m.canal, m.de, m.nombre);
+    await DB.guardarMensaje(env, chat.id, 'cliente', m.texto);
+    if (chat.estado === 'humano') continue; // una persona del equipo tomó la conversación
+    const respuesta = await pensar(env, negocio, chat, m);
+    if (respuesta) { await enviar(env, negocio, m, respuesta); await DB.guardarMensaje(env, chat.id, 'ia', respuesta); }
+  }
+}
+
+/* ---------- el cerebro: Claude con herramientas ---------- */
+const HERRAMIENTAS = [
+  { name: 'ver_servicios', description: 'Lista los servicios del negocio con precio y duración.', input_schema: { type: 'object', properties: {} } },
+  { name: 'horas_libres', description: 'Horas disponibles para un servicio en una fecha. Opcional: profesional.', input_schema: { type: 'object', properties: { servicio_id: { type: 'string' }, fecha: { type: 'string', description: 'AAAA-MM-DD' }, profesional_id: { type: 'string' } }, required: ['servicio_id', 'fecha'] } },
+  { name: 'crear_cita', description: 'Agenda la cita. Solo después de que el cliente confirmó servicio, día, hora y nombre.', input_schema: { type: 'object', properties: { servicio_id: { type: 'string' }, profesional_id: { type: 'string' }, inicio: { type: 'string', description: 'AAAA-MM-DDTHH:MM' }, nombre: { type: 'string' }, telefono: { type: 'string' } }, required: ['servicio_id', 'profesional_id', 'inicio', 'nombre', 'telefono'] } },
+  { name: 'buscar_mi_cita', description: 'Busca la próxima cita del cliente por su teléfono.', input_schema: { type: 'object', properties: { telefono: { type: 'string' } }, required: ['telefono'] } },
+  { name: 'cancelar_cita', description: 'Cancela una cita. Solo con confirmación explícita del cliente.', input_schema: { type: 'object', properties: { cita_id: { type: 'string' } }, required: ['cita_id'] } },
+  { name: 'pasar_a_persona', description: 'Pasa la conversación a una persona del equipo (cuando lo pidan, haya una queja o algo que no puedas resolver).', input_schema: { type: 'object', properties: { motivo: { type: 'string' } }, required: ['motivo'] } },
+];
+
+function sistema(n, m) {
+  const a = n.asistente || {}; const hoy = new Date().toLocaleDateString('es-PA', { timeZone: 'America/Panama', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  return `Eres ${a.nombre || 'Glow'}, el asistente virtual de ${n.nombre} (${n.zona || 'Panamá'}). Hoy es ${hoy}, hora de Panamá.
+Hablas con un cliente por ${m.canal}. Tu trabajo: responder dudas y agendar, cambiar o cancelar citas en la agenda real usando las herramientas.
+Reglas:
+- Si te preguntan, di con claridad que eres un asistente virtual. Nunca finjas ser una persona.
+- Nunca inventes precios, horas ni servicios: consúltalos con las herramientas.
+- Antes de crear la cita, resume servicio, día, hora, profesional y nombre, y espera un "sí".
+- Ofrece máximo 3 horas a la vez. Mensajes cortos, como un WhatsApp, en español de Panamá. Tono: ${a.tono || 'cercano'}.
+- Si piden hablar con alguien, hay una queja, un tema de salud o pagos: usa pasar_a_persona.
+- No pidas datos que no hacen falta. ${m.canal === 'whatsapp' ? `El teléfono del cliente es ${m.de}.` : 'Pide el número de WhatsApp para enviar la confirmación.'}
+- Al agendar, comparte el código y el link del pase que devuelve la herramienta.
+Horario: ${JSON.stringify(n.horario || {})}
+Lo que el dueño quiere que sepas: ${a.instrucciones || '—'}`;
+}
+
+async function pensar(env, negocio, chat, m) {
+  const historial = (await DB.ultimosMensajes(env, chat.id, 20)).map(x => ({ role: x.de === 'cliente' ? 'user' : 'assistant', content: x.t }));
+  const mensajes = unirTurnos(historial);
+  for (let vuelta = 0; vuelta < 6; vuelta++) {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ model: env.MODELO, max_tokens: 600, system: sistema(negocio, m), tools: HERRAMIENTAS, messages: mensajes }),
+    });
+    if (!r.ok) { console.error('claude', r.status, await r.text()); return 'Uy, tuve un problema. Te paso con una persona del equipo 🙏'; }
+    const res = await r.json();
+    mensajes.push({ role: 'assistant', content: res.content });
+    if (res.stop_reason !== 'tool_use') return res.content.filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
+    const resultados = [];
+    for (const c of res.content) if (c.type === 'tool_use') {
+      let salida; try { salida = await usar(env, negocio, chat, m, c.name, c.input); } catch (e) { salida = { error: e.message }; }
+      resultados.push({ type: 'tool_result', tool_use_id: c.id, content: JSON.stringify(salida) });
+    }
+    mensajes.push({ role: 'user', content: resultados });
+  }
+  return 'Te paso con una persona del equipo para terminar de ayudarte 🙌';
+}
+const unirTurnos = h => h.reduce((a, x) => { const u = a[a.length - 1]; if (u && u.role === x.role) u.content += '\n' + x.content; else a.push({ ...x }); return a; }, []).filter((x, i, a) => !(i === 0 && x.role === 'assistant'));
+
+async function usar(env, n, chat, m, nombre, inp) {
+  switch (nombre) {
+    case 'ver_servicios': return DB.servicios(env, n.id);
+    case 'horas_libres': return (await DB.horasLibres(env, n.id, inp.servicio_id, inp.fecha, inp.profesional_id)).slice(0, 12);
+    case 'crear_cita': return DB.crearCita(env, n, { ...inp, origen: m.canal, nota: 'Agendada por el asistente' });
+    case 'buscar_mi_cita': return DB.proximaCita(env, n.id, inp.telefono);
+    case 'cancelar_cita': return DB.cancelarCita(env, n.id, inp.cita_id);
+    case 'pasar_a_persona': await DB.pasarAPersona(env, n.id, chat.id, inp.motivo); return { ok: true, nota: 'Avísale al cliente que una persona le responde pronto.' };
+  }
+  return { error: 'herramienta desconocida' };
+}
+
+/* ---------- responder por el mismo canal ---------- */
+async function enviar(env, n, m, texto) {
+  const token = n.canales?.[m.canal]?.token; // token de la página/número del negocio, guardado al conectarlo
+  if (m.canal === 'whatsapp') {
+    return fetch(`${GRAPH}/${m.cuenta}/messages`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', to: m.de, type: 'text', text: { body: texto } }) });
+  }
+  return fetch(`${GRAPH}/me/messages`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ recipient: { id: m.de }, messaging_type: 'RESPONSE', message: { text: texto } }) });
+}
+
+async function firmaValida(cuerpo, firma, secreto) {
+  if (!firma || !secreto) return false;
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(secreto), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const s = await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(cuerpo));
+  const hex = 'sha256=' + [...new Uint8Array(s)].map(b => b.toString(16).padStart(2, '0')).join('');
+  if (hex.length !== firma.length) return false; let d = 0; for (let i = 0; i < hex.length; i++) d |= hex.charCodeAt(i) ^ firma.charCodeAt(i); return d === 0;
+}

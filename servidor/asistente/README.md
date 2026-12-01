@@ -1,0 +1,49 @@
+# Glow · Asistente IA (plan Pro)
+
+Un solo servidor recibe los mensajes de **WhatsApp, Instagram y Facebook** de todos los negocios Pro, entiende lo que pide el cliente con IA (Claude) y agenda, cambia o cancela la cita directamente en la agenda del negocio. Los negocios con plan Esencial no pasan por aquí: sus mensajes los atiende el dueño.
+
+En la demo (`plataforma/js/agente.js`) el mismo flujo funciona sin servidor, para probarlo en el panel: **Más → Asistente IA → Probarlo**.
+
+## Cómo funciona
+
+1. El cliente escribe al WhatsApp, Instagram o Facebook del salón.
+2. Meta manda el mensaje a `https://<tu-worker>/webhook` (firmado; si la firma no cuadra, se rechaza).
+3. Buscamos qué negocio es dueño de ese número o página. Si no es Pro o tiene el asistente apagado, no hace nada.
+4. Claude responde usando 6 herramientas: ver servicios, horas libres, crear cita, buscar mi cita, cancelar y pasar a una persona.
+5. La respuesta sale por el mismo canal. La cita aparece en la agenda, en recepción y le llegan las automatizaciones (confirmación, recordatorio, aviso al equipo).
+
+Reglas que ya trae: dice que es un asistente virtual, nunca inventa precios ni horas, pide un "sí" antes de agendar, solo responde a quien escribió primero, y pasa a una persona si lo piden, hay una queja o un tema de pagos o salud.
+
+## Lo que tienes que hacer tú (una sola vez)
+
+Estas cuentas y claves son tuyas; yo no puedo crearlas ni manejarlas.
+
+1. **Base de datos en la nube** (Supabase, plan gratis): crear el proyecto y las tablas `negocios, servicios, equipo, clientes, citas, chats, chat_mensajes, avisos, procesados`. Es el mismo paso que necesita la app para dejar de guardar en el navegador.
+2. **Meta for Developers**: crear una app tipo *Business* a nombre de Glow y agregarle los productos **WhatsApp**, **Messenger** e **Instagram**. Pasar la verificación del negocio (Glow) en el Business Manager.
+3. **Clave de IA**: en console.anthropic.com crear una API key con un límite de gasto mensual (empieza con $10–20).
+4. **Publicar el servidor** (Cloudflare Workers, gratis hasta 100 mil mensajes al día):
+   ```
+   cd servidor/asistente
+   npx wrangler login
+   npx wrangler secret put META_APP_SECRET
+   npx wrangler secret put META_VERIFY_TOKEN
+   npx wrangler secret put ANTHROPIC_API_KEY
+   npx wrangler secret put SUPABASE_URL
+   npx wrangler secret put SUPABASE_SERVICE_KEY
+   npx wrangler deploy
+   ```
+5. En la app de Meta → Webhooks: poner la URL `https://glow-asistente.<tu-cuenta>.workers.dev/webhook` y el mismo `META_VERIFY_TOKEN`. Suscribir `messages` (WhatsApp) y `messages` (Messenger e Instagram).
+
+## Por cada salón Pro (en la instalación)
+
+- **WhatsApp**: registrar el número del salón en WhatsApp Business Platform. Ese número deja de funcionar en la app normal de WhatsApp Business, así que conviene un número nuevo o pasarlo con calma.
+- **Instagram y Facebook**: el dueño entra con su cuenta y le da permiso a la app de Glow sobre su página y su Instagram profesional (inicio de sesión de Meta; él aprueba los permisos).
+- Guardar en `negocios.canales` el id de la cuenta y su token: `{ "whatsapp": { "cuenta": "<phone_number_id>", "token": "…" }, "instagram": {…}, "facebook": {…} }`.
+
+## Costos aproximados por salón al mes
+
+- IA: unos $1–3 por cada 500 conversaciones (modelo Haiku).
+- WhatsApp: responder dentro de las 24 h después de que el cliente escribe no cobra plantilla; los recordatorios que salen fuera de esa ventana sí se cobran por mensaje.
+- Instagram y Facebook: sin costo por mensaje.
+
+Con el plan Pro a $79, el margen sigue sano.

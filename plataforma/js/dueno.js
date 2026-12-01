@@ -3,9 +3,10 @@ import { canjear as canjearCupon } from './canje.js';
 import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, MESES, MESES_L, toast, sheet, closeSheet, tilt, setBrand, vibrar, contar, wa, confetti, leerImagen, estrellas, avatar , pickerEstilos, ESTILOS , tarjetaFid , DISENOS, DISENO_TIPO , premioBanner , celebrarPremio } from './ui.js';
 import qrcode from '../vendor/qrcode.mjs';
 import { FLUJOS, GRUPOS, PARA, VARIABLES, flujo, rellenar } from './flujos.js';
+import * as A from './agente.js';
 
 const BASICO = ['inicio', 'vivo', 'agenda', 'caja', 'clientes', 'catalogo', 'ajustes'];
-const SECC = [['inicio', 'home', 'Inicio'], ['vivo', 'bolt', 'Día a día'], ['agenda', 'cal', 'Agenda'], ['fila', 'users', 'Fila sin cita'], ['caja', 'cash', 'Caja'], ['clientes', 'heart', 'Clientes'], ['promos', 'gift', 'Ofertas y regalos'], ['marketing', 'spark', 'Marketing'], ['mensajes', 'bell', 'Automatizaciones'], ['catalogo', 'scissors', 'Servicios y productos'], ['equipo', 'user', 'Equipo'], ['reportes', 'chart', 'Reportes'], ['ajustes', 'gear', 'Ajustes']];
+const SECC = [['inicio', 'home', 'Inicio'], ['vivo', 'bolt', 'Día a día'], ['agenda', 'cal', 'Agenda'], ['fila', 'users', 'Fila sin cita'], ['caja', 'cash', 'Caja'], ['clientes', 'heart', 'Clientes'], ['promos', 'gift', 'Ofertas y regalos'], ['marketing', 'spark', 'Marketing'], ['mensajes', 'bell', 'Automatizaciones'], ['asistente', 'spark', 'Asistente IA'], ['catalogo', 'scissors', 'Servicios y productos'], ['equipo', 'user', 'Equipo'], ['reportes', 'chart', 'Reportes'], ['ajustes', 'gear', 'Ajustes']];
 const GRUPO = { inicio: 'Hoy', clientes: 'Clientes y ventas', catalogo: 'Tu negocio' };
 const METODOS = ['Yappy', 'Tarjeta', 'Efectivo', 'Transferencia'];
 
@@ -551,6 +552,62 @@ export function render(el, [slug, sec = 'inicio']) {
     $('#fl-r').onclick = () => guardar('');
   }
 
+  /* ================= ASISTENTE IA (plan Pro) ================= */
+  function asistente() {
+    const t = T(); const cfg = A.config(t);
+    if (!A.esPro(t)) {
+      layout(`${head('Asistente IA', 'Agenda solo por WhatsApp, Instagram y Facebook, las 24 horas.')}
+        <div class="card glass tilt in2"><div class="pop"><span class="pill br">Plan Pro</span><h2 style="margin:12px 0 6px">Tu recepcionista que nunca duerme</h2>
+        <p class="mut">Responde a tus clientes en WhatsApp, Instagram y Facebook, les da precios y horarios, y les agenda la cita en tu agenda sin que tú toques el celular. También cambia y cancela citas, y te pasa la conversación cuando alguien pide hablar con una persona.</p>
+        <div class="stat-line"><span>Tu plan actual</span><b>${t.plan} · ${S.money(S.PRECIOS[t.plan] || 35)}/mes</b></div><div class="stat-line"><span>Plan Pro</span><b>${S.money(S.PRECIOS.Pro)}/mes</b></div>
+        <button class="btn w" data-pro style="margin-top:14px">${ic('spark', 17)} Quiero el plan Pro</button></div></div>`);
+      $('[data-pro]', el).onclick = () => { S.msg('glow', { canal: 'Panel', estado: 'entregado', tipo: 'Solicitud de plan Pro', texto: `${t.nombre} quiere pasar al plan Pro.` }); toast('¡Listo! Glow te contacta para activarlo ✦'); };
+      return;
+    }
+    const chs = S.chats(tid).slice().sort((a, b) => (b.actualizado || '').localeCompare(a.actualizado || ''));
+    const porIA = S.bookings(tid).filter(b => b.nota === 'Agendada por el asistente');
+    const tab = st.atab || 'probar'; const can = st.acan || 'whatsapp';
+    const icCanal = k => ({ whatsapp: ic('wa', 15), instagram: '📸', facebook: '💬' }[k]);
+    const conectado = k => !!(t.canales || {})[k]?.conectado;
+    const canales = `<div class="grid g3 rsp stagger">${Object.entries(A.CANALES).map(([k, l]) => `<div class="card flat"><div class="row sp"><b>${icCanal(k)} ${l}</b><span class="pill ${conectado(k) ? 'ok' : 'warn'}">${conectado(k) ? 'Conectado' : 'Por conectar'}</span></div>
+      <p class="xs mut" style="margin:8px 0 0">${k === 'whatsapp' ? 'Con el WhatsApp Business oficial de tu negocio.' : k === 'instagram' ? 'Mensajes directos de tu cuenta de Instagram profesional.' : 'Mensajes de tu página de Facebook (Messenger).'} Glow lo conecta contigo en la instalación.</p></div>`).join('')}</div>`;
+    const probar = `<div class="card flat" style="max-width:560px"><div class="row wrapx" style="gap:6px;margin-bottom:10px">${Object.entries(A.CANALES).map(([k, l]) => `<button class="chip ${can === k ? 'on' : ''}" data-can="${k}">${icCanal(k)} ${l}</button>`).join('')}<button class="chip" data-a="reiniciar">Reiniciar prueba</button></div>
+      <div id="ia-chat" class="col" style="gap:8px;min-height:260px;max-height:52vh;overflow:auto;padding:8px;border-radius:16px;background:var(--surf)">${(() => { const ch = S.chats(tid).find(c => c.clave === 'prueba-' + can); return ch ? ch.msgs.map(m => `<div class="bub ${m.de === 'cliente' ? 'yo' : 'ia'}" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(m.t)}</div>`).join('') : `<p class="xs mut c" style="margin:auto">Escribe como si fueras un cliente. Prueba: «Hola», «¿cuánto cuesta el corte?», «quiero cita mañana en la tarde», «quiero cancelar».</p>`; })()}</div>
+      <form id="ia-f" class="row" style="gap:8px;margin-top:10px"><input id="ia-in" placeholder="Escribe un mensaje…" autocomplete="off"><button class="btn" aria-label="Enviar">${ic('next', 16)}</button></form></div>`;
+    const convs = `<div class="card flat">${chs.filter(c => !String(c.clave).startsWith('prueba-')).length ? chs.filter(c => !String(c.clave).startsWith('prueba-')).map(c => { const u = c.msgs[c.msgs.length - 1]; return `<div class="li" data-ch="${c.id}" style="cursor:pointer"><div class="ico" style="width:36px;height:36px">${icCanal(c.canal)}</div><div class="g"><div class="row sp"><span class="sm b">${esc(c.contacto.nombre || c.contacto.handle || c.contacto.tel || 'Cliente')}</span><span class="pill ${c.estado === 'humano' ? 'warn' : ''}" style="font-size:11px">${c.estado === 'humano' ? 'Te necesita' : 'Asistente'}</span></div><div class="xs mut" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(u?.t || '')}</div></div></div>`; }).join('') : '<div class="empty">Cuando tus clientes escriban por WhatsApp, Instagram o Facebook, sus conversaciones aparecen aquí.</div>'}</div>`;
+    const ajustes = `<div class="card flat" style="max-width:560px"><div class="row sp"><span class="b">Asistente encendido</span><div class="switch ${cfg.activo ? 'on' : ''}" data-act role="switch" aria-label="Asistente encendido"></div></div>
+      <div class="field" style="margin-top:12px"><label>Nombre del asistente</label><input id="ia-n" value="${esc(cfg.nombre)}" placeholder="Ej.: Sofi"></div>
+      <div class="field"><label>Tono</label><select id="ia-t">${[['cercano', 'Cercano y alegre'], ['formal', 'Formal y profesional'], ['breve', 'Breve y directo']].map(([k, l]) => `<option value="${k}" ${cfg.tono === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="field"><label>Lo que debe saber de tu negocio</label><textarea id="ia-i" rows="4" placeholder="Ej.: Hay parqueo gratis. No hacemos tintes los sábados. Los niños menores de 5 años solo con Carlos.">${esc(cfg.instrucciones)}</textarea></div>
+      <button class="btn w" data-a="guardar-ia">${ic('check', 16)} Guardar</button></div>`;
+    layout(`${head('Asistente IA', 'Responde y agenda solo por WhatsApp, Instagram y Facebook, las 24 horas.')}
+      <div class="grid in" style="grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px"><div class="kpi"><div class="l">Chats</div><div class="v">${chs.filter(c => !String(c.clave).startsWith('prueba-')).length}</div></div><div class="kpi"><div class="l">Citas agendadas</div><div class="v grad-t">${porIA.length}</div></div><div class="kpi"><div class="l">Te necesitan</div><div class="v">${chs.filter(c => c.estado === 'humano').length}</div></div></div>
+      ${canales}
+      <div class="seg in" style="margin:16px 0 12px">${[['probar', 'Probarlo'], ['conv', 'Conversaciones'], ['ajustes', 'Ajustes']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-at="${k}">${l}</button>`).join('')}</div>
+      ${tab === 'probar' ? probar : tab === 'conv' ? convs : ajustes}`);
+    const box = $('#ia-chat', el); if (box) box.scrollTop = box.scrollHeight;
+    $$('[data-at]', el).forEach(b => b.onclick = () => { st.atab = b.dataset.at; asistente(); });
+    $$('[data-can]', el).forEach(b => b.onclick = () => { st.acan = b.dataset.can; asistente(); });
+    $('[data-a="reiniciar"]', el) && ($('[data-a="reiniciar"]', el).onclick = () => { const ch = S.chats(tid).find(c => c.clave === 'prueba-' + can); if (ch) S.saveChat({ id: ch.id, msgs: [], paso: 'inicio', datos: {}, estado: 'ia', contacto: { nombre: '', tel: can === 'whatsapp' ? '6' + String(Math.random()).slice(2, 9) : '', handle: 'prueba-' + can } }); asistente(); });
+    const f = $('#ia-f', el); if (f) f.onsubmit = e => { e.preventDefault(); const v = $('#ia-in', el).value.trim(); if (!v) return;
+      const contacto = can === 'whatsapp' ? { tel: 'prueba-' + can, nombre: '' } : { handle: 'prueba-' + can, nombre: can === 'instagram' ? 'Cliente de Instagram' : 'Cliente de Facebook' };
+      let ch = S.chats(tid).find(c => c.clave === 'prueba-' + can);
+      if (!ch) { ch = S.saveChat({ id: S.uid('ch'), tid, canal: can, clave: 'prueba-' + can, contacto: { nombre: '', tel: can === 'whatsapp' ? '6' + String(Math.random()).slice(2, 9) : '', handle: 'prueba-' + can }, msgs: [], paso: 'inicio', datos: {}, estado: 'ia', creado: S.iso(new Date()) }); }
+      A.responder(tid, can, { ...ch.contacto, tel: ch.contacto.tel, handle: ch.contacto.handle, clave: 'prueba-' + can }, v); st.atab = 'probar'; asistente(); setTimeout(() => $('#ia-in', el)?.focus(), 50); };
+    $$('[data-ch]', el).forEach(x => x.onclick = () => verChat(x.dataset.ch));
+    $('[data-act]', el) && ($('[data-act]', el).onclick = e => { const on = !e.target.classList.contains('on'); e.target.classList.toggle('on', on); S.saveTenant({ id: tid, asistente: { ...A.config(T()), activo: on } }); toast(on ? 'Asistente encendido' : 'Asistente apagado'); });
+    $('[data-a="guardar-ia"]', el) && ($('[data-a="guardar-ia"]', el).onclick = () => { S.saveTenant({ id: tid, asistente: { ...A.config(T()), nombre: $('#ia-n', el).value.trim() || 'Glow', tono: $('#ia-t', el).value, instrucciones: $('#ia-i', el).value.trim() } }); toast('Asistente guardado ✦'); });
+  }
+  function verChat(id) {
+    const c = S.chat(id); if (!c) return;
+    sheet(`<h2>${esc(c.contacto.nombre || c.contacto.handle || c.contacto.tel || 'Cliente')}</h2><p class="xs mut" style="margin:2px 0 10px">${A.CANALES[c.canal]} · ${c.estado === 'humano' ? 'Esperando a una persona' : 'Lo atiende el asistente'}</p>
+      <div class="col" style="gap:8px;max-height:46vh;overflow:auto;padding:8px;border-radius:16px;background:var(--surf)">${c.msgs.map(m => `<div class="bub ${m.de === 'cliente' ? 'ia' : 'yo'}" style="white-space:pre-wrap;overflow-wrap:anywhere">${m.de === 'humano' ? '<b>Tú:</b> ' : ''}${esc(m.t)}</div>`).join('')}</div>
+      <form id="h-f" class="row" style="gap:8px;margin-top:10px"><input id="h-in" placeholder="Responder como persona…"><button class="btn" aria-label="Enviar">${ic('next', 16)}</button></form>
+      ${c.estado === 'humano' ? `<button class="btn ghost w" id="h-ia" style="margin-top:8px">Devolver al asistente</button>` : ''}`);
+    $('#h-f').onsubmit = e => { e.preventDefault(); const v = $('#h-in').value.trim(); if (!v) return; A.responderHumano(id, v); verChat(id); };
+    $('#h-ia') && ($('#h-ia').onclick = () => { A.devolverAIA(id); closeSheet(); toast('El asistente vuelve a atender'); });
+  }
+
   /* ================= REPORTES ================= */
   function reportes() {
     const hoy = new Date(); const per = { semana: [S.addDays(hoy, -6), 'Últimos 7 días'], mes: [new Date(hoy.getFullYear(), hoy.getMonth(), 1), 'Este mes'], pasado: [new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1), 'Mes pasado'], tres: [S.addDays(hoy, -89), 'Últimos 90 días'] }[st.per];
@@ -689,7 +746,7 @@ export function render(el, [slug, sec = 'inicio']) {
     $('#x-ok').onclick = () => { const m = +$('#x-m').value; if (!$('#x-c').value.trim() || !m) return toast('Completa concepto y monto', 'x'); S.guardar('expenses', { tid, concepto: $('#x-c').value.trim(), monto: m, cat: $('#x-k').value, fecha: $('#x-f').value }); closeSheet(); toast('Gasto registrado'); };
   }
 
-  const vistas = { inicio, vivo, agenda, fila, caja, clientes, catalogo, promos, marketing, mensajes, reportes, equipo, ajustes };
+  const vistas = { inicio, vivo, agenda, fila, caja, clientes, catalogo, promos, marketing, mensajes, asistente, reportes, equipo, ajustes };
   function pintar() { (vistas[sec] || inicio)(); el.onclick = onClick; }
   function onClick(e) {
     const x = e.target.closest('[data-dz],[data-vd],[data-vk],[data-fe],[data-est],[data-a],[data-nav],[data-dd],[data-b],[data-slot],[data-cob],[data-c],[data-seg],[data-s],[data-m],[data-tab],[data-ptab],[data-per],[data-xe],[data-p],[data-k],[data-mb],[data-of],[data-cu],[data-qok],[data-pv]'); if (!x) return;

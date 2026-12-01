@@ -1,0 +1,11 @@
+name = "glow-asistente"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+# Secretos (se cargan con: npx wrangler secret put NOMBRE). Nunca se escriben aquí.
+#   META_APP_SECRET     -> App de Meta > Configuración > Básica > Clave secreta
+#   META_VERIFY_TOKEN   -> una palabra que tú inventas para verificar el webhook
+#   ANTHROPIC_API_KEY   -> console.anthropic.com > API Keys
+#   SUPABASE_URL, SUPABASE_SERVICE_KEY -> base de datos en la nube de Glow
+[vars]
+MODELO = "claude-haiku-5-5"
