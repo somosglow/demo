@@ -159,11 +159,34 @@ export function varsFlujo(t, ctx = {}) {
   if (b) Object.assign(v, { link_cita: v.link + '?cita=' + (b.codigo || ''), link_confirmar: v.link + '?confirmar=' + (b.codigo || ''), link_resena: v.link + '?resena=' + (b.codigo || ''), fecha: fechaTxt(b.inicio), hora: hora12(b.inicio.slice(11)), servicio: (b.items || []).map(i => service(i)?.nombre).filter(Boolean).join(' + '), codigo: b.codigo || '', origen: b.origen || '' });
   return Object.assign(v, ctx.v || {});
 }
+/* Mensajes de WhatsApp incluidos por plan (los manda el número de Glow o el del negocio en Pro).
+   Recordatorios y confirmaciones nunca se cortan: pasado el límite se avisa y se cobran como extra.
+   Las campañas automáticas (te toca, te extrañamos, cumpleaños, segunda reseña) son del plan Pro y se pausan al llegar al límite. */
+export const CUPO = { Esencial: { wa: 300, camp: 0 }, Pro: { wa: 800, camp: 100 } };
+const CAMPANAS = ['tetoca', 'extranamos', 'cumple', 'resena_2'];
+export function usoMensajes(tid, mes = ymd(new Date()).slice(0, 7)) {
+  const t = tenant(tid); const plan = t?.plan === 'Esencial' ? 'Esencial' : 'Pro'; const ex = t?.extras?.[mes] || {};
+  const os = outbox(tid).filter(o => o.canal === 'WhatsApp' && String(o.fecha || '').startsWith(mes));
+  const camp = os.filter(o => CAMPANAS.includes(o.flujo)).length;
+  return { plan, mes, wa: { usado: os.length - camp, limite: CUPO[plan].wa + (ex.wa || 0) }, camp: { usado: camp, limite: CUPO[plan].camp + (ex.camp || 0) } };
+}
+function avisarCupo(tid, u, que) {
+  const t = tenant(tid); const marca = (t.avisoCupo || {}); const k = u.mes + ':' + que; if (marca[k]) return;
+  put('tenants', { id: tid, avisoCupo: { ...marca, [k]: iso(new Date()) } });
+  const txt = { wa80: `Vas en ${u.wa.usado} de ${u.wa.limite} mensajes de WhatsApp de este mes. Los recordatorios siguen saliendo; si pasas el límite, cada 500 extra cuestan $9.`, wa100: `Llegaste a los ${u.wa.limite} mensajes de WhatsApp del mes. Los recordatorios siguen saliendo y el extra se suma a tu próxima mensualidad ($9 por cada 500).`, camp100: u.camp.limite ? `Usaste los ${u.camp.limite} mensajes de campaña del mes; las campañas automáticas se pausan hasta el próximo mes. Puedes sumar 100 más por $12.` : 'Las campañas automáticas (te toca, te extrañamos, cumpleaños) son del plan Pro. Pásate a Pro sin pagar instalación otra vez.' }[que];
+  msg(tid, { tipo: 'Uso de mensajes', canal: 'Panel', estado: 'entregado', para: 'dueno', texto: txt });
+}
 export function disparar(tid, k, ctx = {}) {
   const t = tenant(tid); const f = flujo(k); if (!flujoActivo(t, k)) return null;
   const b = ctx.b; const c = ctx.c || (b && client(b.cid)); const m = ctx.m || (b && member(b.staffId));
   const MARKETING = ['tetoca', 'extranamos', 'cumple', 'resena_2'];
   if (f.para === 'cliente' && MARKETING.includes(k) && c && (c.promos === false || c.baja)) return null; // sin permiso del cliente para promociones
+  if ((f.canal || 'WhatsApp') === 'WhatsApp' && !t.demo) {
+    const u = usoMensajes(tid);
+    if (CAMPANAS.includes(k)) { if (u.camp.usado >= u.camp.limite) { avisarCupo(tid, u, 'camp100'); return null; } }
+    else if (u.wa.usado + 1 >= u.wa.limite) avisarCupo(tid, u, 'wa100');
+    else if (u.wa.usado + 1 >= u.wa.limite * 0.8) avisarCupo(tid, u, 'wa80');
+  }
   const texto = rellenar(textoFlujo(t, k), varsFlujo(t, { ...ctx, c, m }));
   return msg(tid, { flujo: k, tipo: f.n, canal: f.canal || 'WhatsApp', para: f.para, grupo: f.g, cid: f.para === 'cliente' ? c?.id || null : (c?.id || null), bid: b?.id || null,
     staffId: f.para === 'equipo' ? m?.id || null : null, tel: f.para === 'equipo' ? m?.tel || '' : (ctx.tel || c?.tel || ''), texto });
