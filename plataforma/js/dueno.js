@@ -23,7 +23,7 @@ export function render(el, [slug, sec = 'inicio']) {
     el.innerHTML = `<main class="wrap c" style="padding-top:60px"><img src="img/glow-logo-dark.png" style="height:30px" alt="Glow"><h1 class="in" style="font-size:30px;margin:26px 0 6px">Panel de ${esc(t0.nombre)}</h1><p class="mut in2">PIN del dueño</p>
       <div class="row" id="pins" style="justify-content:center;gap:14px;margin:18px 0">${[0, 1, 2, 3].map(() => '<i style="width:14px;height:14px;border-radius:50%;border:1.5px solid var(--line2);display:block"></i>').join('')}</div>
       <div class="grid g3 in3" style="max-width:280px;margin:0 auto">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(k => k === '' ? '<span></span>' : `<button class="btn ghost" style="min-height:64px;font-size:22px" data-k="${k}">${k}</button>`).join('')}</div>
-      <p class="xs dim" style="margin-top:16px">Demo: el PIN es ${due.pin}</p></main>`;
+      ${S.tenant(tid)?.demo ? `<p class="xs dim" style="margin-top:16px">Demo: el PIN es ${due.pin}</p>` : `<p class="xs dim" style="margin-top:16px">¿Olvidaste tu PIN? Escríbele a Glow.</p>`}</main>`;
     el.onclick = e => { const k = e.target.closest('[data-k]'); if (!k) return; vibrar(10); pin = k.dataset.k === '⌫' ? pin.slice(0, -1) : (pin + k.dataset.k).slice(0, 4);
       $$('#pins i').forEach((d, i) => d.style.background = i < pin.length ? 'var(--brand)' : '');
       if (pin.length === 4) { if (pin === due.pin) { sessionStorage.setItem(key, 1); pintar(); } else { pin = ''; $$('#pins i').forEach(d => d.style.background = ''); toast('PIN incorrecto', 'lock'); } } };
