@@ -98,7 +98,7 @@ export function render(el, [slug]) {
     $('#fc-f').onchange = async e => { try { const f = await leerImagen(e.target.files[0], 700, .72); S.saveClient({ id: cid, fotos: [...(S.client(cid).fotos || []), f].slice(-8) }); ficha(cid); toast('Foto guardada'); } catch (er) { toast('No se pudo guardar la foto', 'x'); } };
   }
   const pill = e => `<span class="pill ${e === 'completada' ? 'ok' : e === 'no-show' ? 'bad' : e === 'en curso' ? 'br' : ''}">${e}</span>`;
-  const acciones = b => b.estado === 'confirmada' ? `<button class="btn ok sm g" data-e="llegó|${b.id}">${ic('check', 15)} Llegó</button><button class="btn danger sm" data-e="no-show|${b.id}">No vino</button>`
+  const acciones = b => b.estado === 'confirmada' ? `<button class="btn ok sm g" data-e="llegó|${b.id}">${ic('check', 15)} Llegó</button>${b.inicio <= S.iso(new Date()) ? `<button class="btn danger sm" data-e="no-show|${b.id}">No vino</button>` : ''}`
     : b.estado === 'llegó' ? `<button class="btn sm g" data-e="en curso|${b.id}">${ic('play', 14)} Empezar</button>` : b.estado === 'en curso' ? `<button class="btn sm g" data-e="terminar|${b.id}">${ic('check', 15)} Terminar y cobrar</button>` : '';
   function top(m) { const n = {}; S.bookings(t.id).filter(b => b.staffId === m.id && b.estado === 'completada').forEach(b => n[b.cid] = (n[b.cid] || 0) + 1); return Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([c, k]) => [S.client(c), k]).filter(x => x[0]); }
   function onClick(e) {
@@ -134,7 +134,11 @@ export function render(el, [slug]) {
     $$('[data-met]').forEach(x => x.onclick = () => { met = x.dataset.met; $$('[data-met]').forEach(y => y.classList.toggle('on', y === x)); });
     $('#c-ok').onclick = () => { S.cobrar(id, { metodo: met, propina: +$('#c-p').value || 0 }); closeSheet(); toast('¡Cobrado! Sello sumado ✦'); };
   }
-  const off = S.onChange(() => { if (yo && !document.querySelector('.sheet') && document.activeElement?.tagName !== 'INPUT') app(); });
+  let pend = false; /* repintar al cerrar la hoja si algo cambió mientras estaba abierta (p. ej. al cobrar) */
+  const alCambiar = () => { if (!yo) return; if (document.querySelector('.sheet') || document.activeElement?.tagName === 'INPUT') { pend = true; return; } app(); };
+  const alCerrar = () => { if (pend) { pend = false; setTimeout(alCambiar); } };
+  document.addEventListener('glow:hoja', alCerrar);
+  const off0 = S.onChange(alCambiar), off = () => { off0(); document.removeEventListener('glow:hoja', alCerrar); };
   yo && S.member(yo) ? app() : login();
   return () => { off(); el.onclick = null; };
 }

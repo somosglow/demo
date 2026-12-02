@@ -9,7 +9,9 @@ const firebaseConfig = {
   appId: '1:447941059395:web:7965b2a6f1f19f27a5c5f6',
 };
 /* La nube se usa solo cuando el enlace trae ?nube=1 o cuando el negocio ya es real (no demo). Así la demo sigue funcionando igual. */
-const quiere = typeof location !== 'undefined' && (new URLSearchParams(location.search).get('nube') === '1' || localStorage.getItem('glow.nube') === '1');
-if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('nube') === '0') localStorage.removeItem('glow.nube');
-else if (quiere) localStorage.setItem('glow.nube', '1');
+/* ?nube=0 apaga la nube desde esta misma carga (antes solo se apagaba al recargar). */
+const pide = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('nube') : null;
+let guardada = false; try { guardada = localStorage.getItem('glow.nube') === '1'; } catch (e) {}
+const quiere = pide === '1' || (pide !== '0' && guardada);
+try { if (pide === '0') localStorage.removeItem('glow.nube'); else if (quiere) localStorage.setItem('glow.nube', '1'); } catch (e) {}
 export default quiere ? firebaseConfig : null;

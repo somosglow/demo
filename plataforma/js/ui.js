@@ -43,7 +43,8 @@ export function sheet(html, { onClose } = {}) {
   s.addEventListener('touchend', e => { if (y0 != null) { const dy = (e.changedTouches[0].clientY - y0); s.style.transform = ''; if (dy > 120) { closeSheet(); onClose && onClose(); } } y0 = null; });
   return s;
 }
-export function closeSheet() { $$('.veil,.sheet').forEach(x => x.remove()); }
+/* Al cerrar una hoja se avisa ('glow:hoja') para que la pantalla de atrás se repinte si cambió algo mientras estaba abierta. */
+export function closeSheet() { const xs = $$('.veil,.sheet'); xs.forEach(x => x.remove()); if (xs.length) document.dispatchEvent(new Event('glow:hoja')); }
 
 export function confetti(colors = ['#FFB547', '#FF7A59', '#fff', '#3DDC97', '#7C5CFF']) {
   const c = document.createElement('canvas'); c.className = 'confetti'; document.body.append(c); const x = c.getContext('2d');

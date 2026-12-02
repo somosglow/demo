@@ -2,6 +2,7 @@
    Flujo: Meta manda el mensaje → buscamos el negocio dueño de ese número/página → si es Pro y el asistente está
    encendido, Claude responde usando herramientas que leen y escriben la agenda real → contestamos por el mismo canal. */
 import * as DB from './db.js';
+import { enviarPendientes } from './envios.js';
 
 const GRAPH = 'https://graph.facebook.com/v21.0';
 
@@ -23,6 +24,8 @@ export default {
     ctx.waitUntil(procesar(data, env).catch(e => console.error('asistente', e)));
     return new Response('ok');
   },
+  // Cada 5 minutos: manda los avisos de WhatsApp pendientes (en ensayo mientras ENVIO_REAL no sea "1").
+  async scheduled(evento, env, ctx) { ctx.waitUntil(enviarPendientes(env).catch(e => console.error('envios', e))); },
 };
 
 /* ---------- leer mensajes de los 3 canales ---------- */

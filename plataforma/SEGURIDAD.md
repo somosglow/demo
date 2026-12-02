@@ -33,7 +33,7 @@ Prueba en vivo del 2 dic 2026 (cliente anónimo contra la base real): 15 de 15 a
 
 ## Pendiente (en orden)
 
-- **Envío real del outbox:** las reglas ya impiden que un cliente cree avisos de WhatsApp a números ajenos (probado el 2 dic). Falta que el servidor, al enviar, ponga un máximo de 5 mensajes al día por cliente.
+- **Envío real del outbox:** las reglas ya impiden que un cliente cree avisos de WhatsApp a números ajenos (probado el 2 dic). Falta que el servidor, al enviar, ponga un máximo de 5 mensajes al día por cliente. *(Max, rama `max/2026-12-02-revision`: `servidor/asistente/envios.js` ya aplica el tope de 5 al día por número, en modo ensayo hasta que Wander ponga `ENVIO_REAL = "1"`.)*
 - **Pagos:** cuando haya cobro en línea, la compra de promos, tarjetas de regalo y ventas debe confirmarla el servidor (aviso de Yappy o PagueloFácil), no el navegador del cliente.
 - **Firebase App Check** (reCAPTCHA): que solo la app de Glow pueda hablar con la base.
 - **Repositorio privado:** hoy `somosglow/demo` es público, así que cualquiera puede ver el código. Opciones: GitHub Pro (~$4/mes) para Pages privado, o pasar la app a Firebase Hosting (gratis) desde un repo privado.

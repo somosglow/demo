@@ -265,8 +265,11 @@ export function render(el, [slug, sec = 'inicio']) {
         ${b.estado !== 'completada' ? `<button class="btn" data-x="cobrar">${ic('cash', 17)} Cobrar</button>${b.estado === 'confirmada' ? `<button class="btn ok" data-x="llegó">${ic('check', 17)} Llegó</button>` : `<button class="btn ok" data-x="en curso">${ic('play', 15)} En curso</button>`}` : ''}
         <a class="btn ghost" target="_blank" href="${wa(c.tel, `Hola ${c.nombre.split(' ')[0]} 👋 Te recordamos tu cita en ${t.nombre} el ${fechaL(S.parse(b.inicio))} a las ${h12(b.inicio.slice(11))}. ¿Nos confirmas? ✦`)}">${ic('wa', 17)} Recordar</a>
         <button class="btn ghost" data-x="ficha">${ic('user', 16)} Ficha</button>
-        ${b.estado !== 'completada' ? `<button class="btn danger" data-x="no-show">No vino</button><button class="btn danger" data-x="cancelada">${ic('x', 16)} Cancelar</button>` : ''}</div>`);
-    $$('[data-x]').forEach(x => x.onclick = () => { const k = x.dataset.x; if (k === 'cobrar') return cobrar(id); if (k === 'ficha') return ficha(c.id); S.estado(id, k);
+        ${b.estado !== 'completada' ? `${b.inicio <= S.iso(new Date()) ? '<button class="btn danger" data-x="no-show">No vino</button>' : ''}<button class="btn danger" data-x="cancelada">${ic('x', 16)} Cancelar</button>` : ''}</div>`);
+    $$('[data-x]').forEach(x => x.onclick = () => { const k = x.dataset.x; if (k === 'cobrar') return cobrar(id); if (k === 'ficha') return ficha(c.id);
+      /* "No vino" y "Cancelar" le escriben al cliente: se piden dos toques para evitar un toque sin querer. */
+      if ((k === 'no-show' || k === 'cancelada') && !x.dataset.ok) { x.dataset.ok = 1; x.dataset.txt = x.innerHTML; x.textContent = '¿Seguro? Toca otra vez'; return setTimeout(() => { delete x.dataset.ok; x.innerHTML = x.dataset.txt; }, 3000); }
+      S.estado(id, k);
       closeSheet(); toast({ cancelada: 'Cita cancelada (cliente avisado)', 'no-show': 'Marcada: no vino', 'llegó': 'Llegada registrada', 'en curso': 'En curso' }[k]); });
   }
   function nueva(pre = {}) {
@@ -345,7 +348,7 @@ export function render(el, [slug, sec = 'inicio']) {
       <div class="row in" style="margin-bottom:12px"><div class="g" style="position:relative"><input id="q" placeholder="Buscar por nombre, teléfono o etiqueta" value="${esc(st.q)}" style="padding-left:42px"><span style="position:absolute;left:14px;top:13px;color:var(--mut)">${ic('search', 18)}</span></div></div>
       <div class="scroll-x in2" style="margin:0 0 14px">${[['todos', 'Todos'], ['vip', '⭐ VIP'], ['miembros', '💎 Miembros'], ['inactivos', '💤 No vuelven'], ['cumple', '🎂 Cumplen este mes'], ['nuevos', '🆕 Nuevos'], ['plantones', '⚠️ Plantones']].map(([k, l]) => `<button class="chip ${st.seg === k ? 'on' : ''}" data-seg="${k}">${l} · ${data.filter(segs[k]).length}</button>`).join('')}</div>
       <div class="card flat pad0 in3"><table class="t"><thead><tr><th>Cliente</th><th>Visitas</th><th>Gastó</th><th class="hide-m">Última</th><th></th></tr></thead><tbody>
-      ${lista.slice(0, 150).map(x => `<tr data-c="${x.c.id}" style="cursor:pointer"><td><div class="row">${avatar(x.c, 'r', 'width:34px;height:34px;font-size:12px')}<div><div class="b">${esc(x.c.nombre)}${x.c.membresia ? ' 💎' : ''}</div><div class="xs mut">${esc(x.c.tel)}${x.c.etiquetas ? ' · ' + esc(x.c.etiquetas) : ''}</div></div></div></td><td>${x.n}</td><td>${S.money(x.gasto)}</td><td class="mut hide-m">${x.ult ? Math.round((hoy - S.parse(x.ult)) / 864e5) + ' días' : '—'}</td><td><a class="ico" target="_blank" href="${wa(x.c.tel, `Hola ${x.c.nombre.split(' ')[0]} 👋`)}" onclick="event.stopPropagation()">${ic('wa', 18)}</a></td></tr>`).join('')}
+      ${lista.slice(0, 150).map(x => `<tr data-c="${x.c.id}" style="cursor:pointer"><td><div class="row">${avatar(x.c, 'r', 'width:34px;height:34px;font-size:12px')}<div><div class="b">${esc(x.c.nombre)}${x.c.membresia ? ' 💎' : ''}</div><div class="xs mut">${esc(x.c.tel)}${x.c.etiquetas ? ' · ' + esc(x.c.etiquetas) : ''}</div></div></div></td><td>${x.n}</td><td>${S.money(x.gasto)}</td><td class="mut hide-m">${x.ult ? Math.round((hoy - S.parse(x.ult)) / 864e5) + ' días' : '—'}</td><td><a class="ico" target="_blank" href="${wa(x.c.tel, `Hola ${x.c.nombre.split(' ')[0]} 👋`)}">${ic('wa', 18)}</a></td></tr>`).join('')}
       </tbody></table>${lista.length ? (lista.length > 150 ? `<p class="xs mut c">Mostrando 150 de ${lista.length}. Usa la búsqueda.</p>` : '') : '<div class="empty">Sin resultados</div>'}</div>`);
     const q = $('#q'); q.oninput = () => { st.q = q.value; const p = q.selectionStart; clientes(); const n = $('#q'); n.focus(); n.setSelectionRange(p, p); };
   }
@@ -769,7 +772,7 @@ export function render(el, [slug, sec = 'inicio']) {
       <div class="qr" style="margin:14px 0;border:1px solid var(--line)">${q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }).replace('<svg ', '<svg style="width:220px;height:220px" ')}</div>
       <div class="b">${esc(t.nombre)}</div><div class="xs mut" style="margin-bottom:14px">Escanea y reserva en segundos</div>
       <div class="row"><input readonly value="${link}"><button class="ico" data-a="copiar">${ic('copy')}</button></div>
-      <div class="grid g2" style="margin-top:12px"><a class="btn ghost" target="_blank" href="${wa('', `Reserva tu cita en ${t.nombre} aquí 👉 ${link}`)}">${ic('wa', 17)} Enviar</a><button class="btn" onclick="window.print()">Imprimir</button></div></div>`);
+      <div class="grid g2" style="margin-top:12px"><a class="btn ghost" target="_blank" href="${wa('', `Reserva tu cita en ${t.nombre} aquí 👉 ${link}`)}">${ic('wa', 17)} Enviar</a><button class="btn" data-imprimir>Imprimir</button></div></div>`);
     $('.sheet [data-a=copiar]').onclick = copiar;
   }
   function copiar() { const link = location.href.split('#')[0] + '#/s/' + T().slug; navigator.clipboard?.writeText(link).then(() => toast('Link copiado'), () => toast(link, 'link')); }
@@ -789,6 +792,7 @@ export function render(el, [slug, sec = 'inicio']) {
   const vistas = { inicio, vivo, agenda, fila, caja, clientes, catalogo, promos, marketing, mensajes, asistente, reportes, equipo, ajustes };
   function pintar() { (vistas[sec] || inicio)(); el.onclick = onClick; }
   function onClick(e) {
+    if (e.target.closest('a[target="_blank"]')) return; /* el botón de WhatsApp de una fila no abre la ficha */
     const x = e.target.closest('[data-dz],[data-vd],[data-vk],[data-fe],[data-est],[data-a],[data-nav],[data-dd],[data-b],[data-slot],[data-cob],[data-c],[data-seg],[data-s],[data-m],[data-tab],[data-ptab],[data-per],[data-xe],[data-p],[data-k],[data-mb],[data-of],[data-cu],[data-qok],[data-pv]'); if (!x) return;
     if (x.closest('.ev[data-b]')) return;
     if (x.dataset.dz) { const tt = T(); S.guardar('tenants', { id: tid, fidelidad: { ...(tt.fidelidad || {}), diseno: x.dataset.dz } }); toast('Tarjeta: ' + DISENOS[x.dataset.dz].n + ' ✦', 'gift'); const y = scrollY; ajustes(); scrollTo(0, y); return; }
@@ -833,17 +837,21 @@ export function render(el, [slug, sec = 'inicio']) {
         ${METODOS.map(k => `<div class="stat-line"><span>${k}</span><span>${S.money(vs.filter(v => v.metodo === k).reduce((a2, v) => a2 + v.cobrado, 0))}</span></div>`).join('')}
         <div class="stat-line"><span>ITBMS a declarar</span><span>${S.money(vs.reduce((a2, v) => a2 + v.itbms, 0))}</span></div><div class="stat-line"><span>Propinas del equipo</span><span>${S.money(vs.reduce((a2, v) => a2 + (v.propina || 0), 0))}</span></div><div class="stat-line"><span>Gastos del día</span><span>-${S.money(gas)}</span></div>
         <h3 style="margin:14px 0 6px">Por profesional</h3>${S.staff(tid).map(m => `<div class="stat-line"><span>${esc(m.nombre)}</span><span>${S.money(vs.filter(v => v.staffId === m.id).reduce((a2, v) => a2 + v.sub, 0))}</span></div>`).join('')}
-        <button class="btn w" style="margin-top:16px" onclick="window.print()">Imprimir resumen</button>`); }
+        <button class="btn w" style="margin-top:16px" data-imprimir>Imprimir resumen</button>`); }
   }
-  const off = S.onChange(() => {
+  let pend = false; /* hubo cambios mientras una hoja estaba abierta (p. ej. al cobrar): repintar al cerrarla */
+  const alCerrar = () => { if (pend) { pend = false; setTimeout(alCambiar); } };
+  document.addEventListener('glow:hoja', alCerrar);
+  const alCambiar = () => {
     if (!sessionStorage.getItem(key)) return;
-    if (document.querySelector('.sheet') || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) || $('.ev.drag')) return;
+    if (document.querySelector('.sheet') || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) || $('.ev.drag')) { pend = true; return; }
     const y = scrollY; pintar(); scrollTo(0, y);
     const n = S.bookings(tid).filter(b => b.origen === 'app').sort((a, b) => b.creado.localeCompare(a.creado))[0];
     if (n && n.id !== window.__ultimaGlow && n.creado >= S.iso(new Date(Date.now() - 60000))) { window.__ultimaGlow = n.id; toast(`📱 Nueva reserva: ${S.client(n.cid)?.nombre} · ${h12(n.inicio.slice(11))}`, 'bell'); }
     const ll = S.outbox(tid).filter(m => m.canal === 'Panel' && !m.visto && m.tipo === 'Llegada').pop();
     if (ll && ll.id !== window.__ultimaLl) { window.__ultimaLl = ll.id; toast('🟢 ' + ll.texto, 'bell'); }
-  });
+  };
+  const off = S.onChange(alCambiar);
   sessionStorage.getItem(key) ? pintar() : gate();
-  return () => { off(); el.onclick = null; };
+  return () => { off(); document.removeEventListener('glow:hoja', alCerrar); el.onclick = null; };
 }

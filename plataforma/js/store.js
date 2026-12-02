@@ -137,7 +137,8 @@ export const saveClient = c => put('clients', c);
 export const saveBooking = b => put('bookings', b);
 export const addWait = w => put('waitlist', { id: uid('w'), creado: iso(new Date()), ...w });
 export const guardar = (col, obj) => put(col, obj.id ? obj : { id: uid(col[0]), ...obj });
-export const msg = (tid, o) => put('outbox', { id: uid('o'), tid, fecha: iso(new Date()), canal: 'WhatsApp', estado: 'enviado', ...o });
+/* En un negocio real, el WhatsApp queda "pendiente" hasta que el servidor lo envía (servidor/asistente/envios.js); en la demo se marca enviado al instante. */
+export const msg = (tid, o) => put('outbox', { id: uid('o'), tid, fecha: iso(new Date()), canal: 'WhatsApp', estado: (o.canal || 'WhatsApp') === 'WhatsApp' && tenant(tid) && !tenant(tid).demo ? 'pendiente' : 'enviado', ...o });
 /* ---------- motor de automatizaciones ----------
    disparar(tid, flujo, contexto) arma el mensaje con la plantilla del negocio y lo deja en la cola (outbox).
    En la versión real un servidor lee la cola y lo envía por WhatsApp oficial / notificación. */
@@ -289,6 +290,21 @@ function avisarEspera(tid, fecha) {
 }
 export const addReview = r => put('reviews', { id: uid('r'), fecha: iso(new Date()), ...r });
 
+/* Cliente de confianza: 3+ visitas completadas y ningún "no vino" → no paga depósito (idea de la matriz: Booksy exime a sus clientes de confianza [BK-07], Vagaro cambia el depósito según el cliente [VG-06]).
+   El negocio lo apaga con deposito.confianza = false. */
+export const CONFIANZA_VISITAS = 3;
+export function deConfianza(tid, tel) {
+  const dig = String(tel || '').replace(/\D/g, '').slice(-8); if (dig.length < 7) return false;
+  const c = clients(tid).find(x => String(x.tel || '').replace(/\D/g, '').slice(-8) === dig); if (!c) return false;
+  const bs = bookings(tid).filter(b => b.cid === c.id);
+  return !bs.some(b => b.estado === 'no-show') && bs.filter(b => b.estado === 'completada').length >= CONFIANZA_VISITAS;
+}
+/** Depósito para apartar una cita de `total`; 0 si el negocio no pide depósito o si el cliente es de confianza. */
+export function depositoPara(t, total, tel) {
+  if (!t?.deposito?.activo) return 0;
+  if (t.deposito.confianza !== false && deConfianza(t.id, tel)) return 0;
+  return Math.ceil(total * (t.deposito.pct || 20) / 100);
+}
 export function upsertClient(tid, { nombre, tel, email, promos, consentimiento }) {
   const dig = String(tel || '').replace(/\D/g, '').slice(-8);
   let c = clients(tid).find(x => String(x.tel).replace(/\D/g, '').slice(-8) === dig && dig);
