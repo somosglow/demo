@@ -20,7 +20,7 @@ export const ITBMS = 0.07;
 
 let db = null;
 export const _nube = { hook: null, silencio: false };
-const COLS = ['tenants', 'services', 'staff', 'clients', 'bookings', 'sales', 'waitlist', 'reviews', 'offers', 'coupons', 'giftcards', 'products', 'packages', 'cpackages', 'expenses', 'queue', 'outbox', 'promos', 'vouchers', 'aliados', 'pagos', 'comisiones', 'chats'];
+const COLS = ['tenants', 'services', 'staff', 'clients', 'bookings', 'sales', 'waitlist', 'reviews', 'offers', 'coupons', 'giftcards', 'products', 'packages', 'cpackages', 'expenses', 'queue', 'outbox', 'promos', 'vouchers', 'aliados', 'pagos', 'comisiones', 'chats', 'prospectos'];
 function load() {
   try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.v === 4) { COLS.forEach(k => x[k] = x[k] || []); if (!x.aliadosV1) { x.aliadosV1 = 1; try { seedGlow(x); } catch (e) { console.warn(e); } } if (!x.extraV2) { x.extraV1 = x.extraV2 = 1; try { seedExtra(x); } catch (e) { console.warn(e); } } x.tenants.forEach(t => { t.estilo = t.estilo || estiloDe(t.tipo); if (t.fidelidad && t.fidelidad.meta === 10 && !t.fidelidad.v12) { t.fidelidad.meta = 12; t.fidelidad.v12 = 1; } if (t.demo && !x.vouchers.some(v => v.tid === t.id && v.tipo === 'premio')) seedPremios(x, t); if (t.demo && !x.promos.some(p => p.tid === t.id)) { seedPromos(x, t); if (t.slug === 'barberia-ejemplo') t.destacado = { hasta: ymd(addDays(new Date(), 6)), plan: 'Semana' }; } }); return x; } } catch (e) {}
   const s = seed(); COLS.forEach(k => s[k] = s[k] || []); s.aliadosV1 = 1; try { seedGlow(s); } catch (e) {} try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} return s;

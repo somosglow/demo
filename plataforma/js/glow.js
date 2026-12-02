@@ -3,7 +3,7 @@ import * as N from './nube.js';
 import { $, $$, esc, ic, ini, toast, tilt, setBrand, contar, confetti, vibrar, sheet, closeSheet, leerImagen , pickerEstilos } from './ui.js';
 
 const PRECIO = { Esencial: 35, Pro: 79, Negocio: 149 };
-const NAV = act => `<div class="seg in" style="margin-bottom:14px;width:max-content;max-width:100%;overflow:auto">${[['', 'Negocios'], ['cobros', 'Cobros'], ['aliados', 'Aliados'], ['anuncios', 'Anuncios']].map(([k, l]) => `<a class="${act === k ? 'on' : ''}" href="#/glow${k ? '/' + k : ''}">${l}</a>`).join('')}</div>`;
+const NAV = act => `<div class="seg in" style="margin-bottom:14px;width:max-content;max-width:100%;overflow:auto">${[['', 'Negocios'], ['cobros', 'Cobros'], ['aliados', 'Aliados'], ['prospectos', 'Prospectos'], ['anuncios', 'Anuncios']].map(([k, l]) => `<a class="${act === k ? 'on' : ''}" href="#/glow${k ? '/' + k : ''}">${l}</a>`).join('')}</div>`;
 
 const PALETAS = [['#FF7A59', '#FFB547'], ['#FF5C8A', '#FFB3C7'], ['#7C5CFF', '#B9A8FF'], ['#2EC5FF', '#9BE7FF'], ['#3DDC97', '#B8F5D9'], ['#E8C26E', '#F7E3B0'], ['#FFFFFF', '#9AA3B5'], ['#FF3B3B', '#FF9A6B']];
 
@@ -13,6 +13,7 @@ export function render(el, [sub]) {
   if (sub === 'anuncios') return anuncios(el);
   if (sub === 'cobros') return cobros(el);
   if (sub === 'aliados') return aliadosP(el);
+  if (sub === 'prospectos') { let off = null, vivo = true; import('./prospectos.js').then(P => { if (vivo) off = P.render(el, NAV); }); return () => { vivo = false; off && off(); }; }
   const pintar = () => {
     const ts = S.tenants().filter(t => !(N.activa() && t.demo)); const act = ts.filter(t => t.estado === 'activo');
     const mrr = act.reduce((a, t) => a + (PRECIO[t.plan] || 0), 0);

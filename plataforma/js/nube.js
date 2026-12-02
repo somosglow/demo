@@ -106,7 +106,7 @@ export async function abrirAliado(cod) {
 export async function abrirDirectorio() { if (modo) return; modo = 'directorio'; subs.push(fb.onSnapshot(fb.query(fb.collection(fs, 'negocios'), fb.where('publico', '==', true)), s => S._remoto('tenants', s.docs.map(d => limpio({ id: d.id, ...d.data() }))))); }
 
 /* ---------- escribir ---------- */
-const DE_GLOW = ['aliados', 'pagos', 'comisiones']; // viven en negocios/glow: solo los ve el equipo de Glow
+const DE_GLOW = ['aliados', 'pagos', 'comisiones', 'prospectos']; // viven en negocios/glow: solo los ve el equipo de Glow
 const ruta = (col, o) => {
   if (col === 'tenants') return ['negocios', o.id];
   if (col === 'aliados') return ['negocios', 'glow', 'aliados', String(o.codigo).toUpperCase()]; // el código del aliado es su llave
