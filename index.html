@@ -167,7 +167,7 @@ canvas#conf{position:fixed;inset:0;pointer-events:none;z-index:50}
 <div class="wrap">
   <header>
     <img src="logo.png" alt="Glow">
-    <div><span class="badge"><i></i> Cupos de fundador abiertos</span></div>
+    <div><span class="badge"><i></i> Lanzamiento 10 de diciembre</span></div>
     <h1>Mira <span>tu propia app de citas</span> funcionando</h1>
     <p class="sub">Te armamos una demo con el nombre de tu negocio. 20 minutos, gratis y sin compromiso.</p>
   </header>
@@ -232,32 +232,26 @@ canvas#conf{position:fixed;inset:0;pointer-events:none;z-index:50}
 
   <div class="panel" id="pn2">
   <section class="plans" id="planes">
-    <div class="fund"><b>🚀 Precio de fundador</b><span>Los primeros 10 negocios pagan la mitad de la instalación y congelan su mensualidad en $35.</span>
-      <div class="cupos"><div class="cbar"><i id="cbar"></i></div><b id="ctext">Quedan 10 de 10 cupos</b></div></div>
     <div class="tog" role="group" aria-label="Forma de pago"><button class="on" data-p="m">Mensual</button><button data-p="a">Anual <em>2 meses gratis</em></button></div>
-    <div class="plan best"><span class="pb">Fundador · solo 10 cupos</span>
-      <h3>Esencial</h3><div class="pr"><b data-m="$35" data-a="$350">$35</b><span data-m="/mes" data-a="/año">/mes</span> <em>congelado</em></div>
-      <div class="inst">Instalación <b>$175</b> <s>$350</s></div>
-      <ul><li>App de citas con tu logo, colores y precios</li><li>Reserva en 3 toques, sin registrarse</li><li>Recordatorios automáticos</li><li>Tarjeta de fidelidad digital</li><li>Perfil de Google optimizado</li><li>QR y material para tu local</li><li>Instalación y capacitación hechas por nosotros</li></ul>
-      <button class="pick" onclick="elegir('Esencial Fundador')">Elegir Esencial Fundador</button>
+    <div class="plan best"><span class="pb">El más elegido</span>
+      <h3>Esencial</h3><div class="pr"><b data-m="$35" data-a="$350">$35</b><span data-m="/mes" data-a="/año">/mes</span></div>
+      <div class="inst">Instalación <b>$250</b> <small>(una sola vez)</small></div>
+      <ul><li>App de citas con tu logo, colores y precios</li><li>Reserva en 3 toques, sin registrarse</li><li>Recordatorios y mensajes automáticos</li><li>Tarjeta de fidelidad digital</li><li>Perfil de Google optimizado</li><li>QR y material para tu local</li><li>Instalación y capacitación hechas por nosotros</li></ul>
+      <button class="pick" onclick="elegir('Esencial')">Elegir Esencial</button>
     </div>
-    <div class="plan"><h3>Esencial</h3><div class="pr"><b data-m="$35" data-a="$350">$35</b><span data-m="/mes" data-a="/año">/mes</span></div><div class="inst">Instalación <b>$350</b></div><ul><li>Todo lo del plan Esencial</li><li>Precio normal después de los 10 fundadores</li></ul><button class="pick ghost" onclick="elegir('Esencial')">Elegir Esencial</button></div>
-    <div class="plan pro"><span class="pb pro">Pro · Preventa</span><h3>Pro</h3><div class="pr"><b data-m="$79" data-a="$790">$79</b><span data-m="/mes" data-a="/año">/mes</span></div>
-      <ul><li>Todo lo de Esencial</li><li>Asistente con IA en tu WhatsApp que responde y agenda citas por ti</li><li>Recordatorios y confirmaciones por WhatsApp</li><li>Depósitos y pagos de citas con Yappy y tarjeta</li><li>Pide reseñas en Google después de cada cita</li><li>Campañas para traer de vuelta a clientes que no vuelven</li><li>Reportes de ventas, servicios y equipo</li><li>Varias sucursales en una sola cuenta</li><li>Soporte prioritario</li></ul>
-      <p class="pnote">Preventa: aparta tu plan Pro hoy. Se activa por partes a medida que cada función queda probada, y no te cobramos la diferencia hasta que esté activa.</p>
-      <button class="pick pro" onclick="elegir('Pro (preventa)')">Apartar Pro</button>
+    <div class="plan pro"><span class="pb pro">Pro</span><h3>Pro</h3><div class="pr"><b data-m="$79" data-a="$790">$79</b><span data-m="/mes" data-a="/año">/mes</span></div>
+      <div class="inst">Instalación <b>$250</b> <small>(una sola vez)</small></div>
+      <ul><li>Todo lo de Esencial</li><li>Asistente con IA que responde y agenda citas por ti en WhatsApp, Instagram y Facebook, las 24 horas</li><li>Pide reseñas en Google después de cada cita</li><li>Campañas para traer de vuelta a clientes que no vuelven</li><li>Reportes de ventas, servicios y equipo</li><li>Varias sucursales en una sola cuenta</li><li>Soporte prioritario</li></ul>
+      <p class="pnote">El asistente se conecta a tus cuentas de WhatsApp, Instagram y Facebook durante la instalación.</p>
+      <button class="pick pro" onclick="elegir('Pro')">Elegir Pro</button>
     </div>
-    <a class="showcta" href="#" onclick="elegir('Esencial Fundador');return false">📅 Quiero mi cupo de fundador · Agendar mi reunión</a>
+    <a class="showcta" href="#" onclick="elegir('Esencial');return false">📅 Agendar mi demo gratis</a>
   </section>
   <script>
-const CUPOS_TOMADOS=0;// fundadores que ya pagaron (Elena/Juan lo actualizan; el sistema también lo lee de la hoja)
 let FREQ="Mensual";window.PLAN="";
 function tab(id){document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("on",p.id===id));document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===id));document.getElementById("tabs").scrollIntoView({behavior:"smooth",block:"start"})}
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>tab(b.dataset.t));
 function elegir(p){window.PLAN=p+" · "+FREQ;document.getElementById("planName").textContent=window.PLAN;document.getElementById("planpick").classList.add("set");tab("pn3")}
-function pintaCupos(t){t=Math.max(0,Math.min(10,t));document.getElementById("cbar").style.width=(t*10)+"%";document.getElementById("ctext").textContent=t>=10?"Cupos de fundador agotados":`Quedan ${10-t} de 10 cupos`}
-pintaCupos(CUPOS_TOMADOS);
-addEventListener("load",()=>{try{const C=typeof CRM!=="undefined"?CRM:"";if(C)fetch(C+"?action=cupos").then(r=>r.json()).then(j=>{if(j.ok&&typeof j.tomados==="number")pintaCupos(j.tomados)}).catch(()=>{})}catch(e){}});
 </script>
   <script>document.querySelectorAll(".tog button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tog button").forEach(x=>x.classList.toggle("on",x===b));const k=b.dataset.p;FREQ=k==="a"?"Anual":"Mensual";document.querySelectorAll("#planes [data-m]").forEach(e=>e.textContent=e.dataset[k])})</script>
 
@@ -324,7 +318,7 @@ addEventListener("load",()=>{try{const C=typeof CRM!=="undefined"?CRM:"";if(C)fe
 
   <div class="faq">
     <details><summary>¿Qué pasa en la demo?</summary><p>Te mostramos tu app de reservas con el nombre de tu negocio, hacemos una cita de prueba en vivo y ves los recordatorios, la tarjeta de fidelidad y el panel del dueño.</p></details>
-    <details><summary>¿Cuánto cuesta Glow?</summary><p>Mira la pestaña Planes: Esencial desde $35 al mes (o anual con 2 meses gratis) y Pro en preventa. Los 10 negocios fundadores pagan $175 de instalación en vez de $350 y congelan su mensualidad. La demo es gratis y sin compromiso.</p></details>
+    <details><summary>¿Cuánto cuesta Glow?</summary><p>Mira la pestaña Planes: La instalación es de $250, una sola vez. Después eliges Esencial ($35 al mes) o Pro ($79 al mes, con el asistente con IA que agenda por WhatsApp, Instagram y Facebook). Si pagas anual, te regalamos 2 meses. La demo es gratis y sin compromiso.</p></details>
     <details><summary>Ya uso otra app de citas, ¿sirve igual?</summary><p>Sí. La diferencia es que con Glow tu cliente reserva en tu propia app, con tu marca, y nosotros te lo montamos todo e instalamos el material QR en tu local.</p></details>
   </div>
   </div>
@@ -335,7 +329,7 @@ addEventListener("load",()=>{try{const C=typeof CRM!=="undefined"?CRM:"";if(C)fe
 <script>
 const ENDPOINT="https://formsubmit.co/ajax/somosglowapp@gmail.com";
 const CRM="https://script.google.com/macros/s/AKfycbw53Kj6yjSGP7bxH1mQsHP_DSMHkise9vzxW_GFCITxDwkmiIdaWBCOIVE7i9s49AI/exec";
-const WA_GLOW="50761305139";// número de WhatsApp de Juan/Glow con 507, respaldo si falla el envío// URL del Apps Script de Glow Ventas (se llena al instalarlo)
+const WA_GLOW="50761305139";// WhatsApp de Glow (Wander) con 507, respaldo si falla el envío// URL del Apps Script de Glow Ventas (se llena al instalarlo)
 const TZ="America/Panama";
 const HORAS=["09:00","09:30","10:00","10:30","11:00","11:30","14:00","14:30","15:00","15:30","16:00","16:30","17:00","17:30"];
 const DIAS=["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"],MESES=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];

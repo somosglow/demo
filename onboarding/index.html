@@ -41,7 +41,7 @@ textarea{min-height:80px}
 <img class="logo" src="../logo.png" alt="Glow">
 <div id="form">
 <h1>¡Bienvenido a <span>Glow</span>! 🎉</h1>
-<p class="sub">Llena estos datos y armamos tu app de citas con tu marca. Te toma unos 5 minutos; si algo no lo tienes a mano, déjalo en blanco y Juan te lo pide por WhatsApp.</p>
+<p class="sub">Llena estos datos y armamos tu app de citas con tu marca. Te toma unos 5 minutos; si algo no lo tienes a mano, déjalo en blanco y Wander te lo pide por WhatsApp.</p>
 <div class="bar"><i id="bar"></i></div>
 
 <div class="card"><h2>1. Tu negocio</h2>
@@ -53,7 +53,7 @@ textarea{min-height:80px}
 <label>Instagram del negocio (de ahí tomamos tu logo y fotos)</label><input id="instagram" maxlength="60" placeholder="@tunegocio">
 </div>
 
-<div class="card"><h2>2. Tu marca<small>Si tienes tu logo en archivo, mándaselo a Juan por WhatsApp.</small></h2>
+<div class="card"><h2>2. Tu marca<small>Si tienes tu logo en archivo, mándaselo a Wander por WhatsApp.</small></h2>
 <label>Colores de tu marca</label>
 <div class="colors"><input type="color" id="c1" value="#FFB547"><input type="color" id="c2" value="#1E2638"><span class="note">Toca para elegir</span></div>
 <label>Frase o eslogan (opcional)</label><input id="eslogan" maxlength="100">
@@ -78,7 +78,7 @@ textarea{min-height:80px}
 <button class="btn" id="send">Enviar mis datos ✨</button>
 <p class="note" style="text-align:center">Tus datos solo los usa el equipo de Glow para armar tu app.</p>
 </div>
-<div class="done card" id="done"><b>🎉</b><h2>¡Recibimos todo!</h2><p class="sub">Juan te escribe por WhatsApp para coordinar la entrega de tu app y la capacitación de tu equipo.</p></div>
+<div class="done card" id="done"><b>🎉</b><h2>¡Recibimos todo!</h2><p class="sub">Wander te escribe por WhatsApp para coordinar la entrega de tu app y la capacitación de tu equipo.</p></div>
 </div>
 <script>
 const CRM="https://script.google.com/macros/s/AKfycbw53Kj6yjSGP7bxH1mQsHP_DSMHkise9vzxW_GFCITxDwkmiIdaWBCOIVE7i9s49AI/exec";// misma URL del Apps Script de Glow Ventas
@@ -106,7 +106,7 @@ $("send").onclick=async()=>{
   const aM=fetch(ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({_subject:`🎉 Onboarding Glow: ${datos.negocio}`,_template:"table",_captcha:"false",...datos})}).then(async r=>{const j=await r.json().catch(()=>({}));return r.ok&&String(j.success)==="true"}).catch(()=>false);
   const [c,m]=await Promise.all([aC,aM]);
   if(c||m){$("form").style.display="none";$("done").style.display="block";scrollTo(0,0)}
-  else{b.disabled=false;b.textContent="Enviar mis datos ✨";$("err").innerHTML=`No pudimos enviar. <a style="color:#FFB547" target="_blank" href="https://wa.me/50761305139?text=${encodeURIComponent("Hola Juan, estos son los datos de mi negocio para Glow:\n"+Object.entries(datos).filter(e=>e[1]).map(e=>e[0]+": "+e[1]).join("\n"))}">Envíaselos a Juan por WhatsApp 👉</a>`}
+  else{b.disabled=false;b.textContent="Enviar mis datos ✨";$("err").innerHTML=`No pudimos enviar. <a style="color:#FFB547" target="_blank" href="https://wa.me/50761305139?text=${encodeURIComponent("Hola Wander, estos son los datos de mi negocio para Glow:\n"+Object.entries(datos).filter(e=>e[1]).map(e=>e[0]+": "+e[1]).join("\n"))}">Envíaselos a Wander por WhatsApp 👉</a>`}
 };
 </script>
 </body>

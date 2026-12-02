@@ -117,11 +117,11 @@ p.l{color:#d9dce5;font-size:16px;margin-top:12px;line-height:1.55}
 
 <section class="sl" data-d="10">
   <div class="k an">Tu plan recomendado</div>
-  <h2 class="an" id="planT">Esencial · Fundador</h2>
-  <div class="plan an"><span class="pb">Precio de fundador</span>
-    <div class="pr"><b>$35</b>/mes congelado <span class="hint">· o anual con 2 meses gratis</span></div>
-    <div class="in">Instalación <b>$175</b> <s>$350</s></div>
-    <div class="cup"><div class="bar"><i id="cbar" style="width:0"></i></div><span id="ctext">Quedan 10 de 10 cupos de fundador</span></div>
+  <h2 class="an" id="planT">Plan Esencial</h2>
+  <div class="plan an"><span class="pb">Lanzamiento 10 de diciembre</span>
+    <div class="pr"><b>$35</b>/mes <span class="hint">· o anual con 2 meses gratis</span></div>
+    <div class="in">Instalación <b>$250</b>, una sola vez</div>
+    <div class="in">¿Quieres que tus clientes agenden solos por WhatsApp, Instagram y Facebook? Plan Pro: <b>$79</b>/mes</div>
     <p class="hint" id="planNota" style="margin-top:8px"></p>
   </div>
 </section>
@@ -130,7 +130,7 @@ p.l{color:#d9dce5;font-size:16px;margin-top:12px;line-height:1.55}
   <div class="k an">Siguiente paso</div>
   <h2 class="an" id="finT">Nos vemos en tu demo 🙌</h2>
   <p class="l an" id="finP">En 20 minutos te mostramos tu app funcionando con el nombre de tu negocio.</p>
-  <a class="cta an" id="apartar" target="_blank" rel="noopener" href="#">Apartar mi cupo de fundador</a>
+  <a class="cta an" id="apartar" target="_blank" rel="noopener" href="#">Quiero empezar con Glow</a>
   <a class="cta ghost an" id="dudas" target="_blank" rel="noopener" href="#">💬 Tengo una pregunta</a>
 </section>
 
@@ -153,18 +153,16 @@ function datos(d){
   const eq=String(d.equipo||"");document.querySelectorAll('[data-f="equipo"]').forEach(e=>e.textContent=eq?`tu equipo (${eq} personas)`:"todo tu equipo");
   $("svcs").innerHTML=(SV[tipo]||SV["Barbería"]).map(s=>`<div class="sv"><span>${s[0]}</span><b>${s[1]}</b></div>`).join("");
   const grande=/7|más|mas|\+/.test(eq);
-  $("planNota").textContent=grande?"Con un equipo grande te conviene mirar también el plan Pro (preventa): asistente de WhatsApp, reportes y varias sucursales.":"Perfecto para empezar: todo lo que necesitas para que tus clientes reserven solos.";
+  $("planNota").textContent=grande?"Con un equipo grande te conviene mirar también el plan Pro: asistente con IA que agenda por WhatsApp, Instagram y Facebook, reportes y varias sucursales.":"Perfecto para empezar: todo lo que necesitas para que tus clientes reserven solos.";
   if(d.fecha&&d.hora){const f=new Date(d.fecha+"T12:00:00"),D=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"],M=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];let[h,m]=d.hora.split(":").map(Number);const ap=h>=12?"pm":"am";h=h%12||12;
     $("finT").textContent="Nos vemos el "+D[f.getDay()]+" "+f.getDate()+" de "+M[f.getMonth()]+" 🙌";$("finP").textContent=`A las ${h}:${String(m).padStart(2,"0")} ${ap}${d.modo?" por "+String(d.modo).toLowerCase():""}. En 20 minutos te mostramos tu app funcionando con el nombre de ${neg}.`}
   $("probar").href=`../app/?negocio=${encodeURIComponent(neg)}&tipo=${encodeURIComponent(tipo)}&zona=${encodeURIComponent(d.zona||"")}${q.get("id")?"&id="+encodeURIComponent(q.get("id")):""}`;
-  $("apartar").href=(d.pago)||`https://wa.me/${WA}?text=${encodeURIComponent(`Hola Juan, vi la presentación de Glow para ${neg} y quiero apartar mi cupo de fundador`)}`;
-  $("dudas").href=`https://wa.me/${WA}?text=${encodeURIComponent(`Hola Juan, vi la presentación de Glow para ${neg} y tengo una pregunta`)}`;
-  const t=typeof d.tomados==="number"?Math.max(0,Math.min(10,d.tomados)):0;$("cbar").style.width=(t*10)+"%";$("ctext").textContent=t>=10?"Cupos de fundador agotados":`Quedan ${10-t} de 10 cupos de fundador`;
+  $("apartar").href=(d.pago)||`https://wa.me/${WA}?text=${encodeURIComponent(`Hola Wander, vi la presentación de Glow para ${neg} y quiero empezar`)}`;
+  $("dudas").href=`https://wa.me/${WA}?text=${encodeURIComponent(`Hola Wander, vi la presentación de Glow para ${neg} y tengo una pregunta`)}`;
 }
 const $=id=>document.getElementById(id);
 datos({negocio:q.get("negocio"),nombre:q.get("nombre"),tipo:q.get("tipo"),zona:q.get("zona"),equipo:q.get("equipo"),fecha:q.get("fecha"),hora:q.get("hora"),modo:q.get("modo")});
-if(CRM){if(q.get("id"))fetch(`${CRM}?action=propuesta&id=${encodeURIComponent(q.get("id"))}`).then(r=>r.json()).then(d=>{if(d.ok)datos({...Object.fromEntries(q),...d})}).catch(()=>{});
-  fetch(`${CRM}?action=cupos`).then(r=>r.json()).then(j=>{if(j.ok){const t=Math.max(0,Math.min(10,j.tomados));$("cbar").style.width=(t*10)+"%";$("ctext").textContent=t>=10?"Cupos de fundador agotados":`Quedan ${10-t} de 10 cupos de fundador`}}).catch(()=>{})}
+if(CRM){if(q.get("id"))fetch(`${CRM}?action=propuesta&id=${encodeURIComponent(q.get("id"))}`).then(r=>r.json()).then(d=>{if(d.ok)datos({...Object.fromEntries(q),...d})}).catch(()=>{});}
 // motor de diapositivas
 const S=[...document.querySelectorAll(".sl")],topEl=$("top");let k=0,tm,pausa=false;
 S.forEach(()=>topEl.insertAdjacentHTML("beforeend","<i><b></b></i>"));

@@ -64,17 +64,19 @@ summary{cursor:pointer;font-weight:500}details p{color:var(--mu);margin-top:8px;
 
 <h2>Cómo empezamos</h2>
 <div class="steps">
-<div>Apartas tu cupo de fundador con el pago de la instalación.</div>
+<div>Confirmas con el pago de la instalación ($250, una sola vez).</div>
 <div>Nos pasas tu logo, servicios, precios y horarios (te ayudamos por WhatsApp).</div>
 <div>Te entregamos tu app lista, el QR y capacitamos a tu equipo.</div>
 </div>
 
 <h2>Tu inversión</h2>
-<div class="card price"><span class="badge">Precio fundador · pocos cupos</span>
-<div class="row"><span>Instalación (una sola vez)</span><span><b class="g">$175</b><span class="old">$350</span></span></div>
-<div class="row"><span>Mensualidad</span><span><b>$35/mes</b> congelado</span></div>
-<a class="btn" id="pagar" href="#">Apartar mi cupo de fundador</a>
-<a class="btn2" id="hablar" href="#">💬 Tengo una duda, hablar con Juan</a>
+<div class="card price"><span class="badge">Lanzamiento 10 de diciembre</span>
+<div class="row"><span>Instalación (una sola vez)</span><span><b class="g">$250</b></span></div>
+<div class="row"><span>Plan Esencial</span><span><b>$35/mes</b></span></div>
+<div class="row"><span>Plan Pro · con asistente IA en WhatsApp, Instagram y Facebook</span><span><b>$79/mes</b></span></div>
+<div class="row"><span>Pago anual</span><span><b>2 meses gratis</b></span></div>
+<a class="btn" id="pagar" href="#">Quiero empezar con Glow</a>
+<a class="btn2" id="hablar" href="#">💬 Tengo una duda, hablar con Wander</a>
 <p style="color:var(--mu);font-size:12.5px;margin-top:10px;text-align:center">Paga con tarjeta o Yappy. Recibes tu factura electrónica por correo.</p>
 </div>
 
@@ -83,7 +85,7 @@ summary{cursor:pointer;font-weight:500}details p{color:var(--mu);margin-top:8px;
 <details><summary>Ya uso otra agenda o app, ¿qué cambia?</summary><p>Glow va con la marca de tu negocio y nosotros lo montamos y lo mantenemos por ti, en español y con soporte local.</p></details>
 <details><summary>¿Cuánto tarda la instalación?</summary><p>Lo coordinamos contigo apenas tengamos tu logo, servicios y horarios.</p></details>
 
-<div class="sticky"><a class="btn" id="pagar2" href="#">Apartar mi cupo · $175</a></div>
+<div class="sticky"><a class="btn" id="pagar2" href="#">Quiero empezar · $250 instalación</a></div>
 <p class="foot">Glow · Panamá · somosglow.github.io</p>
 </div>
 <script>
@@ -91,9 +93,9 @@ const CRM="https://script.google.com/macros/s/AKfycbw53Kj6yjSGP7bxH1mQsHP_DSMHki
 const $=id=>document.getElementById(id);const q=new URLSearchParams(location.search);
 function pintar(d){
   if(d.nombre)$("n").textContent=d.nombre;if(d.negocio){$("neg").textContent=d.negocio;document.title="Propuesta para "+d.negocio+" · Glow"}
-  const wa=d.wa?String(d.wa).replace(/\D/g,""):"";const txt=encodeURIComponent(`Hola Juan, vi la propuesta de Glow para ${d.negocio||"mi negocio"} y tengo una pregunta`);
+  const wa="50761305139";const txt=encodeURIComponent(`Hola Wander, vi la propuesta de Glow para ${d.negocio||"mi negocio"} y tengo una pregunta`);
   const hablar=wa?`https://wa.me/${wa.length<=8?"507"+wa:wa}?text=${txt}`:"https://www.instagram.com/glowapp.oficial/";
-  const pagar=d.pago||(wa?`https://wa.me/${wa.length<=8?"507"+wa:wa}?text=${encodeURIComponent(`Hola Juan, quiero apartar mi cupo de fundador de Glow para ${d.negocio||"mi negocio"}`)}`:hablar);
+  const pagar=d.pago||(wa?`https://wa.me/${wa.length<=8?"507"+wa:wa}?text=${encodeURIComponent(`Hola Wander, quiero empezar con Glow para ${d.negocio||"mi negocio"}`)}`:hablar);
   ["pagar","pagar2"].forEach(i=>{$(i).href=pagar;$(i).target="_blank";$(i).rel="noopener"});$("hablar").href=hablar;$("hablar").target="_blank";
   if(d.video){const v=String(d.video);const yt=v.match(/(?:youtu\.be\/|v=|shorts\/)([\w-]{11})/);
     $("video").innerHTML=yt?`<iframe class="vid" src="https://www.youtube.com/embed/${yt[1]}" allowfullscreen title="Video de Glow"></iframe>`:/\.mp4(\?|$)/.test(v)?`<video class="vid" src="${v.replace(/"/g,"")}" controls playsinline></video>`:`<a class="vbtn" href="${v.replace(/"/g,"")}" target="_blank" rel="noopener">▶ Ver el video de Glow</a>`}

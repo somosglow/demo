@@ -74,7 +74,7 @@ nav button.on{color:var(--o1)}
 <script>
 const $=s=>document.querySelector(s);
 const LS={get:(k,d)=>{try{const v=localStorage.getItem("gv_"+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem("gv_"+k,JSON.stringify(v))}catch(e){}}};
-let API=LS.get("api",""),KEY=LS.get("key",""),YO=LS.get("yo","Juan");
+let API=LS.get("api",""),KEY=LS.get("key",""),YO=LS.get("yo","Wander");
 let DATA={leads:[],config:{}},VIEW="hoy",FIL="activos",abierto=location.hash.slice(1)||null;
 const CAD=[0,2,5,9,14];// días de los 5 toques (ventas/SEGUIMIENTO.md)
 const DEMO_LINK="https://somosglow.github.io/demo/";
@@ -99,14 +99,14 @@ function plantillas(l){
   const modo=(l.modo||"").toLowerCase();
   if(l.estado==="prospecto"){const demo=`${DEMO_LINK}app/?negocio=${encodeURIComponent(l.negocio||"")}&tipo=${encodeURIComponent(l.tipo||"")}&zona=${encodeURIComponent(l.zona||"")}`;return[
     ["👋 Primer mensaje",`Hola 👋 ¿hablo con el encargado de ${l.negocio}? Soy ${YO}, de Glow, aquí en Panamá. Ayudamos a ${(l.tipo||"negocios").toLowerCase().includes("barb")?"barberías":"salones"} a tener su propia app de citas: el cliente reserva solo, le llega su recordatorio y se acaban los plantones. Te armé un ejemplo con el nombre de ${l.negocio}, pruébalo aquí 👉 ${demo} ¿Te muestro en 10 minutos cómo quedaría la tuya?`],
-    ["💬 Seguimiento (2–3 días)",`Hola de nuevo 👋 ¿Pudiste ver la app de ejemplo de ${l.negocio}? Si quieres te la muestro en una llamada corta, o agenda tú mismo aquí 👉 ${DEMO_LINK}?o=juan&negocio=${encodeURIComponent(l.negocio||"")}`],
+    ["💬 Seguimiento (2–3 días)",`Hola de nuevo 👋 ¿Pudiste ver la app de ejemplo de ${l.negocio}? Si quieres te la muestro en una llamada corta, o agenda tú mismo aquí 👉 ${DEMO_LINK}?o=wander&negocio=${encodeURIComponent(l.negocio||"")}`],
     ["👋 Último mensaje",`Hola, no te quiero llenar de mensajes 🙏 Si más adelante quieres tu propia app de citas para ${l.negocio}, aquí estamos. ¡Mucho éxito!`]];}
   return[
     ["✅ Confirmar demo",`Hola ${nom(l)}, soy ${YO} de Glow 👋 Te confirmo la demo de ${l.negocio} ${cuando}${modo?" por "+modo:""}.${modo.includes("video")&&z?" Este es el link: "+z:""}${modo.includes("visita")?" ¿Me compartes la ubicación del local?":""} ¿Te queda bien?`],
     ["⏰ Recordatorio (día de la demo)",`¡Hola ${nom(l)}! Hoy ${l.hora?"a las "+h12(l.hora)+" ":""}es nuestra demo de Glow para ${l.negocio}.${modo.includes("video")&&z?" Entras aquí: "+z:""} Nos vemos 🙌`],
-    ["🎯 Después de la demo",`Gracias por tu tiempo hoy, ${nom(l)} 🙏 Como viste, con Glow ${l.negocio} tiene su propia app de citas con su marca, recordatorios automáticos y tarjeta de fidelidad, y nosotros lo dejamos todo listo. Como fundador quedas en $175 de instalación (normal $350) y $35/mes congelado. Aquí está tu propuesta: ${DEMO_LINK}propuesta/?id=${l.id} Quedan pocos cupos, ¿lo dejamos listo esta semana?`],
+    ["🎯 Después de la demo",`Gracias por tu tiempo hoy, ${nom(l)} 🙏 Como viste, con Glow ${l.negocio} tiene su propia app de citas con su marca, recordatorios automáticos y tarjeta de fidelidad, y nosotros lo dejamos todo listo. La instalación es de $250 (una sola vez) y el plan desde $35/mes; con el Pro ($79/mes) el asistente con IA agenda solo por WhatsApp, Instagram y Facebook. Aquí está tu propuesta: ${DEMO_LINK}propuesta/?id=${l.id} ¿Lo dejamos listo para el lanzamiento del 10 de diciembre?`],
     ["💬 Seguimiento",`Hola ${nom(l)}, ¿pudiste pensar lo de Glow para ${l.negocio}? Si tienes alguna duda te la resuelvo en 2 minutos 😊`],
-    ["📅 Reagendar",`Hola ${nom(l)}, ¿te queda mejor otro día para ver la demo de Glow? Elige aquí el que te convenga 👉 ${DEMO_LINK}?o=juan&negocio=${encodeURIComponent(l.negocio||"")}`],
+    ["📅 Reagendar",`Hola ${nom(l)}, ¿te queda mejor otro día para ver la demo de Glow? Elige aquí el que te convenga 👉 ${DEMO_LINK}?o=wander&negocio=${encodeURIComponent(l.negocio||"")}`],
     ["👋 Último mensaje",`Hola ${nom(l)}, no te quiero llenar de mensajes 🙏 Si más adelante quieres tu app de citas para ${l.negocio}, aquí estamos. ¡Mucho éxito!`],
   ];
 }
@@ -183,8 +183,8 @@ function wa(id,i){
 function links(l){const n=encodeURIComponent(l.negocio||""),qs=`negocio=${n}&nombre=${encodeURIComponent(l.nombre||"")}&tipo=${encodeURIComponent(l.tipo||"")}&zona=${encodeURIComponent(l.zona||"")}&equipo=${encodeURIComponent(l.equipo||"")}${l.fecha?`&fecha=${l.fecha}&hora=${l.hora}`:""}&modo=${encodeURIComponent(l.modo||"")}&id=${l.id}`;
   return{pres:[`Hola ${nom(l)} 👋 Te preparé una presentación de cómo se vería Glow en ${l.negocio}. Mírala aquí (1 minuto):`,`${DEMO_LINK}presentacion/?${qs}`],
   app:[`${nom(l)}, prueba aquí la app de ${l.negocio} como si fueras tu cliente (30 segundos) 📱`,`${DEMO_LINK}app/?negocio=${n}&tipo=${encodeURIComponent(l.tipo||"")}&zona=${encodeURIComponent(l.zona||"")}&id=${l.id}`],
-  vitrina:[`Mira cómo se vería la app de ${l.negocio} 📱✨`,`${DEMO_LINK}?negocio=${n}&o=juan`],
-  planes:[`Estos son nuestros planes. Como fundador quedas en $175 de instalación (normal $350) y $35/mes congelado 👇`,`${DEMO_LINK}?negocio=${n}&o=juan#planes`],
+  vitrina:[`Mira cómo se vería la app de ${l.negocio} 📱✨`,`${DEMO_LINK}?negocio=${n}&o=wander`],
+  planes:[`Estos son nuestros planes: instalación de $250 (una sola vez) y desde $35/mes 👇`,`${DEMO_LINK}?negocio=${n}&o=whatsapp#planes`],
   prop:[`Aquí está tu propuesta personalizada para ${l.negocio} 👇`,`${DEMO_LINK}propuesta/?id=${l.id}&negocio=${n}`],
   video:[`Mira este video de Glow 🎬`,DATA.config.video||""]}}
 function mandar(id,k){const l=DATA.leads.find(x=>x.id===id),m=links(l)[k];window.open(`https://wa.me/${tel(l.whatsapp)}?text=${encodeURIComponent(m[0]+"\n"+m[1])}`,"_blank");
@@ -218,7 +218,7 @@ function pintar(){
     m.innerHTML=stats+`<div class="filt">${["activos",...ESTADOS].map(e=>`<button class="${e===FIL?"on":""}" onclick="FIL='${e}';pintar()">${e}</button>`).join("")}</div><h2>${lista.length} prospectos</h2>`+(lista.map(tarjeta).join("")||'<div class="empty">Nada aquí</div>');
   }
 }
-function recursos(m){const R=[["🌐 Página de demos","Para Instagram, bio y mensajes",`${DEMO_LINK}?o=juan`],["📱 Su app en 3D","Agrega ?negocio=Nombre para personalizar",`${DEMO_LINK}?negocio=Tu%20Negocio`],["📱 App demo interactiva","Se personaliza con ?negocio=…&tipo=Barbería",`${DEMO_LINK}app/?negocio=Barber%C3%ADa%20El%20Tigre&tipo=Barber%C3%ADa`],["🎬 Presentación de ejemplo","Cada lead tiene la suya en su ficha",`${DEMO_LINK}presentacion/?negocio=Studio%20Bella&tipo=Sal%C3%B3n%20de%20belleza&nombre=Mar%C3%ADa`],["💎 Planes y precios","Mensual o anual, fundador y Pro",`${DEMO_LINK}#planes`],["📄 Propuesta de ejemplo","La real sale sola al marcar Demo hecha",`${DEMO_LINK}propuesta/?negocio=Studio%20Bella`],["📝 Onboarding","Para clientes que ya pagaron",`${DEMO_LINK}onboarding/`],["📸 Instagram de Glow","Videos y Reels",`https://www.instagram.com/glowapp.oficial/`]];
+function recursos(m){const R=[["🌐 Página de demos","Para Instagram, bio y mensajes",`${DEMO_LINK}?o=wander`],["📱 Su app en 3D","Agrega ?negocio=Nombre para personalizar",`${DEMO_LINK}?negocio=Tu%20Negocio`],["📱 App demo interactiva","Se personaliza con ?negocio=…&tipo=Barbería",`${DEMO_LINK}app/?negocio=Barber%C3%ADa%20El%20Tigre&tipo=Barber%C3%ADa`],["🎬 Presentación de ejemplo","Cada lead tiene la suya en su ficha",`${DEMO_LINK}presentacion/?negocio=Studio%20Bella&tipo=Sal%C3%B3n%20de%20belleza&nombre=Mar%C3%ADa`],["💎 Planes y precios","Mensual o anual, Esencial y Pro",`${DEMO_LINK}#planes`],["📄 Propuesta de ejemplo","La real sale sola al marcar Demo hecha",`${DEMO_LINK}propuesta/?negocio=Studio%20Bella`],["📝 Onboarding","Para clientes que ya pagaron",`${DEMO_LINK}onboarding/`],["📸 Instagram de Glow","Videos y Reels",`https://www.instagram.com/glowapp.oficial/`]];
   if(DATA.config.video)R.splice(1,0,["▶️ Video de la propuesta","",DATA.config.video]);
   m.innerHTML=`<h2>Recursos para vender</h2>`+R.map(r=>`<div class="lead"><div class="neg">${r[0]}</div><div class="sub">${r[1]}</div><div class="acts"><a class="a" target="_blank" rel="noopener" href="${r[2]}">Abrir</a><button class="a" onclick="navigator.clipboard.writeText('${r[2]}');toast('Link copiado')">Copiar link</button><a class="a wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(r[2])}">WhatsApp</a></div></div>`).join("")+`<div class="box"><b>Video de la propuesta</b><input id="vid" value="${esc(DATA.config.video||"")}" placeholder="Link del video (Instagram, YouTube o Drive)"><button class="btn" id="vidg">Guardar video</button></div>`;
   $("#vidg").onclick=async()=>{try{await api({action:"config",video_url:$("#vid").value.trim()});toast("Video guardado");cargar(1)}catch(e){toast("Error: "+e.message)}}}
