@@ -141,6 +141,33 @@ export function render(el, [slug, sec = 'inicio']) {
         <div><div class="xs mut">Clientes nuevos</div><div class="b" style="font-size:18px">${nA}</div>${cmp(nA, nP)}</div>
         <div><div class="xs mut">Ticket promedio</div><div class="b" style="font-size:18px">${S.money(mA.completadas ? ya / mA.completadas : 0)}</div>${cmp(mA.completadas ? ya / mA.completadas : 0, mP.completadas ? antes / mP.completadas : 0, S.money)}</div></div></div>`;
   }
+  /* ---------- "Tu día": héroe 3D del inicio ---------- */
+  function tuDia(t, hoy) {
+    const bs = S.bookings(tid).filter(b => b.inicio.startsWith(hoy) && b.estado !== 'cancelada').sort((a, b) => a.inicio.localeCompare(b.inicio));
+    const hechas = bs.filter(b => ['completada', 'no-show'].includes(b.estado)).length, tot = bs.length;
+    const ahora = new Date(); const mNow = ahora.getHours() * 60 + ahora.getMinutes();
+    const tr = (t.horario || {})[ahora.getDay()] || []; const a0 = tr.length ? Math.min(...tr.map(x => S.toMin(x[0]))) : 540, a1 = tr.length ? Math.max(...tr.map(x => S.toMin(x[1]))) : 1140;
+    const pos = m => Math.max(0, Math.min(100, (m - a0) / Math.max(1, a1 - a0) * 100));
+    const prox = bs.find(b => !['completada', 'no-show'].includes(b.estado) && S.toMin(b.inicio.slice(11, 16)) >= mNow - 10);
+    const falta = prox ? S.toMin(prox.inicio.slice(11, 16)) - mNow : 0;
+    const vendido = S.sales(tid).filter(v => v.fecha.startsWith(hoy)).reduce((a, v) => a + v.sub, 0);
+    const p = tot ? hechas / tot : 0, R = 46, C = 2 * Math.PI * R;
+    const svc = b => (b.items || []).map(i => S.service(i)?.nombre).filter(Boolean).join(' + ');
+    return `<div class="dia3 tilt in" style="--pc:${p}">
+      <div class="d3-glow"></div>
+      <div class="d3-ring pop"><svg viewBox="0 0 110 110" aria-hidden="true"><circle cx="55" cy="55" r="${R}" class="bg"/><circle cx="55" cy="55" r="${R}" class="fg" style="stroke-dasharray:${C.toFixed(1)};--off:${(C * (1 - p)).toFixed(1)}"/></svg>
+        <div><b data-n="${hechas}">0</b><span>de ${tot} citas</span></div></div>
+      <div class="d3-mid pop">
+        <div class="d3-k">${prox ? (falta <= 0 ? 'Ahora mismo' : falta < 60 ? `Próxima cita en ${falta} min` : `Próxima cita a las ${h12(prox.inicio.slice(11, 16))}`) : tot ? 'Ya no quedan citas hoy' : 'Hoy no hay citas todavía'}</div>
+        <div class="d3-n">${prox ? esc(S.client(prox.cid)?.nombre || 'Cliente') : tot ? '¡Buen trabajo hoy! ✦' : 'Comparte tu link y llénalo'}</div>
+        <div class="d3-s">${prox ? `${esc(svc(prox))} · con ${esc((S.member(prox.staffId)?.nombre || '').split(' ')[0])}` : ''}</div>
+        <div class="d3-line" aria-label="Citas de hoy en la línea de tiempo"><i class="now" style="left:${pos(mNow)}%"></i>${bs.map(b => `<b class="${b.estado === 'completada' ? 'ok' : b.estado === 'no-show' ? 'no' : ''}" style="left:${pos(S.toMin(b.inicio.slice(11, 16)))}%" title="${h12(b.inicio.slice(11, 16))} · ${esc(S.client(b.cid)?.nombre || '')}"></b>`).join('')}</div>
+        <div class="d3-h"><span>${h12(S.fromMin(a0))}</span><span>${h12(S.fromMin(a1))}</span></div>
+      </div>
+      <div class="d3-r pop"><span>Vendido hoy</span><b data-n="${vendido}" data-pre="$">$0</b><a class="btn sm" href="#/s/${t.slug}/panel/caja">${ic('cash', 15)} Cobrar</a></div>
+    </div>`;
+  }
+
   function inicio() {
     const t = T(); const hoy = S.ymd(new Date()), man = S.ymd(S.addDays(new Date(), 1));
     const mh = S.metricas(tid, hoy, man); const mes = hoy.slice(0, 7) + '-01';
@@ -163,6 +190,7 @@ export function render(el, [slug, sec = 'inicio']) {
       S.waitlist(tid).length && [`🔔 ${S.waitlist(tid).length} en lista de espera`, 'Avísales si se libera un espacio', 'marketing'],
     ].filter(Boolean);
     layout(`${head(`${sal} ✦`, fechaL(new Date()) + ' · ' + esc(t.nombre), `<a class="btn ghost sm" href="#/s/${t.slug}/panel/vivo"><span class="live-dot"></span> En vivo</a><a class="btn ghost sm" href="#/s/${t.slug}" target="_blank">${ic('link', 16)} Mi app</a><button class="btn sm" data-a="compartir">${ic('qr', 16)} Compartir link</button>`)}
+      ${tuDia(t, hoy)}
       ${pasos(t)}
       ${alertas.length ? `<div class="scroll-x in" style="margin:0 -18px 12px;padding-bottom:4px">${alertas.map(([a, b, s]) => `<a class="card flat" href="#/s/${t.slug}/panel/${s}" style="min-width:240px;text-decoration:none;border-left:3px solid var(--brand)"><div class="b sm">${a}</div><div class="xs mut">${esc(b)}</div></a>`).join('')}</div>` : ''}
       <div class="grid g4 stagger">
