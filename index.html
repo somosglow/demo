@@ -159,7 +159,7 @@ canvas#conf{position:fixed;inset:0;pointer-events:none;z-index:50}
 .cupos b{display:block;margin-top:6px;font-size:14px;color:#fff}
 .planpick{background:var(--card);border:1px dashed #4a5570;border-radius:14px;padding:11px 14px;margin-bottom:12px;font-size:13.5px;color:var(--soft)}.planpick b{color:#fff}.planpick.set{border:1.5px solid var(--a)}
 .planpick button{background:none;border:0;color:var(--a);font:inherit;font-weight:600;cursor:pointer;margin-left:6px}
-</style>
+.porque{margin:18px 0 6px;display:grid;gap:12px}.porque .pq{background:var(--card,#1a2030);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:14px 16px}.porque h4{margin:0 0 2px;font-size:16px}.porque .s{font-size:12.5px;opacity:.75;margin:0 0 8px}.porque ul{margin:0;padding-left:18px;font-size:13.5px;line-height:1.5}.porque .pro{font-size:13px;margin-top:4px;opacity:.9}</style>
 </head>
 <body>
 <div class="glow-bg"></div>
@@ -245,6 +245,11 @@ canvas#conf{position:fixed;inset:0;pointer-events:none;z-index:50}
       <p class="pnote">El asistente se conecta a tus cuentas de WhatsApp, Instagram y Facebook durante la instalación.</p>
       <button class="pick pro" onclick="elegir('Pro')">Elegir Pro</button>
     </div>
+    <h3 style="margin:22px 0 0;text-align:center">¿Qué pagas y por qué?</h3>
+    <div class="porque">
+      <div class="pq"><h4>💼 Instalación · $250 (una sola vez)</h4><p class="s">Es el trabajo de dejarte todo listo. En otras apps lo haces tú solo.</p><ul><li>Tu app con tu logo, colores, fotos y tu propio link de reservas</li><li>Cargamos tus servicios, precios, duraciones, equipo y horarios</li><li>Pasamos tus clientes de la libreta, Excel o la app que uses hoy</li><li>Dejamos tu perfil de Google listo para que te encuentren y reserven</li><li>Material QR para tu local: recepción, espejos y tarjeta de reseñas</li><li>Dejamos listos tus recordatorios, la tarjeta de fidelidad y los mensajes automáticos</li><li>Capacitamos al dueño, a recepción y a cada profesional</li><li>En el plan Pro, conectamos el asistente IA a tu WhatsApp, Instagram y Facebook</li></ul></div>
+      <div class="pq"><h4>🔁 Mensualidad · $35 Esencial / $79 Pro</h4><p class="s">Es lo que mantiene tu app funcionando y mejorando cada mes.</p><ul><li>Tu app siempre en línea, segura y con respaldo de tus datos</li><li>Citas ilimitadas para todo tu equipo: no cobramos por persona</li><li>Recordatorios, confirmaciones y mensajes automáticos funcionando solos</li><li>Tarjeta de fidelidad, promociones y reseñas incluidas</li><li>Cambios cuando los necesites: servicios, precios, horarios o promociones</li><li>Soporte por WhatsApp con una persona en Panamá</li><li>Mejoras y funciones nuevas sin costo extra</li></ul><p class="pro">El Pro suma el asistente con IA que responde y agenda solo por WhatsApp, Instagram y Facebook, las 24 horas.</p></div>
+    </div>
     <a class="showcta" href="#" onclick="elegir('Esencial');return false">📅 Agendar mi demo gratis</a>
   </section>
   <script>
@@ -319,6 +324,7 @@ function elegir(p){window.PLAN=p+" · "+FREQ;document.getElementById("planName")
   <div class="faq">
     <details><summary>¿Qué pasa en la demo?</summary><p>Te mostramos tu app de reservas con el nombre de tu negocio, hacemos una cita de prueba en vivo y ves los recordatorios, la tarjeta de fidelidad y el panel del dueño.</p></details>
     <details><summary>¿Cuánto cuesta Glow?</summary><p>Mira la pestaña Planes: La instalación es de $250, una sola vez. Después eliges Esencial ($35 al mes) o Pro ($79 al mes, con el asistente con IA que agenda por WhatsApp, Instagram y Facebook). Si pagas anual, te regalamos 2 meses. La demo es gratis y sin compromiso.</p></details>
+    <details><summary>¿Por qué cobran instalación si otras apps no?</summary><p>Porque otras apps te dan la herramienta y la armas tú solo. Nosotros te la entregamos lista: tu marca, tus servicios y clientes cargados, tu Google, el QR del local y tu equipo capacitado. Además no cobramos por persona del equipo, así que con varios profesionales al año pagas menos.</p></details>
     <details><summary>Ya uso otra app de citas, ¿sirve igual?</summary><p>Sí. La diferencia es que con Glow tu cliente reserva en tu propia app, con tu marca, y nosotros te lo montamos todo e instalamos el material QR en tu local.</p></details>
   </div>
   </div>
