@@ -209,3 +209,13 @@ const parseFecha = s => new Date(s.length === 10 ? s + 'T12:00' : s);
 
 /* aviso de premio listo en el perfil del cliente (dueño, recepción y equipo) */
 export const premioBanner = (vs, attr = 'data-canje') => vs.map(v => `<div class="prem-ban"><span class="pb-ic">🎁</span><div class="g"><div class="b sm">Premio listo para reclamar</div><div class="xs">${esc(v.titulo)} · ${v.codigo}${v.vence ? ' · vence ' + v.vence.slice(8) + '/' + v.vence.slice(5, 7) : ''}</div></div><button class="btn sm" ${attr}="${v.codigo}">Entregar</button></div>`).join('');
+/* Candado de PIN: después de 5 intentos fallidos, ese teclado queda bloqueado 5 minutos (10 tras el segundo bloqueo). */
+export const candado = {
+  _k: k => 'glow.pinlock.' + k,
+  _l(k) { try { return JSON.parse(localStorage.getItem(this._k(k))) || { n: 0, hasta: 0, veces: 0 }; } catch (e) { return { n: 0, hasta: 0, veces: 0 }; } },
+  _g(k, v) { try { localStorage.setItem(this._k(k), JSON.stringify(v)); } catch (e) {} },
+  bloqueado(k) { const l = this._l(k); const s = Math.ceil((l.hasta - Date.now()) / 1000); return s > 0 ? s : 0; },
+  fallo(k) { const l = this._l(k); l.n++; if (l.n >= 5) { l.veces++; l.n = 0; l.hasta = Date.now() + (l.veces > 1 ? 600 : 300) * 1000; } this._g(k, l); return this.bloqueado(k); },
+  ok(k) { this._g(k, { n: 0, hasta: 0, veces: 0 }); },
+  aviso(s) { return `Demasiados intentos. Espera ${Math.ceil(s / 60)} min`; },
+};

@@ -2,6 +2,8 @@ import * as S from './store.js';
 import { $, $$, esc, ic, ini, tilt, setBrand, contar, closeSheet } from './ui.js';
 import * as N from './nube.js';
 
+/* Anti-clickjacking: la app no se deja meter dentro de otra página (salvo páginas de Glow en el mismo sitio). */
+try { if (window.self !== window.top && window.top.location.origin !== location.origin) throw 0; } catch (e) { document.documentElement.style.display = 'none'; window.top.location = location.href; }
 const app = $('#app');
 let limpiar = null;
 const rutas = [
@@ -67,6 +69,8 @@ async function ir() {
   location.hash = '#/';
 }
 addEventListener('hashchange', ir); ir();
+/* Enlaces que solo bajan a una sección de la misma pantalla (sin cambiar de ruta). */
+document.addEventListener('click', e => { const a = e.target.closest('[data-ir]'); if (!a) return; e.preventDefault(); document.getElementById(a.dataset.ir)?.scrollIntoView({ behavior: 'smooth' }); });
 const st = document.createElement('style'); st.textContent = '#app.vt{animation:fade .35s ease both}'; document.head.append(st);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 export { S };

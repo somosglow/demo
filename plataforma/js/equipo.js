@@ -1,6 +1,6 @@
 import * as S from './store.js';
 import { canjear as canjearCupon } from './canje.js';
-import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, toast, sheet, closeSheet, tilt, setBrand, vibrar, contar, wa, avatar, estrellas, leerImagen , premioBanner, confetti } from './ui.js';
+import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, toast, sheet, closeSheet, tilt, setBrand, vibrar, contar, wa, avatar, estrellas, leerImagen , premioBanner, confetti, candado } from './ui.js';
 
 export function render(el, [slug]) {
   const t = S.tenant(slug); if (!t) { location.hash = '#/'; return; }
@@ -24,7 +24,7 @@ export function render(el, [slug]) {
       const k = e.target.closest('[data-k]'); if (!k) return; vibrar(10);
       pin = k.dataset.k === '⌫' ? pin.slice(0, -1) : (pin + k.dataset.k).slice(0, 4);
       $$('#pins i').forEach((d, i) => d.style.background = i < pin.length ? 'var(--brand)' : '');
-      if (pin.length === 4) { if (pin === S.member(sel).pin) { yo = sel; sessionStorage.setItem(key, yo); vibrar(30); app(); } else { $('#pins').animate([{ transform: 'translateX(-10px)' }, { transform: 'translateX(10px)' }, { transform: 'none' }], { duration: 300 }); pin = ''; $$('#pins i').forEach(d => d.style.background = ''); toast('PIN incorrecto', 'lock'); } }
+      if (pin.length === 4) { const lk = key + '.' + sel, bl = candado.bloqueado(lk); if (bl) { pin = ''; $$('#pins i').forEach(d => d.style.background = ''); return toast(candado.aviso(bl), 'lock'); } if (S.member(sel).pin && pin === String(S.member(sel).pin)) { candado.ok(lk); yo = sel; sessionStorage.setItem(key, yo); vibrar(30); app(); } else { $('#pins').animate([{ transform: 'translateX(-10px)' }, { transform: 'translateX(10px)' }, { transform: 'none' }], { duration: 300 }); pin = ''; $$('#pins i').forEach(d => d.style.background = ''); toast(candado.fallo(lk) ? candado.aviso(candado.bloqueado(lk)) : 'PIN incorrecto', 'lock'); } }
     };
   }
 

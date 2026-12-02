@@ -20,6 +20,6 @@ export function render(el, [slug]) {
     <div class="grid g3 rsp stagger" style="margin-top:18px">${V.map(([r, i, n, d, a]) => `<div class="card tilt" style="display:flex;flex-direction:column"><div class="pop" style="display:flex;flex-direction:column;height:100%"><div class="row sp"><div class="ico" style="background:var(--grad);color:var(--ink);border:0;width:48px;height:48px">${ic(i, 22)}</div><div class="qr" style="padding:6px;border:1px solid var(--line)">${qr(base + r)}</div></div>
       <h2 style="margin-top:12px">${n}</h2><p class="sm mut" style="margin:6px 0 10px">${d}</p><div class="xs dim" style="margin-top:auto">${ic('lock', 12)} ${a}</div>
       <div class="row" style="margin-top:12px"><a class="btn sm g" href="#/s/${t.slug}${r}">Abrir</a><button class="btn ghost sm" data-copy="${base + r}">${ic('copy', 15)}</button></div></div></div>`).join('')}</div>
-    <p class="c xs dim" style="margin-top:24px">Demo: dueño 1111 · recepción ${t.pinRecepcion || '0000'} · equipo 2222, 3333</p></main>`;
+    ${t.demo ? `<p class="c xs dim" style="margin-top:24px">Demo: dueño 1111 · recepción ${t.pinRecepcion || '0000'} · equipo 2222, 3333</p>` : ''}</main>`;
   el.onclick = e => { const c = e.target.closest('[data-copy]'); if (!c) return; navigator.clipboard?.writeText(c.dataset.copy).then(() => toast('Link copiado'), () => toast('No se pudo copiar', 'x')); };
 }

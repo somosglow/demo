@@ -51,15 +51,34 @@ service cloud.firestore {
       match /promos/{id}   { allow read: if true; allow write: if miembro(tid); }
       match /products/{id} { allow read: if true; allow write: if miembro(tid); }
       match /packages/{id} { allow read: if true; allow write: if miembro(tid); }
-      match /reviews/{id}  { allow read: if true; allow create: if autenticado() && (miembro(tid) || firmaSuya()); allow update, delete: if miembro(tid); }
-      match /ocupado/{id}  { allow read: if true; allow write: if miembro(tid) || (autenticado() && firmaSuya()) || (autenticado() && suyo()); }
+      match /reviews/{id}  { allow read: if true; allow create: if miembro(tid) || (autenticado() && firmaSuya() && request.resource.data.estrellas is int && request.resource.data.estrellas >= 1 && request.resource.data.estrellas <= 5 && request.resource.data.get('texto', '') is string && request.resource.data.get('texto', '').size() <= 600); allow update, delete: if miembro(tid); }
+      match /ocupado/{id}  { allow read: if true; allow write: if miembro(tid) || (autenticado() && firmaSuya() && getAfter(/databases/$(database)/documents/negocios/$(tid)/bookings/$(id)).data._autor == request.auth.uid); }
 
-      // Lo que el cliente crea (reserva, fila, lista de espera, compra de promo...) y solo él o el negocio pueden ver
+      // Lo que el cliente crea (reserva, fila, lista de espera, compra de promo...) y solo él o el negocio pueden ver.
+      // Un cliente (invitado) solo puede crear documentos limpios y cambiar unos pocos campos de lo suyo.
       match /{col}/{id} {
         allow read: if miembro(tid) || suyo();
-        allow create: if miembro(tid) || (autenticado() && firmaSuya() && col in ['bookings','clients','queue','waitlist','coupons','outbox','chats','vouchers','giftcards','sales']);
-        allow update: if miembro(tid) || (suyo() && firmaSuya());
+        allow create: if miembro(tid) || (autenticado() && firmaSuya() && creaLimpio(col));
+        allow update: if miembro(tid) || (suyo() && firmaSuya() && cambiaPoco(col));
         allow delete: if false;
+      }
+      function nuevo() { return request.resource.data; }
+      function corto(k, n) { return !(k in nuevo()) || (nuevo()[k] is string && nuevo()[k].size() <= n); }
+      function creaLimpio(col) {
+        return nuevo().keys().size() <= 45 && corto('nombre', 80) && corto('nota', 500) && corto('email', 120) && corto('tel', 30)
+          && col in ['bookings','clients','queue','waitlist','coupons','outbox','chats','vouchers','giftcards','sales']
+          && (col != 'bookings' || nuevo().get('estado', 'confirmada') in ['confirmada', 'pendiente'])
+          && (col != 'clients' || (nuevo().get('sellos', 0) == 0 && nuevo().get('notas', '') == ''))
+          && (col != 'queue' || nuevo().get('estado', 'esperando') == 'esperando')
+          && (col != 'coupons' || (nuevo().codigo is string && nuevo().codigo.matches('AMIGO-[A-Z0-9]{3,12}') && nuevo().get('valor', 0) <= 30 && nuevo().get('max', 20) <= 20 && nuevo().get('usos', 0) == 0));
+      }
+      function cambia() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function cambiaPoco(col) {
+        return (col == 'bookings' && cambia().hasOnly(['estado', 'nota', 't_cancelada', 't_llegó', 'confirmo']) && request.resource.data.estado in ['confirmada', 'pendiente', 'cancelada', 'llegó'])
+          || (col == 'queue' && cambia().hasOnly(['estado', 't_cancelado']) && request.resource.data.estado in ['esperando', 'cancelado'])
+          || (col == 'clients' && cambia().hasOnly(['nombre', 'email', 'promos', 'consentimiento', 'baja']))
+          || (col == 'waitlist' && cambia().hasOnly(['estado']))
+          || (col == 'chats');
       }
     }
   }

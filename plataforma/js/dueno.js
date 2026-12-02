@@ -1,6 +1,6 @@
 import * as S from './store.js';
 import { canjear as canjearCupon } from './canje.js';
-import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, MESES, MESES_L, toast, sheet, closeSheet, tilt, setBrand, vibrar, contar, wa, confetti, leerImagen, estrellas, avatar , pickerEstilos, ESTILOS , tarjetaFid , DISENOS, DISENO_TIPO , premioBanner , celebrarPremio } from './ui.js';
+import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, MESES, MESES_L, toast, sheet, closeSheet, tilt, setBrand, vibrar, contar, wa, confetti, leerImagen, estrellas, avatar , pickerEstilos, ESTILOS , tarjetaFid , DISENOS, DISENO_TIPO , premioBanner , celebrarPremio, candado } from './ui.js';
 import qrcode from '../vendor/qrcode.mjs';
 import { FLUJOS, GRUPOS, PARA, VARIABLES, flujo, rellenar } from './flujos.js';
 import * as A from './agente.js';
@@ -26,7 +26,7 @@ export function render(el, [slug, sec = 'inicio']) {
       ${S.tenant(tid)?.demo ? `<p class="xs dim" style="margin-top:16px">Demo: el PIN es ${due.pin}</p>` : `<p class="xs dim" style="margin-top:16px">¿Olvidaste tu PIN? Escríbele a Glow.</p>`}</main>`;
     el.onclick = e => { const k = e.target.closest('[data-k]'); if (!k) return; vibrar(10); pin = k.dataset.k === '⌫' ? pin.slice(0, -1) : (pin + k.dataset.k).slice(0, 4);
       $$('#pins i').forEach((d, i) => d.style.background = i < pin.length ? 'var(--brand)' : '');
-      if (pin.length === 4) { if (pin === due.pin) { sessionStorage.setItem(key, 1); pintar(); } else { pin = ''; $$('#pins i').forEach(d => d.style.background = ''); toast('PIN incorrecto', 'lock'); } } };
+      if (pin.length === 4) { const bl = candado.bloqueado(key); if (bl) { pin = ''; $$('#pins i').forEach(d => d.style.background = ''); return toast(candado.aviso(bl), 'lock'); } if (due.pin && pin === String(due.pin)) { candado.ok(key); sessionStorage.setItem(key, 1); pintar(); } else { const b2 = candado.fallo(key); pin = ''; $$('#pins i').forEach(d => d.style.background = ''); toast(b2 ? candado.aviso(b2) : 'PIN incorrecto', 'lock'); } } };
   }
 
   function layout(body) {

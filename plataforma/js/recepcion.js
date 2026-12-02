@@ -1,6 +1,6 @@
 import * as S from './store.js';
 import { canjear as canjearCupon } from './canje.js';
-import { $, $$, esc, ic, ini, h12, fechaL, durL, toast, sheet, closeSheet, setBrand, vibrar, confetti, wa, avatar, contar } from './ui.js';
+import { $, $$, esc, ic, ini, h12, fechaL, durL, toast, sheet, closeSheet, setBrand, vibrar, confetti, wa, avatar, contar, candado } from './ui.js';
 
 /* Recepción: la pantalla del mostrador. Quién llega, quién está en silla, la fila sin cita, citas rápidas, cobros y cupones. */
 const METODOS = ['Yappy', 'Tarjeta', 'Efectivo', 'Transferencia'];
@@ -16,10 +16,10 @@ export function render(el, [slug]) {
     el.innerHTML = `<main class="wrap" style="padding-top:56px"><div class="c in"><div class="av lg r" style="margin:0 auto">${ic('bell', 28)}</div><h1 style="font-size:30px;margin-top:14px">Recepción</h1><p class="mut">${esc(T().nombre)} · PIN de recepción</p></div>
       <div class="row" id="pins" style="justify-content:center;gap:14px;margin:22px 0">${[0, 1, 2, 3].map(() => '<i style="width:14px;height:14px;border-radius:50%;border:1.5px solid var(--line2);display:block"></i>').join('')}</div>
       <div class="grid g3" style="max-width:280px;margin:0 auto">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(k => k === '' ? '<span></span>' : `<button class="btn ghost" style="min-height:64px;font-size:22px" data-k="${k}">${k}</button>`).join('')}</div>
-      <p class="xs dim c" style="margin-top:16px">Demo: el PIN de recepción es ${T().pinRecepcion || '0000'} (el del dueño también sirve)</p></main>`;
+      ${T().demo ? `<p class="xs dim c" style="margin-top:16px">Demo: el PIN de recepción es ${T().pinRecepcion || '0000'} (el del dueño también sirve)</p>` : ''}</main>`;
     el.onclick = e => { const k = e.target.closest('[data-k]'); if (!k) return; vibrar(10); pin = k.dataset.k === '⌫' ? pin.slice(0, -1) : (pin + k.dataset.k).slice(0, 4);
       $$('#pins i').forEach((d, i) => d.style.background = i < pin.length ? 'var(--brand)' : '');
-      if (pin.length === 4) { const ok = pin === (T().pinRecepcion || '0000') || pin === S.staff(tid)[0]?.pin; if (ok) { sessionStorage.setItem(key, '1'); arrancar(); } else { $('#pins').animate([{ transform: 'translateX(-10px)' }, { transform: 'translateX(10px)' }, { transform: 'none' }], { duration: 300 }); pin = ''; $$('#pins i').forEach(d => d.style.background = ''); toast('PIN incorrecto', 'lock'); } } };
+      if (pin.length === 4) { const bl = candado.bloqueado(key); if (bl) { pin = ''; $$('#pins i').forEach(d => d.style.background = ''); return toast(candado.aviso(bl), 'lock'); } const ok = ((T().pinRecepcion || (T().demo ? '0000' : '')) && pin === String(T().pinRecepcion || '0000')) || (S.staff(tid)[0]?.pin && pin === String(S.staff(tid)[0].pin)); if (ok) { candado.ok(key); sessionStorage.setItem(key, '1'); arrancar(); } else { const b2 = candado.fallo(key); $('#pins').animate([{ transform: 'translateX(-10px)' }, { transform: 'translateX(10px)' }, { transform: 'none' }], { duration: 300 }); pin = ''; $$('#pins i').forEach(d => d.style.background = ''); toast(b2 ? candado.aviso(b2) : 'PIN incorrecto', 'lock'); } } };
   }
 
   function arrancar() { pinta(); off = S.onChange(pinta); it = setInterval(pinta, 30000); }
