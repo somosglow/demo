@@ -1,0 +1,48 @@
+rules_version = '2';
+// Glow · reglas de Firestore. Cada negocio solo lo ven sus miembros; el cliente solo lee lo público y escribe lo suyo.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function autenticado() { return request.auth != null; }
+    function anonimo() { return autenticado() && request.auth.token.firebase.sign_in_provider == 'anonymous'; }
+    function admin() { return autenticado() && !anonimo() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function miembro(tid) { return autenticado() && !anonimo() && (admin() || exists(/databases/$(database)/documents/negocios/$(tid)/miembros/$(request.auth.uid))); }
+    function suyo() { return autenticado() && resource.data._autor == request.auth.uid; }
+    function firmaSuya() { return request.resource.data._autor == request.auth.uid; }
+
+    match /admins/{uid} { allow read: if autenticado() && request.auth.uid == uid; allow write: if false; }
+
+    match /negocios/{tid} {
+      allow read: if true;                       // nombre, logo, horario y dirección del negocio son públicos
+      allow create: if admin();
+      allow update: if miembro(tid) && request.resource.data.get('invitacion', '') == resource.data.get('invitacion', '') || admin();
+      allow delete: if false;
+
+      // Ser miembro: el dueño entra con el código de invitación que le dio Glow.
+      match /miembros/{uid} {
+        allow read: if miembro(tid) || (autenticado() && request.auth.uid == uid);
+        allow create: if autenticado() && !anonimo() && request.auth.uid == uid
+          && request.resource.data.codigo == get(/databases/$(database)/documents/negocios/$(tid)).data.invitacion;
+        allow update, delete: if admin() || (miembro(tid) && get(/databases/$(database)/documents/negocios/$(tid)/miembros/$(request.auth.uid)).data.rol == 'dueno');
+      }
+      match /privado/{doc} { allow read, write: if miembro(tid); }
+
+      // Lo que ve cualquier cliente en la app del negocio
+      match /services/{id} { allow read: if true; allow write: if miembro(tid); }
+      match /staff/{id}    { allow read: if true; allow write: if miembro(tid); }
+      match /offers/{id}   { allow read: if true; allow write: if miembro(tid); }
+      match /promos/{id}   { allow read: if true; allow write: if miembro(tid); }
+      match /products/{id} { allow read: if true; allow write: if miembro(tid); }
+      match /packages/{id} { allow read: if true; allow write: if miembro(tid); }
+      match /reviews/{id}  { allow read: if true; allow create: if autenticado() && (miembro(tid) || firmaSuya()); allow update, delete: if miembro(tid); }
+      match /ocupado/{id}  { allow read: if true; allow write: if miembro(tid) || (autenticado() && firmaSuya()) || (autenticado() && suyo()); }
+
+      // Lo que el cliente crea (reserva, fila, lista de espera, compra de promo...) y solo él o el negocio pueden ver
+      match /{col}/{id} {
+        allow read: if miembro(tid) || suyo();
+        allow create: if miembro(tid) || (autenticado() && firmaSuya() && col in ['bookings','clients','queue','waitlist','coupons','outbox','chats','vouchers','giftcards','sales']);
+        allow update: if miembro(tid) || (suyo() && firmaSuya());
+        allow delete: if false;
+      }
+    }
+  }
+}

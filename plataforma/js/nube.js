@@ -1,0 +1,121 @@
+/* Glow · nube (Firebase). Si js/nube-config.js no tiene configuración, la app sigue en modo demo (todo en el navegador).
+   Con configuración:
+   - Panel, recepción, equipo, TV y Glow: inician sesión con correo y contraseña; ven y escriben los datos del negocio en tiempo real.
+   - App del cliente: sesión anónima; lee lo público del negocio y las horas ocupadas, y crea sus reservas, filas y reseñas.
+   Estructura: negocios/{tid} (datos públicos del negocio) · negocios/{tid}/{colección}/{id} · negocios/{tid}/ocupado/{id} (solo horas)
+   · negocios/{tid}/privado/pins (PIN del equipo) · negocios/{tid}/miembros/{uid} · admins/{uid}. Reglas en firestore.rules. */
+import * as S from './store.js';
+import CFG from './nube-config.js';
+
+export const activa = () => !!(CFG && CFG.projectId);
+const PUBLICAS = ['services', 'staff', 'offers', 'promos', 'products', 'packages', 'reviews'];
+const CLIENTE_ESCRIBE = ['bookings', 'clients', 'queue', 'waitlist', 'reviews', 'coupons', 'outbox', 'chats', 'vouchers', 'giftcards', 'sales'];
+let fb, app, auth, fs, usuario = null, modo = null, subs = [], cola = new Map(), timer = null, listo = null;
+export const user = () => usuario;
+export const esAnonimo = () => !!usuario?.isAnonymous;
+
+export function iniciar() {
+  if (!activa()) return Promise.resolve(null);
+  if (listo) return listo;
+  listo = (async () => {
+    fb = await import('../vendor/firebase.mjs');
+    app = fb.initializeApp(CFG);
+    auth = fb.getAuth(app);
+    let cache; try { cache = fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }); } catch (e) {}
+    fs = fb.initializeFirestore(app, cache ? { localCache: cache } : {});
+    if (CFG.emulador) { fb.connectAuthEmulator(auth, 'http://' + CFG.emulador.auth, { disableWarnings: true }); const [h, p] = CFG.emulador.firestore.split(':'); fb.connectFirestoreEmulator(fs, h, +p); }
+    await new Promise(r => { const off = fb.onAuthStateChanged(auth, u => { usuario = u; off(); r(); }); });
+    fb.onAuthStateChanged(auth, u => { usuario = u; });
+    S._nube.hook = encolar;
+    return usuario;
+  })();
+  return listo;
+}
+
+/* ---------- sesión ---------- */
+export async function entrar(correo, clave) { await iniciar(); const r = await fb.signInWithEmailAndPassword(auth, correo.trim(), clave); usuario = r.user; return usuario; }
+export async function crearCuenta(correo, clave) { await iniciar(); const r = await fb.createUserWithEmailAndPassword(auth, correo.trim(), clave); usuario = r.user; return usuario; }
+export async function olvide(correo) { await iniciar(); return fb.sendPasswordResetEmail(auth, correo.trim()); }
+export async function salir() { await iniciar(); limpiarSubs(); await fb.signOut(auth); usuario = null; modo = null; }
+export async function anonimo() { await iniciar(); if (!usuario) { const r = await fb.signInAnonymously(auth); usuario = r.user; } return usuario; }
+
+export async function esAdmin() { if (!usuario || usuario.isAnonymous) return false; try { return (await fb.getDoc(fb.doc(fs, 'admins', usuario.uid))).exists(); } catch (e) { return false; } }
+export async function esMiembro(tid) { if (!usuario || usuario.isAnonymous) return false; if (await esAdmin()) return true; try { return (await fb.getDoc(fb.doc(fs, 'negocios', tid, 'miembros', usuario.uid))).exists(); } catch (e) { return false; } }
+/** El dueño se une a su negocio con el código de invitación que le da Glow. */
+export async function unirse(tid, codigo) { await fb.setDoc(fb.doc(fs, 'negocios', tid, 'miembros', usuario.uid), { codigo: String(codigo).trim().toUpperCase(), correo: usuario.email || '', rol: 'dueno', desde: new Date().toISOString() }); }
+
+/* ---------- buscar el negocio por su enlace ---------- */
+export async function tidPorSlug(slug) {
+  const local = S.tenant(slug); if (local) return local.id;
+  const q = await fb.getDocs(fb.query(fb.collection(fs, 'negocios'), fb.where('slug', '==', slug)));
+  if (q.empty) return null; const d = q.docs[0]; S._remoto('tenants', [limpio({ id: d.id, ...d.data() })]); return d.id;
+}
+
+/* ---------- suscripciones ---------- */
+function limpiarSubs() { subs.forEach(f => { try { f(); } catch (e) {} }); subs = []; }
+const limpio = o => { const x = { ...o }; delete x._autor; return x; };
+function oir(ref, col, tid, mapa = d => d) {
+  subs.push(fb.onSnapshot(ref, snap => {
+    const docs = snap.docs.map(d => mapa(limpio({ id: d.id, ...d.data() }))).filter(Boolean);
+    S._remoto(col, docs, { reemplazarTid: tid });
+  }, e => console.warn('nube', col, e.code || e.message)));
+}
+/** Panel del negocio (dueño, recepción, equipo, TV): todo el negocio en tiempo real. */
+export async function abrirNegocio(tid) {
+  if (modo === 'panel:' + tid) return; limpiarSubs(); modo = 'panel:' + tid;
+  const t = await fb.getDoc(fb.doc(fs, 'negocios', tid));
+  if (!t.exists() && S.tenant(tid)) await subirTodo(tid); // primera vez: sube lo que ya está en este equipo
+  subs.push(fb.onSnapshot(fb.doc(fs, 'negocios', tid), d => { if (d.exists()) S._remoto('tenants', [limpio({ id: d.id, ...d.data() })]); }));
+  let pins = {};
+  subs.push(fb.onSnapshot(fb.doc(fs, 'negocios', tid, 'privado', 'pins'), d => { pins = d.exists() ? d.data() : {}; S._remoto('staff', S._col('staff').filter(m => m.tid === tid && pins[m.id]).map(m => ({ id: m.id, pin: pins[m.id] }))); }));
+  S.COLECCIONES.filter(c => c !== 'tenants' && !DE_GLOW.includes(c)).forEach(c => oir(fb.collection(fs, 'negocios', tid, c), c, tid, c === 'staff' ? m => (pins[m.id] ? { ...m, pin: pins[m.id] } : m) : undefined));
+}
+/** App del cliente: lo público del negocio y las horas ocupadas (sin datos de otros clientes). */
+export async function abrirCliente(tid) {
+  if (modo === 'cliente:' + tid || (modo || '').startsWith('panel:' + tid)) return; limpiarSubs(); modo = 'cliente:' + tid;
+  subs.push(fb.onSnapshot(fb.doc(fs, 'negocios', tid), d => { if (d.exists()) S._remoto('tenants', [limpio({ id: d.id, ...d.data() })]); }));
+  PUBLICAS.forEach(c => oir(fb.collection(fs, 'negocios', tid, c), c, tid));
+  subs.push(fb.onSnapshot(fb.collection(fs, 'negocios', tid, 'ocupado'), snap => {
+    const mias = new Set(S._col('bookings').filter(b => b.tid === tid && b.cid).map(b => b.id));
+    S._remoto('bookings', snap.docs.filter(d => !mias.has(d.id)).map(d => ({ id: d.id, tid, ...d.data() }))); // sin reemplazar: no borra las citas propias del cliente
+  }));
+}
+/** Panel de Glow (solo administradores): todos los negocios y los cobros, aliados y comisiones de Glow. */
+export async function abrirGlow() {
+  if (modo === 'glow') return; limpiarSubs(); modo = 'glow';
+  subs.push(fb.onSnapshot(fb.collection(fs, 'negocios'), s => S._remoto('tenants', s.docs.map(d => limpio({ id: d.id, ...d.data() })))));
+  [...DE_GLOW, 'outbox'].forEach(c => oir(fb.collection(fs, 'negocios', 'glow', c), c, null));
+}
+/** Lista pública de negocios (portada y mapa). */
+export async function abrirDirectorio() { if (modo) return; modo = 'directorio'; subs.push(fb.onSnapshot(fb.query(fb.collection(fs, 'negocios'), fb.where('publico', '==', true)), s => S._remoto('tenants', s.docs.map(d => limpio({ id: d.id, ...d.data() }))))); }
+
+/* ---------- escribir ---------- */
+const DE_GLOW = ['aliados', 'pagos', 'comisiones']; // viven en negocios/glow: solo los ve el equipo de Glow
+const ruta = (col, o) => col === 'tenants' ? ['negocios', o.id] : ['negocios', DE_GLOW.includes(col) ? 'glow' : o.tid, col, o.id];
+function encolar(col, obj) {
+  if (!usuario || !obj?.id || (col !== 'tenants' && !obj.tid && !DE_GLOW.includes(col))) return;
+  if (usuario.isAnonymous && !CLIENTE_ESCRIBE.includes(col)) return; // el cliente no toca la configuración del negocio
+  cola.set(col + '|' + obj.id, [col, obj]); clearTimeout(timer); timer = setTimeout(vaciar, 350);
+}
+export async function vaciar() {
+  if (!cola.size) return; const items = [...cola.values()]; cola.clear();
+  for (let i = 0; i < items.length; i += 150) {
+    const b = fb.writeBatch(fs);
+    items.slice(i, i + 150).forEach(([col, o]) => escribir(b, col, o));
+    try { await b.commit(); } catch (e) { console.warn('nube: no se pudo guardar', e.code || e.message); if (e.code === 'permission-denied') items.slice(i, i + 150).forEach(([c, o]) => reintentoSolo(c, o)); }
+  }
+}
+function escribir(b, col, o) {
+  const d = JSON.parse(JSON.stringify(o)); if (usuario?.isAnonymous) d._autor = usuario.uid;
+  if (col === 'staff') { const pin = d.pin; delete d.pin; if (pin != null) b.set(fb.doc(fs, 'negocios', o.tid, 'privado', 'pins'), { [o.id]: String(pin) }, { merge: true }); }
+  if (col === 'tenants') { d.publico = d.demo ? false : d.publico !== false; }
+  b.set(fb.doc(fs, ...ruta(col, o)), d, { merge: true });
+  if (col === 'bookings') b.set(fb.doc(fs, 'negocios', o.tid, 'ocupado', o.id), { staffId: o.staffId || null, inicio: o.inicio, dur: o.dur || 30, estado: o.estado || 'confirmada', sucursal: o.sucursal || '', ...(usuario?.isAnonymous ? { _autor: usuario.uid } : {}) }, { merge: true });
+}
+/* Si un lote falla por permisos (por ejemplo, un cliente intentando cambiar algo que no puede), se reintenta documento por documento para no perder lo demás. */
+async function reintentoSolo(col, o) { const b = fb.writeBatch(fs); escribir(b, col, o); try { await b.commit(); } catch (e) { console.warn('nube: sin permiso para', col, o.id); } }
+export async function subirTodo(tid) {
+  const items = [['tenants', S.tenant(tid)], ...S.COLECCIONES.filter(c => c !== 'tenants' && !DE_GLOW.includes(c)).flatMap(c => S._col(c).filter(x => x.tid === tid).map(x => [c, x]))];
+  items.forEach(([c, o]) => cola.set(c + '|' + o.id, [c, o])); await vaciar();
+}
+addEventListener('pagehide', () => { if (cola.size) vaciar(); });

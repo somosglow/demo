@@ -1,5 +1,6 @@
 import * as S from './store.js';
 import { $, $$, esc, ic, ini, tilt, setBrand, contar, closeSheet } from './ui.js';
+import * as N from './nube.js';
 
 const app = $('#app');
 let limpiar = null;
@@ -17,6 +18,29 @@ const rutas = [
   [/^#\/aliado\/([A-Za-z0-9]+)\/?$/, () => import('./aliado.js')],
   [/^#\/unete\/([A-Za-z0-9]+)\/?$/, () => import('./unete.js')],
 ];
+/* Con la nube activa: el panel pide sesión del negocio; la app del cliente entra como invitado; la portada lee el directorio. */
+async function guardia(hq) {
+  if (!N.activa()) return true;
+  document.querySelector('.badge-demo')?.remove();
+  await N.iniciar();
+  const A = await import('./acceso.js'); const otra = () => ir();
+  const mp = hq.match(/^#\/s\/([^/]+)\/(panel|equipo|recepcion|tv|accesos)/), mc = hq.match(/^#\/s\/([^/]+)\/?$/), mg = /^#\/glow/.test(hq);
+  if (mp || mg) {
+    if (!N.user() || N.esAnonimo()) { if (N.esAnonimo()) await N.salir(); A.login(app, { titulo: mg ? 'Panel de Glow' : 'Entra a tu panel', listo: otra }); return false; }
+    if (mg) { if (!(await N.esAdmin())) { A.aviso(app, 'Solo para el equipo de Glow', 'Esta cuenta no tiene acceso al panel de Glow.'); return false; } await N.abrirGlow(); return true; }
+    const tid = await N.tidPorSlug(decodeURIComponent(mp[1])); if (!tid) { A.aviso(app, 'No encontramos ese negocio', 'Revisa el enlace o escríbele a Glow.'); return false; }
+    if (!(await N.esMiembro(tid))) { A.unirse(app, { tid, nombre: S.tenant(tid)?.nombre, listo: otra }); return false; }
+    await N.abrirNegocio(tid); return true;
+  }
+  if (mc) {
+    if (!N.user()) await N.anonimo();
+    const tid = await N.tidPorSlug(decodeURIComponent(mc[1])); if (!tid) { A.aviso(app, 'No encontramos ese negocio', 'Revisa el enlace.'); return false; }
+    if (!N.esAnonimo() && await N.esMiembro(tid)) await N.abrirNegocio(tid); else await N.abrirCliente(tid);
+    return true;
+  }
+  if (/^#?\/?$/.test(hq) || /^#\/negocios/.test(hq)) { await N.abrirDirectorio(); }
+  return true;
+}
 async function ir() {
   let h = location.hash || '#/';
   const q = new URLSearchParams(location.search); if (q.get('s') && h === '#/') { h = '#/s/' + q.get('s'); history.replaceState(null, '', location.pathname + h); }
@@ -25,6 +49,7 @@ async function ir() {
     const m = hq.match(re); if (!m) continue;
     try { limpiar && limpiar(); } catch (e) {}
     limpiar = null; closeSheet(); window.scrollTo(0, 0);
+    if (!(await guardia(hq).catch(e => { console.warn('nube', e); return true; }))) return;
     const M = await mod();
     app.classList.remove('vt'); void app.offsetWidth; app.classList.add('vt');
     limpiar = M.render(app, m.slice(1)) || null;

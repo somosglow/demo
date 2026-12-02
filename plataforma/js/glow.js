@@ -1,4 +1,5 @@
 import * as S from './store.js';
+import * as N from './nube.js';
 import { $, $$, esc, ic, ini, toast, tilt, setBrand, contar, confetti, vibrar, sheet, closeSheet, leerImagen , pickerEstilos } from './ui.js';
 
 const PRECIO = { Esencial: 35, Pro: 79, Negocio: 149 };
@@ -81,7 +82,7 @@ function nuevo(el) {
     <p class="xs dim">Puedes saltarte este paso y hacerlo luego en Clientes → Importar lista.</p>`;
   const listo = (t, n) => {
     el.innerHTML = `<main class="wrap c" style="padding-top:50px"><div class="orb tilt in" style="width:200px"><div class="ring"></div><div class="core"></div><div class="glyph" style="font-size:44px">${esc(ini(t.nombre))}</div></div>
-      <h1 class="in2" style="font-size:34px">¡${esc(t.nombre)} ya tiene su app!</h1><p class="mut in2">${S.services(t.id).length} servicios, ${S.staff(t.id).length} en el equipo${n ? ` y ${n} clientes importados` : ''}. PIN del dueño: <b>${S.staff(t.id)[0]?.pin}</b></p>
+      <h1 class="in2" style="font-size:34px">¡${esc(t.nombre)} ya tiene su app!</h1><p class="mut in2">${S.services(t.id).length} servicios, ${S.staff(t.id).length} en el equipo${n ? ` y ${n} clientes importados` : ''}. PIN del dueño: <b>${S.staff(t.id)[0]?.pin}</b>${t.invitacion ? `<br>Código para conectar la cuenta del dueño: <b style="letter-spacing:.15em">${esc(t.invitacion)}</b>` : ''}</p>
       <div class="card flat in3" style="margin-top:16px;text-align:left"><div class="b">Siguiente paso: la instalación</div><div class="sm mut" style="margin-top:4px">Te escribimos por WhatsApp para dejar todo listo en tu local. La instalación es de ${S.money(S.PRECIOS.instalacion)} por Yappy o transferencia${t.cobro?.mesGratis ? ', y tu primer mes es gratis' : ''}.</div></div>
       <div class="col in3" style="margin-top:20px"><a class="btn w" href="#/s/${t.slug}">${ic('user', 18)} Ver la app de mis clientes</a><a class="btn ghost w" href="#/s/${t.slug}/panel">${ic('chart', 18)} Ir a mi panel</a><a class="btn ghost w" href="#/glow">Volver al panel Glow</a></div></main>`;
     tilt(el); confetti([t.color2, t.color, '#0F1420']);
@@ -118,6 +119,7 @@ function nuevo(el) {
         try { localStorage.removeItem('glow.ref'); } catch (e) {}
         S.saveTenant({ id: t.id, logo: d.logo, portada: d.portada, modoInicio: true });
         let n = 0; d.clientes.split(/\r?\n/).map(l => l.split(/[,;\t]/).map(z => z.trim())).filter(l => l[0]).forEach(([nombre, tel = '']) => { S.guardar('clients', { tid: t.id, nombre, tel, email: '', cumple: '', notas: '', etiquetas: 'importado', creado: S.iso(new Date()), sellos: 0, premios: 0 }); n++; });
+        if (N.activa()) N.subirTodo(t.id).catch(e => console.warn('nube', e));
         listo(S.tenant(t.id), n);
       } catch (err) { toast('No se pudo guardar (fotos muy pesadas para la demo)', 'x'); }
     }

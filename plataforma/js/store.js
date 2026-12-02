@@ -19,6 +19,7 @@ export const money = n => '$' + (Math.round(n * 100) / 100).toFixed(2).replace(/
 export const ITBMS = 0.07;
 
 let db = null;
+export const _nube = { hook: null, silencio: false };
 const COLS = ['tenants', 'services', 'staff', 'clients', 'bookings', 'sales', 'waitlist', 'reviews', 'offers', 'coupons', 'giftcards', 'products', 'packages', 'cpackages', 'expenses', 'queue', 'outbox', 'promos', 'vouchers', 'aliados', 'pagos', 'comisiones', 'chats'];
 function load() {
   try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.v === 4) { COLS.forEach(k => x[k] = x[k] || []); if (!x.aliadosV1) { x.aliadosV1 = 1; try { seedGlow(x); } catch (e) { console.warn(e); } } if (!x.extraV2) { x.extraV1 = x.extraV2 = 1; try { seedExtra(x); } catch (e) { console.warn(e); } } x.tenants.forEach(t => { t.estilo = t.estilo || estiloDe(t.tipo); if (t.fidelidad && t.fidelidad.meta === 10 && !t.fidelidad.v12) { t.fidelidad.meta = 12; t.fidelidad.v12 = 1; } if (t.demo && !x.vouchers.some(v => v.tid === t.id && v.tipo === 'premio')) seedPremios(x, t); if (t.demo && !x.promos.some(p => p.tid === t.id)) { seedPromos(x, t); if (t.slug === 'barberia-ejemplo') t.destacado = { hasta: ymd(addDays(new Date(), 6)), plan: 'Semana' }; } }); return x; } } catch (e) {}
@@ -113,7 +114,20 @@ export const ofertaActiva = (tid, sid) => offers(tid).find(o => o.activa && (!o.
 export const activas = tid => bookings(tid).filter(b => !['cancelada'].includes(b.estado));
 
 /* ---------- escritura ---------- */
-function put(col, obj) { const i = db[col].findIndex(x => x.id === obj.id); if (i >= 0) db[col][i] = { ...db[col][i], ...obj }; else db[col].push(obj); save(); return db[col].find(x => x.id === obj.id); }
+function put(col, obj) { const i = db[col].findIndex(x => x.id === obj.id); if (i >= 0) db[col][i] = { ...db[col][i], ...obj }; else db[col].push(obj); const r = db[col].find(x => x.id === obj.id); if (_nube.hook && !_nube.silencio) { try { _nube.hook(col, r, i < 0); } catch (e) { console.warn('nube', e); } } save(); return r; }
+/* ---------- puente con la nube (js/nube.js) ---------- */
+export const _col = col => db[col];
+export const COLECCIONES = COLS;
+/** Aplica documentos que llegan de la nube sin volver a subirlos. */
+export function _remoto(col, docs, { reemplazarTid = null } = {}) {
+  if (!db[col]) db[col] = [];
+  _nube.silencio = true;
+  try {
+    if (reemplazarTid) { const ids = new Set(docs.map(d => d.id)); db[col] = db[col].filter(x => x.tid !== reemplazarTid || ids.has(x.id) || x._local); }
+    docs.forEach(d => { const i = db[col].findIndex(x => x.id === d.id); if (i >= 0) db[col][i] = { ...db[col][i], ...d }; else db[col].push(d); });
+  } finally { _nube.silencio = false; }
+  save('nube');
+}
 export const saveTenant = t => put('tenants', t);
 export const saveService = s => put('services', s);
 export const saveStaff = s => put('staff', s);
@@ -383,11 +397,11 @@ const PRODUCTOS = {
   estetica: [['Sérum de pestañas', 28, 7], ['Gel de cejas', 12, 10], ['Desmaquillante', 14, 9]] };
 export const estiloDe = tipo => ({ barberia: 'elegante', spa: 'natural', unas: 'vibrante', salon: 'clasico', estetica: 'natural' }[tipo] || 'claro');
 export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#FF7A59', color2 = '#FFB547', tel = '', equipo = ['Ana', 'Luis'], plan = 'Esencial', demo = false, servicios = null, estilo = '', ref = '' }) {
-  const tid = uid('t');
+  const tid = uid('t'); const invitacion = Math.random().toString(36).slice(2, 8).toUpperCase();
   let slug = nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'negocio';
   while (tenant(slug)) slug += '-' + Math.floor(Math.random() * 9);
   const anio = new Date().getFullYear();
-  const t = { id: tid, slug, nombre, tipo, zona, color, color2, tel, plan, estilo: estilo || estiloDe(tipo), estado: 'activo', creado: iso(new Date()), demo, ref: ref ? String(ref).toUpperCase() : '',
+  const t = { id: tid, slug, invitacion, nombre, tipo, zona, color, color2, tel, plan, estilo: estilo || estiloDe(tipo), estado: 'activo', creado: iso(new Date()), demo, ref: ref ? String(ref).toUpperCase() : '',
     cobro: demo ? null : { alta: ymd(new Date()), instPagada: '', proximo: '', mesGratis: !!(ref && aliado(ref)), avisos: {} },
     horario: HOR(), deposito: { activo: tipo !== 'barberia', pct: 20 }, politica: 'Puedes cancelar o cambiar gratis hasta 4 horas antes.',
     fidelidad: { meta: 12, premio: 'Servicio gratis', regalo: 2, sello: 'logo', fondo: 'marca' }, referidos: { activo: true, pct: 10 }, avisos: { h24: true, antes: 120, gracias: true, tetoca: 21 },
