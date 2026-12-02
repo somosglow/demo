@@ -28,6 +28,18 @@ export function mensaje(p, n = (p.toque || 0) + 1) {
     `Les dejo tranquilos 🙏 Si algún día quieren ver la app de ${neg}, solo escríbanme. ¡Muchos éxitos!`,
   ][Math.min(4, n - 1)];
 }
+/* Mensaje listo para cada etapa después de que el negocio responde (lo envía Wander o lo copia el asistente). */
+export function mensajeEtapa(p) {
+  const neg = p.negocio, l = link(p);
+  return {
+    'Respondió': `¡Qué bueno saber de ustedes! 🙌 Aquí está la app de ${neg} con sus precios y lo que incluye: ${l} ¿Les parece si se las enseño en 20 minutos? Pueden escoger el día ahí mismo.`,
+    'Propuesta enviada': `¿Pudieron ver la propuesta de ${neg}? ${l} Si quieren, les agendo 20 minutos esta semana para enseñarles cómo funcionaría con su equipo.`,
+    'Demo agendada': `¡Listo! Nos vemos en la demo de ${neg}. Les enseño la app con su nombre, cómo reservan sus clientes y cómo llegan los recordatorios. Si necesitan cambiar la hora, me avisan por aquí.`,
+    'Demo hecha': `Gracias por su tiempo hoy 🧡 Resumen para ${neg}:\n• Instalación $250 (una vez): app con su marca, Google, vinil, póster NFC, stickers, reel y capacitación.\n• Esencial $35/mes o Pro $79/mes (Pro suma el asistente que responde y agenda solo por WhatsApp, Instagram y Facebook).\n• Sin contrato y 30 días de garantía.\nPara empezar, me confirman el plan y separamos la fecha de instalación: ${l}`,
+    'Pagó instalación': `¡Bienvenidos a Glow! 🎉 Recibimos el pago de ${neg}. En 7 días su app queda en línea. Primer paso: llenen este formulario con servicios, precios, equipo y horarios: https://somosglow.github.io/demo/onboarding/`,
+    'Sin respuesta': `Hola de nuevo, ${neg} 👋 Hace un tiempo les escribí sobre su app de citas. Si ahora es buen momento, aquí la pueden ver: ${l}`,
+  }[p.estado] || '';
+}
 export function proximoPaso(p) {
   if (CERRADOS.includes(p.estado)) return null;
   if (p.estado === 'Nuevo' || p.estado === 'Contactado') return (p.toque || 0) >= 5 ? null : `Toque ${(p.toque || 0) + 1} de 5`;
@@ -79,7 +91,7 @@ export function render(el, NAV) {
     const ganados = ps.filter(p => ['Pagó instalación', 'Instalando', 'Activo'].includes(p.estado)).length;
     const ver = filtro === 'hoy' ? toques : filtro === 'todos' ? ps : ps.filter(p => p.estado === filtro);
     const fila = p => {
-      const paso = proximoPaso(p), frio = ['Nuevo', 'Contactado'].includes(p.estado) && (p.toque || 0) < 5, msg = frio ? mensaje(p) : '';
+      const paso = proximoPaso(p), frio = ['Nuevo', 'Contactado'].includes(p.estado) && (p.toque || 0) < 5, msg = frio ? mensaje(p) : '', etapa = frio ? '' : mensajeEtapa(p);
       const wa = p.tel ? `https://wa.me/${telWa(p.tel)}?text=${encodeURIComponent(msg)}` : '', igu = p.ig ? `https://instagram.com/${encodeURIComponent(p.ig)}` : '';
       const atras = p.proximo && p.proximo < h ? Math.round((S.parse(h + 'T00:00') - S.parse(p.proximo + 'T00:00')) / 864e5) : 0;
       return `<div class="card flat" style="padding:14px" data-p="${p.id}">
@@ -91,6 +103,7 @@ export function render(el, NAV) {
           ${msg && wa ? `<a class="btn sm" href="${wa}" target="_blank" rel="noopener">${ic('wa', 15)} Abrir WhatsApp</a>` : ''}
           ${msg && !wa ? `<button class="btn sm" data-copiar="${p.id}">Copiar mensaje</button>${igu ? `<a class="btn ghost sm" href="${igu}" target="_blank" rel="noopener">Abrir Instagram</a>` : ''}` : ''}
           ${msg ? `<button class="btn ghost sm" data-env="${p.id}">Lo envié</button><button class="btn ghost sm" data-resp="${p.id}">Respondió</button>` : ''}
+          ${etapa ? `<details style="width:100%"><summary class="xs b" style="cursor:pointer">Mensaje listo para esta etapa</summary><div class="sm" style="margin-top:6px;padding:10px 12px;border-radius:10px;background:var(--bg2,rgba(0,0,0,.04));white-space:pre-wrap">${esc(etapa)}</div></details>${p.tel ? `<a class="btn sm" href="https://wa.me/${telWa(p.tel)}?text=${encodeURIComponent(etapa)}" target="_blank" rel="noopener">${ic('wa', 15)} Enviar por WhatsApp</a>` : `<button class="btn sm" data-copetapa="${p.id}">Copiar mensaje</button>`}` : ''}
           ${!msg && paso ? `<button class="btn ghost sm" data-hecho="${p.id}">Hecho</button><input type="date" data-fecha="${p.id}" value="${p.proximo || ''}" style="width:auto;padding:6px 8px;font-size:12.5px">` : ''}
           ${!CERRADOS.includes(p.estado) ? `<button class="btn ghost sm" data-no="${p.id}">No interesado</button>` : ''}
         </div></div>`;
@@ -122,6 +135,7 @@ export function render(el, NAV) {
     $$('[data-hecho]', el).forEach(b => b.onclick = () => { const p = P(b.dataset.hecho); const i = ESTADOS.indexOf(p.estado); const sig = ['Respondió', 'Propuesta enviada', 'Demo agendada', 'Demo hecha', 'Pagó instalación', 'Instalando'].includes(p.estado) ? ESTADOS[i + 1] : p.estado; cambiar(p, sig); toast(sig); pintar(); });
     $$('[data-fecha]', el).forEach(i => i.onchange = () => { S.guardar('prospectos', { id: i.dataset.fecha, proximo: i.value }); pintar(); });
     $$('[data-copiar]', el).forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(mensaje(P(b.dataset.copiar))); toast('Mensaje copiado'); } catch (e) { toast('No se pudo copiar'); } });
+    $$('[data-copetapa]', el).forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(mensajeEtapa(P(b.dataset.copetapa))); toast('Mensaje copiado'); } catch (e) { toast('No se pudo copiar'); } });
     $('[data-filtro]', el).onchange = e => { filtro = e.target.value; pintar(); };
     $('[data-csv]', el).onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv()], { type: 'text/csv' })); a.download = 'prospectos-glow-' + hoy() + '.csv'; a.click(); };
     $('[data-add]', el).onclick = () => { $('#pform', el).innerHTML = `<form class="card flat" style="margin-top:12px;display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))">
