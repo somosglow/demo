@@ -1,51 +1,93 @@
-/* Adaptador a la base de datos en la nube de Glow (Supabase / Postgres por REST).
-   Tablas esperadas: negocios, servicios, equipo, clientes, citas, chats, chat_mensajes, avisos, procesados.
-   Es la misma forma de datos que usa la app (store.js), solo que en la nube en vez del navegador. */
-const q = async (env, ruta, op = {}) => {
-  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${ruta}`, { ...op, headers: { apikey: env.SUPABASE_SERVICE_KEY, authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}`, 'content-type': 'application/json', prefer: 'return=representation', ...(op.headers || {}) } });
-  if (!r.ok) throw new Error(`db ${ruta}: ${r.status} ${await r.text()}`);
-  return r.status === 204 ? null : r.json();
-};
-const uno = async (env, ruta) => (await q(env, ruta))[0] || null;
+/* Adaptador a la base de datos de Glow en Firebase (proyecto glow-plataforma), por la API REST de Firestore.
+   Usa una cuenta de servicio (secreto FIREBASE_SERVICE_ACCOUNT, el JSON completo) y la misma forma de datos que la app:
+   negocios/{tid} · negocios/{tid}/{services|staff|bookings|clients|chats|outbox|ocupado}/{id} · negocios/{tid}/privado/canales
+   En el negocio (público) solo van los ids de sus cuentas: cuentas = { whatsapp: '<phone_number_id>', instagram: '<ig id>', facebook: '<page id>' }.
+   Los tokens de Meta van en negocios/{tid}/privado/canales = { whatsapp: { token }, instagram: { token }, facebook: { token } }. */
+
 const ahora = () => new Date().toISOString();
 const toMin = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
 const hhmm = n => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
 const dig = t => String(t || '').replace(/\D/g, '').slice(-8);
+const uid = p => p + Math.random().toString(36).slice(2, 10);
 
-export const negocioPorCuenta = (env, canal, cuenta) => uno(env, `negocios?select=*&canales->${canal}->>cuenta=eq.${encodeURIComponent(cuenta)}`);
-export async function yaProcesado(env, id) { try { await q(env, 'procesados', { method: 'POST', body: JSON.stringify({ id, fecha: ahora() }) }); return false; } catch { return true; } }
+/* ---------- acceso con la cuenta de servicio ---------- */
+let tok = null, tokHasta = 0;
+async function token(env) {
+  if (tok && Date.now() < tokHasta) return tok;
+  const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT); const now = Math.floor(Date.now() / 1000);
+  const b64 = o => btoa(typeof o === 'string' ? o : JSON.stringify(o)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+  const cuerpo = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/datastore', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 });
+  const pem = sa.private_key.replace(/-----[^-]+-----/g, '').replace(/\s/g, ''); const der = Uint8Array.from(atob(pem), c => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const firma = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(cuerpo)));
+  const jwt = cuerpo + '.' + btoa(String.fromCharCode(...firma)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=' + jwt });
+  const j = await r.json(); if (!j.access_token) throw new Error('token: ' + JSON.stringify(j));
+  tok = j.access_token; tokHasta = Date.now() + 50 * 60 * 1000; return tok;
+}
+
+/* ---------- valores de Firestore ⇄ JS (con el mismo empaque de listas anidadas que usa la app) ---------- */
+const empacar = v => Array.isArray(v) ? (v.some(Array.isArray) ? { _na: JSON.stringify(v) } : v.map(empacar)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, empacar(x)])) : v;
+const desempacar = v => Array.isArray(v) ? v.map(desempacar) : v && typeof v === 'object' ? (typeof v._na === 'string' && Object.keys(v).length === 1 ? JSON.parse(v._na) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, desempacar(x)]))) : v;
+const aFS = v => v === null || v === undefined ? { nullValue: null } : typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? (Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v })
+  : typeof v === 'string' ? { stringValue: v } : Array.isArray(v) ? { arrayValue: { values: v.map(aFS) } } : { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, aFS(x)])) } };
+const deFS = v => 'nullValue' in v ? null : 'booleanValue' in v ? v.booleanValue : 'integerValue' in v ? Number(v.integerValue) : 'doubleValue' in v ? v.doubleValue : 'stringValue' in v ? v.stringValue
+  : 'timestampValue' in v ? v.timestampValue : 'arrayValue' in v ? (v.arrayValue.values || []).map(deFS) : 'mapValue' in v ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, deFS(x)])) : null;
+const doc = d => d && d.fields ? desempacar({ ...Object.fromEntries(Object.entries(d.fields).map(([k, x]) => [k, deFS(x)])), id: d.fields.id ? deFS(d.fields.id) : d.name.split('/').pop() }) : null;
+
+const base = env => `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT || 'glow-plataforma'}/databases/(default)/documents`;
+async function api(env, url, op = {}) {
+  const r = await fetch(url, { ...op, headers: { authorization: 'Bearer ' + await token(env), 'content-type': 'application/json' } });
+  if (r.status === 404) return null; const j = await r.json(); if (!r.ok) throw Object.assign(new Error(j.error?.message || r.status), { status: r.status }); return j;
+}
+const leer = async (env, ruta) => doc(await api(env, `${base(env)}/${ruta}`));
+async function lista(env, ruta) { let out = [], pt = ''; do { const j = await api(env, `${base(env)}/${ruta}?pageSize=300${pt ? '&pageToken=' + pt : ''}`); out = out.concat((j?.documents || []).map(doc)); pt = j?.nextPageToken || ''; } while (pt); return out; }
+async function consulta(env, padre, col, campo, valor) {
+  const j = await api(env, `${base(env)}${padre ? '/' + padre : ''}:runQuery`, { method: 'POST', body: JSON.stringify({ structuredQuery: { from: [{ collectionId: col }], where: { fieldFilter: { field: { fieldPath: campo }, op: 'EQUAL', value: aFS(valor) } } } }) });
+  return (j || []).filter(x => x.document).map(x => doc(x.document));
+}
+/** Escribe (une) campos en un documento. soloSiNuevo: falla si ya existe. */
+async function escribir(env, ruta, datos, { soloSiNuevo = false } = {}) {
+  const d = empacar(JSON.parse(JSON.stringify(datos))); const mask = Object.keys(d).map(k => 'updateMask.fieldPaths=' + encodeURIComponent('`' + k + '`')).join('&');
+  return api(env, `${base(env)}/${ruta}?${mask}${soloSiNuevo ? '&currentDocument.exists=false' : ''}`, { method: 'PATCH', body: JSON.stringify({ fields: Object.fromEntries(Object.entries(d).map(([k, x]) => [k, aFS(x)])) }) });
+}
+
+/* ---------- lo que usa el asistente ---------- */
+export async function negocioPorCuenta(env, canal, cuenta) {
+  const [n] = await consulta(env, '', 'negocios', `cuentas.${canal}`, String(cuenta)); if (!n) return null;
+  const priv = await leer(env, `negocios/${n.id}/privado/canales`); return { ...n, canales: priv || {} };
+}
+export async function yaProcesado(env, id) { try { await escribir(env, `procesados/${encodeURIComponent(id)}`, { fecha: ahora() }, { soloSiNuevo: true }); return false; } catch (e) { return true; } }
 
 export async function chat(env, tid, canal, clave, nombre) {
-  const c = await uno(env, `chats?tid=eq.${tid}&canal=eq.${canal}&clave=eq.${encodeURIComponent(clave)}`);
+  const [c] = (await consulta(env, `negocios/${tid}`, 'chats', 'clave', clave)).filter(x => x.canal === canal);
   if (c) return c;
-  return (await q(env, 'chats', { method: 'POST', body: JSON.stringify({ tid, canal, clave, contacto: { nombre, tel: canal === 'whatsapp' ? clave : '' }, estado: 'ia', creado: ahora(), actualizado: ahora() }) }))[0];
+  const n = { id: uid('ch'), tid, canal, clave, contacto: { nombre: nombre || '', tel: canal === 'whatsapp' ? clave : '', handle: canal === 'whatsapp' ? '' : clave }, msgs: [], paso: 'ia', datos: {}, estado: 'ia', creado: ahora(), actualizado: ahora() };
+  await escribir(env, `negocios/${tid}/chats/${n.id}`, n); return n;
 }
-export const guardarMensaje = (env, chId, de, t) => Promise.all([
-  q(env, 'chat_mensajes', { method: 'POST', body: JSON.stringify({ chat: chId, de, t, fecha: ahora() }) }),
-  q(env, `chats?id=eq.${chId}`, { method: 'PATCH', body: JSON.stringify({ actualizado: ahora() }) }),
-]);
-export const ultimosMensajes = async (env, chId, n) => (await q(env, `chat_mensajes?chat=eq.${chId}&order=fecha.desc&limit=${n}`)).reverse();
+export async function guardarMensaje(env, ch, de, t) {
+  const c = await leer(env, `negocios/${ch.tid}/chats/${ch.id}`); const msgs = (c?.msgs || []).concat([{ de, t, fecha: ahora() }]).slice(-80);
+  await escribir(env, `negocios/${ch.tid}/chats/${ch.id}`, { msgs, actualizado: ahora() });
+}
+export const ultimosMensajes = async (env, ch, n) => ((await leer(env, `negocios/${ch.tid}/chats/${ch.id}`))?.msgs || []).slice(-n);
 
-export const servicios = async (env, tid) => (await q(env, `servicios?tid=eq.${tid}&activo=not.is.false&select=id,nombre,precio,dur`)).map(s => ({ ...s, precio: `$${s.precio}`, minutos: s.dur }));
+export const servicios = async (env, tid) => (await lista(env, `negocios/${tid}/services`)).filter(s => s.activo !== false).map(s => ({ id: s.id, nombre: s.nombre, precio: `$${s.precio}`, minutos: s.dur }));
 
-/* Horas libres: horario del negocio (o del profesional) menos las citas ya ocupadas, cada 15 minutos. */
+/* Horas libres: horario del negocio (o del profesional) menos las citas ocupadas, cada 15 minutos, hora de Panamá. */
 export async function horasLibres(env, tid, sid, fecha, staffId) {
-  const [n, s] = await Promise.all([uno(env, `negocios?id=eq.${tid}`), uno(env, `servicios?id=eq.${sid}`)]);
-  if (!s) throw new Error('servicio no existe');
-  let equipo = await q(env, `equipo?tid=eq.${tid}&activo=not.is.false`);
-  equipo = equipo.filter(m => (!staffId || m.id === staffId) && (!m.servicios?.length || m.servicios.includes(sid)));
-  const citas = await q(env, `citas?tid=eq.${tid}&estado=in.(confirmada,llego,en_curso)&inicio=gte.${fecha}T00:00&inicio=lte.${fecha}T23:59`);
-  const dia = new Date(fecha + 'T12:00').getDay();
-  const ahoraPa = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Panama' }));
-  const hoy = ahoraPa.toISOString().slice(0, 10) === fecha; const minAhora = ahoraPa.getHours() * 60 + ahoraPa.getMinutes() + 30;
+  const [n, s, equipo, ocup] = await Promise.all([leer(env, `negocios/${tid}`), leer(env, `negocios/${tid}/services/${sid}`), lista(env, `negocios/${tid}/staff`), lista(env, `negocios/${tid}/ocupado`)]);
+  if (!s) throw new Error('Ese servicio no existe');
+  const dia = new Date(fecha + 'T12:00:00').getDay();
+  const pa = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Panama' }));
+  const esHoy = `${pa.getFullYear()}-${String(pa.getMonth() + 1).padStart(2, '0')}-${String(pa.getDate()).padStart(2, '0')}` === fecha; const minAhora = pa.getHours() * 60 + pa.getMinutes() + 30;
   const out = [];
-  for (const m of equipo) {
+  for (const m of equipo.filter(m => m.activo !== false && (!staffId || m.id === staffId) && (!m.servicios || !m.servicios.length || m.servicios.includes(sid)))) {
+    if ((m.libres || []).includes(fecha)) continue;
     const tramos = (m.horario || n.horario || {})[dia] || [];
-    const ocup = citas.filter(c => c.staffId === m.id).map(c => [toMin(c.inicio.slice(11, 16)), toMin(c.inicio.slice(11, 16)) + c.dur]);
+    const ocupado = ocup.filter(o => o.staffId === m.id && (o.inicio || '').startsWith(fecha) && !['cancelada', 'no-show'].includes(o.estado)).map(o => [toMin(o.inicio.slice(11, 16)), toMin(o.inicio.slice(11, 16)) + (o.dur || 30)]);
     for (const [a, b] of tramos) for (let t = toMin(a); t + s.dur <= toMin(b); t += 15) {
-      if (hoy && t < minAhora) continue;
-      if (ocup.some(([x, y]) => t < y && t + s.dur > x)) continue;
-      out.push({ hora: hhmm(t), profesional_id: m.id, profesional: m.nombre.split(' ')[0] });
+      if (esHoy && t < minAhora) continue; if (ocupado.some(([x, y]) => t < y && t + s.dur > x)) continue;
+      out.push({ hora: hhmm(t), profesional_id: m.id, profesional: String(m.nombre).split(' ')[0] });
     }
   }
   return out.sort((x, y) => x.hora.localeCompare(y.hora));
@@ -54,21 +96,26 @@ export async function horasLibres(env, tid, sid, fecha, staffId) {
 export async function crearCita(env, n, { servicio_id, profesional_id, inicio, nombre, telefono, origen, nota }) {
   const libres = await horasLibres(env, n.id, servicio_id, inicio.slice(0, 10), profesional_id);
   if (!libres.some(h => h.hora === inicio.slice(11, 16))) return { error: 'Esa hora ya no está libre. Ofrece otras.' };
-  const s = await uno(env, `servicios?id=eq.${servicio_id}`);
-  let c = (await q(env, `clientes?tid=eq.${n.id}`)).find(x => dig(x.tel) === dig(telefono));
-  if (!c) c = (await q(env, 'clientes', { method: 'POST', body: JSON.stringify({ tid: n.id, nombre, tel: telefono, creado: ahora() }) }))[0];
-  const codigo = (n.slug || 'GL').slice(0, 2).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
-  const b = (await q(env, 'citas', { method: 'POST', body: JSON.stringify({ tid: n.id, cid: c.id, items: [servicio_id], staffId: profesional_id, inicio, dur: s.dur, total: s.precio, estado: 'confirmada', origen, nota, codigo, creado: ahora() }) }))[0];
-  // Las automatizaciones (confirmación, recordatorios, aviso al equipo) las dispara la base al insertar la cita, igual que en la app.
-  return { ok: true, codigo, pase: `https://somosglow.github.io/demo/plataforma/#/s/${n.slug}?cita=${codigo}`, cita_id: b.id };
+  const s = await leer(env, `negocios/${n.id}/services/${servicio_id}`);
+  let c = (await lista(env, `negocios/${n.id}/clients`)).find(x => dig(x.tel) === dig(telefono));
+  if (!c) { c = { id: uid('c'), tid: n.id, nombre, tel: telefono, email: '', creado: ahora(), sellos: 0, notas: '', cumple: '', origen }; await escribir(env, `negocios/${n.id}/clients/${c.id}`, c); }
+  const codigo = String(n.slug || 'GL').slice(0, 2).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+  const b = { id: uid('b'), tid: n.id, cid: c.id, items: [servicio_id], extras: [], staffId: profesional_id, inicio, dur: s.dur, total: s.precio, estado: 'confirmada', origen, nota, codigo, creado: ahora(), sucursal: 'principal' };
+  await escribir(env, `negocios/${n.id}/bookings/${b.id}`, b);
+  await escribir(env, `negocios/${n.id}/ocupado/${b.id}`, { staffId: b.staffId, inicio, dur: b.dur, estado: 'confirmada', sucursal: 'principal' });
+  await escribir(env, `negocios/${n.id}/outbox/${uid('m')}`, { tid: n.id, canal: 'Panel', estado: 'entregado', tipo: 'Nueva cita por el asistente', texto: `${nombre} agendó ${s.nombre} el ${inicio.replace('T', ' a las ')} por ${origen}.`, fecha: ahora(), para: 'dueno' });
+  return { ok: true, codigo, pase: `https://somosglow.github.io/demo/plataforma/?nube=1#/s/${n.slug}?cita=${codigo}`, cita_id: b.id };
 }
 export async function proximaCita(env, tid, tel) {
-  const c = (await q(env, `clientes?tid=eq.${tid}`)).find(x => dig(x.tel) === dig(tel)); if (!c) return { encontrada: false };
-  const b = await uno(env, `citas?tid=eq.${tid}&cid=eq.${c.id}&estado=eq.confirmada&inicio=gte.${ahora().slice(0, 16)}&order=inicio.asc&limit=1`);
+  const c = (await lista(env, `negocios/${tid}/clients`)).find(x => dig(x.tel) === dig(tel)); if (!c) return { encontrada: false };
+  const b = (await consulta(env, `negocios/${tid}`, 'bookings', 'cid', c.id)).filter(x => x.estado === 'confirmada' && x.inicio >= ahora().slice(0, 16)).sort((x, y) => x.inicio.localeCompare(y.inicio))[0];
   return b ? { encontrada: true, cita_id: b.id, inicio: b.inicio, servicio_id: b.items[0], profesional_id: b.staffId, codigo: b.codigo } : { encontrada: false };
 }
-export const cancelarCita = async (env, tid, id) => { await q(env, `citas?id=eq.${id}&tid=eq.${tid}`, { method: 'PATCH', body: JSON.stringify({ estado: 'cancelada', nota: 'Cancelada por el cliente (asistente)' }) }); return { ok: true }; };
-export async function pasarAPersona(env, tid, chId, motivo) {
-  await q(env, `chats?id=eq.${chId}`, { method: 'PATCH', body: JSON.stringify({ estado: 'humano' }) });
-  await q(env, 'avisos', { method: 'POST', body: JSON.stringify({ tid, canal: 'Panel', tipo: 'Cliente pide una persona', texto: motivo, fecha: ahora() }) });
+export async function cancelarCita(env, tid, id) {
+  await escribir(env, `negocios/${tid}/bookings/${id}`, { estado: 'cancelada', nota: 'Cancelada por el cliente (asistente)' });
+  await escribir(env, `negocios/${tid}/ocupado/${id}`, { estado: 'cancelada' }); return { ok: true };
+}
+export async function pasarAPersona(env, tid, ch, motivo) {
+  await escribir(env, `negocios/${tid}/chats/${ch.id}`, { estado: 'humano', actualizado: ahora() });
+  await escribir(env, `negocios/${tid}/outbox/${uid('m')}`, { tid, canal: 'Panel', estado: 'entregado', tipo: 'Cliente pide una persona', texto: motivo, fecha: ahora(), para: 'dueno' });
 }

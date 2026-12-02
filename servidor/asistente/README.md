@@ -18,7 +18,7 @@ Reglas que ya trae: dice que es un asistente virtual, nunca inventa precios ni h
 
 Estas cuentas y claves son tuyas; yo no puedo crearlas ni manejarlas.
 
-1. **Base de datos en la nube** (Supabase, plan gratis): crear el proyecto y las tablas `negocios, servicios, equipo, clientes, citas, chats, chat_mensajes, avisos, procesados`. Es el mismo paso que necesita la app para dejar de guardar en el navegador.
+1. **Base de datos**: ya está lista en Firebase (proyecto `glow-plataforma`), la misma que usa la app. Solo falta crear la clave del servidor: Firebase → Configuración del proyecto → **Cuentas de servicio** → **Generar nueva clave privada**. Ese archivo es secreto: se carga como `FIREBASE_SERVICE_ACCOUNT` y nunca se sube al repositorio ni se pega en el chat.
 2. **Meta for Developers**: crear una app tipo *Business* a nombre de Glow y agregarle los productos **WhatsApp**, **Messenger** e **Instagram**. Pasar la verificación del negocio (Glow) en el Business Manager.
 3. **Clave de IA**: en console.anthropic.com crear una API key con un límite de gasto mensual (empieza con $10–20).
 4. **Publicar el servidor** (Cloudflare Workers, gratis hasta 100 mil mensajes al día):
@@ -28,8 +28,7 @@ Estas cuentas y claves son tuyas; yo no puedo crearlas ni manejarlas.
    npx wrangler secret put META_APP_SECRET
    npx wrangler secret put META_VERIFY_TOKEN
    npx wrangler secret put ANTHROPIC_API_KEY
-   npx wrangler secret put SUPABASE_URL
-   npx wrangler secret put SUPABASE_SERVICE_KEY
+   npx wrangler secret put FIREBASE_SERVICE_ACCOUNT
    npx wrangler deploy
    ```
 5. En la app de Meta → Webhooks: poner la URL `https://glow-asistente.<tu-cuenta>.workers.dev/webhook` y el mismo `META_VERIFY_TOKEN`. Suscribir `messages` (WhatsApp) y `messages` (Messenger e Instagram).
@@ -38,7 +37,8 @@ Estas cuentas y claves son tuyas; yo no puedo crearlas ni manejarlas.
 
 - **WhatsApp**: registrar el número del salón en WhatsApp Business Platform. Ese número deja de funcionar en la app normal de WhatsApp Business, así que conviene un número nuevo o pasarlo con calma.
 - **Instagram y Facebook**: el dueño entra con su cuenta y le da permiso a la app de Glow sobre su página y su Instagram profesional (inicio de sesión de Meta; él aprueba los permisos).
-- Guardar en `negocios.canales` el id de la cuenta y su token: `{ "whatsapp": { "cuenta": "<phone_number_id>", "token": "…" }, "instagram": {…}, "facebook": {…} }`.
+- En el negocio (`negocios/{id}`), el campo público `cuentas`: `{ "whatsapp": "<phone_number_id>", "instagram": "<id>", "facebook": "<id de la página>" }`.
+- Los tokens, en el documento privado `negocios/{id}/privado/canales`: `{ "whatsapp": { "token": "…" }, … }`. Solo lo leen el servidor y los miembros del negocio.
 
 ## Costos aproximados por salón al mes
 

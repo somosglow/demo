@@ -6,6 +6,7 @@ compatibility_date = "2026-11-01"
 #   META_APP_SECRET     -> App de Meta > Configuración > Básica > Clave secreta
 #   META_VERIFY_TOKEN   -> una palabra que tú inventas para verificar el webhook
 #   ANTHROPIC_API_KEY   -> console.anthropic.com > API Keys
-#   SUPABASE_URL, SUPABASE_SERVICE_KEY -> base de datos en la nube de Glow
+#   FIREBASE_SERVICE_ACCOUNT -> Firebase > Configuración del proyecto > Cuentas de servicio > Generar nueva clave privada (pega el JSON completo)
 [vars]
 MODELO = "claude-haiku-5-5"
+FIREBASE_PROJECT = "glow-plataforma"

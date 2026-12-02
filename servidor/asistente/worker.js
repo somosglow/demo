@@ -50,10 +50,10 @@ async function procesar(data, env) {
     if (!['Pro', 'Negocio'].includes(negocio.plan) || negocio.asistente?.activo === false) continue; // Esencial: lo atiende el dueño
     if (await DB.yaProcesado(env, m.id)) continue; // Meta a veces reenvía el mismo mensaje
     const chat = await DB.chat(env, negocio.id, m.canal, m.de, m.nombre);
-    await DB.guardarMensaje(env, chat.id, 'cliente', m.texto);
+    await DB.guardarMensaje(env, chat, 'cliente', m.texto);
     if (chat.estado === 'humano') continue; // una persona del equipo tomó la conversación
     const respuesta = await pensar(env, negocio, chat, m);
-    if (respuesta) { await enviar(env, negocio, m, respuesta); await DB.guardarMensaje(env, chat.id, 'ia', respuesta); }
+    if (respuesta) { await enviar(env, negocio, m, respuesta); await DB.guardarMensaje(env, chat, 'ia', respuesta); }
   }
 }
 
@@ -84,7 +84,7 @@ Lo que el dueño quiere que sepas: ${a.instrucciones || '—'}`;
 }
 
 async function pensar(env, negocio, chat, m) {
-  const historial = (await DB.ultimosMensajes(env, chat.id, 20)).map(x => ({ role: x.de === 'cliente' ? 'user' : 'assistant', content: x.t }));
+  const historial = (await DB.ultimosMensajes(env, chat, 20)).map(x => ({ role: x.de === 'cliente' ? 'user' : 'assistant', content: x.t }));
   const mensajes = unirTurnos(historial);
   for (let vuelta = 0; vuelta < 6; vuelta++) {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
@@ -113,7 +113,7 @@ async function usar(env, n, chat, m, nombre, inp) {
     case 'crear_cita': return DB.crearCita(env, n, { ...inp, origen: m.canal, nota: 'Agendada por el asistente' });
     case 'buscar_mi_cita': return DB.proximaCita(env, n.id, inp.telefono);
     case 'cancelar_cita': return DB.cancelarCita(env, n.id, inp.cita_id);
-    case 'pasar_a_persona': await DB.pasarAPersona(env, n.id, chat.id, inp.motivo); return { ok: true, nota: 'Avísale al cliente que una persona le responde pronto.' };
+    case 'pasar_a_persona': await DB.pasarAPersona(env, n.id, chat, inp.motivo); return { ok: true, nota: 'Avísale al cliente que una persona le responde pronto.' };
   }
   return { error: 'herramienta desconocida' };
 }
