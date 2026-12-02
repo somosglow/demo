@@ -226,6 +226,19 @@ function revisar(tid, ahora) {
       msg(tid, { tipo: 'Reporte del mes', canal: 'Panel', estado: 'entregado', para: 'dueno', texto: textoValor(t, v) });
       if (t.tel) msg(tid, { tipo: 'Reporte del mes', canal: 'WhatsApp', para: 'dueno', tel: t.tel, texto: textoValor(t, v) });
     } }
+  { const t = tenant(tid); const el = t?.cobro?.enLinea; const seg = { ...(t?.seguimiento || {}) };
+    if (t && !t.demo && el) { const dias = Math.floor((ahora - parse(el + 'T00:00')) / 864e5);
+      const desde = bookings(tid).filter(b => b.creado >= el && !['recepción', 'sin cita', 'panel'].includes(b.origen));
+      if (dias >= 3 && !seg.d3) { seg.d3 = iso(ahora); put('tenants', { id: tid, seguimiento: seg });
+        msg('glow', { canal: 'Panel', estado: 'entregado', tipo: 'Revisión día 3', texto: desde.length ? `✓ ${t.nombre} lleva ${desde.length} reservas solas en 3 días.` : `⚠️ ${t.nombre} lleva 3 días en línea sin reservas por la app. Llamar al dueño y revisar que el link esté en su Instagram y WhatsApp.` }); }
+      if (dias >= 7 && !seg.d7) { seg.d7 = iso(ahora); put('tenants', { id: tid, seguimiento: seg });
+        const rec = outbox(tid).filter(o => o.canal === 'WhatsApp' && o.fecha >= el && !['equipo', 'dueno'].includes(o.para)).length; const res = reviews(tid).filter(r => (r.fecha || '') >= el).length;
+        const tx = `🎉 Tu primera semana con Glow: ${desde.length} citas reservadas solas, ${rec} recordatorios enviados y ${res} reseñas nuevas. ¡Vamos por más!`;
+        if (desde.length) { msg(tid, { canal: 'Panel', estado: 'entregado', para: 'dueno', tipo: 'Primera semana', texto: tx }); if (t.tel) msg(tid, { canal: 'WhatsApp', para: 'dueno', tipo: 'Primera semana', tel: t.tel, texto: tx }); } else msg('glow', { canal: 'Panel', estado: 'entregado', tipo: 'Revisión día 7', texto: `⚠️ ${t.nombre} cumple una semana en línea sin reservas por la app. Visitar o llamar hoy.` }); }
+      if (dias >= 75 && !seg.d75) { seg.d75 = iso(ahora); put('tenants', { id: tid, seguimiento: seg });
+        const tx = `Gracias por estos meses con Glow 🧡 ¿Conoces otro salón o barbería que necesite su app? Pásame su nombre o su WhatsApp por aquí y yo le escribo de tu parte.`;
+        msg(tid, { canal: 'Panel', estado: 'entregado', para: 'dueno', tipo: 'Recomienda a Glow', texto: tx }); if (t.tel) msg(tid, { canal: 'WhatsApp', para: 'dueno', tipo: 'Recomienda a Glow', tel: t.tel, texto: tx }); }
+    } }
   const t = tenant(tid);
   const a = t.avisos || {}; const hoy = ymd(ahora);
   const marca = (col, id, k, val = 1) => { const o = db[col].find(x => x.id === id); put(col, { id, auto: { ...(o?.auto || {}), [k]: val } }); };
@@ -600,6 +613,33 @@ export function estadoCobro(t) {
   return { k: 'ok', l: 'Al día', dias };
 }
 const msgGlow = (para, o) => msg(para, { canal: 'Panel', estado: 'entregado', ...o });
+/* Instalación: 7 días desde el pago. Cada paso marcado le avisa al dueño por WhatsApp y queda en su panel. */
+export const PASOS_INST = [
+  ['pago', 'Pago de instalación', t => `¡Bienvenido a Glow, ${t.nombre}! 🧡 En 7 días tu app queda en línea. Primer paso: llena este formulario con tus servicios, precios, equipo y horarios: https://somosglow.github.io/demo/onboarding/`],
+  ['datos', 'Formulario de datos recibido', () => 'Recibimos tus datos ✓ Ya estamos armando tu app con tu logo y tus colores.'],
+  ['app', 'App creada con su marca', t => `Tu app ya existe ✓ Mírala aquí: https://somosglow.github.io/demo/plataforma/?s=${t.slug}`],
+  ['google', 'Perfil de Google optimizado', () => 'Listo tu perfil de Google ✓ Ahora tiene el botón de reservar y la app para dejar reseñas.'],
+  ['material', 'Vinil, póster NFC y stickers a impresión', () => 'Tu vinil, tu póster NFC y los stickers de tus estaciones están en impresión 🖨️'],
+  ['meta', 'Meta y asistente IA conectados', () => 'Tu asistente ya responde y agenda solo por WhatsApp, Instagram y Facebook ✓', t => t.plan === 'Pro'],
+  ['visita', 'Visita, instalación y capacitación', () => '¡Gracias por recibirnos! Tu equipo ya sabe usar Glow ✓ Cualquier duda, escríbeme por aquí.'],
+  ['reel', 'Reel en colaboración publicado', () => 'Ya está publicado el reel en colaboración 🎬 Compártelo en tus historias.'],
+  ['linea', 'App en línea (empieza la mensualidad)', t => `🎉 ¡${t.nombre} ya está en línea! Desde hoy tus clientes reservan solos aquí: https://somosglow.github.io/demo/plataforma/?s=${t.slug}`],
+];
+export const pasosInst = t => PASOS_INST.filter(p => !p[3] || p[3](t));
+export function pasoInstalacion(tid, k, hecho = true) {
+  const t = tenant(tid); if (!t) return; const inst = { ...(t.inst || {}) }; const p = PASOS_INST.find(x => x[0] === k); if (!p) return;
+  if (!hecho) { delete inst[k]; put('tenants', { id: tid, inst }); return; }
+  if (inst[k]) return; inst[k] = iso(new Date()); const extra = {};
+  if (k === 'linea' && t.cobro) { const c = { ...t.cobro }; c.enLinea = ymd(new Date()); c.proximo = ymd(addDays(new Date(), c.mesGratis ? 60 : 30)); extra.cobro = c; }
+  put('tenants', { id: tid, inst, ...extra });
+  const texto = p[2](t); msg(tid, { canal: 'Panel', estado: 'entregado', para: 'dueno', tipo: 'Instalación', texto });
+  if (t.tel) msg(tid, { canal: 'WhatsApp', para: 'dueno', tipo: 'Instalación: ' + p[1], tel: t.tel, texto });
+}
+export function avanceInst(t) {
+  const ps = pasosInst(t), inst = t.inst || {}; const hechos = ps.filter(p => inst[p[0]]).length; const ult = Object.values(inst).sort().pop();
+  const parado = ult && hechos < ps.length ? Math.floor((Date.now() - parse(ult.slice(0, 16)).getTime()) / 864e5) : 0;
+  return { hechos, total: ps.length, sig: ps.find(p => !inst[p[0]])?.[1] || '', parado };
+}
 /** Registra un pago de un salón a Glow (instalación o mensualidad). Si vino por un aliado, genera su comisión y sus bonos. */
 export function registrarPago(tid, { concepto = 'mensualidad', monto, metodo = 'Yappy', nota = '' }) {
   const t = tenant(tid); const c = { ...(t.cobro || {}) }; const hoy = new Date();
@@ -607,6 +647,7 @@ export function registrarPago(tid, { concepto = 'mensualidad', monto, metodo = '
   put('pagos', { id: uid('pg'), tid, concepto, monto, metodo, nota, fecha: iso(hoy) });
   if (concepto === 'instalacion' && !c.instPagada) {
     c.instPagada = iso(hoy); c.proximo = ymd(addDays(hoy, c.mesGratis ? 60 : 30));
+    setTimeout(() => pasoInstalacion(tid, 'pago'), 0);
     if (t.ref) { const a = aliado(t.ref); if (a) {
       put('comisiones', { id: uid('cm'), aliado: a.codigo, tid, concepto: 'Venta: ' + t.nombre, monto: a.comision ?? 62.5, estado: 'pendiente', fecha: iso(hoy) });
       const n = referidos(a.codigo).filter(x => x.id === tid || x.cobro?.instPagada).length;

@@ -31,9 +31,9 @@ export function render(el, [sub]) {
         <div class="kpi"><div class="l">Reservas por app</div><div class="v" data-n="${app}">0</div><div class="xs mut">sin llamadas ni chats</div></div>
       </div>
       <div class="card flat in2" style="margin-top:12px"><div class="row sp"><div class="sm">Camino a $20,000/mes</div><div class="b sm">${Math.round(mrr / 200)}%</div></div><div style="height:10px;border-radius:9px;background:var(--line);margin-top:10px;overflow:hidden"><div style="height:100%;width:${Math.min(100, mrr / 200)}%;background:var(--grad);border-radius:9px;animation:grow 1.2s both"></div></div><div class="xs mut" style="margin-top:8px">≈ ${Math.ceil((20000 - mrr) / 79)} negocios más en plan Pro para llegar.</div></div>
-      <div class="card flat pad0 in3" style="margin-top:12px"><table class="t"><thead><tr><th>Negocio</th><th class="hide-m">Plan</th><th>Citas</th><th>Estado</th><th></th></tr></thead><tbody>
+      <div class="card flat pad0 in3" style="margin-top:12px"><table class="t"><thead><tr><th>Negocio</th><th class="hide-m">Plan</th><th>Instalación</th><th>Citas</th><th>Estado</th><th></th></tr></thead><tbody>
         ${ts.map(t => `<tr><td><div class="row"><div class="av" style="--c:linear-gradient(135deg,${t.color2},${t.color});width:36px;height:36px;font-size:12px">${esc(ini(t.nombre))}</div><div><div class="b">${esc(t.nombre)} ${t.demo ? '<span class="pill warn">ejemplo</span>' : ''}</div><div class="xs mut">${esc(S.TIPOS[t.tipo] || '')} · ${esc(t.zona)}${t.invitacion && !t.demo ? ` · código <b style="letter-spacing:.1em">${esc(t.invitacion)}</b>` : ''}</div></div></div></td>
-          <td class="hide-m"><span class="pill ${t.plan === 'Pro' ? 'br' : ''}">${t.plan} · $${PRECIO[t.plan]}</span></td><td>${S.bookings(t.id).filter(b => b.inicio.startsWith(mes)).length}</td>
+          <td class="hide-m"><span class="pill ${t.plan === 'Pro' ? 'br' : ''}">${t.plan} · $${PRECIO[t.plan]}</span></td><td>${(() => { if (t.demo) return '<span class="xs mut">—</span>'; const v = S.avanceInst(t); return `<button class="pill ${v.hechos === v.total ? 'ok' : v.parado >= 2 ? 'bad' : ''}" data-inst="${t.id}" style="cursor:pointer" title="${esc(v.sig)}">${v.hechos === v.total ? 'En línea' : v.hechos + '/' + v.total + (v.parado >= 2 ? ' · parada ' + v.parado + ' d' : '')}</button>`; })()}</td><td>${S.bookings(t.id).filter(b => b.inicio.startsWith(mes)).length}</td>
           <td><button class="pill ${t.estado === 'activo' ? 'ok' : 'bad'}" data-est="${t.id}" style="cursor:pointer">${t.estado}</button></td>
           <td><div class="row"><a class="ico" title="App del cliente" href="#/s/${t.slug}">${ic('user', 17)}</a><a class="ico" title="Panel del dueño" href="#/s/${t.slug}/panel">${ic('chart', 17)}</a></div></td></tr>`).join('')}
       </tbody></table></div>
@@ -42,12 +42,21 @@ export function render(el, [sub]) {
     tilt(el); contar(el);
   };
   el.onclick = e => {
+    const ins = e.target.closest('[data-inst]'); if (ins) return hojaInst(ins.dataset.inst);
     const x = e.target.closest('[data-est],[data-a]'); if (!x) return;
     if (x.dataset.est) { const t = S.tenant(x.dataset.est); S.saveTenant({ id: t.id, estado: t.estado === 'activo' ? 'suspendido' : 'activo' }); toast(t.estado === 'activo' ? 'Negocio suspendido' : 'Negocio activado'); }
     if (x.dataset.a === 'reset') { if (!x.dataset.ok) { x.dataset.ok = 1; x.textContent = 'Toca otra vez para borrar todo'; return; } S.reset(); toast('Datos de ejemplo reiniciados'); }
   };
   const off = S.onChange(pintar); pintar();
   return () => { off(); el.onclick = null; };
+}
+
+function hojaInst(tid) {
+  const pinta = () => { const t = S.tenant(tid); const inst = t.inst || {}; const v = S.avanceInst(t);
+    sheet(`<div class="row sp"><h2>Instalación · ${esc(t.nombre)}</h2><span class="pill">${v.hechos}/${v.total}</span></div><p class="sm mut" style="margin:6px 0 12px">Cada paso que marques le llega al dueño por WhatsApp${t.tel ? '' : ' (agrega su WhatsApp en Ajustes del negocio para que le lleguen)'} y queda en su panel.</p>
+      ${S.pasosInst(t).map(([k, l]) => `<label class="li" style="cursor:pointer;align-items:center"><input type="checkbox" data-paso="${k}" ${inst[k] ? 'checked' : ''} style="width:20px;height:20px"><div class="g"><div class="sm ${inst[k] ? 'b' : ''}">${l}</div><div class="xs mut">${inst[k] ? 'Hecho el ' + inst[k].slice(8, 10) + '/' + inst[k].slice(5, 7) : 'Pendiente'}</div></div></label>`).join('')}`);
+    $$('.sheet [data-paso]').forEach(c => c.onchange = () => { S.pasoInstalacion(tid, c.dataset.paso, c.checked); toast(c.checked ? 'Avisado al dueño' : 'Paso desmarcado'); pinta(); }); };
+  pinta();
 }
 
 function nuevo(el) {
