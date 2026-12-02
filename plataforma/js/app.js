@@ -33,6 +33,13 @@ async function guardia(hq) {
     if (!(await N.esMiembro(tid))) { A.unirse(app, { tid, nombre: S.tenant(tid)?.nombre, listo: otra }); return false; }
     await N.abrirNegocio(tid); return true;
   }
+  const ma = hq.match(/^#\/aliado\/([A-Za-z0-9]+)/);
+  if (ma) {
+    const cod = ma[1].toUpperCase();
+    if (!N.user() || N.esAnonimo()) { if (N.esAnonimo()) await N.salir(); A.login(app, { titulo: 'Panel de aliado', listo: otra }); return false; }
+    if (!(await N.esAdmin()) && !(await N.esCuentaAliado(cod))) { A.unirse(app, { nombre: 'tu panel de aliado', listo: otra, unir: c => N.unirseAliado(cod, c), verificar: () => N.esCuentaAliado(cod) }); return false; }
+    await N.abrirAliado(cod); return true;
+  }
   if (mc) {
     if (!N.user()) await N.anonimo();
     const tid = await N.tidPorSlug(decodeURIComponent(mc[1])); if (!tid) { A.aviso(app, 'No encontramos ese negocio', 'Revisa el enlace.'); return false; }

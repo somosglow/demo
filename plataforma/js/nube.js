@@ -86,15 +86,33 @@ export async function abrirCliente(tid) {
 /** Panel de Glow (solo administradores): todos los negocios y los cobros, aliados y comisiones de Glow. */
 export async function abrirGlow() {
   if (modo === 'glow') return; limpiarSubs(); modo = 'glow';
+  S._purgar('aliados', a => a.demo); S._purgar('comisiones', c => !c.creadoNube && S.aliado(c.aliado) == null);
   subs.push(fb.onSnapshot(fb.collection(fs, 'negocios'), s => S._remoto('tenants', s.docs.map(d => limpio({ id: d.id, ...d.data() })))));
   [...DE_GLOW, 'outbox'].forEach(c => oir(fb.collection(fs, 'negocios', 'glow', c), c, null));
+}
+/* ---------- aliados (por ejemplo, Diva's) ---------- */
+export async function esCuentaAliado(cod) { if (!usuario || usuario.isAnonymous) return false; try { return (await fb.getDoc(fb.doc(fs, 'negocios', 'glow', 'aliados', cod.toUpperCase(), 'cuentas', usuario.uid))).exists(); } catch (e) { return false; } }
+export async function unirseAliado(cod, codigo) { await fb.setDoc(fb.doc(fs, 'negocios', 'glow', 'aliados', cod.toUpperCase(), 'cuentas', usuario.uid), { codigo: String(codigo).trim().toUpperCase(), correo: usuario.email || '', desde: new Date().toISOString() }); }
+/** Panel del aliado: su ficha, sus comisiones, los salones que trajo y sus avisos. */
+export async function abrirAliado(cod) {
+  cod = cod.toUpperCase(); if (modo === 'aliado:' + cod) return; limpiarSubs(); modo = 'aliado:' + cod;
+  S._purgar('aliados', a => a.demo && a.codigo.toUpperCase() === cod);
+  subs.push(fb.onSnapshot(fb.doc(fs, 'negocios', 'glow', 'aliados', cod), d => { if (d.exists()) S._remoto('aliados', [limpio({ id: d.id, ...d.data() })]); }, e => console.warn('nube aliado', e.code)));
+  subs.push(fb.onSnapshot(fb.query(fb.collection(fs, 'negocios', 'glow', 'comisiones'), fb.where('aliado', '==', cod)), s => S._remoto('comisiones', s.docs.map(d => limpio({ id: d.id, ...d.data() }))), e => console.warn('nube comisiones', e.code)));
+  subs.push(fb.onSnapshot(fb.query(fb.collection(fs, 'negocios'), fb.where('ref', '==', cod)), s => S._remoto('tenants', s.docs.map(d => limpio({ id: d.id, ...d.data() })))));
+  subs.push(fb.onSnapshot(fb.collection(fs, 'negocios', 'glow', 'aliados', cod, 'avisos'), s => S._remoto('outbox', s.docs.map(d => limpio({ id: d.id, ...d.data() })))));
 }
 /** Lista pública de negocios (portada y mapa). */
 export async function abrirDirectorio() { if (modo) return; modo = 'directorio'; subs.push(fb.onSnapshot(fb.query(fb.collection(fs, 'negocios'), fb.where('publico', '==', true)), s => S._remoto('tenants', s.docs.map(d => limpio({ id: d.id, ...d.data() }))))); }
 
 /* ---------- escribir ---------- */
 const DE_GLOW = ['aliados', 'pagos', 'comisiones']; // viven en negocios/glow: solo los ve el equipo de Glow
-const ruta = (col, o) => col === 'tenants' ? ['negocios', o.id] : ['negocios', DE_GLOW.includes(col) ? 'glow' : o.tid, col, o.id];
+const ruta = (col, o) => {
+  if (col === 'tenants') return ['negocios', o.id];
+  if (col === 'aliados') return ['negocios', 'glow', 'aliados', String(o.codigo).toUpperCase()]; // el código del aliado es su llave
+  if (col === 'outbox' && String(o.tid).startsWith('aliado:')) return ['negocios', 'glow', 'aliados', o.tid.slice(7).toUpperCase(), 'avisos', o.id];
+  return ['negocios', DE_GLOW.includes(col) ? 'glow' : o.tid, col, o.id];
+};
 function encolar(col, obj) {
   if (!usuario || !obj?.id || (col !== 'tenants' && !obj.tid && !DE_GLOW.includes(col))) return;
   if (usuario.isAnonymous && !CLIENTE_ESCRIBE.includes(col)) return; // el cliente no toca la configuración del negocio

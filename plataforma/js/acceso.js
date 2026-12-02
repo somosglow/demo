@@ -30,7 +30,7 @@ export function login(el, { titulo = 'Entra a tu panel', listo }) {
 }
 
 /** El usuario ya inició sesión pero aún no es miembro de este negocio: pone el código de invitación. */
-export function unirse(el, { tid, nombre, listo }) {
+export function unirse(el, { tid, nombre, listo, unir = c => N.unirse(tid, c), verificar = () => N.esMiembro(tid) }) {
   caja(el, `<h1 class="in" style="font-size:26px;margin:24px 0 6px">Conecta tu cuenta con ${esc(nombre || 'tu negocio')}</h1>
     <p class="mut sm" style="margin-bottom:18px">Escribe el código de 6 letras que te dio Glow en la instalación.</p>
     <form id="uf" class="card flat" style="text-align:left"><div class="field"><label for="uc">Código de invitación</label><input id="uc" maxlength="6" autocomplete="off" style="text-transform:uppercase;letter-spacing:.2em;font-size:20px" required></div>
@@ -39,7 +39,7 @@ export function unirse(el, { tid, nombre, listo }) {
   $('#us', el).onclick = async e => { e.preventDefault(); await N.salir(); location.reload(); };
   $('#uf', el).onsubmit = async e => {
     e.preventDefault(); const b = $('#ub', el); b.disabled = true;
-    try { await N.unirse(tid, $('#uc', el).value); if (!(await N.esMiembro(tid))) throw 0; listo(); }
+    try { await unir($('#uc', el).value); if (!(await verificar())) throw 0; listo(); }
     catch (x) { $('#ue', el).textContent = 'Ese código no es correcto. Revísalo con Glow.'; b.disabled = false; }
   };
 }

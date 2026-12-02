@@ -11,6 +11,24 @@ service cloud.firestore {
 
     match /admins/{uid} { allow read: if autenticado() && request.auth.uid == uid; allow write: if false; }
 
+    // Aliados (por ejemplo, Diva's): cada aliado ve solo su ficha, sus comisiones y sus avisos.
+    function cuentaAliado(cod) { return autenticado() && !anonimo() && exists(/databases/$(database)/documents/negocios/glow/aliados/$(cod)/cuentas/$(request.auth.uid)); }
+    match /negocios/glow/aliados/{cod} {
+      allow read: if admin() || cuentaAliado(cod);
+      allow write: if admin();
+      match /cuentas/{uid} {
+        allow read: if admin() || (autenticado() && request.auth.uid == uid);
+        allow create: if autenticado() && !anonimo() && request.auth.uid == uid
+          && request.resource.data.codigo == get(/databases/$(database)/documents/negocios/glow/aliados/$(cod)).data.invitacion;
+        allow update, delete: if admin();
+      }
+      match /avisos/{id} { allow read: if admin() || cuentaAliado(cod); allow write: if admin(); }
+    }
+    match /negocios/glow/comisiones/{id} {
+      allow read: if admin() || cuentaAliado(resource.data.aliado);
+      allow write: if admin();
+    }
+
     match /negocios/{tid} {
       allow read: if true;                       // nombre, logo, horario y dirección del negocio son públicos
       allow create: if admin();

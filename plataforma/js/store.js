@@ -118,6 +118,8 @@ function put(col, obj) { const i = db[col].findIndex(x => x.id === obj.id); if (
 /* ---------- puente con la nube (js/nube.js) ---------- */
 export const _col = col => db[col];
 export const COLECCIONES = COLS;
+/** Quita de este equipo los datos de ejemplo que no deben mezclarse con la nube. */
+export function _purgar(col, pred) { if (!db[col]) return; db[col] = db[col].filter(x => !pred(x)); save('nube'); }
 /** Aplica documentos que llegan de la nube sin volver a subirlos. */
 export function _remoto(col, docs, { reemplazarTid = null } = {}) {
   if (!db[col]) db[col] = [];
@@ -533,7 +535,7 @@ export const chat = id => db.chats.find(c => c.id === id);
 export const saveChat = c => put('chats', c);
 export const pagos = tid => tid ? db.pagos.filter(p => p.tid === tid) : db.pagos;
 export const comisiones = cod => cod ? db.comisiones.filter(c => c.aliado === cod) : db.comisiones;
-export const saveAliado = a => put('aliados', { id: a.id || uid('al'), creado: iso(new Date()), bonos: [[10, 100], [25, 300], [50, 750]], ...a });
+export const saveAliado = a => { const prev = a.id ? db.aliados.find(x => x.id === a.id) : null; return put('aliados', { id: a.id || uid('al'), creado: iso(new Date()), bonos: [[10, 100], [25, 300], [50, 750]], invitacion: prev?.invitacion || Math.random().toString(36).slice(2, 8).toUpperCase(), ...a }); };
 export const BONOS_DEF = [[10, 100], [25, 300], [50, 750]];
 /** Link de venta del aliado: el salón entra, crea su app y queda marcado como venta del aliado. */
 export const linkAliado = a => (typeof location !== 'undefined' ? location.href.split('#')[0] : '') + '#/unete/' + a.codigo;
