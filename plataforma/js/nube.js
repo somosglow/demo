@@ -53,7 +53,10 @@ export async function tidPorSlug(slug) {
 
 /* ---------- suscripciones ---------- */
 function limpiarSubs() { subs.forEach(f => { try { f(); } catch (e) {} }); subs = []; }
-const limpio = o => { const x = { ...o }; delete x._autor; return x; };
+/* Firestore no acepta listas dentro de listas (por ejemplo, el horario [["09:00","18:00"]]): se guardan como texto y se recuperan al leer. */
+const empacar = v => Array.isArray(v) ? (v.some(Array.isArray) ? { _na: JSON.stringify(v) } : v.map(empacar)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, empacar(x)])) : v;
+const desempacar = v => Array.isArray(v) ? v.map(desempacar) : v && typeof v === 'object' ? (typeof v._na === 'string' && Object.keys(v).length === 1 ? JSON.parse(v._na) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, desempacar(x)]))) : v;
+const limpio = o => { const x = desempacar({ ...o }); delete x._autor; return x; };
 function oir(ref, col, tid, mapa = d => d) {
   subs.push(fb.onSnapshot(ref, snap => {
     const docs = snap.docs.map(d => mapa(limpio({ id: d.id, ...d.data() }))).filter(Boolean);
@@ -106,7 +109,7 @@ export async function vaciar() {
   }
 }
 function escribir(b, col, o) {
-  const d = JSON.parse(JSON.stringify(o)); if (usuario?.isAnonymous) d._autor = usuario.uid;
+  const d = empacar(JSON.parse(JSON.stringify(o))); if (usuario?.isAnonymous) d._autor = usuario.uid;
   if (col === 'staff') { const pin = d.pin; delete d.pin; if (pin != null) b.set(fb.doc(fs, 'negocios', o.tid, 'privado', 'pins'), { [o.id]: String(pin) }, { merge: true }); }
   if (col === 'tenants') { d.publico = d.demo ? false : d.publico !== false; }
   b.set(fb.doc(fs, ...ruta(col, o)), d, { merge: true });

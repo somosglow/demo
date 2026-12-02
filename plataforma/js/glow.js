@@ -14,7 +14,7 @@ export function render(el, [sub]) {
   if (sub === 'cobros') return cobros(el);
   if (sub === 'aliados') return aliadosP(el);
   const pintar = () => {
-    const ts = S.tenants(); const act = ts.filter(t => t.estado === 'activo');
+    const ts = S.tenants().filter(t => !(N.activa() && t.demo)); const act = ts.filter(t => t.estado === 'activo');
     const mrr = act.reduce((a, t) => a + (PRECIO[t.plan] || 0), 0);
     const mes = S.ymd(new Date()).slice(0, 7);
     const citasMes = ts.reduce((a, t) => a + S.bookings(t.id).filter(b => b.inicio.startsWith(mes)).length, 0);
@@ -135,7 +135,7 @@ const TIPOS_AD = [['barberia', 'Barberías', '✂️'], ['salon', 'Salones', '�
 function anuncios(el) {
   const pintar = () => {
     let ads = {}; try { ads = JSON.parse(localStorage.getItem('glow.ads') || '{}'); } catch (e) {}
-    const hoy = S.ymd(new Date()); const ts = S.tenants().filter(t => t.estado === 'activo');
+    const hoy = S.ymd(new Date()); const ts = S.tenants().filter(t => t.estado === 'activo' && !(N.activa() && t.demo));
     const activos = ts.filter(S.destacado); const ing = activos.reduce((a, t) => a + (PLANES_AD[t.destacado.plan] || 15), 0);
     const V = activos.reduce((a, t) => a + (ads[t.id]?.v || 0), 0), C = activos.reduce((a, t) => a + (ads[t.id]?.c || 0), 0);
     const cuposTot = TIPOS_AD.length * S.CUPOS_DEST;
