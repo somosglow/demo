@@ -290,7 +290,7 @@ function avisarEspera(tid, fecha) {
 }
 export const addReview = r => put('reviews', { id: uid('r'), fecha: iso(new Date()), ...r });
 
-/* Cliente de confianza: 3+ visitas completadas y ningún "no vino" → no paga depósito (idea de la matriz: Booksy exime a sus clientes de confianza [BK-07], Vagaro cambia el depósito según el cliente [VG-06]).
+/* Cliente de confianza: 3+ visitas completadas y ningún "no vino" → no paga depósito.
    El negocio lo apaga con deposito.confianza = false. */
 export const CONFIANZA_VISITAS = 3;
 export function deConfianza(tid, tel) {
