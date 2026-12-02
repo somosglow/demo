@@ -81,7 +81,7 @@ service cloud.firestore {
           || (nuevo().get('para', '') == 'cliente' && nuevo().get('cid', null) is string
               && nuevo().get('tel', '') == getAfter(/databases/$(database)/documents/negocios/$(tid)/clients/$(nuevo().cid)).data.get('tel', '-'))
           || (nuevo().get('para', '') == 'equipo' && nuevo().get('staffId', null) is string
-              && nuevo().get('tel', '') == get(/databases/$(database)/documents/negocios/$(tid)/staff/$(nuevo().staffId)).data.get('tel', '-'));
+              && nuevo().get('tel', '') == get(/databases/$(database)/documents/negocios/$(tid)/staff/$(nuevo().staffId)).data.get('tel', ''));
       }
       function cambia() { return request.resource.data.diff(resource.data).affectedKeys(); }
       function cambiaPoco(col) {
