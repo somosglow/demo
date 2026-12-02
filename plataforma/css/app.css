@@ -884,3 +884,6 @@ table.t tr:hover td{background:color-mix(in srgb,var(--brand) 4%,transparent)}
 .empty::before{content:"✦";display:grid;place-items:center;width:46px;height:46px;border-radius:16px;background:var(--soft);color:var(--brand);font-size:20px}
 .empty.ok::before{content:"✓";color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--card))}
 @media(prefers-reduced-motion:reduce){.sp-bar i{animation:none;width:var(--w)}}
+
+/* Max 2-dic: en celular las tiras de categorías y reseñas salían 2–4 px de la pantalla (margen negativo mayor que el relleno). */
+@media(max-width:900px){.ex .ex-marq,.ex .ex-cats2{margin-left:calc(-1 * clamp(16px,4vw,40px));margin-right:calc(-1 * clamp(16px,4vw,40px))}.ex .ex-cats2{padding-left:clamp(16px,4vw,40px);padding-right:clamp(16px,4vw,40px)}}

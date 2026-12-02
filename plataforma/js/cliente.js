@@ -96,7 +96,7 @@ export function render(el, [slug]) {
         <h1 style="font-size:30px;margin:12px 0 4px">${esc(t.lema || 'Reserva en segundos.')}</h1><div class="mut sm">${esc(S.TIPOS[t.tipo] || '')} · ${esc(suc()?.dir || t.zona)}</div>
         ${(t.sucursales || []).length > 1 ? `<div class="seg" style="margin-top:14px;background:rgba(255,255,255,.18)">${t.sucursales.map(s => `<button class="${st.suc === s.id ? 'on' : ''}" data-suc="${s.id}" style="${st.suc === s.id ? '' : 'color:#fff'}">${esc(s.nombre)}</button>`).join('')}</div>` : ''}
         <div class="row" style="margin-top:16px"><button class="btn g" data-a="scrollsvc" style="background:#fff;color:#0F1420">${ic('cal', 18)} ${L('Reservar cita')}</button>${t.fila ? `<button class="btn ghost" data-a="fila" style="background:rgba(255,255,255,.16);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.45)">${ic('users', 17)} ${L('Sin cita')}</button>` : ''}</div>
-        <div class="row cover-acc" style="margin-top:12px;gap:8px"><a class="cv" target="_blank" href="https://waze.com/ul?ll=${geo()[0]},${geo()[1]}&navigate=yes"><span class="wz">W</span>Waze</a><a class="cv" data-a="llamar" href="${t.tel ? 'tel:' + t.tel.replace(/[^+\d]/g, '') : '#'}">${ic('bell', 15)}Llamar</a>${t.tel ? `<a class="cv" target="_blank" href="${wa(t.tel, 'Hola ' + t.nombre + ', tengo una pregunta.')}">${ic('wa', 15)}WhatsApp</a>` : ''}<a class="cv" data-ir="resenas" href="#" onclick="return false">${ic('star', 15)}${rt ? rt[0] : 'Reseñas'}</a></div>
+        <div class="row cover-acc" style="margin-top:12px;gap:8px"><a class="cv" target="_blank" href="https://waze.com/ul?ll=${geo()[0]},${geo()[1]}&navigate=yes"><span class="wz">W</span>Waze</a><a class="cv" data-a="llamar" href="${t.tel ? 'tel:' + t.tel.replace(/[^+\d]/g, '') : '#'}">${ic('bell', 15)}Llamar</a>${t.tel ? `<a class="cv" target="_blank" href="${wa(t.tel, 'Hola ' + t.nombre + ', tengo una pregunta.')}">${ic('wa', 15)}WhatsApp</a>` : ''}<a class="cv" data-ir="resenas" href="#">${ic('star', 15)}${rt ? rt[0] : 'Reseñas'}</a></div>
         ${t.fila && fila.length ? `<div class="xs" style="margin-top:10px;opacity:.9">${fila.length} persona${fila.length > 1 ? 's' : ''} en fila · espera aprox. ${fila[fila.length - 1].min + 15} min</div>` : ''}</div>
       </section>
       ${(t.galeria || []).length ? `<div class="scroll-x in2" style="margin-top:12px">${t.galeria.map((g, i) => `<div data-gal="${i}" style="flex:none;width:${i === 0 ? 220 : 140}px;height:140px;border-radius:18px;background:url(${g}) center/cover;cursor:pointer;box-shadow:var(--sh)"></div>`).join('')}</div>` : ''}
@@ -211,7 +211,7 @@ export function render(el, [slug]) {
   /* ================= CONFIRMAR ================= */
   function confirmar() {
     st.paso = 3; const y = yo(); const t = T(); const c = q(); const m = S.member(st.asignado);
-    const dep = t.deposito?.activo ? Math.ceil(c.total * (t.deposito.pct || 20) / 100) : 0;
+    const dep = S.depositoPara(t, c.total, y.tel); const confia = t.deposito?.activo && !dep;
     const pais = y.pais || '507';
     shell(`<h2 class="in" style="margin:18px 0 14px">${L('Confirma tu cita')}</h2>
       <div class="card glass tilt in2"><div class="row pop"><div class="av r" style="--c:${m.color}">${esc(ini(m.nombre))}</div><div class="g"><div class="b">${fechaL(S.parse(st.fecha + 'T00:00'))}</div><div class="mut sm">${h12(st.hora)} · ${durL(c.dur)} · con ${esc(m.nombre)}</div><div class="xs mut">${esc(suc()?.nombre || '')}</div></div></div>
@@ -225,7 +225,7 @@ export function render(el, [slug]) {
         <div class="field"><label>WhatsApp</label><div class="row"><select id="f-pais" style="width:112px;flex:none">${PAISES.map(([k, f]) => `<option value="${k}" ${k === pais ? 'selected' : ''}>${f} +${k}</option>`).join('')}</select><input id="f-tel" type="tel" inputmode="tel" autocomplete="tel" value="${esc(y.telLocal || '')}" placeholder="6000-0000"></div></div>
         <div class="field"><label>Nota (opcional)</label><input id="f-nota" placeholder="Ej.: es mi primera vez"></div>
       </div>
-      ${dep ? `<div class="card flat in4"><div class="row"><div class="ico">${ic('lock')}</div><div class="g"><div class="b">Depósito para apartar: ${S.money(dep)}</div><div class="xs mut">Se descuenta del total. ${esc(t.politica)}</div></div></div></div>` : `<p class="xs mut in4">${esc(t.politica)}</p>`}
+      ${dep ? `<div class="card flat in4"><div class="row"><div class="ico">${ic('lock')}</div><div class="g"><div class="b">Depósito para apartar: ${S.money(dep)}</div><div class="xs mut">Se descuenta del total. ${esc(t.politica)}</div></div></div></div>` : `${confia ? `<div class="card flat in4"><div class="b">✦ Eres cliente frecuente: no pagas depósito</div></div>` : ''}<p class="xs mut in4">${esc(t.politica)}</p>`}
       <label class="row xs" style="gap:10px;margin-top:12px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="f-promo" ${y.promos ? 'checked' : ''} style="width:20px;height:20px;flex:none;margin-top:1px"><span>Quiero recibir promociones y avisos de ${esc(t.nombre)} por WhatsApp. Puedo darme de baja cuando quiera.</span></label>
       <p class="xs dim" style="margin-top:10px">Te enviaremos la confirmación y los recordatorios de tu cita por WhatsApp. Al confirmar aceptas que ${esc(t.nombre)} use tus datos solo para atenderte. <a href="#/privacidad/${esc(t.slug)}">Política de privacidad</a></p>
     `, `<div class="dock"><div style="max-width:560px;margin:0 auto"><button class="btn w" data-a="reservar">${dep ? ic('lock', 17) + ' Pagar ' + S.money(dep) + ' y reservar' : ic('check', 18) + ' ' + L('Confirmar reserva')}</button></div></div>`);
@@ -234,7 +234,7 @@ export function render(el, [slug]) {
     const nombre = $('#f-nom').value.trim(), local = $('#f-tel').value.trim(), pais = $('#f-pais').value, nota = $('#f-nota').value.trim();
     if (nombre.length < 2) return toast('Escribe tu nombre', 'user'); if (local.replace(/\D/g, '').length < 7) return toast('Revisa tu WhatsApp', 'wa');
     const tel = '+' + pais + ' ' + local; const promos = !!$('#f-promo')?.checked; localStorage.setItem(yoKey, JSON.stringify({ nombre, tel, telLocal: local, pais, promos }));
-    const t = T(); const c = q(); const dep = t.deposito?.activo ? Math.ceil(c.total * (t.deposito.pct || 20) / 100) : 0;
+    const t = T(); const c = q(); const dep = S.depositoPara(t, c.total, tel);
     const hacer = (metodo) => {
       try {
         if (st.reag) S.estado(st.reag, 'cancelada', { nota: 'Reagendada por el cliente' }, { silencio: true });

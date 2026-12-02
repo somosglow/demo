@@ -47,3 +47,15 @@ Estas cuentas y claves son tuyas; yo no puedo crearlas ni manejarlas.
 - Instagram y Facebook: sin costo por mensaje.
 
 Con el plan Pro a $79, el margen sigue sano.
+
+## Envío real de los avisos de WhatsApp (`envios.js`, rama de Max del 2 dic)
+
+Las automatizaciones de la app (confirmación, recordatorios, "no vino", premio, etc.) dejan cada WhatsApp en `negocios/{id}/outbox` con estado **pendiente** cuando el negocio es real (en la demo se marcan "enviado" al instante). Este mismo Worker, cada 5 minutos (`[triggers] crons` en `wrangler.toml`), los envía:
+
+- **Ensayo por defecto:** con `ENVIO_REAL = "0"` solo escribe en el log cuántos mandaría; no envía ni cambia nada. Se pasa a `"1"` solo con el ok de Wander.
+- **Tope:** máximo 5 avisos al día por número de cliente (los demás quedan en estado `tope`). El conteo vive en `topes/{negocio}_{día}`, que solo usa el servidor.
+- **Ventana de 24 h de Meta:** si el cliente escribió en las últimas 24 h va como texto; si no, con la plantilla aprobada (`WA_PLANTILLA`, o `privado/canales.whatsapp.plantilla` del negocio) con 2 variables: `{{1}}` negocio, `{{2}}` texto. Sin plantilla queda en `falta_plantilla` (no se pierde; se ve en el panel).
+- **Desde qué número:** Pro con WhatsApp conectado → el número del negocio; si no → el número de Glow (`GLOW_WA_PHONE_ID` en `[vars]` y el secreto `GLOW_WA_TOKEN`).
+- Pruebas sin red: `node --test servidor/asistente/envios.test.mjs`.
+
+Para activarlo: crear en Meta la plantilla de categoría *Utilidad* (por ejemplo `glow_aviso`, cuerpo "Aviso de {{1}}: {{2}}"; Meta puede pedir un texto más específico), poner su nombre en `WA_PLANTILLA`, el `GLOW_WA_PHONE_ID`, `npx wrangler secret put GLOW_WA_TOKEN`, desplegar en ensayo, revisar el log y entonces `ENVIO_REAL = "1"`.

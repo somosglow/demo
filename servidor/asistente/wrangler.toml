@@ -7,6 +7,14 @@ compatibility_date = "2026-11-01"
 #   META_VERIFY_TOKEN   -> una palabra que tú inventas para verificar el webhook
 #   ANTHROPIC_API_KEY   -> console.anthropic.com > API Keys
 #   FIREBASE_SERVICE_ACCOUNT -> Firebase > Configuración del proyecto > Cuentas de servicio > Generar nueva clave privada (pega el JSON completo)
+#   GLOW_WA_TOKEN       -> token del número de WhatsApp de Glow (para los negocios Esencial, que envían desde el número de Glow)
 [vars]
 MODELO = "claude-haiku-5-5"
 FIREBASE_PROJECT = "glow-plataforma"
+# Envío de avisos (envios.js). ENVIO_REAL = "1" solo cuando Wander lo apruebe; mientras tanto es un ensayo que no envía nada.
+ENVIO_REAL = "0"
+GLOW_WA_PHONE_ID = ""   # phone_number_id del número de Glow en WhatsApp Cloud API (no es secreto)
+WA_PLANTILLA = ""       # nombre de la plantilla aprobada en Meta, cuerpo sugerido: "Aviso de {{1}}: {{2}}"
+
+[triggers]
+crons = ["*/5 * * * *"]

@@ -83,9 +83,10 @@ export function responder(tid, canal, contacto, texto) {
   const add = (de, txt) => { ch.msgs.push({ de, t: txt, fecha: S.iso(new Date()) }); };
   add('cliente', texto);
   const out = []; const di = s => out.push(s);
+  const d = ch.datos || {}; /* antes se declaraba después y fin() fallaba cuando el chat ya estaba con una persona */
   if (!esPro(t) || !cfg.activo || ch.estado === 'humano') { if (ch.estado !== 'humano' && !esPro(t)) di(`Gracias por escribir a ${t.nombre} 💛 En un momento te respondemos.`); fin(); return { chat: ch, respuestas: out }; }
 
-  const d = ch.datos || {}; const txt = norm(texto); const it = intencion(texto);
+  const txt = norm(texto); const it = intencion(texto);
   const nom = nombreCorto(ch.contacto.nombre) || '';
   const conocido = buscarCliente(tid, ch.contacto.tel); if (conocido && !ch.contacto.nombre) ch.contacto.nombre = conocido.nombre;
 
@@ -119,7 +120,9 @@ export function responder(tid, canal, contacto, texto) {
     if (ch.paso === 'telefono') { const tel = texto.replace(/\D/g, ''); if (tel.length >= 7) { ch.contacto.tel = tel; return pedirDatos(); } di('¿Me compartes tu número de WhatsApp? Así te llega la confirmación y el recordatorio 📲'); return fin(); }
     if (ch.paso === 'confirmar') {
       if (SI.test(txt)) return agendar();
-      if (NO.test(txt)) { d.hora = null; d.opciones = null; ch.paso = 'elegir_dia'; di('Sin problema. ¿Qué otro día u hora te queda mejor?'); return fin(); }
+      if (NO.test(txt) || it === 'cambiar') { d.hora = null; d.opciones = null; ch.paso = 'elegir_dia'; di('Sin problema. ¿Qué otro día u hora te queda mejor?'); return fin(); }
+      /* «cancelar» mientras se confirma = no agendar esta (antes volvía a ofrecer las mismas horas) */
+      if (it === 'cancelar') { const mov = !!d.reag; limpiar(); ch.paso = 'menu'; di(mov ? 'Listo, no moví nada: tu cita sigue como estaba 👍 Si lo que quieres es cancelarla, escríbeme «cancelar mi cita».' : 'Listo, no agendé nada 👍 ¿Te ayudo con algo más?'); return fin(); }
     }
     if (it === 'saludo' && !sv && !dia) { di(`¡Hola${nom ? ' ' + nom : ''}! 👋 Soy ${cfg.nombre}, el asistente de ${t.nombre}.`); di(menu(t)); ch.paso = 'menu'; return fin(); }
     if (!d.svc) {

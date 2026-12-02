@@ -70,6 +70,8 @@ async function ir() {
 }
 addEventListener('hashchange', ir); ir();
 /* Enlaces que solo bajan a una sección de la misma pantalla (sin cambiar de ruta). */
+/* Botones de imprimir (la CSP no deja usar onclick en el HTML). */
+document.addEventListener('click', e => { if (e.target.closest('[data-imprimir]')) window.print(); });
 document.addEventListener('click', e => { const a = e.target.closest('[data-ir]'); if (!a) return; e.preventDefault(); document.getElementById(a.dataset.ir)?.scrollIntoView({ behavior: 'smooth' }); });
 const st = document.createElement('style'); st.textContent = '#app.vt{animation:fade .35s ease both}'; document.head.append(st);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

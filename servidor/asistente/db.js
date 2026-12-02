@@ -5,6 +5,11 @@
    Los tokens de Meta van en negocios/{tid}/privado/canales = { whatsapp: { token }, instagram: { token }, facebook: { token } }. */
 
 const ahora = () => new Date().toISOString();
+/* Hora de Panamá (UTC-5, sin horario de verano) en el mismo formato que usa la app: AAAA-MM-DDTHH:MM */
+export const ahoraPA = (d = new Date()) => new Date(d.getTime() - 5 * 3600e3).toISOString().slice(0, 16);
+export const hoyPA = () => ahoraPA().slice(0, 10);
+/* Fechas guardadas: las del servidor llevan Z (UTC); las de la app son hora de Panamá sin zona. */
+const ms = f => { const s = String(f || ''); return Date.parse(/Z$|[+-]\d\d:\d\d$/.test(s) ? s : s + '-05:00'); };
 const toMin = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
 const hhmm = n => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
 const dig = t => String(t || '').replace(/\D/g, '').slice(-8);
@@ -108,7 +113,7 @@ export async function crearCita(env, n, { servicio_id, profesional_id, inicio, n
 }
 export async function proximaCita(env, tid, tel) {
   const c = (await lista(env, `negocios/${tid}/clients`)).find(x => dig(x.tel) === dig(tel)); if (!c) return { encontrada: false };
-  const b = (await consulta(env, `negocios/${tid}`, 'bookings', 'cid', c.id)).filter(x => x.estado === 'confirmada' && x.inicio >= ahora().slice(0, 16)).sort((x, y) => x.inicio.localeCompare(y.inicio))[0];
+  const b = (await consulta(env, `negocios/${tid}`, 'bookings', 'cid', c.id)).filter(x => x.estado === 'confirmada' && x.inicio >= ahoraPA()).sort((x, y) => x.inicio.localeCompare(y.inicio))[0];
   return b ? { encontrada: true, cita_id: b.id, inicio: b.inicio, servicio_id: b.items[0], profesional_id: b.staffId, codigo: b.codigo } : { encontrada: false };
 }
 export async function cancelarCita(env, tid, id) {
@@ -118,4 +123,24 @@ export async function cancelarCita(env, tid, id) {
 export async function pasarAPersona(env, tid, ch, motivo) {
   await escribir(env, `negocios/${tid}/chats/${ch.id}`, { estado: 'humano', actualizado: ahora() });
   await escribir(env, `negocios/${tid}/outbox/${uid('m')}`, { tid, canal: 'Panel', estado: 'entregado', tipo: 'Cliente pide una persona', texto: motivo, fecha: ahora(), para: 'dueno' });
+}
+
+/* ---------- envío real de avisos (envios.js) ---------- */
+export async function negociosReales(env) {
+  const ns = (await lista(env, 'negocios')).filter(n => n.id !== 'glow' && n.demo !== true && n.activo !== false);
+  return Promise.all(ns.map(async n => ({ ...n, canales: (await leer(env, `negocios/${n.id}/privado/canales`)) || {} })));
+}
+export const outboxPendiente = async (env, tid) => (await consulta(env, `negocios/${tid}`, 'outbox', 'estado', 'pendiente')).filter(m => (m.canal || 'WhatsApp') === 'WhatsApp');
+export const marcarEnvio = (env, tid, id, datos) => escribir(env, `negocios/${tid}/outbox/${id}`, datos);
+/* Conteo de avisos enviados por número y día: topes/{tid}_{AAAA-MM-DD} = { t<digitos>: n } (solo lo usa el servidor). */
+export async function topesDelDia(env, tid, dia) { const d = await leer(env, `topes/${tid}_${dia}`); return Object.fromEntries(Object.entries(d || {}).filter(([k]) => /^t\d+$/.test(k)).map(([k, v]) => [k.slice(1), +v || 0])); }
+export async function sumarTope(env, tid, dia, digitos) { const t = await topesDelDia(env, tid, dia); await escribir(env, `topes/${tid}_${dia}`, { ['t' + digitos]: (t[digitos] || 0) + 1, tid, dia }); }
+/* Números que escribieron por WhatsApp en las últimas 24 h (ventana en la que Meta deja mandar texto libre). */
+export async function ventana24h(env, tid) {
+  const desde = Date.now() - 24 * 3600e3; const out = new Set();
+  for (const c of await consulta(env, `negocios/${tid}`, 'chats', 'canal', 'whatsapp')) {
+    const ult = [...(c.msgs || [])].reverse().find(m => m.de === 'cliente');
+    if (ult && ms(ult.fecha) >= desde) out.add(String(c.clave || '').replace(/\D/g, ''));
+  }
+  return out;
 }
