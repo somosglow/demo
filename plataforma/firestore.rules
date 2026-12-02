@@ -70,7 +70,7 @@ service cloud.firestore {
           && (col != 'bookings' || nuevo().get('estado', 'confirmada') in ['confirmada', 'pendiente'])
           && (col != 'clients' || (nuevo().get('sellos', 0) == 0 && nuevo().get('notas', '') == ''))
           && (col != 'queue' || nuevo().get('estado', 'esperando') == 'esperando')
-          && (col != 'coupons' || (nuevo().codigo is string && nuevo().codigo.matches('AMIGO-[A-Z0-9]{3,12}') && nuevo().get('valor', 0) <= 30 && nuevo().get('max', 20) <= 20 && nuevo().get('usos', 0) == 0));
+          && (col != 'coupons' || (nuevo().codigo is string && nuevo().codigo.size() <= 30 && nuevo().codigo.matches('AMIGO-.+') && nuevo().get('valor', 0) <= 30 && nuevo().get('max', 20) <= 20 && nuevo().get('usos', 0) == 0));
       }
       function cambia() { return request.resource.data.diff(resource.data).affectedKeys(); }
       function cambiaPoco(col) {
