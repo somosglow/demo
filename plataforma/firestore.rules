@@ -62,13 +62,15 @@ service cloud.firestore {
         allow update: if miembro(tid) || (suyo() && firmaSuya() && cambiaPoco(col));
         allow delete: if false;
       }
+      // Sellos de regalo que el negocio da la primera vez que alguien reserva desde la app.
+      function regalo() { return get(/databases/$(database)/documents/negocios/$(tid)).data.get('fidelidad', {}).get('regalo', 2); }
       function nuevo() { return request.resource.data; }
       function corto(k, n) { return !(k in nuevo()) || (nuevo()[k] is string && nuevo()[k].size() <= n); }
       function creaLimpio(col) {
         return nuevo().keys().size() <= 45 && corto('nombre', 80) && corto('nota', 500) && corto('email', 120) && corto('tel', 30)
           && col in ['bookings','clients','queue','waitlist','coupons','outbox','chats','vouchers','giftcards','sales']
           && (col != 'bookings' || nuevo().get('estado', 'confirmada') in ['confirmada', 'pendiente'])
-          && (col != 'clients' || (nuevo().get('sellos', 0) == 0 && nuevo().get('notas', '') == ''))
+          && (col != 'clients' || (nuevo().get('sellos', 0) is int && nuevo().get('sellos', 0) <= regalo() && nuevo().get('notas', '') == ''))
           && (col != 'queue' || nuevo().get('estado', 'esperando') == 'esperando')
           && (col != 'coupons' || (nuevo().codigo is string && nuevo().codigo.size() <= 30 && nuevo().codigo.matches('AMIGO-.+') && nuevo().get('valor', 0) <= 30 && nuevo().get('max', 20) <= 20 && nuevo().get('usos', 0) == 0));
       }
@@ -77,6 +79,7 @@ service cloud.firestore {
         return (col == 'bookings' && cambia().hasOnly(['estado', 'nota', 't_cancelada', 't_llegó', 'confirmo']) && request.resource.data.estado in ['confirmada', 'pendiente', 'cancelada', 'llegó'])
           || (col == 'queue' && cambia().hasOnly(['estado', 't_cancelado']) && request.resource.data.estado in ['esperando', 'cancelado'])
           || (col == 'clients' && cambia().hasOnly(['nombre', 'email', 'promos', 'consentimiento', 'baja']))
+          || (col == 'clients' && !('bienvenida' in resource.data) && cambia().hasOnly(['nombre', 'email', 'promos', 'consentimiento', 'sellos', 'bienvenida']) && request.resource.data.sellos is int && request.resource.data.sellos <= resource.data.get('sellos', 0) + regalo())
           || (col == 'waitlist' && cambia().hasOnly(['estado']))
           || (col == 'chats');
       }
