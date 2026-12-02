@@ -226,18 +226,19 @@ export function render(el, [slug]) {
         <div class="field"><label>Nota (opcional)</label><input id="f-nota" placeholder="Ej.: es mi primera vez"></div>
       </div>
       ${dep ? `<div class="card flat in4"><div class="row"><div class="ico">${ic('lock')}</div><div class="g"><div class="b">Depósito para apartar: ${S.money(dep)}</div><div class="xs mut">Se descuenta del total. ${esc(t.politica)}</div></div></div></div>` : `<p class="xs mut in4">${esc(t.politica)}</p>`}
-      <p class="xs dim" style="margin-top:10px">Te enviaremos la confirmación y recordatorios por WhatsApp. Al confirmar aceptas que ${esc(t.nombre)} te contacte por tu cita.</p>
+      <label class="row xs" style="gap:10px;margin-top:12px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="f-promo" ${y.promos ? 'checked' : ''} style="width:20px;height:20px;flex:none;margin-top:1px"><span>Quiero recibir promociones y avisos de ${esc(t.nombre)} por WhatsApp. Puedo darme de baja cuando quiera.</span></label>
+      <p class="xs dim" style="margin-top:10px">Te enviaremos la confirmación y los recordatorios de tu cita por WhatsApp. Al confirmar aceptas que ${esc(t.nombre)} use tus datos solo para atenderte. <a href="#/privacidad/${esc(t.slug)}">Política de privacidad</a></p>
     `, `<div class="dock"><div style="max-width:560px;margin:0 auto"><button class="btn w" data-a="reservar">${dep ? ic('lock', 17) + ' Pagar ' + S.money(dep) + ' y reservar' : ic('check', 18) + ' ' + L('Confirmar reserva')}</button></div></div>`);
   }
   function reservar() {
     const nombre = $('#f-nom').value.trim(), local = $('#f-tel').value.trim(), pais = $('#f-pais').value, nota = $('#f-nota').value.trim();
     if (nombre.length < 2) return toast('Escribe tu nombre', 'user'); if (local.replace(/\D/g, '').length < 7) return toast('Revisa tu WhatsApp', 'wa');
-    const tel = '+' + pais + ' ' + local; localStorage.setItem(yoKey, JSON.stringify({ nombre, tel, telLocal: local, pais }));
+    const tel = '+' + pais + ' ' + local; const promos = !!$('#f-promo')?.checked; localStorage.setItem(yoKey, JSON.stringify({ nombre, tel, telLocal: local, pais, promos }));
     const t = T(); const c = q(); const dep = t.deposito?.activo ? Math.ceil(c.total * (t.deposito.pct || 20) / 100) : 0;
     const hacer = (metodo) => {
       try {
         if (st.reag) S.estado(st.reag, 'cancelada', { nota: 'Reagendada por el cliente' }, { silencio: true });
-        const b = S.crearCita(tid, { items: st.items, extras: st.extras, staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, cliente: { nombre, tel }, nota, deposito: dep, metodo, origen: 'app', cupon: st.cupon, sucursal: st.suc });
+        const b = S.crearCita(tid, { items: st.items, extras: st.extras, staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, cliente: { nombre, tel, promos, consentimiento: S.iso(new Date()) }, nota, deposito: dep, metodo, origen: 'app', cupon: st.cupon, sucursal: st.suc });
         st.reag = null; listo(b);
       } catch (e) { toast(e.message, 'x'); st.hora = null; hora(); }
     };

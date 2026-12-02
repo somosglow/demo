@@ -160,6 +160,8 @@ export function varsFlujo(t, ctx = {}) {
 export function disparar(tid, k, ctx = {}) {
   const t = tenant(tid); const f = flujo(k); if (!flujoActivo(t, k)) return null;
   const b = ctx.b; const c = ctx.c || (b && client(b.cid)); const m = ctx.m || (b && member(b.staffId));
+  const MARKETING = ['tetoca', 'extranamos', 'cumple', 'resena_2'];
+  if (f.para === 'cliente' && MARKETING.includes(k) && c && (c.promos === false || c.baja)) return null; // sin permiso del cliente para promociones
   const texto = rellenar(textoFlujo(t, k), varsFlujo(t, { ...ctx, c, m }));
   return msg(tid, { flujo: k, tipo: f.n, canal: f.canal || 'WhatsApp', para: f.para, grupo: f.g, cid: f.para === 'cliente' ? c?.id || null : (c?.id || null), bid: b?.id || null,
     staffId: f.para === 'equipo' ? m?.id || null : null, tel: f.para === 'equipo' ? m?.tel || '' : (ctx.tel || c?.tel || ''), texto });
@@ -222,11 +224,12 @@ function avisarEspera(tid, fecha) {
 }
 export const addReview = r => put('reviews', { id: uid('r'), fecha: iso(new Date()), ...r });
 
-export function upsertClient(tid, { nombre, tel, email }) {
+export function upsertClient(tid, { nombre, tel, email, promos, consentimiento }) {
   const dig = String(tel || '').replace(/\D/g, '').slice(-8);
   let c = clients(tid).find(x => String(x.tel).replace(/\D/g, '').slice(-8) === dig && dig);
-  if (c) return put('clients', { id: c.id, nombre: nombre || c.nombre, email: email || c.email });
-  return put('clients', { id: uid('c'), tid, nombre, tel, email: email || '', creado: iso(new Date()), sellos: 0, notas: '', cumple: '' });
+  const perm = promos === undefined ? {} : { promos: !!promos, consentimiento: consentimiento || iso(new Date()) };
+  if (c) return put('clients', { id: c.id, nombre: nombre || c.nombre, email: email || c.email, ...perm });
+  return put('clients', { id: uid('c'), tid, nombre, tel, email: email || '', creado: iso(new Date()), sellos: 0, notas: '', cumple: '', ...perm });
 }
 
 /** Precio de una reserva: servicios (con precio por profesional), extras, oferta y cupón. */
