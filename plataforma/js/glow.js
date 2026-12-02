@@ -23,6 +23,7 @@ export function render(el, [sub]) {
     el.innerHTML = `<header class="top"><div class="wide in-top"><a class="logo" href="#/"><img src="img/glow-logo-dark.png" style="height:26px" alt="Glow"></a><span class="pill br">Panel maestro</span><div class="g"></div><a class="btn sm" href="#/glow/nuevo">${ic('plus', 16)} Nuevo negocio</a></div></header>
     <main class="wide" style="padding:22px 20px 80px">
       ${NAV('')}
+      ${tuDia(ts)}
       <h1 class="in" style="font-size:32px">Todos los negocios</h1><p class="mut in">Cada salón es un espacio separado dentro de Glow. Tú ves todo; cada dueño solo ve lo suyo.</p>
       <div class="grid g4 stagger" style="margin-top:16px">
         <div class="kpi"><div class="l">Ingreso mensual (MRR)</div><div class="v grad-t" data-n="${mrr}" data-pre="$">0</div><div class="xs mut">meta $20,000</div></div>
@@ -49,6 +50,26 @@ export function render(el, [sub]) {
   };
   const off = S.onChange(pintar); pintar();
   return () => { off(); el.onclick = null; };
+}
+
+/* Lo que Wander tiene que hacer hoy, en un solo lugar. */
+function tuDia(ts) {
+  const h = S.ymd(new Date()); const reales = ts.filter(t => !t.demo);
+  const pros = S._col('prospectos').filter(p => p.tid === 'glow' && !['Activo', 'No interesado'].includes(p.estado));
+  const toques = pros.filter(p => p.proximo && p.proximo <= h).length, sinPaso = pros.filter(p => !p.proximo).length;
+  const paradas = reales.filter(t => { const v = S.avanceInst(t); return v.hechos && v.hechos < v.total && v.parado >= 2; });
+  const cob = reales.map(t => [t, S.estadoCobro(t)]).filter(([, e]) => ['pronto', 'atrasado'].includes(e.k));
+  const com = S._col('comisiones').filter(c => c.estado === 'pendiente');
+  const sem = S.iso(S.addDays(new Date(), -7)); const alertas = S.outbox('glow').filter(o => o.fecha >= sem && /Revisión|⚠️/.test((o.tipo || '') + (o.texto || ''))).slice(-4).reverse();
+  const it = [
+    toques || sinPaso ? ['wa', `${toques} toques de prospectos para hoy${sinPaso ? ` · ${sinPaso} sin próximo paso` : ''}`, '#/glow/prospectos'] : null,
+    ...paradas.map(t => ['scissors', `Instalación de ${t.nombre} parada hace ${S.avanceInst(t).parado} días: sigue «${S.avanceInst(t).sig}»`, '']),
+    ...cob.map(([t, e]) => ['bell', `${t.nombre}: ${e.l.toLowerCase()}`, '#/glow/cobros']),
+    com.length ? ['store', `${com.length} comisión${com.length === 1 ? '' : 'es'} de aliados por pagar`, '#/glow/aliados'] : null,
+    ...alertas.map(o => ['bell', o.texto, '']),
+  ].filter(Boolean);
+  return `<div class="card flat in" style="margin-bottom:14px"><div class="row sp"><h3 style="margin:0">Tu día</h3><span class="xs mut">${it.length ? it.length + ' pendiente' + (it.length === 1 ? '' : 's') : 'Todo al día'}</span></div>
+    ${it.length ? it.map(([i, tx, href]) => `<${href ? `a href="${href}"` : 'div'} class="li" style="align-items:center;text-decoration:none;color:inherit"><div class="ico" style="width:32px;height:32px">${ic(i, 16)}</div><div class="g sm">${esc(tx)}</div>${href ? '<span class="xs mut">Abrir</span>' : ''}</${href ? 'a' : 'div'}>`).join('') : '<p class="sm mut" style="margin:8px 0 0">No hay toques, cobros ni instalaciones pendientes. Buen momento para agregar prospectos.</p>'}</div>`;
 }
 
 function hojaInst(tid) {
