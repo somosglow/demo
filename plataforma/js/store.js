@@ -176,6 +176,27 @@ function avisarCupo(tid, u, que) {
   const txt = { wa80: `Vas en ${u.wa.usado} de ${u.wa.limite} mensajes de WhatsApp de este mes. Los recordatorios siguen saliendo; si pasas el límite, cada 500 extra cuestan $9.`, wa100: `Llegaste a los ${u.wa.limite} mensajes de WhatsApp del mes. Los recordatorios siguen saliendo y el extra se suma a tu próxima mensualidad ($9 por cada 500).`, camp100: u.camp.limite ? `Usaste los ${u.camp.limite} mensajes de campaña del mes; las campañas automáticas se pausan hasta el próximo mes. Puedes sumar 100 más por $12.` : 'Las campañas automáticas (te toca, te extrañamos, cumpleaños) son del plan Pro. Pásate a Pro sin pagar instalación otra vez.' }[que];
   msg(tid, { tipo: 'Uso de mensajes', canal: 'Panel', estado: 'entregado', para: 'dueno', texto: txt });
 }
+/** Lo que Glow hizo por el negocio en un mes: la base del reporte de valor que recibe el dueño el día 1. */
+export function valorMes(tid, mes = ymd(new Date()).slice(0, 7)) {
+  const t = tenant(tid); if (!t) return null;
+  const solas = bookings(tid).filter(b => b.creado?.startsWith(mes) && !['recepción', 'sin cita', 'panel'].includes(b.origen));
+  const fuera = solas.filter(b => { const d = parse(b.creado); const h = b.creado.slice(11, 16); if (h === '00:00') return false; const rs = t.horario?.[d.getDay()] || []; return !rs.some(([a, z]) => h >= a && h < z); }).length;
+  const os = outbox(tid).filter(o => String(o.fecha || '').startsWith(mes));
+  const rec = os.filter(o => o.canal === 'WhatsApp' && !['equipo', 'dueno'].includes(o.para)).length;
+  const conf = bookings(tid).filter(b => b.inicio?.startsWith(mes) && b.confirmo).length;
+  const camp = os.filter(o => CAMPANAS.includes(o.flujo));
+  const volvieron = new Set(camp.filter(o => o.cid && bookings(tid).some(b => b.cid === o.cid && b.creado > o.fecha && (parse(b.creado) - parse(o.fecha)) < 14 * 864e5)).map(o => o.cid)).size;
+  const resenas = reviews(tid).filter(r => String(r.fecha || '').startsWith(mes)).length;
+  const nuevos = clients(tid).filter(c => String(c.creado || '').startsWith(mes)).length;
+  const ventas = sales(tid).filter(v => String(v.fecha || '').startsWith(mes)).reduce((a, v) => a + (v.cobrado || v.total || 0), 0);
+  const ahorro = Math.round(solas.length * 4 + rec * 1); // minutos: ~4 por reserva atendida por chat, ~1 por recordatorio escrito a mano
+  return { mes, solas: solas.length, fuera, rec, conf, volvieron, resenas, nuevos, ventas: +ventas.toFixed(2), horas: Math.round(ahorro / 60 * 10) / 10 };
+}
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+export const nombreMes = mes => MESES[+mes.slice(5, 7) - 1];
+export function textoValor(t, v) {
+  return `📊 Tu ${nombreMes(v.mes)} con Glow en ${t.nombre}:\n• ${v.solas} citas reservadas solas${v.fuera ? ` (${v.fuera} fuera de horario)` : ''}\n• ${v.rec} recordatorios y avisos enviados${v.conf ? `, ${v.conf} citas confirmadas` : ''}\n${v.volvieron ? `• ${v.volvieron} clientes volvieron después de una campaña\n` : ''}• ${v.nuevos} clientes nuevos · ${v.resenas} reseñas nuevas\n• Unas ${v.horas} horas que tu equipo no pasó contestando mensajes\nGracias por crecer con nosotros 🧡`;
+}
 export function disparar(tid, k, ctx = {}) {
   const t = tenant(tid); const f = flujo(k); if (!flujoActivo(t, k)) return null;
   const b = ctx.b; const c = ctx.c || (b && client(b.cid)); const m = ctx.m || (b && member(b.staffId));
@@ -199,6 +220,12 @@ export function procesarAuto(tid, forzar = false) {
   enLote(() => revisar(tid, ahora));
 }
 function revisar(tid, ahora) {
+  { const t = tenant(tid); const mesAnt = ymd(new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1)).slice(0, 7);
+    if (t && !t.demo && t.estado === 'activo' && t.reporteValor !== mesAnt && bookings(tid).some(b => b.creado?.startsWith(mesAnt))) {
+      const v = valorMes(tid, mesAnt); put('tenants', { id: tid, reporteValor: mesAnt });
+      msg(tid, { tipo: 'Reporte del mes', canal: 'Panel', estado: 'entregado', para: 'dueno', texto: textoValor(t, v) });
+      if (t.tel) msg(tid, { tipo: 'Reporte del mes', canal: 'WhatsApp', para: 'dueno', tel: t.tel, texto: textoValor(t, v) });
+    } }
   const t = tenant(tid);
   const a = t.avisos || {}; const hoy = ymd(ahora);
   const marca = (col, id, k, val = 1) => { const o = db[col].find(x => x.id === id); put(col, { id, auto: { ...(o?.auto || {}), [k]: val } }); };

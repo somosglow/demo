@@ -112,6 +112,13 @@ export function render(el, [slug, sec = 'inicio']) {
       <div class="grid g3 rsp" style="margin-top:12px;gap:8px">${P.map(([l, ok, k]) => `<${k ? `a href="${k === 'compartir' ? '#' : `#/s/${t.slug}/panel/${k}`}" ${k === 'compartir' ? 'data-a="compartir"' : ''}` : 'div'} class="row sm" style="gap:8px;text-decoration:none;padding:8px 10px;border-radius:12px;background:var(--surf);border:1px solid var(--line);${ok ? 'opacity:.6' : ''}"><span class="av r" style="width:24px;height:24px;font-size:11px;${ok ? '--c:var(--ok);color:#fff' : '--c:var(--card2)'}">${ok ? ic('check', 13) : ''}</span><span class="g" style="${ok ? 'text-decoration:line-through' : 'font-weight:600'}">${l}</span></${k ? 'a' : 'div'}>`).join('')}</div></div>`;
   }
   /* tu mes contra el mes pasado: ventas acumuladas día a día, proyección y comparación */
+  function valorGlow() {
+    const v = S.valorMes(tid); if (!v) return '';
+    const it = [['cal', v.solas, 'citas se reservaron solas', v.fuera ? `${v.fuera} fuera de horario` : 'sin que nadie contestara'], ['bell', v.rec, 'recordatorios y avisos enviados', v.conf ? `${v.conf} citas confirmadas` : 'menos clientes que no llegan'],
+      ['heart', v.nuevos, 'clientes nuevos', v.volvieron ? `${v.volvieron} volvieron por una campaña` : 'entraron por tu link'], ['star', v.resenas, 'reseñas nuevas', 'más confianza en Google'], ['spark', v.horas + ' h', 'que no pasaste en el WhatsApp', 'tiempo para atender']];
+    return `<div class="card flat in2" style="margin-top:12px"><div class="row sp wrapx"><div><div class="xs mut">Lo que Glow hizo por ti en ${S.nombreMes(v.mes)}</div><h3 style="margin-top:2px">Tu negocio trabajó solo mientras atendías</h3></div><span class="pill">El día 1 te llega el resumen</span></div>
+      <div class="grid rsp" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:12px">${it.map(([i, n, l, d]) => `<div><div class="row" style="gap:8px">${ic(i, 18)}<b style="font-size:22px">${n}</b></div><div class="sm">${l}</div><div class="xs mut">${d}</div></div>`).join('')}</div></div>`;
+  }
   function mesVsMes() {
     const hoy = new Date(); const d = hoy.getDate(); const y = hoy.getFullYear(), mo = hoy.getMonth();
     const ini = new Date(y, mo, 1), iniP = new Date(y, mo - 1, 1), diasMes = new Date(y, mo + 1, 0).getDate(), diasP = new Date(y, mo, 0).getDate();
@@ -199,7 +206,7 @@ export function render(el, [slug, sec = 'inicio']) {
         <div class="kpi tilt"><div class="l">Vendido en el mes</div><div class="v pop grad-t" data-n="${mm.ingresos}" data-pre="$">0</div><div class="xs mut">Ganancia aprox. ${S.money(mm.ingresos - gastos)}</div></div>
         <div class="kpi tilt"><div class="l">Reputación</div><div class="v pop">${prom.toFixed(1)}</div><div class="xs">${estrellas(prom, 13)} <span class="mut">${rt.length}</span></div></div>
       </div>
-      ${mesVsMes()}
+      ${mesVsMes()}${valorGlow()}
       <div class="grid rsp" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr);margin-top:12px">
         <div class="card flat in2"><div class="row sp"><h3>Ventas · últimos 14 días</h3><span class="pill">${S.money(ing.reduce((a, b) => a + b, 0))}</span></div>
           <div class="bars">${ing.map((v, i) => `<div class="bw" title="${S.money(v)}"><div class="bar ${i === 13 ? 'hoy' : ''}" style="height:${Math.max(2, v / mx * 100)}%;animation-delay:${i * .04}s"></div><small>${dias[i].getDate()}</small></div>`).join('')}</div></div>
