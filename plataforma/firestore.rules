@@ -72,7 +72,16 @@ service cloud.firestore {
           && (col != 'bookings' || nuevo().get('estado', 'confirmada') in ['confirmada', 'pendiente'])
           && (col != 'clients' || (nuevo().get('sellos', 0) is int && nuevo().get('sellos', 0) <= regalo() && nuevo().get('notas', '') == ''))
           && (col != 'queue' || nuevo().get('estado', 'esperando') == 'esperando')
+          && (col != 'outbox' || avisoSano())
           && (col != 'coupons' || (nuevo().codigo is string && nuevo().codigo.size() <= 30 && nuevo().codigo.matches('AMIGO-.+') && nuevo().get('valor', 0) <= 30 && nuevo().get('max', 20) <= 20 && nuevo().get('usos', 0) == 0));
+      }
+      // Un cliente solo genera avisos de su propia cita: por WhatsApp a su propio número o al profesional que lo atiende; lo demás va al panel.
+      function avisoSano() {
+        return nuevo().get('canal', 'WhatsApp') == 'Panel'
+          || (nuevo().get('para', '') == 'cliente' && nuevo().get('cid', null) is string
+              && nuevo().get('tel', '') == getAfter(/databases/$(database)/documents/negocios/$(tid)/clients/$(nuevo().cid)).data.get('tel', '-'))
+          || (nuevo().get('para', '') == 'equipo' && nuevo().get('staffId', null) is string
+              && nuevo().get('tel', '') == get(/databases/$(database)/documents/negocios/$(tid)/staff/$(nuevo().staffId)).data.get('tel', '-'));
       }
       function cambia() { return request.resource.data.diff(resource.data).affectedKeys(); }
       function cambiaPoco(col) {
