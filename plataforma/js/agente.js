@@ -157,8 +157,7 @@ export function responder(tid, canal, contacto, texto) {
   }
   function agendar() {
     try {
-      const b = acciones.crearCita(tid, { items: [d.svc], staffId: d.elegido, inicio: d.dia + 'T' + d.hora, cliente: { nombre: ch.contacto.nombre, tel: ch.contacto.tel }, origen: CANALES[canal], nota: 'Agendada por el asistente' });
-      if (d.reag) { S.estado(d.reag, 'cancelada', { nota: 'Reagendada por el asistente' }, { silencio: true }); }
+      const b = acciones.crearCita(tid, { items: [d.svc], staffId: d.elegido, inicio: d.dia + 'T' + d.hora, cliente: { nombre: ch.contacto.nombre, tel: ch.contacto.tel }, origen: CANALES[canal], nota: d.reag ? 'Reagendada por el asistente' : 'Agendada por el asistente', reemplaza: d.reag || null });
       di(`¡Listo${ch.contacto.nombre ? ', ' + nombreCorto(ch.contacto.nombre) : ''}! ✨ Tu cita quedó agendada. Código ${b.codigo}.\nTu pase: ${S.linkNegocio(t)}?cita=${b.codigo}\nTe recordaremos un día antes. ¿Algo más en lo que te ayude?`);
       limpiar(); ch.paso = 'menu'; ch.citas = (ch.citas || 0) + 1; return fin();
     } catch (e) { di('Uy, esa hora se acaba de ocupar 😅 Te muestro otras:'); d.hora = null; d.opciones = null; return ofrecerHoras(); }
@@ -168,14 +167,21 @@ export function responder(tid, canal, contacto, texto) {
     if (!b) { di('No encuentro una cita próxima con tu número. ¿Quieres agendar una nueva?'); ch.paso = 'menu'; return fin(); }
     if (ch.paso === 'cancelar_ok' && NO.test(txt)) { di('Perfecto, tu cita sigue en pie 🙌'); ch.paso = 'menu'; return fin(); }
     if (ch.paso === 'cancelar_ok' && /cambi/.test(txt)) return cambiar();
+    if (!S.puedeCambiar(b)) return ventana(b);
     if (ch.paso === 'cancelar_ok' && SI.test(txt)) { acciones.cancelarCita(b.id); di('Listo, tu cita quedó cancelada. Cuando quieras volver, aquí estoy 💛'); ch.paso = 'menu'; return fin(); }
     ch.paso = 'cancelar_ok'; di(`Tienes cita ${fechaL(S.parse(b.inicio.slice(0, 10) + 'T00:00'))} a las ${S.hora12(b.inicio.slice(11))}. ¿Seguro que la cancelo? (sí / no)\nTambién puedo cambiarla a otro día.`); return fin();
   }
   function cambiar() {
     const b = acciones.proximaCita(tid, ch.contacto.tel);
     if (!b) { di('No encuentro una cita próxima con tu número. ¿Te agendo una nueva?'); ch.paso = 'menu'; return fin(); }
+    if (!S.puedeCambiar(b)) return ventana(b);
     limpiar(); Object.assign(d, { svc: b.items[0], staffId: b.staffId, reag: b.id }); ch.paso = 'elegir_dia';
     di(`Claro. Tu cita actual es ${fechaL(S.parse(b.inicio.slice(0, 10) + 'T00:00'))} a las ${S.hora12(b.inicio.slice(11))}. ¿Para qué día la movemos?`); return fin();
+  }
+  /* dentro de la ventana de cambios (p. ej. menos de 4 h) el asistente no cancela ni mueve: pasa a una persona */
+  function ventana(b) {
+    di(`Tu cita es ${fechaL(S.parse(b.inicio.slice(0, 10) + 'T00:00'))} a las ${S.hora12(b.inicio.slice(11))} y faltan menos de ${S.horasCambio(t)} h, así que el cambio lo ve una persona del equipo. ${t.politica || ''}`.trim());
+    return pasarHumano();
   }
   function pasarHumano(silencio) {
     ch.estado = 'humano'; if (!silencio) di('Te paso con una persona del equipo 🙌 Te responden en breve.');

@@ -116,6 +116,12 @@ export async function proximaCita(env, tid, tel) {
   const b = (await consulta(env, `negocios/${tid}`, 'bookings', 'cid', c.id)).filter(x => x.estado === 'confirmada' && x.inicio >= ahoraPA()).sort((x, y) => x.inicio.localeCompare(y.inicio))[0];
   return b ? { encontrada: true, cita_id: b.id, inicio: b.inicio, servicio_id: b.items[0], profesional_id: b.staffId, codigo: b.codigo } : { encontrada: false };
 }
+/** true si faltan menos de `cancelHoras` (4 por defecto, 0 = siempre) para la cita: el cliente ya no cambia ni cancela solo. Ambas horas son de Panamá. */
+export function dentroDeVentana(n, inicio, ya = ahoraPA()) {
+  const h = n?.cancelHoras ?? 4; if (!h) return false;
+  const m = s => Date.parse(String(s).slice(0, 16) + ':00Z');
+  return m(inicio) - m(ya) < h * 3600e3;
+}
 export async function cancelarCita(env, tid, id) {
   await escribir(env, `negocios/${tid}/bookings/${id}`, { estado: 'cancelada', nota: 'Cancelada por el cliente (asistente)' });
   await escribir(env, `negocios/${tid}/ocupado/${id}`, { estado: 'cancelada' }); return { ok: true };

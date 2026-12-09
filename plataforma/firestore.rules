@@ -69,7 +69,9 @@ service cloud.firestore {
       function creaLimpio(col) {
         return nuevo().keys().size() <= 45 && corto('nombre', 80) && corto('nota', 500) && corto('email', 120) && corto('tel', 30)
           && col in ['bookings','clients','queue','waitlist','coupons','outbox','chats','vouchers','giftcards','sales']
-          && (col != 'bookings' || nuevo().get('estado', 'confirmada') in ['confirmada', 'pendiente'])
+          && (col != 'bookings' || (nuevo().get('estado', 'confirmada') in ['confirmada', 'pendiente']
+              // el cliente no puede marcar su depósito como pagado: eso lo confirma el negocio o la pasarela (Max, 9 dic)
+              && nuevo().get('pago', {}).get('pagado', 0) == 0))
           && (col != 'clients' || (nuevo().get('sellos', 0) is int && nuevo().get('sellos', 0) <= regalo() && nuevo().get('notas', '') == ''))
           && (col != 'queue' || nuevo().get('estado', 'esperando') == 'esperando')
           && (col != 'outbox' || avisoSano())

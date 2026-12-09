@@ -211,7 +211,7 @@ export function render(el, [slug]) {
   /* ================= CONFIRMAR ================= */
   function confirmar() {
     st.paso = 3; const y = yo(); const t = T(); const c = q(); const m = S.member(st.asignado);
-    const dep = S.depositoPara(t, c.total, y.tel); const confia = t.deposito?.activo && !dep;
+    const base = S.depositoPara(t, c.total, y.tel); const ya = st.reag ? (S.booking(st.reag)?.pago?.pagado || 0) : 0; const dep = Math.max(0, base - ya); const confia = t.deposito?.activo && S.depositoEnLinea(t) && !base;
     const pais = y.pais || '507';
     shell(`<h2 class="in" style="margin:18px 0 14px">${L('Confirma tu cita')}</h2>
       <div class="card glass tilt in2"><div class="row pop"><div class="av r" style="--c:${m.color}">${esc(ini(m.nombre))}</div><div class="g"><div class="b">${fechaL(S.parse(st.fecha + 'T00:00'))}</div><div class="mut sm">${h12(st.hora)} · ${durL(c.dur)} · con ${esc(m.nombre)}</div><div class="xs mut">${esc(suc()?.nombre || '')}</div></div></div>
@@ -225,7 +225,7 @@ export function render(el, [slug]) {
         <div class="field"><label>WhatsApp</label><div class="row"><select id="f-pais" style="width:112px;flex:none">${PAISES.map(([k, f]) => `<option value="${k}" ${k === pais ? 'selected' : ''}>${f} +${k}</option>`).join('')}</select><input id="f-tel" type="tel" inputmode="tel" autocomplete="tel" value="${esc(y.telLocal || '')}" placeholder="6000-0000"></div></div>
         <div class="field"><label>Nota (opcional)</label><input id="f-nota" placeholder="Ej.: es mi primera vez"></div>
       </div>
-      ${dep ? `<div class="card flat in4"><div class="row"><div class="ico">${ic('lock')}</div><div class="g"><div class="b">Depósito para apartar: ${S.money(dep)}</div><div class="xs mut">Se descuenta del total. ${esc(t.politica)}</div></div></div></div>` : `${confia ? `<div class="card flat in4"><div class="b">✦ Eres cliente frecuente: no pagas depósito</div></div>` : ''}<p class="xs mut in4">${esc(t.politica)}</p>`}
+      ${dep ? `<div class="card flat in4"><div class="row"><div class="ico">${ic('lock')}</div><div class="g"><div class="b">Depósito para apartar: ${S.money(dep)}</div><div class="xs mut">Se descuenta del total. ${esc(t.politica)}</div></div></div></div>` : `${ya ? `<div class="card flat in4"><div class="b">✓ Tu depósito de ${S.money(ya)} pasa a la nueva hora</div></div>` : confia ? `<div class="card flat in4"><div class="b">✦ Eres cliente frecuente: no pagas depósito</div></div>` : ''}<p class="xs mut in4">${esc(t.politica)}</p>`}
       <label class="row xs" style="gap:10px;margin-top:12px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="f-promo" ${y.promos ? 'checked' : ''} style="width:20px;height:20px;flex:none;margin-top:1px"><span>Quiero recibir promociones y avisos de ${esc(t.nombre)} por WhatsApp. Puedo darme de baja cuando quiera.</span></label>
       <p class="xs dim" style="margin-top:10px">Te enviaremos la confirmación y los recordatorios de tu cita por WhatsApp. Al confirmar aceptas que ${esc(t.nombre)} use tus datos solo para atenderte. <a href="#/privacidad/${esc(t.slug)}">Política de privacidad</a></p>
     `, `<div class="dock"><div style="max-width:560px;margin:0 auto"><button class="btn w" data-a="reservar">${dep ? ic('lock', 17) + ' Pagar ' + S.money(dep) + ' y reservar' : ic('check', 18) + ' ' + L('Confirmar reserva')}</button></div></div>`);
@@ -234,11 +234,12 @@ export function render(el, [slug]) {
     const nombre = $('#f-nom').value.trim(), local = $('#f-tel').value.trim(), pais = $('#f-pais').value, nota = $('#f-nota').value.trim();
     if (nombre.length < 2) return toast('Escribe tu nombre', 'user'); if (local.replace(/\D/g, '').length < 7) return toast('Revisa tu WhatsApp', 'wa');
     const tel = '+' + pais + ' ' + local; const promos = !!$('#f-promo')?.checked; localStorage.setItem(yoKey, JSON.stringify({ nombre, tel, telLocal: local, pais, promos }));
-    const t = T(); const c = q(); const dep = S.depositoPara(t, c.total, tel);
+    const t = T(); const c = q(); const vieja = st.reag ? S.booking(st.reag) : null;
+    /* al cambiar la hora, lo ya pagado de depósito cuenta: solo se cobra la diferencia (si la hay) */
+    const dep = Math.max(0, S.depositoPara(t, c.total, tel) - (vieja?.pago?.pagado || 0));
     const hacer = (metodo) => {
       try {
-        if (st.reag) S.estado(st.reag, 'cancelada', { nota: 'Reagendada por el cliente' }, { silencio: true });
-        const b = S.crearCita(tid, { items: st.items, extras: st.extras, staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, cliente: { nombre, tel, promos, consentimiento: S.iso(new Date()) }, nota, deposito: dep, metodo, origen: 'app', cupon: st.cupon, sucursal: st.suc });
+        const b = S.crearCita(tid, { items: st.items, extras: st.extras, staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, cliente: { nombre, tel, promos, consentimiento: S.iso(new Date()) }, nota, deposito: dep, metodo, origen: 'app', cupon: st.cupon, sucursal: st.suc, reemplaza: st.reag });
         st.reag = null; listo(b);
       } catch (e) { toast(e.message, 'x'); st.hora = null; hora(); }
     };
@@ -286,12 +287,12 @@ export function render(el, [slug]) {
         <div class="xs mut" style="margin-top:10px">Tu código para invitar: <b style="color:var(--txt)">${refCode(c)}</b></div>${c.membresia ? `<div class="xs" style="margin-top:6px">💎 Membresía ${esc(c.membresia)}</div>` : ''}${paqs.map(k => `<div class="xs" style="margin-top:6px">🎟️ ${esc(k.nombre)}: te quedan <b>${k.restantes}</b></div>`).join('')}</div>` : ''}
       <h3 style="margin:18px 0 8px">Próximas</h3>
       ${fut.length ? fut.map(b => `<div class="card flat" style="margin-bottom:10px"><div class="b">${fechaL(S.parse(b.inicio))} · ${h12(b.inicio.slice(11))}</div><div class="sm mut">${b.items.map(i => esc(S.service(i)?.nombre)).join(' + ')} · ${esc(S.member(b.staffId)?.nombre)}</div>
-        <div class="row" style="margin-top:10px"><button class="btn sm g" data-pase="${b.id}">${ic('qr', 15)} Pase</button><button class="btn ghost sm g" data-reag="${b.id}">Cambiar</button><button class="btn danger sm" data-can="${b.id}">Cancelar</button></div></div>`).join('') : '<p class="mut sm">No tienes citas próximas.</p>'}
+        <div class="row" style="margin-top:10px"><button class="btn sm g" data-pase="${b.id}">${ic('qr', 15)} Pase</button>${S.puedeCambiar(b) ? `<button class="btn ghost sm g" data-reag="${b.id}">Cambiar</button><button class="btn danger sm" data-can="${b.id}">Cancelar</button>` : ''}</div>${S.puedeCambiar(b) ? '' : `<div class="xs mut" style="margin-top:8px" data-ventana>Faltan menos de ${S.horasCambio(t)} h para tu cita: para cambiarla o cancelarla escríbenos${t.tel ? ` <a target="_blank" href="${wa(t.tel, `Hola ${t.nombre}, necesito cambiar mi cita de ${fechaL(S.parse(b.inicio))} a las ${h12(b.inicio.slice(11))} (código ${b.codigo}).`)}">por WhatsApp</a>` : ''}.</div>`}</div>`).join('') : '<p class="mut sm">No tienes citas próximas.</p>'}
       <h3 style="margin:18px 0 8px">Historial</h3>
       ${pas.length ? pas.map(b => `<div class="li"><div class="g"><div class="sm b">${b.items.map(i => esc(S.service(i)?.nombre)).join(' + ')}</div><div class="xs mut">${S.parse(b.inicio).toLocaleDateString('es-PA')} · ${b.estado}</div></div>
         ${b.estado === 'completada' && !rv.find(r => r.bid === b.id) ? `<button class="btn sm" data-res="${b.id}">${ic('star', 14)} Calificar</button>` : `<button class="btn ghost sm" data-rep="${b.id}">Repetir</button>`}</div>`).join('') : '<p class="mut sm">Aún no hay historial.</p>'}`);
     $('#m-salir').onclick = () => { localStorage.removeItem(yoKey); closeSheet(); mis(); };
-    $$('[data-can]').forEach(x => x.onclick = () => { if (!dosToques(x, '¿Seguro? Toca otra vez')) return; S.estado(x.dataset.can, 'cancelada', { nota: 'Cancelada por el cliente' }); toast('Cita cancelada'); closeSheet(); mis(); });
+    $$('[data-can]').forEach(x => x.onclick = () => { if (!dosToques(x, '¿Seguro? Toca otra vez')) return; if (!S.puedeCambiar(S.booking(x.dataset.can))) { toast('Ya no se puede cancelar desde la app: escríbenos', 'x'); return mis(); } S.estado(x.dataset.can, 'cancelada', { nota: 'Cancelada por el cliente' }); toast('Cita cancelada'); closeSheet(); mis(); });
     $$('[data-reag]').forEach(x => x.onclick = () => { const b = S.booking(x.dataset.reag); Object.assign(st, { items: b.items, extras: b.extras || [], staffId: b.staffId, fecha: null, hora: null, reag: b.id }); closeSheet(); hora(); toast('Elige la nueva hora', 'cal'); });
     $$('[data-rep]').forEach(x => x.onclick = () => { const b = S.booking(x.dataset.rep); Object.assign(st, { items: b.items.filter(S.service), extras: [], staffId: b.staffId, fecha: null, hora: null }); closeSheet(); hora(); });
     $$('[data-pase]').forEach(x => x.onclick = () => { closeSheet(); verPase(x.dataset.pase); });

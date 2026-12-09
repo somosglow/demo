@@ -132,6 +132,8 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .side a.on,.side a:hover{background:var(--card2);color:var(--txt)}.side a.on{background:var(--soft);color:var(--txt);box-shadow:inset 3px 0 0 var(--brand);font-weight:600}.side svg{width:19px;height:19px}
 .main{margin-left:262px;padding:22px 26px 60px}
 @media(max-width:900px){.side{display:none}.main{margin-left:0;padding:14px 16px 130px}}
+/* celulares de 320-360 px: la barra de 5 botones del panel no cabía ("Más" quedaba cortado) */
+@media(max-width:360px){.tabbar{gap:2px;padding:5px}.tabbar button{min-width:0;padding:7px 9px}}
 .mobnav{display:none}@media(max-width:900px){.mobnav{display:flex}}
 /* sellos fidelidad */
 .stamps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}

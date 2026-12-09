@@ -300,11 +300,18 @@ export function deConfianza(tid, tel) {
   return !bs.some(b => b.estado === 'no-show') && bs.filter(b => b.estado === 'completada').length >= CONFIANZA_VISITAS;
 }
 /** Depósito para apartar una cita de `total`; 0 si el negocio no pide depósito o si el cliente es de confianza. */
+/* El pago en línea (Yappy/tarjeta del negocio) todavía no existe: en un negocio real no se "simula" el depósito,
+   porque la caja lo descontaría como si ya hubiera entrado. Se enciende con t.pagos.enLinea cuando la pasarela esté conectada. */
+export const depositoEnLinea = t => !!(t?.demo || t?.pagos?.enLinea);
 export function depositoPara(t, total, tel) {
-  if (!t?.deposito?.activo) return 0;
+  if (!t?.deposito?.activo || !depositoEnLinea(t)) return 0;
   if (t.deposito.confianza !== false && deConfianza(t.id, tel)) return 0;
   return Math.ceil(total * (t.deposito.pct || 20) / 100);
 }
+/** ¿El cliente todavía puede cambiar o cancelar solo? Hasta `cancelHoras` antes de la cita (4 por defecto, 0 = siempre).
+    Como Square ("cut-off window") y Reservio (límite para cancelar): dentro de la ventana lo atiende una persona del negocio. */
+export const horasCambio = t => (t?.cancelHoras ?? 4);
+export function puedeCambiar(b, ahora = new Date()) { const h = horasCambio(tenant(b.tid)); return !h || parse(b.inicio).getTime() - ahora.getTime() >= h * 3600e3; }
 export function upsertClient(tid, { nombre, tel, email, promos, consentimiento }) {
   const dig = String(tel || '').replace(/\D/g, '').slice(-8);
   let c = clients(tid).find(x => String(x.tel).replace(/\D/g, '').slice(-8) === dig && dig);
@@ -324,16 +331,22 @@ export function cotizar(tid, { items, extras = [], staffId, cupon = '' }) {
   return { lineas, extras: ex, sub, descuento: +(dOf + dCp).toFixed(2), cupon: cp, total: +Math.max(0, sub - dOf - dCp).toFixed(2), dur };
 }
 export function cuponValido(tid, code) { const c = coupons(tid).find(x => x.codigo.toUpperCase() === String(code).trim().toUpperCase()); if (!c || !c.activo) return null; if (c.vence && c.vence < ymd(new Date())) return null; if (c.max && (c.usos || 0) >= c.max) return null; return c; }
-export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, nota = '', origen = 'app', deposito = 0, metodo = '', cupon = '', sucursal = '' }) {
-  const c = upsertClient(tid, cliente); const q = cotizar(tid, { items, extras, staffId, cupon });
-  if (!libre(tid, staffId, inicio, q.dur)) throw new Error('Ese horario se acaba de ocupar. Elige otro, por favor.');
-  const t = tenant(tid);
+/* reemplaza = id de la cita que se está cambiando de hora: la nueva se crea primero (si el horario ya no está libre, la vieja queda intacta),
+   hereda el depósito ya pagado y solo entonces la vieja pasa a "cancelada" sin avisar al cliente. */
+export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, nota = '', origen = 'app', deposito = 0, metodo = '', cupon = '', sucursal = '', reemplaza = null }) {
+  const vieja = reemplaza ? booking(reemplaza) : null; const excl = vieja && vieja.tid === tid && ['confirmada', 'llegó'].includes(vieja.estado) ? vieja.id : null;
+  const q = cotizar(tid, { items, extras, staffId, cupon });
+  if (!libre(tid, staffId, inicio, q.dur, excl)) throw new Error('Ese horario se acaba de ocupar. Elige otro, por favor.');
+  const c = upsertClient(tid, cliente);
+  const t = tenant(tid); const ya = excl ? (vieja.pago?.pagado || 0) : 0;
   const b = { id: uid('b'), tid, cid: c.id, items, extras, staffId, inicio, dur: q.dur, total: q.total, bruto: q.sub, descuento: q.descuento, cupon: q.cupon?.codigo || '', estado: 'confirmada', origen, nota, sucursal,
-    pago: { deposito, pagado: deposito > 0 ? deposito : 0, metodo }, creado: iso(new Date()), codigo: codigo(t), avisos: {} };
+    pago: { deposito: ya + deposito, pagado: ya + (deposito > 0 ? deposito : 0), metodo: metodo || (ya ? vieja.pago.metodo : '') }, creado: iso(new Date()), codigo: codigo(t), avisos: {}, ...(excl ? { reagendada: excl } : {}) };
   /* regalo de bienvenida: sellos gratis la primera vez que el cliente reserva en este negocio desde la app (una sola vez por número) */
   const reg = t.fidelidad?.regalo ?? 2;
   if (origen === 'app' && reg > 0 && !c.bienvenida) { const cc = client(c.id); put('clients', { id: c.id, sellos: Math.min((t.fidelidad?.meta || 12) - 1, (cc.sellos || 0) + reg), bienvenida: iso(new Date()) }); b.bienvenida = reg; }
   put('bookings', b);
+  /* solo estado y nota: en la nube el cliente no puede cambiar otros campos de su cita (firestore.rules · cambiaPoco) */
+  if (excl) estado(excl, 'cancelada', { nota: `${origen === 'app' ? 'Reagendada por el cliente' : 'Reagendada'} → ${inicio.replace('T', ' ')}${ya ? ' (el depósito pasó a la nueva cita)' : ''}` }, { silencio: true });
   if (q.cupon) put('coupons', { id: q.cupon.id, usos: (q.cupon.usos || 0) + 1 });
   disparar(tid, 'confirmacion', { b });
   if (b.bienvenida) disparar(tid, 'bienvenida_sellos', { b, v: { sellos: b.bienvenida } });

@@ -124,7 +124,7 @@ async function usar(env, n, chat, m, nombre, inp) {
     case 'horas_libres': return (await DB.horasLibres(env, n.id, inp.servicio_id, inp.fecha, inp.profesional_id)).slice(0, 12);
     case 'crear_cita': return DB.crearCita(env, n, { ...inp, origen: m.canal, nota: 'Agendada por el asistente' });
     case 'buscar_mi_cita': return miCita(env, n, m, inp);
-    case 'cancelar_cita': { const r = await miCita(env, n, m, inp); if (!r.encontrada || r.cita_id !== inp.cita_id) return { error: 'Esa cita no es de este cliente. Búscala primero con buscar_mi_cita.' }; return DB.cancelarCita(env, n.id, inp.cita_id); }
+    case 'cancelar_cita': { const r = await miCita(env, n, m, inp); if (!r.encontrada || r.cita_id !== inp.cita_id) return { error: 'Esa cita no es de este cliente. Búscala primero con buscar_mi_cita.' }; if (DB.dentroDeVentana(n, r.inicio)) return { error: `Faltan menos de ${n.cancelHoras ?? 4} h para la cita: no la canceles; usa pasar_a_persona.` }; return DB.cancelarCita(env, n.id, inp.cita_id); }
     case 'pasar_a_persona': await DB.pasarAPersona(env, n.id, chat, inp.motivo); return { ok: true, nota: 'Avísale al cliente que una persona le responde pronto.' };
   }
   return { error: 'herramienta desconocida' };
