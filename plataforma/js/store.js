@@ -328,8 +328,11 @@ export function deConfianza(tid, tel) {
    Si el cliente cancela con HORAS_CREDITO o más de anticipación, el abono queda como saldo a favor. */
 export const HORAS_CREDITO = 4;
 export const abonoAvanzado = t => ['Pro', 'Business'].includes(t?.plan);
+/* En un negocio real sin Yappy ni tarjeta conectados no se "simula" el abono, porque la caja lo descontaría
+   como si ya hubiera entrado. Se enciende cuando el negocio conecta su Yappy (pagos.yappy) o Tilopay (pagos.enLinea) (Max, 9 y 18 dic). */
+export const depositoEnLinea = t => !!(t?.demo || t?.pagos?.enLinea || t?.pagos?.yappy); // Yappy directo del salón o tarjeta (Tilopay)
 export function abonoConf(t) {
-  const d = t?.deposito || {}; if (!t || t.plan === 'Personal' || !d.activo) return null; const av = abonoAvanzado(t);
+  const d = t?.deposito || {}; if (!t || t.plan === 'Personal' || !d.activo || !depositoEnLinea(t)) return null; const av = abonoAvanzado(t);
   return { modo: d.modo === 'obligatorio' ? 'obligatorio' : 'opcional', tipo: av && d.tipo === 'pct' ? 'pct' : 'fijo', monto: Math.max(1, +d.monto || 5), pct: Math.min(100, Math.max(5, +d.pct || 20)), a: av && d.a === 'nuevos' ? 'nuevos' : 'todos', confianza: d.confianza !== false, metodos: d.metodos || ['Yappy', 'Tarjeta'] };
 }
 /** Abono que le toca a esta reserva: { monto, obligatorio } o null si no aplica. */
@@ -346,9 +349,14 @@ export function abonoPara(t, total, tel) {
 export function depositoPara(t, total, tel) { const a = abonoPara(t, total, tel); return a?.obligatorio ? a.monto : 0; }
 /** Saldo a favor del cliente: abonos de citas que canceló a tiempo y que todavía no se usaron. Se calcula, no se guarda. */
 export function saldoFavor(tid, cid) {
-  return +bookings(tid).filter(b => b.cid === cid && b.estado === 'cancelada' && (b.pago?.pagado || 0) > 0 && !b.pago?.usado && b.t_cancelada && (parse(b.inicio) - parse(b.t_cancelada.slice(0, 16))) >= HORAS_CREDITO * 36e5)
+  const bs = bookings(tid); const pasado = new Set(bs.map(x => x.reagendada).filter(Boolean)); // si se cambió de hora, el abono ya viajó a la cita nueva
+  return +bs.filter(b => b.cid === cid && b.estado === 'cancelada' && (b.pago?.pagado || 0) > 0 && !b.pago?.usado && !pasado.has(b.id) && b.t_cancelada && (parse(b.inicio) - parse(b.t_cancelada.slice(0, 16))) >= HORAS_CREDITO * 36e5)
     .reduce((a, b) => a + b.pago.pagado, 0).toFixed(2);
 }
+/** ¿El cliente todavía puede cambiar o cancelar solo? Hasta `cancelHoras` antes de la cita (4 por defecto, 0 = siempre).
+    Como Square ("cut-off window") y Reservio (límite para cancelar): dentro de la ventana lo atiende una persona del negocio. */
+export const horasCambio = t => (t?.cancelHoras ?? 4);
+export function puedeCambiar(b, ahora = new Date()) { const h = horasCambio(tenant(b.tid)); return !h || parse(b.inicio).getTime() - ahora.getTime() >= h * 3600e3; }
 export function upsertClient(tid, { nombre, tel, email, promos, consentimiento }) {
   const dig = String(tel || '').replace(/\D/g, '').slice(-8);
   let c = clients(tid).find(x => String(x.tel).replace(/\D/g, '').slice(-8) === dig && dig);
@@ -444,19 +452,24 @@ export function cotizar(tid, { items, extras = [], staffId, cupon = '', diseno =
   return { lineas, extras: ex, sub, descuento: +(dOf + dCp).toFixed(2), cupon: cp, total: +Math.max(0, sub - dOf - dCp).toFixed(2), dur };
 }
 export function cuponValido(tid, code) { const c = coupons(tid).find(x => x.codigo.toUpperCase() === String(code).trim().toUpperCase()); if (!c || !c.activo) return null; if (c.vence && c.vence < ymd(new Date())) return null; if (c.max && (c.usos || 0) >= c.max) return null; return c; }
-export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, nota = '', origen = 'app', deposito = 0, metodo = '', cupon = '', sucursal = '', diseno = '', referencia = null, pagoEnLinea = null, domicilio = null, ficha = null }) {
-  const c = upsertClient(tid, cliente); const q = cotizar(tid, { items, extras, staffId, cupon, diseno, domicilio });
+/* reemplaza = id de la cita que se está cambiando de hora: la nueva se crea primero (si el horario ya no está libre, la vieja queda intacta),
+   hereda el abono ya pagado y solo entonces la vieja pasa a "cancelada" sin avisar al cliente (Max, 9 dic). */
+export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, nota = '', origen = 'app', deposito = 0, metodo = '', cupon = '', sucursal = '', diseno = '', referencia = null, pagoEnLinea = null, domicilio = null, ficha = null, reemplaza = null }) {
+  const vieja = reemplaza ? booking(reemplaza) : null; const excl = vieja && vieja.tid === tid && ['confirmada', 'llegó', 'pendiente'].includes(vieja.estado) ? vieja.id : null;
+  const q = cotizar(tid, { items, extras, staffId, cupon, diseno, domicilio });
   const zd = q.extras.find(e => e.domicilio);
-  if (esClase(items[0])) { const sv = service(items[0]); const ses = sesiones(tid, items[0], parse(inicio), staffId).find(x => `${inicio.slice(0, 10)}T${x.hora}` === inicio);
-    if (!ses) throw new Error('Esa clase ya se llenó o ya no está disponible. Elige otro horario, por favor.');
-    if (activas(tid).some(b => b.inicio === inicio && b.items?.[0] === sv.id && b.cid === c.id)) throw new Error('Ya estás inscrito en esa clase.'); }
-  else if (!libre(tid, staffId, inicio, q.dur, null, items)) throw new Error(zd ? 'Con el tiempo de traslado ya no cabe en esa hora. Elige otra, por favor.' : 'Ese horario se acaba de ocupar. Elige otro, por favor.');
-  const t = tenant(tid);
+  if (esClase(items[0])) { const ses = sesiones(tid, items[0], parse(inicio), staffId).find(x => `${inicio.slice(0, 10)}T${x.hora}` === inicio);
+    if (!ses) throw new Error('Esa clase ya se llenó o ya no está disponible. Elige otro horario, por favor.'); }
+  else if (!libre(tid, staffId, inicio, q.dur, excl, items)) throw new Error(zd ? 'Con el tiempo de traslado ya no cabe en esa hora. Elige otra, por favor.' : 'Ese horario se acaba de ocupar. Elige otro, por favor.');
+  const c = upsertClient(tid, cliente);
+  if (esClase(items[0]) && activas(tid).some(b => b.id !== excl && b.inicio === inicio && b.items?.[0] === items[0] && b.cid === c.id)) throw new Error('Ya estás inscrito en esa clase.');
+  const t = tenant(tid); const ya = excl ? (vieja.pago?.pagado || 0) : 0;
   const b = { id: uid('b'), tid, cid: c.id, items, extras, staffId, inicio, dur: q.dur, total: q.total, bruto: q.sub, descuento: q.descuento, cupon: q.cupon?.codigo || '', estado: 'confirmada', origen, nota, sucursal,
-    pago: { deposito, pagado: deposito > 0 ? deposito : 0, metodo }, creado: iso(new Date()), codigo: codigo(t), avisos: {} };
+    pago: { deposito: ya + deposito, pagado: ya + (deposito > 0 ? deposito : 0), metodo: metodo || (ya ? vieja.pago.metodo : '') }, creado: iso(new Date()), codigo: codigo(t), avisos: {}, ...(excl ? { reagendada: excl } : {}) };
   /* Abono real con Tilopay: la cita nace sin pagar; el servidor marca el pago cuando Tilopay lo aprueba.
-     Si el abono es obligatorio queda "pendiente" (aparta la hora 30 min); si es opcional, la cita ya está confirmada. */
-  if (pagoEnLinea && deposito > 0) { b.pago = { deposito, pagado: 0, metodo: 'Tarjeta', pendiente: true }; if (pagoEnLinea.obligatorio) b.estado = 'pendiente'; }
+     Si el abono es obligatorio queda "pendiente" (aparta la hora 30 min); si es opcional, la cita ya está confirmada.
+     Si viene de un cambio de hora, lo ya pagado se conserva (Max, 18 dic). */
+  if (pagoEnLinea && deposito > 0) { b.pago = { deposito: ya + deposito, pagado: ya, metodo: 'Tarjeta', pendiente: true }; if (pagoEnLinea.obligatorio) b.estado = 'pendiente'; }
   const dz = q.extras.find(e => e.diseno); if (dz) b.diseno = { id: dz.id, nombre: dz.nombre.replace(/^Diseño: /, '') };
   const rf = limpiaRef(referencia); if (rf) b.referencia = rf;
   const fi = limpiaFicha(ficha, tid, items); if (fi) b.ficha = fi;
@@ -469,6 +482,8 @@ export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, n
   const reg = t.fidelidad?.regalo ?? 2;
   if (origen === 'app' && reg > 0 && !c.bienvenida) { const cc = client(c.id); put('clients', { id: c.id, sellos: Math.min((t.fidelidad?.meta || 12) - 1, (cc.sellos || 0) + reg), bienvenida: iso(new Date()) }); b.bienvenida = reg; }
   put('bookings', b);
+  /* solo estado y nota: en la nube el cliente no puede cambiar otros campos de su cita (firestore.rules · cambiaPoco) */
+  if (excl) estado(excl, 'cancelada', { nota: `${origen === 'app' ? 'Reagendada por el cliente' : 'Reagendada'} → ${inicio.replace('T', ' ')}${ya ? ' (el abono pasó a la nueva cita)' : ''}` }, { silencio: true });
   if (q.cupon) put('coupons', { id: q.cupon.id, usos: (q.cupon.usos || 0) + 1 });
   if (b.estado !== 'pendiente') disparar(tid, 'confirmacion', { b });
   if (b.bienvenida) disparar(tid, 'bienvenida_sellos', { b, v: { sellos: b.bienvenida } });
