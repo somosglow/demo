@@ -9,6 +9,7 @@ const ACT = ['confirmada', 'llegó', 'en curso'];
 export function render(el, [slug]) {
   const t0 = S.tenant(slug); if (!t0) { location.hash = '#/'; return; }
   const tid = t0.id; const T = () => S.tenant(tid); setBrand(t0); document.title = t0.nombre + ' · Recepción';
+  if (!S.tiene(S.tenant(slug), 'recepcion')) { const tt = S.tenant(slug); el.innerHTML = `<main class="wrap c" style="padding-top:60px;max-width:480px"><span class="pill br">Plan ${S.planPara('recepcion')}</span><h1 style="font-size:28px;margin:14px 0 8px">Recepción</h1><p class="mut">${esc(S.FUNCION['recepcion'][1])} está en los planes Básico, Pro y Business. Tu plan actual es ${esc(tt.plan)}.</p><a class="btn" style="margin-top:16px" href="#/s/${tt.slug}/panel/plan">Ver mi plan</a></main>`; return; }
   const key = 'glow.rec.' + tid; let filtro = null; let off = null, it = null;
 
   function login() {

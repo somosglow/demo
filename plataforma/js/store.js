@@ -681,6 +681,20 @@ export const PLANES = [
   { k: 'Pro', p: 79, pros: 12, wa: 800, camp: 100, d: 'Tu negocio agenda y vende solo, con IA' },
   { k: 'Business', p: 119, pros: 0, wa: 2000, camp: 400, d: 'Para varias sucursales y equipos grandes' },
 ];
+/* Lo que incluye cada plan (igual que la tabla "Compara los planes" de la página principal).
+   Cada función dice el plan mínimo que la incluye. tiene(t, 'caja') → true/false. */
+const RANGO = { Personal: 0, 'Básico': 1, Pro: 2, Business: 3 };
+export const FUNCION = {
+  caja: ['Básico', 'Caja con ITBMS, productos, gastos y cierre del día'], recepcion: ['Básico', 'Recepción y agenda por profesional'], equipo_app: ['Básico', 'App del equipo con PIN y comisiones'],
+  fila: ['Básico', 'Fila sin cita y lista de espera'], tv: ['Básico', 'Pantalla para la TV de recepción'], promos: ['Básico', 'Promociones, cupones y tarjetas de regalo'], disenos: ['Básico', 'Catálogo de diseños de uñas'],
+  abono: ['Básico', 'Abono para separar la cita'], asistente: ['Pro', 'Asistente con IA en WhatsApp, Instagram y Facebook'], campanas: ['Pro', 'Campañas automáticas'], paquetes: ['Pro', 'Paquetes prepago y membresías'],
+  reportes: ['Pro', 'Reportes por profesional, servicio y canal'], marketing: ['Pro', 'Marketing y campañas'],
+};
+export const rango = plan => RANGO[plan] ?? 1;
+export const tiene = (t, f) => !!t && (!FUNCION[f] || rango(t.plan) >= rango(FUNCION[f][0]));
+export const planPara = f => FUNCION[f]?.[0] || 'Básico';
+export const limitePros = t => (PLANES.find(p => p.k === t?.plan)?.pros) || Infinity;
+export const limiteSucursales = t => t?.plan === 'Business' ? 3 : 1;
 export const INSTALACION = { propia: 0, express: 99, completa: 249 };
 export const INST_NOMBRE = { propia: 'Por tu cuenta', express: 'Express', completa: 'Completa' };
 export const PRECIOS = { instalacion: INSTALACION.completa, express: INSTALACION.express, Personal: 25, 'Básico': 49, Pro: 79, Business: 119 };

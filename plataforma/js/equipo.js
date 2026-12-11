@@ -5,6 +5,7 @@ import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, toast, sheet, closeSheet,
 export function render(el, [slug]) {
   const t = S.tenant(slug); if (!t) { location.hash = '#/'; return; }
   setBrand(t); document.title = t.nombre + ' · Equipo';
+  if (!S.tiene(S.tenant(slug), 'equipo_app')) { const tt = S.tenant(slug); el.innerHTML = `<main class="wrap c" style="padding-top:60px;max-width:480px"><span class="pill br">Plan ${S.planPara('equipo_app')}</span><h1 style="font-size:28px;margin:14px 0 8px">App del equipo</h1><p class="mut">${esc(S.FUNCION['equipo_app'][1])} está en los planes Básico, Pro y Business. Tu plan actual es ${esc(tt.plan)}.</p><a class="btn" style="margin-top:16px" href="#/s/${tt.slug}/panel/plan">Ver mi plan</a></main>`; return; }
   const key = 'glow.eq.' + t.id; let yo = sessionStorage.getItem(key); let dia = 0; let vista = 'hoy';
 
   function login(sel = null) {

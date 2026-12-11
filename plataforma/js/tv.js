@@ -5,6 +5,7 @@ import qrcode from '../vendor/qrcode.mjs';
 /* Pantalla de recepción para un TV: próximas citas, fila sin cita y QR para reservar. Se actualiza sola. */
 export function render(el, [slug]) {
   const t0 = S.tenant(slug); if (!t0) { location.hash = '#/'; return; } const tid = t0.id; setBrand(t0, true); document.title = t0.nombre + ' · TV';
+  if (!S.tiene(S.tenant(slug), 'tv')) { const tt = S.tenant(slug); el.innerHTML = `<main class="wrap c" style="padding-top:60px;max-width:480px"><span class="pill br">Plan ${S.planPara('tv')}</span><h1 style="font-size:28px;margin:14px 0 8px">Pantalla TV</h1><p class="mut">${esc(S.FUNCION['tv'][1])} está en los planes Básico, Pro y Business. Tu plan actual es ${esc(tt.plan)}.</p><a class="btn" style="margin-top:16px" href="#/s/${tt.slug}/panel/plan">Ver mi plan</a></main>`; return; }
   const pinta = () => {
     const t = S.tenant(tid); const ahora = new Date(); const hoy = S.ymd(ahora); const hm = S.hm(ahora);
     const prox = S.bookings(tid).filter(b => b.inicio.startsWith(hoy) && ['confirmada', 'llegó', 'en curso'].includes(b.estado) && (b.inicio.slice(11) >= S.fromMin(Math.max(0, S.toMin(hm) - 30)) || b.estado !== 'confirmada')).sort((a, b) => a.inicio.localeCompare(b.inicio)).slice(0, 8);
