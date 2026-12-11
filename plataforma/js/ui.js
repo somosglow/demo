@@ -99,6 +99,28 @@ export function leerImagen(file, max = 1200, q = 0.78) {
     r.onload = () => { const im = new Image(); im.onerror = mal; im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
       c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', q)); }; im.src = r.result; }; r.readAsDataURL(file); });
 }
+/* Pantalla de pago (prototipo): Yappy, tarjeta por la página segura del procesador o transferencia ACH.
+   En la versión real: Yappy Comercial y PagueloFacil; el dinero va directo a la cuenta de quien cobra y nadie en Glow ve los datos de la tarjeta.
+   onPagado(metodo) se llama al aprobar; en este prototipo no se mueve dinero. */
+export function pagoSheet({ monto, a, concepto, metodos = ['Yappy', 'Tarjeta'], tel = '', ach = null, onPagado, alCancelar }) {
+  const m = '$' + Number(monto).toFixed(2).replace(/\.00$/, '');
+  const cab = `<div class="c"><div class="xs mut">${esc(concepto)}</div><div style="font-size:40px;font-weight:800;letter-spacing:-.03em;margin:4px 0 2px">${m}</div><div class="xs mut">Para ${esc(a)}</div></div>`;
+  const aviso = '<p class="xs dim c" style="margin-top:12px">Prototipo: no se cobra dinero real.</p>';
+  const NOM = { Yappy: ['Yappy', 'Te llega la solicitud a tu app de Yappy'], Tarjeta: ['Tarjeta de crédito o débito', 'Visa o Mastercard, en la página segura del procesador'], ACH: ['Transferencia ACH', 'Desde la banca en línea de tu banco'] };
+  const inicio = () => { sheet(`${cab}<div class="col" style="margin-top:16px;gap:10px">${metodos.map(k => `<button class="card flat" data-mp="${k}" style="cursor:pointer;text-align:left;display:flex;gap:12px;align-items:center;padding:14px"><div class="ico" style="flex:none;${k === 'Yappy' ? 'background:linear-gradient(135deg,#2F8CFF,#0A5BD3);color:#fff;border:0' : ''}">${ic(k === 'Yappy' ? 'bolt' : k === 'Tarjeta' ? 'cash' : 'globe')}</div><div class="g"><div class="b sm">${NOM[k][0]}</div><div class="xs mut">${NOM[k][1]}</div></div>${ic('next', 16)}</button>`).join('')}</div>
+      <div class="row xs mut" style="gap:6px;justify-content:center;margin-top:14px">${ic('lock', 14)} Pago protegido · Glow no ve ni guarda los datos de tu tarjeta</div>${aviso}`, { onClose: alCancelar });
+    $$('.sheet [data-mp]').forEach(b => b.onclick = () => ({ Yappy: yappy, Tarjeta: tarjeta, ACH: transf })[b.dataset.mp]()); };
+  const listo = metodo => { closeSheet(); onPagado && onPagado(metodo); };
+  const yappy = () => { sheet(`${cab}<div class="field" style="margin-top:16px"><label>Tu número de Yappy</label><input id="py-t" type="tel" inputmode="tel" value="${esc(String(tel).replace(/^\+?507\s?/, ''))}" placeholder="6000-0000"></div><button class="btn w" id="py-ok" style="background:linear-gradient(135deg,#2F8CFF,#0A5BD3);color:#fff">Enviar solicitud a mi Yappy</button><button class="btn ghost w" id="py-b" style="margin-top:8px">Otro método</button>${aviso}`);
+    $('#py-b').onclick = inicio; $('#py-ok').onclick = () => { if (String($('#py-t').value).replace(/\D/g, '').length < 7) return toast('Revisa tu número de Yappy', 'x');
+      sheet(`${cab}<div class="card flat c" style="margin-top:16px"><div class="b">Abre Yappy y aprueba el pago</div><div class="xs mut" style="margin-top:4px">Te enviamos una solicitud de ${m} a ${esc(a)}. Tienes 5 minutos.</div><div class="cargando" style="margin:14px auto 0"></div></div><button class="btn w" id="py-ya" style="margin-top:14px">Ya lo aprobé</button>${aviso}`);
+      $('#py-ya').onclick = () => { $('#py-ya').textContent = 'Confirmando…'; setTimeout(() => listo('Yappy'), 800); }; }; };
+  const tarjeta = () => { sheet(`${cab}<div class="card flat" style="margin-top:16px"><div class="b sm">Página segura de pago</div><div class="xs mut" style="margin-top:4px">Te llevamos a la página del procesador de pagos para que escribas tu tarjeta. Al terminar vuelves aquí con tu pago confirmado.</div></div><button class="btn w" id="pt-ok" style="margin-top:14px">${ic('lock', 16)} Continuar al pago seguro</button><button class="btn ghost w" id="pt-b" style="margin-top:8px">Otro método</button>${aviso}`);
+    $('#pt-b').onclick = inicio; $('#pt-ok').onclick = () => { $('#pt-ok').textContent = 'Procesando…'; setTimeout(() => listo('Tarjeta'), 1100); }; };
+  const transf = () => { sheet(`${cab}<div class="card flat" style="margin-top:16px">${ach ? ach : '<div class="sm">Los datos de la cuenta aparecen aquí cuando esté abierta.</div>'}<div class="xs mut" style="margin-top:8px">Cuando transfieras, toca el botón y te confirmamos el pago al verlo en la cuenta.</div></div><button class="btn w" id="pa-ok" style="margin-top:14px">Ya transferí</button><button class="btn ghost w" id="pa-b" style="margin-top:8px">Otro método</button>${aviso}`);
+    $('#pa-b').onclick = inicio; $('#pa-ok').onclick = () => listo('ACH'); };
+  inicio();
+}
 /* Diseño de uñas de una cita: foto de referencia de la clienta (o la del catálogo), forma, largo y nota. Lo ven el profesional, recepción y el dueño. */
 export function disenoHtml(b, dz, px = 64) {
   if (!b || (!b.diseno && !b.referencia)) return ''; const r = b.referencia || {}; const foto = r.foto || dz?.foto || '';

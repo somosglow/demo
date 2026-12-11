@@ -1,12 +1,12 @@
 import * as S from './store.js';
 import { canjear as canjearCupon } from './canje.js';
-import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, MESES, MESES_L, toast, sheet, closeSheet, tilt, setBrand, vibrar, contar, wa, confetti, leerImagen, estrellas, avatar , pickerEstilos, ESTILOS , tarjetaFid , DISENOS, DISENO_TIPO , premioBanner , celebrarPremio, candado , disenoHtml } from './ui.js';
+import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, MESES, MESES_L, toast, sheet, closeSheet, tilt, setBrand, vibrar, contar, wa, confetti, leerImagen, estrellas, avatar , pickerEstilos, ESTILOS , tarjetaFid , DISENOS, DISENO_TIPO , premioBanner , celebrarPremio, candado , disenoHtml , pagoSheet } from './ui.js';
 import qrcode from '../vendor/qrcode.mjs';
 import { FLUJOS, GRUPOS, PARA, VARIABLES, flujo, rellenar } from './flujos.js';
 import * as A from './agente.js';
 
-const BASICO = ['inicio', 'vivo', 'agenda', 'caja', 'clientes', 'catalogo', 'ajustes'];
-const SECC = [['inicio', 'home', 'Inicio'], ['vivo', 'bolt', 'Día a día'], ['agenda', 'cal', 'Agenda'], ['fila', 'users', 'Fila sin cita'], ['caja', 'cash', 'Caja'], ['clientes', 'heart', 'Clientes'], ['promos', 'gift', 'Ofertas y regalos'], ['marketing', 'spark', 'Marketing'], ['mensajes', 'bell', 'Automatizaciones'], ['asistente', 'spark', 'Asistente IA'], ['catalogo', 'scissors', 'Servicios y productos'], ['equipo', 'user', 'Equipo'], ['reportes', 'chart', 'Reportes'], ['ajustes', 'gear', 'Ajustes']];
+const BASICO = ['inicio', 'vivo', 'agenda', 'caja', 'clientes', 'catalogo', 'plan', 'ajustes'];
+const SECC = [['inicio', 'home', 'Inicio'], ['vivo', 'bolt', 'Día a día'], ['agenda', 'cal', 'Agenda'], ['fila', 'users', 'Fila sin cita'], ['caja', 'cash', 'Caja'], ['clientes', 'heart', 'Clientes'], ['promos', 'gift', 'Ofertas y regalos'], ['marketing', 'spark', 'Marketing'], ['mensajes', 'bell', 'Automatizaciones'], ['asistente', 'spark', 'Asistente IA'], ['catalogo', 'scissors', 'Servicios y productos'], ['equipo', 'user', 'Equipo'], ['reportes', 'chart', 'Reportes'], ['plan', 'store', 'Mi plan Glow'], ['ajustes', 'gear', 'Ajustes']];
 const GRUPO = { inicio: 'Hoy', clientes: 'Clientes y ventas', catalogo: 'Tu negocio' };
 const METODOS = ['Yappy', 'Tarjeta', 'Efectivo', 'Transferencia'];
 
@@ -260,7 +260,7 @@ export function render(el, [slug, sec = 'inicio']) {
     const paq = S.cpackages(tid).filter(k => k.cid === c.id && k.restantes > 0);
     sheet(`<div class="row">${avatar(c, 'lg r')}<div class="g"><h2>${esc(c.nombre)}</h2><div class="mut sm">${esc(c.tel)}${c.membresia ? ' · 💎 ' + esc(c.membresia) : ''}</div></div><span class="pill ${b.estado === 'llegó' ? 'ok' : ''}">${b.estado}</span></div>
       <div class="card flat" style="margin-top:14px"><div class="b">${fechaL(S.parse(b.inicio))} · ${h12(b.inicio.slice(11))}</div><div class="mut sm">${b.items.map(i => esc(S.service(i)?.nombre)).join(' + ')}${(b.extras || []).length ? ' + ' + S.extrasDe(tid).filter(e => b.extras.includes(e.id)).map(e => esc(e.nombre)).join(', ') : ''} · ${durL(b.dur)} · con ${esc(m.nombre)}</div>
-        <div class="row sp" style="margin-top:8px"><span class="xs mut">Código ${esc(b.codigo)} · vino de ${esc(b.origen)}${b.cupon ? ' · cupón ' + esc(b.cupon) : ''}</span><span class="b">${S.money(b.total)}</span></div>${b.pago?.pagado ? `<div class="xs" style="color:var(--ok);margin-top:4px">Pagado: ${S.money(b.pago.pagado)} (${esc(b.pago.metodo)})</div>` : ''}${b.nota ? `<div class="sm" style="margin-top:6px">📝 ${esc(b.nota)}</div>` : ''}${disenoHtml(b, b.diseno && S.diseno(b.diseno.id), 120)}${c.notas ? `<div class="sm" style="margin-top:6px">📌 ${esc(c.notas)}</div>` : ''}${paq.length ? `<div class="xs" style="margin-top:6px">🎟️ Tiene paquete: ${esc(paq[0].nombre)} (${paq[0].restantes} restantes)</div>` : ''}</div>
+        <div class="row sp" style="margin-top:8px"><span class="xs mut">Código ${esc(b.codigo)} · vino de ${esc(b.origen)}${b.cupon ? ' · cupón ' + esc(b.cupon) : ''}</span><span class="b">${S.money(b.total)}</span></div>${b.pago?.pagado ? `<div class="xs" style="color:var(--ok);margin-top:4px">Pagado: ${S.money(b.pago.pagado)} (${esc(b.pago.metodo)})</div>` : ''}${b.nota ? `<div class="sm" style="margin-top:6px">📝 ${esc(b.nota)}</div>` : ''}${S.saldoFavor(tid, c.id) > 0 ? `<div class="sm" style="margin-top:6px;color:var(--ok)">💳 Saldo a favor del cliente: ${S.money(S.saldoFavor(tid, c.id))} (abono de una cita que canceló a tiempo)</div>` : ''}${disenoHtml(b, b.diseno && S.diseno(b.diseno.id), 120)}${c.notas ? `<div class="sm" style="margin-top:6px">📌 ${esc(c.notas)}</div>` : ''}${paq.length ? `<div class="xs" style="margin-top:6px">🎟️ Tiene paquete: ${esc(paq[0].nombre)} (${paq[0].restantes} restantes)</div>` : ''}</div>
       <div class="grid g2" style="margin-top:12px">
         ${b.estado !== 'completada' ? `<button class="btn" data-x="cobrar">${ic('cash', 17)} Cobrar</button>${b.estado === 'confirmada' ? `<button class="btn ok" data-x="llegó">${ic('check', 17)} Llegó</button>` : `<button class="btn ok" data-x="en curso">${ic('play', 15)} En curso</button>`}` : ''}
         <a class="btn ghost" target="_blank" href="${wa(c.tel, `Hola ${c.nombre.split(' ')[0]} 👋 Te recordamos tu cita en ${t.nombre} el ${fechaL(S.parse(b.inicio))} a las ${h12(b.inicio.slice(11))}. ¿Nos confirmas? ✦`)}">${ic('wa', 17)} Recordar</a>
@@ -726,6 +726,40 @@ export function render(el, [slug, sec = 'inicio']) {
   }
 
   /* ================= AJUSTES ================= */
+  /* ================= MI PLAN GLOW: lo que el negocio le paga a Glow (prototipo: Yappy, tarjeta o ACH) ================= */
+  function cobroDe(t) { return t.cobro || (t.demo ? { alta: S.ymd(new Date()), inst: 'completa', instPagada: S.iso(new Date()), proximo: S.ymd(S.addDays(new Date(), 9)), avisos: {}, ejemplo: true } : { inst: 'completa', avisos: {} }); }
+  function porPagar(t) { const c = cobroDe(t), tt = { ...t, cobro: c };
+    return !c.instPagada && S.cuotaInst(tt) > 0 ? { concepto: 'instalacion', monto: S.cuotaInst(tt), txt: 'Instalación ' + S.INST_NOMBRE[c.inst || 'completa'] } : { concepto: 'mensualidad', monto: c.pagos ? (S.PRECIOS[t.plan] || 49) : S.primerMes(tt), txt: 'Mensualidad ' + t.plan }; }
+  function miPlan() {
+    const t = T(), c = cobroDe(t), tt = { ...t, cobro: c }; const e = t.cobro ? S.estadoCobro(t) : { l: c.ejemplo ? 'Ejemplo de la demo' : 'Sin activar' };
+    const P = S.PLANES.find(p => p.k === t.plan) || S.PLANES[1]; const pp = porPagar(t); const pagos = S.pagos(tid).slice().reverse();
+    layout(`${head('Mi plan Glow', 'Tu plan, tus pagos y tus recibos')}
+      <div class="card glass in2"><div class="row sp" style="align-items:flex-start"><div><div class="xs mut">Tu plan</div><h2 style="margin:2px 0">${esc(t.plan)}</h2><div class="sm mut">${esc(P.d)}</div></div><div style="text-align:right"><div style="font-size:30px;font-weight:800">${S.money(P.p)}</div><div class="xs mut">al mes</div></div></div>
+        <hr><div class="stat-line"><span>Estado</span><b>${esc(e.l)}</b></div>
+        <div class="stat-line"><span>Próximo cobro</span><b>${c.proximo ? fechaL(S.parse(c.proximo + 'T00:00')) : 'Cuando tu app quede en línea + ' + S.PRUEBA_DIAS + ' días'}</b></div>
+        ${!c.pagos && S.primerMes(tt) < P.p ? `<div class="stat-line"><span>Tu primer mes, con 25% de lanzamiento</span><b>${S.money(S.primerMes(tt))}</b></div>` : ''}
+        <div class="stat-line"><span>Instalación</span><b>${S.INST_NOMBRE[c.inst || 'completa']}${S.cuotaInst(tt) ? ' · ' + (c.instPagada ? 'pagada' : 'pendiente') : ''}</b></div>
+        <div class="row sp" style="margin-top:8px"><div><div class="sm">Cobro automático con tarjeta</div><div class="xs mut">Se cobra solo cada mes y te llega el recibo</div></div><div class="switch ${c.auto ? 'on' : ''}" data-a="autocobro"></div></div>
+        <button class="btn w" data-a="pagarglow" style="margin-top:14px">${ic('lock', 17)} Pagar ${S.money(pp.monto)} · ${esc(pp.txt)}</button>
+        ${c.ejemplo ? '<p class="xs mut c" style="margin:8px 0 0">Negocio de ejemplo: los pagos son de prueba.</p>' : ''}</div>
+      <h3 style="margin:22px 0 8px">Cambiar de plan</h3><div class="grid g2 rsp">${S.PLANES.map(p => `<div class="card flat" style="${p.k === t.plan ? 'border:2px solid var(--brand)' : ''}"><div class="row sp"><div class="b">${p.k}</div><div class="b">${S.money(p.p)}<span class="xs mut">/mes</span></div></div><div class="xs mut" style="margin:4px 0 10px">${esc(p.d)} · ${p.pros ? 'hasta ' + p.pros + ' profesional' + (p.pros > 1 ? 'es' : '') : 'profesionales ilimitados'}</div>${p.k === t.plan ? '<span class="pill br">Tu plan</span>' : `<button class="btn ghost sm" data-plan2="${p.k}">${p.p > P.p ? 'Subir' : 'Bajar'} a ${p.k}</button>`}</div>`).join('')}</div>
+      <p class="xs mut" style="margin-top:8px">Si subes de plan pagas solo la diferencia en tu próximo cobro. No hay contrato: puedes cancelar cuando quieras y llevarte tus datos.</p>
+      <h3 style="margin:22px 0 8px">Pagos y recibos</h3><div class="card flat">${pagos.length ? pagos.map(p => `<div class="li" data-rec="${p.id}" style="cursor:pointer"><div class="g"><div class="sm b">${p.concepto === 'instalacion' ? 'Instalación' : 'Mensualidad'}</div><div class="xs mut">${esc(p.fecha.slice(0, 10))} · ${esc(p.metodo)}</div></div><b>${S.money(p.monto)}</b></div>`).join('') : '<div class="empty">Aún no hay pagos.</div>'}</div>`);
+  }
+  function pagarGlow() {
+    const t = T(); const pp = porPagar(t);
+    pagoSheet({ monto: pp.monto, a: 'GLOW APP', concepto: pp.txt, metodos: ['Yappy', 'Tarjeta', 'ACH'], tel: t.tel || '', onPagado: m => {
+      if (!t.cobro) S.guardar('tenants', { id: tid, cobro: cobroDe(t) });
+      S.registrarPago(tid, { concepto: pp.concepto, monto: pp.monto, metodo: m, nota: cobroDe(T()).ejemplo ? 'Pago de prueba (demo)' : '' });
+      if (m === 'ACH') toast('Gracias. Te confirmamos el pago al verlo en la cuenta', 'check'); else { confetti(); toast('Pago recibido ✦ Te enviamos el recibo', 'check'); }
+      miPlan(); } });
+  }
+  function recibo(id) {
+    const p = S.pagos(tid).find(x => x.id === id); if (!p) return; const t = T();
+    sheet(`<div class="c"><img src="img/glow-logo-dark.png" alt="Glow" style="height:26px"><h2 style="margin:12px 0 2px">Comprobante de pago</h2><div class="xs mut">N.º ${esc(p.id.toUpperCase())}</div></div>
+      <div class="card flat" style="margin-top:14px"><div class="stat-line"><span>Negocio</span><b>${esc(t.nombre)}</b></div><div class="stat-line"><span>Concepto</span><b>${p.concepto === 'instalacion' ? 'Instalación' : 'Mensualidad plan ' + esc(t.plan)}</b></div><div class="stat-line"><span>Fecha</span><b>${esc(p.fecha.slice(0, 10))}</b></div><div class="stat-line"><span>Método</span><b>${esc(p.metodo)}</b></div><div class="stat-line"><span>Monto</span><b>${S.money(p.monto)}</b></div></div>
+      <p class="xs mut c" style="margin-top:10px">Recibido por GLOW APP. Este comprobante no es una factura fiscal.${p.nota ? ' ' + esc(p.nota) + '.' : ''}</p>`);
+  }
   function ajustes() {
     const t = T();
     layout(`${head('Ajustes', 'Tu marca, fotos, horario, sucursales y reglas. Todo se ve al instante en tu app.', `<a class="btn ghost sm" href="#/s/${t.slug}" target="_blank">${ic('link', 16)} Ver cómo queda</a><button class="btn sm" data-a="guardar">${ic('check', 18)} Guardar</button>`)}
@@ -742,8 +776,13 @@ export function render(el, [slug, sec = 'inicio']) {
       <div class="card flat in2"><h3>Horario</h3><div style="margin-top:10px">${[1, 2, 3, 4, 5, 6, 0].map(d => { const h = t.horario[d] || []; return `<div class="row" style="margin-bottom:8px"><div class="switch ${h.length ? 'on' : ''}" data-hd="${d}"></div><span style="width:40px" class="sm">${DIAS[d]}</span><input type="time" data-ha="${d}" value="${h[0]?.[0] || '09:00'}" ${h.length ? '' : 'disabled'} style="padding:9px"><input type="time" data-hb="${d}" value="${h[0]?.[1] || '18:00'}" ${h.length ? '' : 'disabled'} style="padding:9px"></div>`; }).join('')}</div>
         <h3 style="margin-top:14px">Feriados y cierres</h3><div id="a-cz" style="margin-top:8px">${(t.cierres || []).map((c, i) => `<div class="stat-line"><span>${c.fecha} · ${esc(c.motivo)}</span><button class="ico" data-rcz="${i}" style="width:28px;height:28px">${ic('x', 14)}</button></div>`).join('')}</div><div class="row" style="margin-top:8px"><input type="date" id="a-czf"><input id="a-czm" placeholder="Motivo"><button class="btn ghost sm" data-a="addcz">${ic('plus', 15)}</button></div></div>
       <div class="card flat in2"><h3>Sucursales</h3><div style="margin-top:8px">${(t.sucursales || []).map((s, i) => `<div class="row" style="margin-bottom:8px"><input data-sn="${i}" value="${esc(s.nombre)}" placeholder="Nombre"><input data-sd="${i}" value="${esc(s.dir || '')}" placeholder="Dirección"></div>`).join('')}</div><button class="btn ghost sm" data-a="addsuc">${ic('plus', 15)} Agregar sucursal</button>
-        <h3 style="margin-top:16px">Reglas de reserva</h3><div class="row sp" style="margin:12px 0"><div><div class="sm b">Pedir depósito</div><div class="xs mut">Reduce los plantones</div></div><div class="switch ${t.deposito?.activo ? 'on' : ''}" id="a-dep"></div></div>
-        <div class="field"><label>Depósito (% del total)</label><input id="a-dp" type="number" value="${t.deposito?.pct || 20}"></div><div class="field"><label>Política de cancelación</label><textarea id="a-p" rows="2">${esc(t.politica)}</textarea></div>
+        <h3 style="margin-top:16px">Reglas de reserva</h3>${t.plan === 'Personal' ? `<div class="card flat" style="margin:12px 0"><div class="sm b">Abono para separar citas</div><div class="xs mut">Está en los planes Básico, Pro y Business: tus clientes abonan al reservar y faltan menos.</div></div>` : `<div class="row sp" style="margin:12px 0"><div><div class="sm b">Abono para separar la cita</div><div class="xs mut">Se descuenta del total y el dinero va directo a tu cuenta</div></div><div class="switch ${t.deposito?.activo ? 'on' : ''}" id="a-dep"></div></div>
+        <div class="grid g2"><div class="field"><label>¿Cómo lo pides?</label><select id="a-dm"><option value="opcional" ${t.deposito?.modo !== 'obligatorio' ? 'selected' : ''}>Opcional: el cliente escoge</option><option value="obligatorio" ${t.deposito?.modo === 'obligatorio' ? 'selected' : ''}>Obligatorio para reservar</option></select></div>
+        ${S.abonoAvanzado(t) ? `<div class="field"><label>Tipo de abono</label><select id="a-dt"><option value="fijo" ${t.deposito?.tipo !== 'pct' ? 'selected' : ''}>Monto fijo</option><option value="pct" ${t.deposito?.tipo === 'pct' ? 'selected' : ''}>Porcentaje del total</option></select></div>` : '<div class="field"><label>Tipo de abono</label><input value="Monto fijo" disabled></div>'}</div>
+        <div class="grid g2"><div class="field"><label>Monto fijo ($)</label><input id="a-dmo" type="number" step="1" min="1" value="${t.deposito?.monto || 5}"></div>${S.abonoAvanzado(t) ? `<div class="field"><label>Porcentaje (%)</label><input id="a-dp" type="number" min="5" max="100" value="${t.deposito?.pct || 20}"></div>` : ''}</div>
+        ${S.abonoAvanzado(t) ? `<div class="field"><label>¿A quién se lo pides?</label><select id="a-da"><option value="todos" ${t.deposito?.a !== 'nuevos' ? 'selected' : ''}>A todos</option><option value="nuevos" ${t.deposito?.a === 'nuevos' ? 'selected' : ''}>Solo a clientes nuevos y a quien ya faltó</option></select></div>` : '<p class="xs mut" style="margin-top:-4px">Con Pro o Business puedes cobrar un porcentaje y pedirlo solo a clientes nuevos o a quien ya faltó.</p>'}
+        <div class="xs mut" style="margin:6px 0 4px">Cómo te pueden pagar</div><div class="row wrapx" style="gap:6px;margin-bottom:12px">${['Yappy', 'Tarjeta'].map(k => `<button class="chip ${(t.deposito?.metodos || ['Yappy', 'Tarjeta']).includes(k) ? 'on' : ''}" data-met="${k}" type="button">${k === 'Tarjeta' ? 'Tarjeta de crédito o débito' : k}</button>`).join('')}</div>`}
+        <div class="field"><label>Política de cancelación</label><textarea id="a-p" rows="2">${esc(t.politica)}</textarea></div>
         <div class="row sp" style="margin:12px 0"><div class="sm b">Fila sin cita en la app</div><div class="switch ${t.fila ? 'on' : ''}" id="a-fila"></div></div></div>
       <div class="card flat in3"><h3>Fidelidad</h3><div class="grid g2" style="margin-top:12px"><div class="field"><label>Sellos para premio</label><input id="a-fm" type="number" value="${t.fidelidad?.meta || 12}"></div><div class="field"><label>Tipo de regalo</label><select id="a-pt">${[['servicio', 'Un servicio gratis'], ['descuento', 'Descuento en su visita'], ['producto', 'Un producto gratis'], ['otro', 'Otro (lo escribo yo)']].map(([k, l]) => `<option value="${k}" ${(t.fidelidad?.premioTipo || 'otro') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
         <div class="grid g2"><div class="field" id="a-pr-w"></div><div class="field"><label>Así lo verá el cliente</label><input id="a-fp" value="${esc(t.fidelidad?.premio || '')}" placeholder="Ej.: Corte clásico gratis"></div></div>
@@ -765,7 +804,7 @@ export function render(el, [slug, sec = 'inicio']) {
     $('#a-pf').onchange = async e => { const d = await leerImagen(e.target.files[0], 1400, .75); guardarFoto({ portada: d }); ajustes(); };
     $('#a-lf').onchange = async e => { const d = await leerImagen(e.target.files[0], 400, .85); guardarFoto({ logo: d }); ajustes(); };
     $$('[data-hd]').forEach(s => s.onclick = () => { s.classList.toggle('on'); const d = s.dataset.hd; $$(`[data-ha="${d}"],[data-hb="${d}"]`).forEach(i => i.disabled = !s.classList.contains('on')); });
-    ['#a-dep', '#a-fila'].forEach(k => $(k).onclick = e => e.currentTarget.classList.toggle('on'));
+    ['#a-dep', '#a-fila'].forEach(k => { const x = $(k); if (x) x.onclick = e => e.currentTarget.classList.toggle('on'); }); $$('[data-met]').forEach(b => b.onclick = () => b.classList.toggle('on'));
     const prRef = () => { const tt = T(), k = $('#a-pt')?.value; if (!k) return; const f0 = tt.fidelidad || {}; const w = $('#a-pr-w');
       w.innerHTML = k === 'servicio' ? `<label>¿Cuál servicio?</label><select id="a-prr">${S.services(tid).map(x => `<option value="${x.id}" ${f0.premioRef === x.id ? 'selected' : ''}>${esc(x.nombre)} (${S.money(x.precio)})</option>`).join('')}</select>`
         : k === 'descuento' ? `<label>¿Cuánto descuento?</label><select id="a-prr">${[10, 15, 20, 25, 30, 50].map(n => `<option value="${n}" ${+f0.premioRef === n ? 'selected' : ''}>${n}% en su próxima visita</option>`).join('')}</select>`
@@ -783,7 +822,7 @@ export function render(el, [slug, sec = 'inicio']) {
     const t = T(); const horario = {}; [0, 1, 2, 3, 4, 5, 6].forEach(d => { horario[d] = $(`[data-hd="${d}"]`).classList.contains('on') ? [[$(`[data-ha="${d}"]`).value, $(`[data-hb="${d}"]`).value]] : []; });
     const sucursales = (t.sucursales || []).map((s, i) => ({ ...s, nombre: $(`[data-sn="${i}"]`)?.value || s.nombre, dir: $(`[data-sd="${i}"]`)?.value || s.dir }));
     S.saveTenant({ id: t.id, nombre: $('#a-n').value.trim() || t.nombre, lema: $('#a-l').value, color: $('#a-c').value, color2: $('#a-c2').value, tel: $('#a-t').value, horario, sucursales,
-      deposito: { activo: $('#a-dep').classList.contains('on'), pct: +$('#a-dp').value || 20 }, politica: $('#a-p').value, fila: $('#a-fila').classList.contains('on'),
+      deposito: $('#a-dep') ? { ...(T().deposito || {}), activo: $('#a-dep').classList.contains('on'), modo: $('#a-dm').value, tipo: $('#a-dt')?.value || 'fijo', monto: Math.max(1, +$('#a-dmo').value || 5), pct: +($('#a-dp')?.value) || T().deposito?.pct || 20, a: $('#a-da')?.value || 'todos', metodos: $$('[data-met].on').map(b => b.dataset.met).length ? $$('[data-met].on').map(b => b.dataset.met) : ['Yappy'] } : T().deposito, politica: $('#a-p').value, fila: $('#a-fila').classList.contains('on'),
       fidelidad: { ...(t.fidelidad || {}), meta: Math.max(3, +$('#a-fm').value || 12), premio: $('#a-fp').value, regalo: +$('#a-fr').value, sello: $('#a-fs').value, fondo: $('#a-ff').value, frase: $('#a-fx').value.trim(), premioTipo: $('#a-pt').value, premioRef: $('#a-prr')?.value || '' }, referidos: { ...(t.referidos || {}), pct: +$('#a-rp').value || 10 } });
     toast('Ajustes guardados ✦'); confetti([$('#a-c2').value, $('#a-c').value, '#0F1420']);
   }
@@ -811,11 +850,11 @@ export function render(el, [slug, sec = 'inicio']) {
     $('#x-ok').onclick = () => { const m = +$('#x-m').value; if (!$('#x-c').value.trim() || !m) return toast('Completa concepto y monto', 'x'); S.guardar('expenses', { tid, concepto: $('#x-c').value.trim(), monto: m, cat: $('#x-k').value, fecha: $('#x-f').value }); closeSheet(); toast('Gasto registrado'); };
   }
 
-  const vistas = { inicio, vivo, agenda, fila, caja, clientes, catalogo, promos, marketing, mensajes, asistente, reportes, equipo, ajustes };
+  const vistas = { inicio, vivo, agenda, fila, caja, clientes, catalogo, promos, marketing, mensajes, asistente, reportes, equipo, plan: miPlan, ajustes };
   function pintar() { (vistas[sec] || inicio)(); el.onclick = onClick; }
   function onClick(e) {
     if (e.target.closest('a[target="_blank"]')) return; /* el botón de WhatsApp de una fila no abre la ficha */
-    const x = e.target.closest('[data-dis],[data-dz],[data-vd],[data-vk],[data-fe],[data-est],[data-a],[data-nav],[data-dd],[data-b],[data-slot],[data-cob],[data-c],[data-seg],[data-s],[data-m],[data-tab],[data-ptab],[data-per],[data-xe],[data-p],[data-k],[data-mb],[data-of],[data-cu],[data-qok],[data-pv]'); if (!x) return;
+    const x = e.target.closest('[data-plan2],[data-rec],[data-dis],[data-dz],[data-vd],[data-vk],[data-fe],[data-est],[data-a],[data-nav],[data-dd],[data-b],[data-slot],[data-cob],[data-c],[data-seg],[data-s],[data-m],[data-tab],[data-ptab],[data-per],[data-xe],[data-p],[data-k],[data-mb],[data-of],[data-cu],[data-qok],[data-pv]'); if (!x) return;
     if (x.closest('.ev[data-b]')) return;
     if (x.dataset.dz) { const tt = T(); S.guardar('tenants', { id: tid, fidelidad: { ...(tt.fidelidad || {}), diseno: x.dataset.dz } }); toast('Tarjeta: ' + DISENOS[x.dataset.dz].n + ' ✦', 'gift'); const y = scrollY; ajustes(); scrollTo(0, y); return; }
     if (x.dataset.vd !== undefined) { const hoy = S.ymd(new Date()); st.vdia = x.dataset.vd === '0' ? hoy : S.ymd(S.addDays(S.parse(st.vdia + 'T00:00'), +x.dataset.vd)); if (st.vdia > hoy) st.vdia = hoy; return vivo(); }
@@ -832,6 +871,8 @@ export function render(el, [slug, sec = 'inicio']) {
     if (d.c) return ficha(d.c);
     if (d.seg) { st.seg = d.seg; return clientes(); }
     if (d.dis !== undefined) return editDiseno(d.dis || null);
+    if (d.rec) return recibo(d.rec);
+    if (d.plan2) { if (!x.dataset.ok) { x.dataset.ok = 1; x.textContent = '¿Confirmas? Toca otra vez'; return setTimeout(() => { if (x.isConnected) miPlan(); }, 3000); } const antes = T().plan; S.guardar('tenants', { id: tid, plan: d.plan2 }); S.msg('glow', { canal: 'Panel', estado: 'entregado', tipo: 'Cambio de plan', texto: `${T().nombre} cambió de ${antes} a ${d.plan2}.` }); toast(`Listo: ahora tienes ${d.plan2}. ${S.PRECIOS[d.plan2] > S.PRECIOS[antes] ? 'La diferencia se cobra en tu próximo pago.' : 'Tu próximo cobro ya va con el precio nuevo.'}`, 'check'); return miPlan(); }
     if (d.s) return editSvc(d.s); if (d.xe !== undefined) return editExtra(d.xe || null); if (d.p) return editProd(d.p);
     if (d.k !== undefined && sec === 'catalogo') return editPaq(d.k || null); if (d.mb !== undefined) return editMem(d.mb || null);
     if (d.pv !== undefined) return editPromo(d.pv || null);
@@ -840,6 +881,8 @@ export function render(el, [slug, sec = 'inicio']) {
     if (d.qok) { const q = S.queue(tid).find(z => z.id === d.qok); S.guardar('queue', { id: q.id, estado: 'listo' }); const c = S.upsertClient(tid, { nombre: q.nombre, tel: q.tel || '' }); const ahora = new Date();
       const b = S.saveBooking({ id: S.uid('b'), tid, cid: c.id, items: [q.servicio], staffId: q.staffId, inicio: S.iso(ahora), dur: S.service(q.servicio)?.dur || 30, total: S.precio(q.servicio, q.staffId), estado: 'en curso', origen: 'sin cita', nota: 'Fila #' + q.numero, pago: { deposito: 0, pagado: 0, metodo: '' }, creado: S.iso(ahora), codigo: 'F-' + q.numero, avisos: {} }); return cobrar(b.id); }
     const a = d.a;
+    if (a === 'pagarglow') return pagarGlow();
+    if (a === 'autocobro') { const t = T(); const c = cobroDe(t); S.guardar('tenants', { id: tid, cobro: { ...c, auto: !c.auto } }); toast(!c.auto ? 'Cobro automático activado: se cobra solo cada mes' : 'Cobro automático apagado', 'check'); return miPlan(); }
     if (a === 'compartir') { e.preventDefault(); S.guardar('tenants', { id: tid, compartido: true }); compartir(); } if (a === 'copiar') copiar(); if (a === 'nueva') nueva(); if (a === 'svc') editSvc(); if (a === 'unasonoff') { S.guardar('tenants', { id: tid, unas: { ...(T().unas || {}), activo: !S.unasActivo(T()) } }); toast(S.unasActivo(T()) ? 'Diseños activos en tu app ✦' : 'Diseños ocultos en tu app'); catalogo(); } if (a === 'subirplan') { S.msg('glow', { canal: 'Panel', estado: 'entregado', tipo: 'Solicitud de cambio de plan', texto: `${T().nombre} quiere pasar del plan Personal al Básico para usar los diseños de uñas.` }); toast('¡Listo! Glow te contacta para activarlo ✦'); } if (a === 'prod') editProd(); if (a === 'mem') editMem2(); if (a === 'guardar') guardarAjustes();
     if (a === 'modo') { e.preventDefault(); S.guardar('tenants', { id: tid, modoInicio: !T().modoInicio }); toast(T().modoInicio ? 'Modo inicio: solo lo esencial' : 'Ahora ves todo el sistema', 'spark'); return pintar(); }
     if (a === 'verpremio') { const tt = T(); celebrarPremio({ ...tt, fidelidad: { ...(tt.fidelidad || {}), frase: $('#a-fx')?.value.trim() || '' } }, { nombre: 'María', demo: true }); }

@@ -299,11 +299,32 @@ export function deConfianza(tid, tel) {
   const bs = bookings(tid).filter(b => b.cid === c.id);
   return !bs.some(b => b.estado === 'no-show') && bs.filter(b => b.estado === 'completada').length >= CONFIANZA_VISITAS;
 }
-/** Depósito para apartar una cita de `total`; 0 si el negocio no pide depósito o si el cliente es de confianza. */
-export function depositoPara(t, total, tel) {
-  if (!t?.deposito?.activo) return 0;
-  if (t.deposito.confianza !== false && deConfianza(t.id, tel)) return 0;
-  return Math.ceil(total * (t.deposito.pct || 20) / 100);
+/* Abono para separar la cita (el dinero va directo a la cuenta del negocio; Glow no lo toca).
+   Personal: no tiene abono. Básico: monto fijo ($5 por defecto). Pro y Business: monto fijo o porcentaje,
+   a todos o solo a clientes nuevos y a quien ya faltó. El negocio decide si es opcional u obligatorio.
+   Si el cliente cancela con HORAS_CREDITO o más de anticipación, el abono queda como saldo a favor. */
+export const HORAS_CREDITO = 4;
+export const abonoAvanzado = t => ['Pro', 'Business'].includes(t?.plan);
+export function abonoConf(t) {
+  const d = t?.deposito || {}; if (!t || t.plan === 'Personal' || !d.activo) return null; const av = abonoAvanzado(t);
+  return { modo: d.modo === 'obligatorio' ? 'obligatorio' : 'opcional', tipo: av && d.tipo === 'pct' ? 'pct' : 'fijo', monto: Math.max(1, +d.monto || 5), pct: Math.min(100, Math.max(5, +d.pct || 20)), a: av && d.a === 'nuevos' ? 'nuevos' : 'todos', confianza: d.confianza !== false, metodos: d.metodos || ['Yappy', 'Tarjeta'] };
+}
+/** Abono que le toca a esta reserva: { monto, obligatorio } o null si no aplica. */
+export function abonoPara(t, total, tel) {
+  const c = abonoConf(t); if (!c || !(total > 0)) return null;
+  const dig = String(tel || '').replace(/\D/g, '').slice(-8); const cli = dig.length >= 7 ? clients(t.id).find(x => String(x.tel || '').replace(/\D/g, '').slice(-8) === dig) : null;
+  const bs = cli ? bookings(t.id).filter(b => b.cid === cli.id) : []; const nuevo = !bs.some(b => b.estado === 'completada'), falto = bs.some(b => b.estado === 'no-show');
+  if (c.a === 'nuevos' && !nuevo && !falto) return null;
+  if (c.confianza && !falto && deConfianza(t.id, tel)) return null;
+  const monto = c.tipo === 'pct' ? Math.ceil(total * c.pct / 100) : Math.min(c.monto, Math.ceil(total));
+  return monto > 0 ? { monto, obligatorio: c.modo === 'obligatorio' } : null;
+}
+/** Abono obligatorio (compatibilidad con el código anterior). */
+export function depositoPara(t, total, tel) { const a = abonoPara(t, total, tel); return a?.obligatorio ? a.monto : 0; }
+/** Saldo a favor del cliente: abonos de citas que canceló a tiempo y que todavía no se usaron. Se calcula, no se guarda. */
+export function saldoFavor(tid, cid) {
+  return +bookings(tid).filter(b => b.cid === cid && b.estado === 'cancelada' && (b.pago?.pagado || 0) > 0 && !b.pago?.usado && b.t_cancelada && (parse(b.inicio) - parse(b.t_cancelada.slice(0, 16))) >= HORAS_CREDITO * 36e5)
+    .reduce((a, b) => a + b.pago.pagado, 0).toFixed(2);
 }
 export function upsertClient(tid, { nombre, tel, email, promos, consentimiento }) {
   const dig = String(tel || '').replace(/\D/g, '').slice(-8);
@@ -532,7 +553,7 @@ export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#F
   const anio = new Date().getFullYear();
   const t = { id: tid, slug, invitacion, nombre, tipo, zona, color, color2, tel, plan, estilo: estilo || estiloDe(tipo), estado: 'activo', creado: iso(new Date()), demo, ref: ref ? String(ref).toUpperCase() : '',
     cobro: demo ? null : (() => { const mg = !!(ref && aliado(ref)); const f = inst === 'propia' ? ymd(addDays(new Date(), PRUEBA_DIAS + (mg ? 30 : 0))) : ''; return { alta: ymd(new Date()), inst, instPagada: '', proximo: f, prueba: f, mesGratis: mg, avisos: {} }; })(),
-    horario: HOR(), deposito: { activo: tipo !== 'barberia', pct: 20 }, politica: 'Puedes cancelar o cambiar gratis hasta 4 horas antes.',
+    horario: HOR(), deposito: { activo: true, modo: 'opcional', tipo: 'fijo', monto: 5, pct: 20, a: 'todos', metodos: ['Yappy', 'Tarjeta'] }, politica: 'Puedes cancelar o cambiar gratis hasta 4 horas antes.',
     fidelidad: { meta: 12, premio: 'Servicio gratis', regalo: 2, sello: 'logo', fondo: 'marca' }, referidos: { activo: true, pct: 10 }, avisos: { h24: true, antes: 120, gracias: true, tetoca: 21 },
     sucursales: [{ id: 'principal', nombre: zona ? zona.split(',')[0] : 'Principal', dir: zona }], fila: true, idiomas: ['es', 'en'],
     cierres: [{ fecha: `${anio}-12-25`, motivo: 'Navidad' }, { fecha: `${anio + 1}-01-01`, motivo: 'Año Nuevo' }],
