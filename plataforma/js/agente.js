@@ -111,9 +111,20 @@ export function responder(tid, canal, contacto, texto) {
     const pro = leerPro(tid, texto); if (pro) d.staffId = pro.id;
 
     if (ch.paso === 'elegir_hora' && d.opciones) {
-      let op = null; if (/^[1-3]$/.test(txt)) op = d.opciones[+txt - 1];
-      else if (hr) op = d.opciones.find(o => S.toMin(o.hora) === hr.desde) || null;
+      /* «1», «la 1», «la primera», «opción 2», «la de las 9», «a las 9:00» */
+      const ORD = { primera: 1, primero: 1, segunda: 2, segundo: 2, tercera: 3, tercero: 3, ultima: 0, ultimo: 0 };
+      const tn = norm(txt).replace(/[.!¡¿?,]/g, ' ').trim();
+      let op = null; const num = tn.match(/^(?:la|el|opcion|numero|quiero la|dame la|me sirve la)?\s*([1-3])\s*(?:porfa|por favor|gracias|plis|pls)?$/);
+      const ord = Object.keys(ORD).find(k => new RegExp('\\b' + k + '\\b').test(tn));
+      if (num) op = d.opciones[+num[1] - 1];
+      else if (ord) op = ORD[ord] ? d.opciones[ORD[ord] - 1] : d.opciones[d.opciones.length - 1];
+      else if (hr?.exacta) op = d.opciones.find(o => S.toMin(o.hora) === hr.desde || S.toMin(o.hora) === hr.desde - 12 * 60) || null;
       if (op) { d.hora = op.hora; d.elegido = op.staffId; return pedirDatos(); }
+      /* pidió una hora que no estaba en la lista: buscar las más cercanas a esa hora */
+      if (hr && !dia) {
+        if (hr.exacta) { const libres = acciones.horasLibres(tid, [d.svc], S.parse(d.dia + 'T00:00'), d.staffId || null); const ex = libres.find(o => S.toMin(o.hora) === hr.desde) || libres.find(o => S.toMin(o.hora) === hr.desde + 12 * 60);
+          if (ex) { d.hora = ex.hora; d.elegido = ex.staffId; return pedirDatos(); } }
+        d.pref = hr; d.opciones = null; di(hr.exacta ? 'A esa hora no me queda espacio 😕 Te muestro las más cercanas:' : 'Mira lo que tengo en ese horario:'); return ofrecerHoras(); }
       if (!dia && !hr) { di('Respóndeme con el número de la hora que prefieres (1, 2 o 3), o dime otro día 🙂'); return fin(); }
     }
     if (ch.paso === 'nombre' && texto.trim().length > 1 && !it) { ch.contacto.nombre = texto.trim().replace(/^(soy|me llamo|mi nombre es)\s+/i, ''); return pedirDatos(); }
@@ -123,6 +134,9 @@ export function responder(tid, canal, contacto, texto) {
       if (NO.test(txt) || it === 'cambiar') { d.hora = null; d.opciones = null; ch.paso = 'elegir_dia'; di('Sin problema. ¿Qué otro día u hora te queda mejor?'); return fin(); }
       /* «cancelar» mientras se confirma = no agendar esta (antes volvía a ofrecer las mismas horas) */
       if (it === 'cancelar') { const mov = !!d.reag; limpiar(); ch.paso = 'menu'; di(mov ? 'Listo, no moví nada: tu cita sigue como estaba 👍 Si lo que quieres es cancelarla, escríbeme «cancelar mi cita».' : 'Listo, no agendé nada 👍 ¿Te ayudo con algo más?'); return fin(); }
+      /* otra cosa mientras confirma: si trae un día u hora nueva, se cambia; si no, se vuelve a preguntar (antes reiniciaba la búsqueda) */
+      if (!dia && !hr) { di('¿Te la agendo? Respóndeme «sí» o «no» 🙂'); return fin(); }
+      d.hora = null; d.opciones = null;
     }
     if (it === 'saludo' && !sv && !dia) { di(`¡Hola${nom ? ' ' + nom : ''}! 👋 Soy ${cfg.nombre}, el asistente de ${t.nombre}.`); di(menu(t)); ch.paso = 'menu'; return fin(); }
     if (!d.svc) {
