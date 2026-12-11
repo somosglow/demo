@@ -813,6 +813,9 @@ export function procesarGlow() {
   enLote(() => db.tenants.filter(t => t.cobro && !t.demo).forEach(t => {
     const e = estadoCobro(t); const av = t.cobro.avisos || {}; const k = t.cobro.proximo;
     const aviso = (clave, texto, glow) => { if (av[clave] === k) return; msg(t.id, { canal: 'WhatsApp', para: 'dueno', tipo: 'Cobro Glow', tel: t.tel, texto }); if (glow) msgGlow('glow', { tipo: 'Cobro', texto: glow }); put('tenants', { id: t.id, cobro: { ...t.cobro, avisos: { ...av, [clave]: k } } }); };
+    /* Cobro automático (en la versión real lo hace el servidor con PagueloFacil a las 8 a. m.; aquí se simula). */
+    if (t.cobro.auto && t.cobro.tarjeta && k && k <= ymd(new Date()) && (t.cobro.instPagada || !cuotaInst(t))) { registrarPago(t.id, { concepto: 'mensualidad', monto: c0(t), metodo: 'Tarjeta (automático)', nota: 'Cobro automático' }); return; }
+    if (e.k === 'pronto' && e.dias === 3 && t.cobro.auto && t.cobro.tarjeta) { aviso('d3', `Hola 👋 El ${fechaTxt(k)} se cobra automáticamente tu mensualidad de Glow (${money(c0(t))}) a tu ${t.cobro.tarjeta.replace(' (ejemplo)', '')}. No tienes que hacer nada.`); return; }
     if (e.k === 'pronto' && e.dias === 3) aviso('d3', `Hola 👋 Tu mensualidad de Glow (${money(c0(t))}) vence el ${fechaTxt(k)}. Puedes pagar con tarjeta o transferencia ACH desde tu panel, en Mi plan Glow. ¡Gracias!`);
     if (e.k === 'pronto' && e.dias === 0) aviso('d0', `Hoy vence tu mensualidad de Glow (${money(c0(t))}). Cuando pagues, envíanos el comprobante por aquí 🙏`);
     if (e.k === 'atrasado' && e.dias <= -5) aviso('d5', `Tu mensualidad de Glow tiene 5 días de atraso. Para que tus clientes sigan reservando sin interrupción, ponte al día hoy 🙏`, `${t.nombre} tiene 5 días de atraso.`);

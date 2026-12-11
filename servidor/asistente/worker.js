@@ -3,12 +3,14 @@
    encendido, Claude responde usando herramientas que leen y escriben la agenda real → contestamos por el mismo canal. */
 import * as DB from './db.js';
 import { enviarPendientes } from './envios.js';
+import * as COB from './cobros.js';
 
 const GRAPH = 'https://graph.facebook.com/v21.0';
 
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    if (url.pathname === '/cobros/aviso') return COB.aviso(req, env).catch(e => { console.error('cobros', e); return new Response('error', { status: 500 }); });
     if (url.pathname !== '/webhook') return new Response('Glow asistente ✦', { status: 200 });
     // 1) Verificación del webhook (Meta la pide una sola vez al configurarlo)
     if (req.method === 'GET') {
@@ -25,7 +27,11 @@ export default {
     return new Response('ok');
   },
   // Cada 5 minutos: manda los avisos de WhatsApp pendientes (en ensayo mientras ENVIO_REAL no sea "1").
-  async scheduled(evento, env, ctx) { ctx.waitUntil(enviarPendientes(env).catch(e => console.error('envios', e))); },
+  async scheduled(evento, env, ctx) {
+    ctx.waitUntil(enviarPendientes(env).catch(e => console.error('envios', e)));
+    // Cobro automático de mensualidades: una vez al día, 8:00 a. m. de Panamá (13:00 UTC).
+    const d = new Date(evento.scheduledTime || Date.now()); if (d.getUTCHours() === 13 && d.getUTCMinutes() < 5) ctx.waitUntil(COB.cobrosDelDia(env).catch(e => console.error('cobros', e)));
+  },
 };
 
 /* ---------- leer mensajes de los 3 canales ---------- */

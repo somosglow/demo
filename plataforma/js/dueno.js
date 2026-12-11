@@ -742,7 +742,7 @@ export function render(el, [slug, sec = 'inicio']) {
         <div class="stat-line"><span>Próximo cobro</span><b>${c.proximo ? fechaL(S.parse(c.proximo + 'T00:00')) : 'Cuando tu app quede en línea + ' + S.PRUEBA_DIAS + ' días'}</b></div>
         ${!c.pagos && S.primerMes(tt) < P.p ? `<div class="stat-line"><span>Tu primer mes, con 25% de lanzamiento</span><b>${S.money(S.primerMes(tt))}</b></div>` : ''}
         <div class="stat-line"><span>Instalación</span><b>${S.INST_NOMBRE[c.inst || 'completa']}${S.cuotaInst(tt) ? ' · ' + (c.instPagada ? 'pagada' : 'pendiente') : ''}</b></div>
-        <div class="row sp" style="margin-top:8px"><div><div class="sm">Cobro automático con tarjeta</div><div class="xs mut">Se cobra solo cada mes y te llega el recibo</div></div><div class="switch ${c.auto ? 'on' : ''}" data-a="autocobro"></div></div>
+        <div class="row sp" style="margin-top:8px"><div><div class="sm">Cobro automático con tarjeta</div><div class="xs mut">${c.auto && c.tarjeta ? `Activo con ${esc(c.tarjeta)} · el ${c.proximo ? esc(S.fechaTxt(c.proximo)) : 'próximo mes'} se cobran ${S.money(c.pagos ? (S.PRECIOS[t.plan] || 49) : S.primerMes(tt))} solos` : 'Se cobra solo cada mes y te llega el comprobante por WhatsApp'}</div></div><div class="switch ${c.auto && c.tarjeta ? 'on' : ''}" data-a="autocobro"></div></div>${c.auto && c.tarjeta ? '<button class="btn ghost sm" data-a="cambiatarjeta" style="margin-top:8px">Cambiar tarjeta</button>' : ''}
         <div style="margin-top:12px">${t.capacitacion ? CAP.resumen(t.capacitacion) : '<button class="btn ghost w" data-a="capglow">📅 Agendar mi capacitación</button>'}</div>
         <button class="btn w" data-a="pagarglow" style="margin-top:14px">${ic('lock', 17)} Pagar ${S.money(pp.monto)} · ${esc(pp.txt)}</button>
         ${c.ejemplo ? '<p class="xs mut c" style="margin:8px 0 0">Negocio de ejemplo: los pagos son de prueba.</p>' : ''}</div>
@@ -752,13 +752,20 @@ export function render(el, [slug, sec = 'inicio']) {
   }
   function pagarGlow() {
     const t = T(); const pp = porPagar(t);
-    pagoSheet({ monto: pp.monto, a: 'GLOW APP', concepto: pp.txt, metodos: ['Tarjeta', 'ACH'], tel: t.tel || '', onPagado: m => {
+    pagoSheet({ monto: pp.monto, a: 'GLOW APP', concepto: pp.txt, metodos: ['Tarjeta', 'ACH'], tel: t.tel || '', guardar: true, onPagado: (m, ex = {}) => {
       if (!t.cobro) S.guardar('tenants', { id: tid, cobro: cobroDe(t) });
       S.registrarPago(tid, { concepto: pp.concepto, monto: pp.monto, metodo: m, nota: cobroDe(T()).ejemplo ? 'Pago de prueba (demo)' : '' });
+      if (ex.guardar) S.guardar('tenants', { id: tid, cobro: { ...T().cobro, auto: true, tarjeta: 'Visa •••• 4242 (ejemplo)' } });
       if (m === 'ACH') toast('Gracias. Te confirmamos el pago al verlo en la cuenta', 'check'); else { confetti(); toast('Pago recibido ✦ Te enviamos el recibo', 'check'); }
       miPlan(); if (!T().capacitacion) setTimeout(capGlow, 900); } });
   }
   function capGlow() { sheet(`<h2>¡Gracias por tu pago!</h2><p class="mut sm">Escoge el día de tu capacitación.</p>${CAP.html(tid)}`); CAP.bind(document.querySelector('.sheet'), tid, () => setTimeout(() => { closeSheet(); miPlan(); }, 1200)); }
+  /* Guardar o cambiar la tarjeta sin cobrar ahora: la página segura del procesador valida la tarjeta y queda para los cobros de cada mes. */
+  function guardarTarjeta() {
+    sheet(`<h2>Cobro automático</h2><p class="mut sm">Guardamos tu tarjeta en la página segura del procesador (Glow no ve el número) y cada mes se cobra sola tu mensualidad. Te avisamos 3 días antes y te llega el comprobante por WhatsApp. Lo apagas cuando quieras.</p>
+      <button class="btn w" id="gt-ok" style="margin-top:12px">${ic('lock', 16)} Guardar mi tarjeta</button><p class="xs dim c" style="margin-top:10px">Prototipo: no se guarda ninguna tarjeta real.</p>`);
+    $('#gt-ok').onclick = () => { $('#gt-ok').textContent = 'Abriendo la página segura…'; setTimeout(() => { const c = cobroDe(T()); S.guardar('tenants', { id: tid, cobro: { ...c, auto: true, tarjeta: 'Visa •••• 4242 (ejemplo)' } }); closeSheet(); toast('Listo: tu mensualidad se cobra sola cada mes ✦', 'check'); miPlan(); }, 1000); };
+  }
   function recibo(id) {
     const p = S.pagos(tid).find(x => x.id === id); if (!p) return; const t = T();
     sheet(`<div class="c"><img src="img/glow-logo-dark.png" alt="Glow" style="height:26px"><h2 style="margin:12px 0 2px">Comprobante de pago</h2><div class="xs mut">N.º ${esc(p.id.toUpperCase())}</div></div>
@@ -898,7 +905,8 @@ export function render(el, [slug, sec = 'inicio']) {
     const a = d.a;
     if (a === 'pagarglow') return pagarGlow();
     if (a === 'capglow') return capGlow();
-    if (a === 'autocobro') { const t = T(); const c = cobroDe(t); S.guardar('tenants', { id: tid, cobro: { ...c, auto: !c.auto } }); toast(!c.auto ? 'Cobro automático activado: se cobra solo cada mes' : 'Cobro automático apagado', 'check'); return miPlan(); }
+    if (a === 'autocobro') { const t = T(); const c = cobroDe(t); if (c.auto && c.tarjeta) { S.guardar('tenants', { id: tid, cobro: { ...c, auto: false } }); toast('Cobro automático apagado. Te avisamos antes de cada vencimiento.', 'check'); return miPlan(); } return guardarTarjeta(); }
+    if (a === 'cambiatarjeta') return guardarTarjeta();
     if (a === 'compartir') { e.preventDefault(); S.guardar('tenants', { id: tid, compartido: true }); compartir(); } if (a === 'copiar') copiar(); if (a === 'nueva') nueva(); if (a === 'svc') editSvc(); if (a === 'unasonoff') { S.guardar('tenants', { id: tid, unas: { ...(T().unas || {}), activo: !S.unasActivo(T()) } }); toast(S.unasActivo(T()) ? 'Diseños activos en tu app ✦' : 'Diseños ocultos en tu app'); catalogo(); } if (a === 'subirplan') { S.msg('glow', { canal: 'Panel', estado: 'entregado', tipo: 'Solicitud de cambio de plan', texto: `${T().nombre} quiere pasar del plan Personal al Básico para usar los diseños de uñas.` }); toast('¡Listo! Glow te contacta para activarlo ✦'); } if (a === 'prod') editProd(); if (a === 'mem') editMem2(); if (a === 'guardar') guardarAjustes();
     if (a === 'modo') { e.preventDefault(); S.guardar('tenants', { id: tid, modoInicio: !T().modoInicio }); toast(T().modoInicio ? 'Modo inicio: solo lo esencial' : 'Ahora ves todo el sistema', 'spark'); return pintar(); }
     if (a === 'verpremio') { const tt = T(); celebrarPremio({ ...tt, fidelidad: { ...(tt.fidelidad || {}), frase: $('#a-fx')?.value.trim() || '' } }, { nombre: 'María', demo: true }); }
