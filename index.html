@@ -286,6 +286,22 @@ h1,h2,h3,.disp{font-family:var(--disp);letter-spacing:-.02em}
 .porque h4{font-family:var(--disp);font-size:20px!important}
 .porque ul{font-size:14.5px!important}
 
+.comp-w{overflow-x:auto;margin-top:14px;border:1px solid var(--line);border-radius:22px;background:var(--night)}
+.comp-t{width:100%;border-collapse:collapse;font-size:13px;min-width:620px}
+.comp-t th,.comp-t td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle}
+.comp-t thead th{position:sticky;top:0;background:var(--night);font-family:var(--disp);font-size:15px}
+.comp-t thead th small{display:block;font-family:inherit;font-size:11.5px;font-weight:500;opacity:.7}
+.comp-t tbody th{text-align:left;font-weight:600;width:38%}.comp-t tbody th small{display:block;font-weight:400;opacity:.7;font-size:11.5px;margin-top:2px}
+.comp-t tr.grp th{text-align:left;font-family:var(--disp);font-size:15px;padding-top:18px;color:var(--a)}
+.comp-t td.si{color:var(--ok);font-weight:700;font-size:16px}.comp-t td.no{opacity:.35}.comp-t td.val{font-size:12px;font-weight:600}
+.comp-t tbody th:first-child{position:sticky;left:0;background:var(--night)}
+.comp-sel{display:none}
+@media (max-width:759px){.comp-sel{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}.comp-sel button{flex:1;padding:10px 6px;border-radius:99px;border:1px solid var(--line);background:transparent;color:inherit;font-weight:600;font-size:13px}.comp-sel button.on{background:var(--a);color:#111;border-color:var(--a)}
+.comp-t{min-width:0}.comp-t tbody th:first-child{position:static}.comp-t tbody th{width:62%}
+.comp-t thead th:not(:first-child),.comp-t td{display:none}
+.comp-t[data-p="1"] tr>:nth-child(2),.comp-t[data-p="2"] tr>:nth-child(3),.comp-t[data-p="3"] tr>:nth-child(4),.comp-t[data-p="4"] tr>:nth-child(5){display:table-cell}
+.comp-t tr.grp th{display:table-cell}}
+.vertodo{display:block;text-align:center;font-size:13px;margin-top:10px;color:var(--soft);text-decoration:underline}
 .extras{grid-column:1/-1;background:var(--night);border:1px solid var(--line);border-radius:22px;padding:18px 22px}.extras h4{font-family:var(--disp);font-size:20px;margin-bottom:8px}.extras ul{list-style:none}.extras li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:15px}.extras li:first-child{border-top:0}.extras b{color:var(--amber);white-space:nowrap}.trato{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.trato div{padding:16px 16px 16px 0}.trato div+div{padding-left:16px;border-left:1px solid var(--line)}.trato b{display:block;font-family:var(--disp);font-size:17px;margin-bottom:2px}.trato span{color:var(--fog);font-size:14px}@media(max-width:820px){.trato{grid-template-columns:1fr 1fr}.trato div:nth-child(3){border-left:0;padding-left:0}.trato div{border-top:1px solid var(--line)}}
 .plan .pb{font-size:12px}
 /* agenda */
@@ -411,22 +427,22 @@ footer{margin-top:60px}
     <div class="plan"><span class="pb gray">Para independientes</span><h3>Personal</h3><div class="pr"><b data-m="$25" data-a="$250">$25</b><span data-m="/mes" data-a="/año">/mes</span></div>
       <div class="inst"><small data-m="14 días gratis · instalación opcional" data-a="Instalación Express incluida · equivale a 2 meses gratis">14 días gratis · instalación opcional</small></div>
       <ul><li>1 profesional: tú</li><li>Tu app y tu link de reservas, con tu nombre y tus colores</li><li>Reservas las 24 horas, recordatorios y confirmaciones automáticas, con hasta 150 mensajes de WhatsApp al mes</li><li>Tarjeta de fidelidad y reseñas en Google</li><li>Soporte por WhatsApp con una persona en Panamá</li></ul>
-      <button class="pick" onclick="elegir('Personal')">Elegir Personal</button>
+      <button class="pick" onclick="elegir('Personal')">Elegir Personal</button><a class="vertodo" href="#comparar">Ver todo lo que incluye el plan Personal</a>
     </div>
     <div class="plan best"><span class="pb">Para que tu local funcione solo</span><h3>Básico</h3><div class="pr"><b data-m="$49" data-a="$490">$49</b><span data-m="/mes" data-a="/año">/mes</span></div>
       <div class="inst"><small data-m="14 días gratis · instalación opcional" data-a="Instalación Express incluida · equivale a 2 meses gratis">14 días gratis · instalación opcional</small></div>
       <ul><li>Hasta 5 profesionales</li><li>Todo lo de Personal</li><li>Agenda por profesional, recepción, panel de cada profesional y caja</li><li>Hasta 300 mensajes de WhatsApp al mes</li><li>Promociones, cupones y tarjetas de regalo</li><li>Abono de $5 para separar la cita, opcional u obligatorio, por Yappy o tarjeta</li><li>Reporte del mes con todo lo que Glow hizo por tu negocio</li></ul>
-      <button class="pick" onclick="elegir('Básico')">Elegir Básico</button>
+      <button class="pick" onclick="elegir('Básico')">Elegir Básico</button><a class="vertodo" href="#comparar">Ver todo lo que incluye el plan Básico</a>
     </div>
     <div class="plan pro"><span class="pb pro">Para que tu negocio venda solo</span><h3>Pro</h3><div class="pr"><b data-m="$79" data-a="$790">$79</b><span data-m="/mes" data-a="/año">/mes</span></div>
       <div class="inst"><small data-m="14 días gratis · instalación opcional" data-a="Instalación Completa incluida · equivale a 2 meses gratis">14 días gratis · instalación opcional</small></div>
       <ul><li>Hasta 12 profesionales</li><li>Todo lo de Básico</li><li>Asistente con IA que responde, agenda, cambia y cancela citas por WhatsApp, Instagram y Facebook, las 24 horas</li><li>Mensajes desde el número de WhatsApp de tu negocio</li><li>Hasta 800 recordatorios al mes y 100 mensajes de campaña (cumpleaños, "ya te toca", te extrañamos)</li><li>Abono fijo o por porcentaje, a todos o solo a clientes nuevos y a quien ya faltó</li><li>Paquetes y membresías</li><li>Reportes por profesional, servicio y canal</li></ul>
-      <button class="pick pro" onclick="elegir('Pro')">Elegir Pro</button>
+      <button class="pick pro" onclick="elegir('Pro')">Elegir Pro</button><a class="vertodo" href="#comparar">Ver todo lo que incluye el plan Pro</a>
     </div>
     <div class="plan pro"><span class="pb pro">Para varias sucursales</span><h3>Business</h3><div class="pr"><b data-m="$119" data-a="$1190">$119</b><span data-m="/mes" data-a="/año">/mes</span></div>
       <div class="inst"><small data-m="14 días gratis · instalación opcional" data-a="Instalación Completa incluida · equivale a 2 meses gratis">14 días gratis · instalación opcional</small></div>
       <ul><li>Profesionales ilimitados</li><li>Todo lo de Pro</li><li>Hasta 3 sucursales en un solo panel</li><li>Hasta 2.000 recordatorios y 400 mensajes de campaña al mes</li><li>Inventario y reportes por sucursal</li><li>Soporte prioritario y revisión de resultados cada mes</li></ul>
-      <button class="pick pro" onclick="elegir('Business')">Elegir Business</button>
+      <button class="pick pro" onclick="elegir('Business')">Elegir Business</button><a class="vertodo" href="#comparar">Ver todo lo que incluye el plan Business</a>
     </div>
     <div class="extras"><h4>Instalación opcional (una sola vez)</h4><ul><li><span><b>Por tu cuenta</b> · guía paso a paso, videos y soporte por WhatsApp</span><b>Gratis</b></li><li><span><b>Express</b> · la configuramos por videollamada: servicios, equipo, horarios, Google y 1 hora de capacitación</span><b>$99</b></li><li><span><b>Completa</b> · vamos a tu local: todo lo de Express, tus clientes cargados, vinil, póster NFC, stickers, reel en colaboración y capacitación a todo el equipo (en Pro y Business, Meta y el asistente conectados)</span><b>$249</b></li></ul></div>
     <div class="extras"><h4>Extras, solo si los necesitas</h4><ul><li><span>500 recordatorios más por WhatsApp</span><b>$9</b></li><li><span>100 mensajes de campaña más</span><b>$12</b></li><li><span>Sucursal adicional en Business</span><b>$25/mes</b></li><li><span>Subir de plan</span><b>pagas solo la diferencia</b></li></ul></div>
@@ -438,12 +454,53 @@ footer{margin-top:60px}
     </div>
     <a class="showcta" href="#" onclick="elegir('Básico');return false">📅 Agendar mi demo gratis</a>
   </section>
+  <section class="sec comp" id="comparar"><h2>Compara los planes, punto por punto</h2><p class="sub2">Todo lo que incluye cada plan. Los cuatro tienen 14 días gratis y no tienen contrato.</p>
+<div class="comp-sel" role="tablist" aria-label="Escoge un plan"><button role="tab" data-cp="1" class="">Personal</button><button role="tab" data-cp="2" class="">Básico</button><button role="tab" data-cp="3" class="on">Pro</button><button role="tab" data-cp="4" class="">Business</button></div><div class="comp-w"><table class="comp-t" data-p="3"><thead><tr><th></th><th>Personal<small>$25/mes</small></th><th>Básico<small>$49/mes</small></th><th>Pro<small>$79/mes</small></th><th>Business<small>$119/mes</small></th></tr></thead>
+<tbody><tr class="grp"><th colspan="5">Tu app y tu marca</th></tr>
+<tr><th scope="row">App de reservas con tu logo, tus colores y tu propio link<small>Tus clientes reservan desde tu link o tu QR, sin descargar nada.</small></th><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td></tr>
+<tr><th scope="row">Página del negocio con fotos, mapa y reseñas<small>Lo que ve un cliente nuevo antes de reservar.</small></th><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td></tr>
+<tr><th scope="row">QR para tu local y en español e inglés</th><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td></tr>
+</tbody>
+<tbody><tr class="grp"><th colspan="5">Agenda</th></tr>
+<tr><th scope="row">Profesionales<small>Cuántas personas atienden con su propia agenda.</small></th><td class="val">1</td><td class="val">5</td><td class="val">12</td><td class="val">Sin límite</td></tr>
+<tr><th scope="row">Sucursales</th><td class="val">1</td><td class="val">1</td><td class="val">1</td><td class="val">3</td></tr>
+<tr><th scope="row">Reservas las 24 horas, sin registrarse<small>El cliente reserva en 3 toques a cualquier hora.</small></th><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td></tr>
+<tr><th scope="row">Agenda por profesional, recepción y app del equipo con PIN<small>Cada uno ve su día; recepción mueve citas arrastrando.</small></th><td class="no" aria-label="No incluido">—</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td></tr>
+<tr><th scope="row">Fila sin cita, lista de espera y pantalla para la TV<small>Para los que llegan sin cita y para avisar cuando se libera un espacio.</small></th><td class="no" aria-label="No incluido">—</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td></tr>
+</tbody>
+<tbody><tr class="grp"><th colspan="5">WhatsApp</th></tr>
+<tr><th scope="row">Confirmación y recordatorios automáticos<small>Se envían solos antes de cada cita para que no te dejen plantado.</small></th><td class="val">150 al mes</td><td class="val">300 al mes</td><td class="val">800 al mes</td><td class="val">2.000 al mes</td></tr>
+<tr><th scope="row">Campañas automáticas<small>Cumpleaños, "ya te toca tu corte" y "te extrañamos" para que vuelvan.</small></th><td class="no" aria-label="No incluido">—</td><td class="no" aria-label="No incluido">—</td><td class="val">100 al mes</td><td class="val">400 al mes</td></tr>
+<tr><th scope="row">Mensajes desde el número de tu negocio<small>En vez del número de Glow.</small></th><td class="no" aria-label="No incluido">—</td><td class="no" aria-label="No incluido">—</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td></tr>
+</tbody>
+<tbody><tr class="grp"><th colspan="5">Asistente con IA</th></tr>
+<tr><th scope="row">Responde y agenda solo por WhatsApp, Instagram y Facebook<small>Da precios y horarios, agenda, cambia y cancela citas las 24 horas, y te pasa la conversación si piden una persona.</small></th><td class="no" aria-label="No incluido">—</td><td class="no" aria-label="No incluido">—</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td></tr>
+</tbody>
+<tbody><tr class="grp"><th colspan="5">Clientes y ventas</th></tr>
+<tr><th scope="row">Tarjeta de fidelidad digital<small>Sellos por visita y premio al completar la tarjeta.</small></th><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td></tr>
+<tr><th scope="row">Pide la reseña en Google después de cada cita</th><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td></tr>
+<tr><th scope="row">Ficha de cada cliente con notas e historial</th><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td></tr>
+<tr><th scope="row">Caja con ITBMS, productos, gastos y cierre del día</th><td class="no" aria-label="No incluido">—</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td></tr>
+<tr><th scope="row">Promociones, cupones y tarjetas de regalo</th><td class="no" aria-label="No incluido">—</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td></tr>
+<tr><th scope="row">Abono para separar la cita<small>Se descuenta del total y va directo a tu cuenta.</small></th><td class="no" aria-label="No incluido">—</td><td class="val">$5 fijo</td><td class="val">Fijo o %, a todos o solo a nuevos</td><td class="val">Fijo o %, a todos o solo a nuevos</td></tr>
+<tr><th scope="row">Paquetes prepago y membresías mensuales</th><td class="no" aria-label="No incluido">—</td><td class="no" aria-label="No incluido">—</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td></tr>
+<tr><th scope="row">Catálogo de diseños de uñas y foto de referencia al reservar<small>La clienta escoge el diseño o manda la foto de lo que quiere.</small></th><td class="no" aria-label="No incluido">—</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td></tr>
+</tbody>
+<tbody><tr class="grp"><th colspan="5">Reportes y soporte</th></tr>
+<tr><th scope="row">Reporte del mes: lo que Glow hizo por tu negocio<small>Citas que entraron solas, clientes que volvieron y reseñas nuevas.</small></th><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td></tr>
+<tr><th scope="row">Reportes por profesional, servicio y canal, exportables</th><td class="no" aria-label="No incluido">—</td><td class="no" aria-label="No incluido">—</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td></tr>
+<tr><th scope="row">Inventario y reportes por sucursal</th><td class="no" aria-label="No incluido">—</td><td class="no" aria-label="No incluido">—</td><td class="no" aria-label="No incluido">—</td><td class="si" aria-label="Incluido">✓</td></tr>
+<tr><th scope="row">Soporte por WhatsApp con una persona en Panamá</th><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td><td class="si" aria-label="Incluido">✓</td></tr>
+<tr><th scope="row">Soporte prioritario y revisión de resultados cada mes</th><td class="no" aria-label="No incluido">—</td><td class="no" aria-label="No incluido">—</td><td class="no" aria-label="No incluido">—</td><td class="si" aria-label="Incluido">✓</td></tr>
+</tbody>
+</table></div></section>
   <script>
 let FREQ="Mensual";window.PLAN="";
 function tab(id){document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("on",p.id===id));document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===id));document.getElementById("tabs").scrollIntoView({behavior:"smooth",block:"start"})}
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>tab(b.dataset.t));
 function elegir(p){window.PLAN=p+" · "+FREQ;document.getElementById("planName").textContent=window.PLAN;document.getElementById("planpick").classList.add("set");tab("pn3")}
 </script>
+  <script>document.querySelectorAll(".comp-sel button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".comp-sel button").forEach(x=>x.classList.toggle("on",x===b));document.querySelector(".comp-t").dataset.p=b.dataset.cp});document.querySelectorAll(".vertodo").forEach((a,i)=>a.addEventListener("click",()=>{const b=document.querySelector('.comp-sel [data-cp="'+(i+1)+'"]');b&&b.click()}))</script>
   <script>document.querySelectorAll(".tog button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tog button").forEach(x=>x.classList.toggle("on",x===b));const k=b.dataset.p;FREQ=k==="a"?"Anual":"Mensual";document.querySelectorAll("#planes [data-m]").forEach(e=>e.textContent=e.dataset[k])})</script>
 
   </div>

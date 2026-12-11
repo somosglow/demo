@@ -4,6 +4,7 @@ import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, MESES, MESES_L, toast, sh
 import qrcode from '../vendor/qrcode.mjs';
 import { FLUJOS, GRUPOS, PARA, VARIABLES, flujo, rellenar } from './flujos.js';
 import * as A from './agente.js';
+import * as CAP from './capacitacion.js';
 
 const BASICO = ['inicio', 'vivo', 'agenda', 'caja', 'clientes', 'catalogo', 'plan', 'ajustes'];
 const SECC = [['inicio', 'home', 'Inicio'], ['vivo', 'bolt', 'Día a día'], ['agenda', 'cal', 'Agenda'], ['fila', 'users', 'Fila sin cita'], ['caja', 'cash', 'Caja'], ['clientes', 'heart', 'Clientes'], ['promos', 'gift', 'Ofertas y regalos'], ['marketing', 'spark', 'Marketing'], ['mensajes', 'bell', 'Automatizaciones'], ['asistente', 'spark', 'Asistente IA'], ['catalogo', 'scissors', 'Servicios y productos'], ['equipo', 'user', 'Equipo'], ['reportes', 'chart', 'Reportes'], ['plan', 'store', 'Mi plan Glow'], ['ajustes', 'gear', 'Ajustes']];
@@ -740,6 +741,7 @@ export function render(el, [slug, sec = 'inicio']) {
         ${!c.pagos && S.primerMes(tt) < P.p ? `<div class="stat-line"><span>Tu primer mes, con 25% de lanzamiento</span><b>${S.money(S.primerMes(tt))}</b></div>` : ''}
         <div class="stat-line"><span>Instalación</span><b>${S.INST_NOMBRE[c.inst || 'completa']}${S.cuotaInst(tt) ? ' · ' + (c.instPagada ? 'pagada' : 'pendiente') : ''}</b></div>
         <div class="row sp" style="margin-top:8px"><div><div class="sm">Cobro automático con tarjeta</div><div class="xs mut">Se cobra solo cada mes y te llega el recibo</div></div><div class="switch ${c.auto ? 'on' : ''}" data-a="autocobro"></div></div>
+        <div style="margin-top:12px">${t.capacitacion ? CAP.resumen(t.capacitacion) : '<button class="btn ghost w" data-a="capglow">📅 Agendar mi capacitación</button>'}</div>
         <button class="btn w" data-a="pagarglow" style="margin-top:14px">${ic('lock', 17)} Pagar ${S.money(pp.monto)} · ${esc(pp.txt)}</button>
         ${c.ejemplo ? '<p class="xs mut c" style="margin:8px 0 0">Negocio de ejemplo: los pagos son de prueba.</p>' : ''}</div>
       <h3 style="margin:22px 0 8px">Cambiar de plan</h3><div class="grid g2 rsp">${S.PLANES.map(p => `<div class="card flat" style="${p.k === t.plan ? 'border:2px solid var(--brand)' : ''}"><div class="row sp"><div class="b">${p.k}</div><div class="b">${S.money(p.p)}<span class="xs mut">/mes</span></div></div><div class="xs mut" style="margin:4px 0 10px">${esc(p.d)} · ${p.pros ? 'hasta ' + p.pros + ' profesional' + (p.pros > 1 ? 'es' : '') : 'profesionales ilimitados'}</div>${p.k === t.plan ? '<span class="pill br">Tu plan</span>' : `<button class="btn ghost sm" data-plan2="${p.k}">${p.p > P.p ? 'Subir' : 'Bajar'} a ${p.k}</button>`}</div>`).join('')}</div>
@@ -752,8 +754,9 @@ export function render(el, [slug, sec = 'inicio']) {
       if (!t.cobro) S.guardar('tenants', { id: tid, cobro: cobroDe(t) });
       S.registrarPago(tid, { concepto: pp.concepto, monto: pp.monto, metodo: m, nota: cobroDe(T()).ejemplo ? 'Pago de prueba (demo)' : '' });
       if (m === 'ACH') toast('Gracias. Te confirmamos el pago al verlo en la cuenta', 'check'); else { confetti(); toast('Pago recibido ✦ Te enviamos el recibo', 'check'); }
-      miPlan(); } });
+      miPlan(); if (!T().capacitacion) setTimeout(capGlow, 900); } });
   }
+  function capGlow() { sheet(`<h2>¡Gracias por tu pago!</h2><p class="mut sm">Escoge el día de tu capacitación.</p>${CAP.html(tid)}`); CAP.bind(document.querySelector('.sheet'), tid, () => setTimeout(() => { closeSheet(); miPlan(); }, 1200)); }
   function recibo(id) {
     const p = S.pagos(tid).find(x => x.id === id); if (!p) return; const t = T();
     sheet(`<div class="c"><img src="img/glow-logo-dark.png" alt="Glow" style="height:26px"><h2 style="margin:12px 0 2px">Comprobante de pago</h2><div class="xs mut">N.º ${esc(p.id.toUpperCase())}</div></div>
@@ -882,6 +885,7 @@ export function render(el, [slug, sec = 'inicio']) {
       const b = S.saveBooking({ id: S.uid('b'), tid, cid: c.id, items: [q.servicio], staffId: q.staffId, inicio: S.iso(ahora), dur: S.service(q.servicio)?.dur || 30, total: S.precio(q.servicio, q.staffId), estado: 'en curso', origen: 'sin cita', nota: 'Fila #' + q.numero, pago: { deposito: 0, pagado: 0, metodo: '' }, creado: S.iso(ahora), codigo: 'F-' + q.numero, avisos: {} }); return cobrar(b.id); }
     const a = d.a;
     if (a === 'pagarglow') return pagarGlow();
+    if (a === 'capglow') return capGlow();
     if (a === 'autocobro') { const t = T(); const c = cobroDe(t); S.guardar('tenants', { id: tid, cobro: { ...c, auto: !c.auto } }); toast(!c.auto ? 'Cobro automático activado: se cobra solo cada mes' : 'Cobro automático apagado', 'check'); return miPlan(); }
     if (a === 'compartir') { e.preventDefault(); S.guardar('tenants', { id: tid, compartido: true }); compartir(); } if (a === 'copiar') copiar(); if (a === 'nueva') nueva(); if (a === 'svc') editSvc(); if (a === 'unasonoff') { S.guardar('tenants', { id: tid, unas: { ...(T().unas || {}), activo: !S.unasActivo(T()) } }); toast(S.unasActivo(T()) ? 'Diseños activos en tu app ✦' : 'Diseños ocultos en tu app'); catalogo(); } if (a === 'subirplan') { S.msg('glow', { canal: 'Panel', estado: 'entregado', tipo: 'Solicitud de cambio de plan', texto: `${T().nombre} quiere pasar del plan Personal al Básico para usar los diseños de uñas.` }); toast('¡Listo! Glow te contacta para activarlo ✦'); } if (a === 'prod') editProd(); if (a === 'mem') editMem2(); if (a === 'guardar') guardarAjustes();
     if (a === 'modo') { e.preventDefault(); S.guardar('tenants', { id: tid, modoInicio: !T().modoInicio }); toast(T().modoInicio ? 'Modo inicio: solo lo esencial' : 'Ahora ves todo el sistema', 'spark'); return pintar(); }

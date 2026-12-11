@@ -1,6 +1,7 @@
 import * as S from './store.js';
 import * as N from './nube.js';
 import { esc, ic, setBrand, pagoSheet, confetti } from './ui.js';
+import * as CAP from './capacitacion.js';
 
 /* Link de pago que Glow le manda a un negocio por WhatsApp (instalación o mensualidad).
    El negocio lo abre en su celular y paga con tarjeta o transferencia. El monto lo calcula Glow, no el link.
@@ -38,7 +39,8 @@ export function render(el, [slug]) {
       confetti();
       caja(`<div class="card glass c in" style="margin-top:20px"><div class="ico" style="margin:0 auto;width:64px;height:64px;border-radius:22px;background:var(--grad);color:var(--ink);border:0">${ic('check', 30)}</div>
         <h2 style="margin:14px 0 6px">${m === 'ACH' ? '¡Gracias! Te confirmamos al ver la transferencia' : '¡Pago recibido!'}</h2><p class="mut sm">${esc(pp.txt)} · ${S.money(pp.monto)}. Te llega el comprobante por WhatsApp.</p>
-        ${pp.concepto === 'instalacion' ? '<p class="sm" style="margin-top:10px">En 7 días tu app queda en línea. Te escribimos hoy para empezar.</p>' : ''}</div><p class="xs dim c" style="margin-top:12px">Prototipo: no se cobró dinero real.</p>`);
+        ${pp.concepto === 'instalacion' ? '<p class="sm" style="margin-top:10px">Tu app queda en línea en 7 días y tus 14 días gratis empiezan ese día.</p>' : ''}${S.tenant(slug).capacitacion ? `<div class="card flat" style="margin-top:14px;text-align:left">${CAP.resumen(S.tenant(slug).capacitacion)}</div>` : CAP.html(t.id)}</div><p class="xs dim c" style="margin-top:12px">Prototipo: no se cobró dinero real.</p>`);
+      if (el.querySelector('#cap')) CAP.bind(el, t.id);
     } });
   };
   pinta();

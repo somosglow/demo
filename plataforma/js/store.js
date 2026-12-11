@@ -696,6 +696,24 @@ export const primerMes = t => { const base = PRECIOS[t?.plan] || 49; return PROM
 export function porPagarGlow(t, concepto = '') { const c = t?.cobro || { inst: 'completa' };
   const inst = concepto ? concepto === 'instalacion' : (!c.instPagada && cuotaInst(t) > 0);
   return inst ? { concepto: 'instalacion', monto: cuotaInst(t), txt: 'Instalación ' + INST_NOMBRE[c.inst || 'completa'] } : { concepto: 'mensualidad', monto: c.pagos ? (PRECIOS[t.plan] || 49) : primerMes(t), txt: 'Mensualidad plan ' + t.plan }; }
+/* Capacitación: se agenda al terminar el pago. Express y "por tu cuenta" = videollamada; Completa = visita al local (instalación + capacitación).
+   Horario de Glow: lunes a sábado, 9 a. m. a 5 p. m., bloques de 1 hora, desde mañana y por 10 días. Una capacitación por hora. */
+export function horasCapacitacion(dias = 10) {
+  const ocup = new Set(db.tenants.filter(x => x.capacitacion?.fecha).map(x => x.capacitacion.fecha + 'T' + x.capacitacion.hora));
+  const out = [];
+  for (let i = 1; out.length < dias && i < dias + 6; i++) { const d = addDays(new Date(), i); if (d.getDay() === 0) continue; const f = ymd(d);
+    out.push({ fecha: f, horas: ['09:00', '10:00', '11:00', '13:00', '14:00', '15:00', '16:00'].filter(h => !ocup.has(f + 'T' + h)) }); }
+  return out;
+}
+export const modoCapacitacion = t => (t?.cobro?.inst || 'completa') === 'completa' ? 'En tu local' : 'Videollamada';
+export function agendarCapacitacion(tid, { fecha, hora }) {
+  const t = tenant(tid); if (!t || !fecha || !hora) return; const modo = modoCapacitacion(t);
+  put('tenants', { id: tid, capacitacion: { fecha, hora, modo, agendada: iso(new Date()) } });
+  const cuando = `${fechaTxt(fecha)} a las ${hora}`;
+  msgGlow('glow', { tipo: 'Capacitación agendada', texto: `${t.nombre}: ${modo.toLowerCase()} el ${cuando}.` });
+  msg(tid, { canal: 'Panel', estado: 'entregado', para: 'dueno', tipo: 'Capacitación', texto: `Tu capacitación quedó para el ${cuando} (${modo.toLowerCase()}).` });
+  if (t.tel) msg(tid, { canal: 'WhatsApp', para: 'dueno', tipo: 'Capacitación agendada', tel: t.tel, texto: `📅 Listo, ${t.nombre}: tu capacitación de Glow es el ${cuando} (${modo.toLowerCase()}). ${modo === 'En tu local' ? 'Te visitamos con el material para tu local.' : 'Te mandamos el link de la videollamada el día antes.'} Ten a mano tu lista de servicios, precios y horarios.` });
+}
 /** Link de pago que Glow le manda al negocio por WhatsApp (en la versión real lo genera PagueloFacil). */
 export const linkPagoGlow = (t, concepto) => (typeof location !== 'undefined' ? location.href.split('#')[0] : 'https://somosglow.github.io/demo/plataforma/') + '#/pagar/' + t.slug + (concepto ? '?c=' + concepto : '');
 export const cuotaInst = t => INSTALACION[t?.cobro?.inst || 'completa'] ?? INSTALACION.completa;
