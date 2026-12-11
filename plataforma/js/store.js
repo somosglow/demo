@@ -692,6 +692,12 @@ export const anual = plan => (PRECIOS[plan] || 49) * 10;
 export const instIncluida = plan => ['Pro', 'Business'].includes(plan) ? 'completa' : 'express';
 /** Precio del primer mes pagado, con la promo de lanzamiento si aplica. */
 export const primerMes = t => { const base = PRECIOS[t?.plan] || 49; return PROMO.planes.includes(t?.plan) && String(t?.creado || '').slice(0, 10) <= PROMO.hasta ? Math.round(base * (100 - PROMO.pct) / 100) : base; };
+/** Lo que el negocio le debe pagar ahora a Glow (o el concepto pedido): { concepto, monto, txt }. */
+export function porPagarGlow(t, concepto = '') { const c = t?.cobro || { inst: 'completa' };
+  const inst = concepto ? concepto === 'instalacion' : (!c.instPagada && cuotaInst(t) > 0);
+  return inst ? { concepto: 'instalacion', monto: cuotaInst(t), txt: 'Instalación ' + INST_NOMBRE[c.inst || 'completa'] } : { concepto: 'mensualidad', monto: c.pagos ? (PRECIOS[t.plan] || 49) : primerMes(t), txt: 'Mensualidad plan ' + t.plan }; }
+/** Link de pago que Glow le manda al negocio por WhatsApp (en la versión real lo genera PagueloFacil). */
+export const linkPagoGlow = (t, concepto) => (typeof location !== 'undefined' ? location.href.split('#')[0] : 'https://somosglow.github.io/demo/plataforma/') + '#/pagar/' + t.slug + (concepto ? '?c=' + concepto : '');
 export const cuotaInst = t => INSTALACION[t?.cobro?.inst || 'completa'] ?? INSTALACION.completa;
 export const aliados = () => db.aliados.filter(a => !a.borrado);
 export const aliado = cod => db.aliados.find(a => a.codigo.toUpperCase() === String(cod || '').toUpperCase());

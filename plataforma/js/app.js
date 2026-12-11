@@ -19,6 +19,7 @@ const rutas = [
   [/^#\/guia\/?$/, () => import('./guia.js')],
   [/^#\/aliado\/([A-Za-z0-9]+)\/?$/, () => import('./aliado.js')],
   [/^#\/unete\/([A-Za-z0-9]+)\/?$/, () => import('./unete.js')],
+  [/^#\/pagar\/([^/?]+)\/?(?:\?.*)?$/, () => import('./pagar.js')],
   [/^#\/privacidad(?:\/([^/]+))?\/?$/, () => import('./privacidad.js')],
 ];
 /* Con la nube activa: el panel pide sesión del negocio; la app del cliente entra como invitado; la portada lee el directorio. */

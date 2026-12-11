@@ -1,6 +1,6 @@
 import * as S from './store.js';
 import * as N from './nube.js';
-import { $, $$, esc, ic, ini, toast, tilt, setBrand, contar, confetti, vibrar, sheet, closeSheet, leerImagen , pickerEstilos } from './ui.js';
+import { $, $$, esc, ic, ini, toast, tilt, setBrand, contar, confetti, vibrar, sheet, closeSheet, leerImagen , pickerEstilos, wa } from './ui.js';
 
 const PRECIO = S.PRECIOS;
 const NAV = act => `<div class="seg in" style="margin-bottom:14px;width:max-content;max-width:100%;overflow:auto">${[['', 'Negocios'], ['cobros', 'Cobros'], ['aliados', 'Aliados'], ['prospectos', 'Prospectos'], ['anuncios', 'Anuncios']].map(([k, l]) => `<a class="${act === k ? 'on' : ''}" href="#/glow${k ? '/' + k : ''}">${l}</a>`).join('')}</div>`;
@@ -225,9 +225,11 @@ function cobros(el) {
     sheet(`<h2>Registrar pago</h2><p class="mut sm" style="margin:4px 0 12px">${esc(t.nombre)} · plan ${t.plan}</p>
       <div class="field"><label>Concepto</label><select id="pg-c"><option value="instalacion" ${inst ? 'selected' : ''}>Instalación</option><option value="mensualidad" ${inst ? '' : 'selected'}>Mensualidad</option></select></div>
       <div class="field"><label>Monto</label><input id="pg-m" type="number" inputmode="decimal" value="${inst ? S.cuotaInst(t) : t.cobro?.pagos ? PRECIO[t.plan] : S.primerMes(t)}"></div>
-      <div class="row wrapx" style="margin:10px 0">${['Tarjeta', 'Transferencia', 'Efectivo'].map(k => `<button class="chip g ${k === met ? 'on' : ''}" data-met="${k}">${k}</button>`).join('')}</div>
+      <div class="row wrapx" style="margin:10px 0">${['Tarjeta', 'Link de pago', 'Transferencia', 'Efectivo'].map(k => `<button class="chip g ${k === met ? 'on' : ''}" data-met="${k}">${k}</button>`).join('')}</div>
       ${t.ref && inst ? `<p class="xs mut">Al registrar la instalación se crea la comisión de ${esc(S.aliado(t.ref)?.nombre || t.ref)} (${S.aliado(t.ref)?.pct ?? S.COMISION_PCT}% de la instalación y del primer mes).</p>` : ''}
-      <button class="btn w" id="pg-ok" style="margin-top:10px">${ic('check', 16)} Guardar pago</button>`);
+      <button class="btn w" id="pg-ok" style="margin-top:10px">${ic('check', 16)} Guardar pago</button>
+      <a class="btn ghost w" id="pg-link" target="_blank" rel="noopener" style="margin-top:8px">${ic('wa', 16)} Mandarle el link de pago por WhatsApp</a><p class="xs mut c" style="margin-top:6px">El negocio abre el link y paga con tarjeta desde su celular. Cuando pague, el pago se registra solo.</p>`);
+    const linkWa = () => { const pp = S.porPagarGlow(t, $('#pg-c').value); $('#pg-link').href = wa(t.tel || '', `Hola, ${t.nombre} 👋 Este es tu link para pagar la ${pp.txt.toLowerCase()} de Glow (${S.money(pp.monto)}). Puedes pagar con tarjeta de crédito o débito: ${S.linkPagoGlow(t, pp.concepto)}`); }; linkWa(); $('#pg-c').addEventListener('change', linkWa);
     $('#pg-c').onchange = e => $('#pg-m').value = e.target.value === 'instalacion' ? S.cuotaInst(t) : t.cobro?.pagos ? PRECIO[t.plan] : S.primerMes(t);
     $$('[data-met]').forEach(x => x.onclick = () => { met = x.dataset.met; $$('[data-met]').forEach(y => y.classList.toggle('on', y === x)); });
     $('#pg-ok').onclick = () => { S.registrarPago(tid, { concepto: $('#pg-c').value, monto: +$('#pg-m').value, metodo: met }); closeSheet(); toast('Pago registrado ✦ (dueño avisado)'); }; };
