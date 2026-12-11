@@ -745,7 +745,7 @@ export function avanceInst(t) {
   return { hechos, total: ps.length, sig: ps.find(p => !inst[p[0]])?.[1] || '', parado };
 }
 /** Registra un pago de un salón a Glow (instalación o mensualidad). Si vino por un aliado, genera su comisión y sus bonos. */
-export function registrarPago(tid, { concepto = 'mensualidad', monto, metodo = 'Yappy', nota = '' }) {
+export function registrarPago(tid, { concepto = 'mensualidad', monto, metodo = 'Tarjeta', nota = '' }) {
   const t = tenant(tid); const c = { ...(t.cobro || {}) }; const hoy = new Date();
   monto = Number(monto ?? (concepto === 'instalacion' ? cuotaInst(t) : c.pagos ? (PRECIOS[t.plan] || 49) : primerMes(t)));
   const al = t.ref ? aliado(t.ref) : null; const pct = al ? (al.pct ?? COMISION_PCT) : 0;
@@ -765,7 +765,7 @@ export function registrarPago(tid, { concepto = 'mensualidad', monto, metodo = '
   put('tenants', { id: tid, cobro: { ...c, avisos: {} } });
   msg(tid, { canal: 'WhatsApp', para: 'dueno', tipo: 'Pago recibido', tel: t.tel, texto: `✅ Recibimos tu pago de ${money(monto)} (${concepto === 'instalacion' ? 'instalación' : 'mensualidad ' + t.plan}). ¡Gracias por confiar en Glow! ${c.proximo ? 'Próximo cobro: ' + fechaTxt(c.proximo) + '.' : 'Tu mensualidad empieza cuando tu app quede en línea, después de tus ' + PRUEBA_DIAS + ' días de prueba.'}` });
 }
-export function pagarComision(id, metodo = 'Yappy') {
+export function pagarComision(id, metodo = 'Transferencia') {
   const c = db.comisiones.find(x => x.id === id); if (!c || c.estado === 'pagada') return; put('comisiones', { id, estado: 'pagada', pagada: iso(new Date()), metodo });
   const a = aliado(c.aliado); msg('aliado:' + c.aliado, { canal: 'WhatsApp', para: 'aliado', tipo: 'Comisión pagada', tel: a?.tel || '', texto: `💸 Te pagamos ${money(c.monto)} por ${c.concepto.replace('Venta: ', '')} (${metodo}). ¡Gracias por crecer con Glow!` });
 }
@@ -775,7 +775,7 @@ export function procesarGlow() {
   enLote(() => db.tenants.filter(t => t.cobro && !t.demo).forEach(t => {
     const e = estadoCobro(t); const av = t.cobro.avisos || {}; const k = t.cobro.proximo;
     const aviso = (clave, texto, glow) => { if (av[clave] === k) return; msg(t.id, { canal: 'WhatsApp', para: 'dueno', tipo: 'Cobro Glow', tel: t.tel, texto }); if (glow) msgGlow('glow', { tipo: 'Cobro', texto: glow }); put('tenants', { id: t.id, cobro: { ...t.cobro, avisos: { ...av, [clave]: k } } }); };
-    if (e.k === 'pronto' && e.dias === 3) aviso('d3', `Hola 👋 Tu mensualidad de Glow (${money(c0(t))}) vence el ${fechaTxt(k)}. Puedes pagar por Yappy o transferencia. ¡Gracias!`);
+    if (e.k === 'pronto' && e.dias === 3) aviso('d3', `Hola 👋 Tu mensualidad de Glow (${money(c0(t))}) vence el ${fechaTxt(k)}. Puedes pagar con tarjeta o transferencia ACH desde tu panel, en Mi plan Glow. ¡Gracias!`);
     if (e.k === 'pronto' && e.dias === 0) aviso('d0', `Hoy vence tu mensualidad de Glow (${money(c0(t))}). Cuando pagues, envíanos el comprobante por aquí 🙏`);
     if (e.k === 'atrasado' && e.dias <= -5) aviso('d5', `Tu mensualidad de Glow tiene 5 días de atraso. Para que tus clientes sigan reservando sin interrupción, ponte al día hoy 🙏`, `${t.nombre} tiene 5 días de atraso.`);
   }));

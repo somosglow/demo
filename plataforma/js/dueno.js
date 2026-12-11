@@ -726,7 +726,7 @@ export function render(el, [slug, sec = 'inicio']) {
   }
 
   /* ================= AJUSTES ================= */
-  /* ================= MI PLAN GLOW: lo que el negocio le paga a Glow (prototipo: Yappy, tarjeta o ACH) ================= */
+  /* ================= MI PLAN GLOW: lo que el negocio le paga a Glow (prototipo: tarjeta o transferencia ACH; Glow no cobra por Yappy) ================= */
   function cobroDe(t) { return t.cobro || (t.demo ? { alta: S.ymd(new Date()), inst: 'completa', instPagada: S.iso(new Date()), proximo: S.ymd(S.addDays(new Date(), 9)), avisos: {}, ejemplo: true } : { inst: 'completa', avisos: {} }); }
   function porPagar(t) { const c = cobroDe(t), tt = { ...t, cobro: c };
     return !c.instPagada && S.cuotaInst(tt) > 0 ? { concepto: 'instalacion', monto: S.cuotaInst(tt), txt: 'Instalación ' + S.INST_NOMBRE[c.inst || 'completa'] } : { concepto: 'mensualidad', monto: c.pagos ? (S.PRECIOS[t.plan] || 49) : S.primerMes(tt), txt: 'Mensualidad ' + t.plan }; }
@@ -748,7 +748,7 @@ export function render(el, [slug, sec = 'inicio']) {
   }
   function pagarGlow() {
     const t = T(); const pp = porPagar(t);
-    pagoSheet({ monto: pp.monto, a: 'GLOW APP', concepto: pp.txt, metodos: ['Yappy', 'Tarjeta', 'ACH'], tel: t.tel || '', onPagado: m => {
+    pagoSheet({ monto: pp.monto, a: 'GLOW APP', concepto: pp.txt, metodos: ['Tarjeta', 'ACH'], tel: t.tel || '', onPagado: m => {
       if (!t.cobro) S.guardar('tenants', { id: tid, cobro: cobroDe(t) });
       S.registrarPago(tid, { concepto: pp.concepto, monto: pp.monto, metodo: m, nota: cobroDe(T()).ejemplo ? 'Pago de prueba (demo)' : '' });
       if (m === 'ACH') toast('Gracias. Te confirmamos el pago al verlo en la cuenta', 'check'); else { confetti(); toast('Pago recibido ✦ Te enviamos el recibo', 'check'); }
