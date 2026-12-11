@@ -22,7 +22,7 @@ let db = null;
 export const _nube = { hook: null, silencio: false };
 const COLS = ['tenants', 'services', 'staff', 'clients', 'bookings', 'sales', 'waitlist', 'reviews', 'offers', 'coupons', 'giftcards', 'products', 'packages', 'cpackages', 'expenses', 'queue', 'outbox', 'promos', 'vouchers', 'aliados', 'pagos', 'comisiones', 'chats', 'prospectos'];
 function load() {
-  try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.v === 4) { COLS.forEach(k => x[k] = x[k] || []); if (!x.aliadosV1) { x.aliadosV1 = 1; try { seedGlow(x); } catch (e) { console.warn(e); } } if (!x.extraV2) { x.extraV1 = x.extraV2 = 1; try { seedExtra(x); } catch (e) { console.warn(e); } } x.tenants.forEach(t => { t.estilo = t.estilo || estiloDe(t.tipo); if (t.fidelidad && t.fidelidad.meta === 10 && !t.fidelidad.v12) { t.fidelidad.meta = 12; t.fidelidad.v12 = 1; } if (t.demo && !x.vouchers.some(v => v.tid === t.id && v.tipo === 'premio')) seedPremios(x, t); if (t.demo && !x.promos.some(p => p.tid === t.id)) { seedPromos(x, t); if (t.slug === 'barberia-ejemplo') t.destacado = { hasta: ymd(addDays(new Date(), 6)), plan: 'Semana' }; } }); return x; } } catch (e) {}
+  try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.v === 4) { COLS.forEach(k => x[k] = x[k] || []); if (!x.aliadosV1) { x.aliadosV1 = 1; try { seedGlow(x); } catch (e) { console.warn(e); } } if (!x.extraV2) { x.extraV1 = x.extraV2 = 1; try { seedExtra(x); } catch (e) { console.warn(e); } } x.tenants.forEach(t => { if (t.plan === 'Esencial') t.plan = 'Básico'; if (t.plan === 'Negocio') t.plan = 'Business'; t.estilo = t.estilo || estiloDe(t.tipo); if (t.fidelidad && t.fidelidad.meta === 10 && !t.fidelidad.v12) { t.fidelidad.meta = 12; t.fidelidad.v12 = 1; } if (t.demo && !x.vouchers.some(v => v.tid === t.id && v.tipo === 'premio')) seedPremios(x, t); if (t.demo && !x.promos.some(p => p.tid === t.id)) { seedPromos(x, t); if (t.slug === 'barberia-ejemplo') t.destacado = { hasta: ymd(addDays(new Date(), 6)), plan: 'Semana' }; } }); return x; } } catch (e) {}
   const s = seed(); COLS.forEach(k => s[k] = s[k] || []); s.aliadosV1 = 1; try { seedGlow(s); } catch (e) {} try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} return s;
 }
 let lote = 0, pendiente = false;
@@ -163,10 +163,10 @@ export function varsFlujo(t, ctx = {}) {
 /* Mensajes de WhatsApp incluidos por plan (los manda el número de Glow o el del negocio en Pro).
    Recordatorios y confirmaciones nunca se cortan: pasado el límite se avisa y se cobran como extra.
    Las campañas automáticas (te toca, te extrañamos, cumpleaños, segunda reseña) son del plan Pro y se pausan al llegar al límite. */
-export const CUPO = { Esencial: { wa: 300, camp: 0 }, Pro: { wa: 800, camp: 100 } };
+export const CUPO = { Personal: { wa: 150, camp: 0 }, 'Básico': { wa: 300, camp: 0 }, Pro: { wa: 800, camp: 100 }, Business: { wa: 2000, camp: 400 } };
 const CAMPANAS = ['tetoca', 'extranamos', 'cumple', 'resena_2'];
 export function usoMensajes(tid, mes = ymd(new Date()).slice(0, 7)) {
-  const t = tenant(tid); const plan = t?.plan === 'Esencial' ? 'Esencial' : 'Pro'; const ex = t?.extras?.[mes] || {};
+  const t = tenant(tid); const plan = CUPO[t?.plan] ? t.plan : 'Pro'; const ex = t?.extras?.[mes] || {};
   const os = outbox(tid).filter(o => o.canal === 'WhatsApp' && String(o.fecha || '').startsWith(mes));
   const camp = os.filter(o => CAMPANAS.includes(o.flujo)).length;
   return { plan, mes, wa: { usado: os.length - camp, limite: CUPO[plan].wa + (ex.wa || 0) }, camp: { usado: camp, limite: CUPO[plan].camp + (ex.camp || 0) } };
@@ -174,7 +174,7 @@ export function usoMensajes(tid, mes = ymd(new Date()).slice(0, 7)) {
 function avisarCupo(tid, u, que) {
   const t = tenant(tid); const marca = (t.avisoCupo || {}); const k = u.mes + ':' + que; if (marca[k]) return;
   put('tenants', { id: tid, avisoCupo: { ...marca, [k]: iso(new Date()) } });
-  const txt = { wa80: `Vas en ${u.wa.usado} de ${u.wa.limite} mensajes de WhatsApp de este mes. Los recordatorios siguen saliendo; si pasas el límite, cada 500 extra cuestan $9.`, wa100: `Llegaste a los ${u.wa.limite} mensajes de WhatsApp del mes. Los recordatorios siguen saliendo y el extra se suma a tu próxima mensualidad ($9 por cada 500).`, camp100: u.camp.limite ? `Usaste los ${u.camp.limite} mensajes de campaña del mes; las campañas automáticas se pausan hasta el próximo mes. Puedes sumar 100 más por $12.` : 'Las campañas automáticas (te toca, te extrañamos, cumpleaños) son del plan Pro. Pásate a Pro sin pagar instalación otra vez.' }[que];
+  const txt = { wa80: `Vas en ${u.wa.usado} de ${u.wa.limite} mensajes de WhatsApp de este mes. Los recordatorios siguen saliendo; si pasas el límite, cada 500 extra cuestan $9.`, wa100: `Llegaste a los ${u.wa.limite} mensajes de WhatsApp del mes. Los recordatorios siguen saliendo y el extra se suma a tu próxima mensualidad ($9 por cada 500).`, camp100: u.camp.limite ? `Usaste los ${u.camp.limite} mensajes de campaña del mes; las campañas automáticas se pausan hasta el próximo mes. Puedes sumar 100 más por $12.` : 'Las campañas automáticas (te toca, te extrañamos, cumpleaños) son de los planes Pro y Business. Si te pasas a Pro, solo pagas la diferencia del mes.' }[que];
   msg(tid, { tipo: 'Uso de mensajes', canal: 'Panel', estado: 'entregado', para: 'dueno', texto: txt });
 }
 /** Lo que Glow hizo por el negocio en un mes: la base del reporte de valor que recibe el dueño el día 1. */
@@ -480,13 +480,13 @@ const PRODUCTOS = {
   spa: [['Aceite de masaje', 18, 10], ['Vela aromática', 15, 8], ['Crema corporal', 20, 12]],
   estetica: [['Sérum de pestañas', 28, 7], ['Gel de cejas', 12, 10], ['Desmaquillante', 14, 9]] };
 export const estiloDe = tipo => ({ barberia: 'elegante', spa: 'natural', unas: 'vibrante', salon: 'clasico', estetica: 'natural' }[tipo] || 'claro');
-export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#FF7A59', color2 = '#FFB547', tel = '', equipo = ['Ana', 'Luis'], plan = 'Esencial', demo = false, servicios = null, estilo = '', ref = '' }) {
+export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#FF7A59', color2 = '#FFB547', tel = '', equipo = ['Ana', 'Luis'], plan = 'Básico', demo = false, inst = 'completa', servicios = null, estilo = '', ref = '' }) {
   const tid = uid('t'); const invitacion = Math.random().toString(36).slice(2, 8).toUpperCase();
   let slug = nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'negocio';
   while (tenant(slug)) slug += '-' + Math.floor(Math.random() * 9);
   const anio = new Date().getFullYear();
   const t = { id: tid, slug, invitacion, nombre, tipo, zona, color, color2, tel, plan, estilo: estilo || estiloDe(tipo), estado: 'activo', creado: iso(new Date()), demo, ref: ref ? String(ref).toUpperCase() : '',
-    cobro: demo ? null : { alta: ymd(new Date()), instPagada: '', proximo: '', mesGratis: !!(ref && aliado(ref)), avisos: {} },
+    cobro: demo ? null : (() => { const mg = !!(ref && aliado(ref)); const f = inst === 'propia' ? ymd(addDays(new Date(), PRUEBA_DIAS + (mg ? 30 : 0))) : ''; return { alta: ymd(new Date()), inst, instPagada: '', proximo: f, prueba: f, mesGratis: mg, avisos: {} }; })(),
     horario: HOR(), deposito: { activo: tipo !== 'barberia', pct: 20 }, politica: 'Puedes cancelar o cambiar gratis hasta 4 horas antes.',
     fidelidad: { meta: 12, premio: 'Servicio gratis', regalo: 2, sello: 'logo', fondo: 'marca' }, referidos: { activo: true, pct: 10 }, avisos: { h24: true, antes: 120, gracias: true, tetoca: 21 },
     sucursales: [{ id: 'principal', nombre: zona ? zona.split(',')[0] : 'Principal', dir: zona }], fila: true, idiomas: ['es', 'en'],
@@ -513,7 +513,7 @@ export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#F
 function seed() {
   db = { v: 4, tenants: [], services: [], staff: [], clients: [], bookings: [], sales: [], waitlist: [], reviews: [], offers: [], coupons: [], giftcards: [], products: [], packages: [], cpackages: [], expenses: [], queue: [], outbox: [], promos: [], vouchers: [] };
   const a = crearNegocioSeed({ nombre: 'Barbería Ejemplo', tipo: 'barberia', zona: 'San Francisco, Panamá', color: '#FF7A59', color2: '#FFB547', equipo: ['Carlos', 'Andrés', 'Kevin'], plan: 'Pro' }, 'barberia-ejemplo');
-  const b = crearNegocioSeed({ nombre: 'Nails Studio Ejemplo', tipo: 'unas', zona: 'Costa del Este, Panamá', color: '#FF5C8A', color2: '#FFB3C7', equipo: ['Valentina', 'Sofía'], plan: 'Esencial' }, 'nails-ejemplo');
+  const b = crearNegocioSeed({ nombre: 'Nails Studio Ejemplo', tipo: 'unas', zona: 'Costa del Este, Panamá', color: '#FF5C8A', color2: '#FFB3C7', equipo: ['Valentina', 'Sofía'], plan: 'Básico' }, 'nails-ejemplo');
   const c = crearNegocioSeed({ nombre: 'Spa Ejemplo', tipo: 'spa', zona: 'Coronado, Panamá', color: '#3DDC97', color2: '#B8F5D9', equipo: ['Mariela', 'José'], plan: 'Pro' }, 'spa-ejemplo');
   // cada negocio con lo suyo: precios por profesional, ofertas, regalos, gastos, sucursales
   const BIOS = ['Más de 10 años de experiencia. Especialista en fades y diseño.', 'Detallista y puntual. Barba perfecta con toalla caliente.', 'Cortes modernos y para niños. Paciencia de oro.', 'Artista del color y las uñas esculpidas.', 'Manos suaves, masajes que se sienten.'];
@@ -561,7 +561,7 @@ export function seedExtra(dbx) {
   EXTRA.forEach(([nombre, tipo, zona, geo, color, color2, equipo], k) => {
     const slug = nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     if (dbx.tenants.some(t => t.slug === slug)) return;
-    const t = crearNegocio({ nombre, tipo, zona, color, color2, equipo, plan: ['Esencial', 'Pro', 'Pro', 'Negocio'][k % 4], demo: true }); t.slug = slug; t.demo = true; t.extra = true; t.geo = geo;
+    const t = crearNegocio({ nombre, tipo, zona, color, color2, equipo, plan: ['Básico', 'Pro', 'Pro', 'Business', 'Personal'][k % 5], demo: true }); t.slug = slug; t.demo = true; t.extra = true; t.geo = geo;
     const ms = dbx.staff.filter(m => m.tid === t.id); const n = 4 + (k * 7) % 9;
     for (let i = 0; i < n; i++) { const c = { id: uid('c'), tid: t.id, nombre: NOM[(i * 5 + k) % NOM.length] + ' ' + APE[(i * 3 + k) % APE.length], tel: '+507 6' + String(100 + rnd(899)) + '-' + String(1000 + rnd(8999)), creado: iso(addDays(new Date(), -60 - i)), sellos: rnd(8) };
       dbx.clients.push(c); dbx.reviews.push({ id: uid('r'), tid: t.id, staffId: ms[i % ms.length]?.id, cid: c.id, estrellas: (i + k) % 5 === 4 ? 4 : 5, texto: TXT_R[(i + k) % TXT_R.length], fecha: iso(addDays(new Date(), -i * 4 - 1)) }); }
@@ -606,7 +606,27 @@ function historia(tid) {
 }
 
 /* ================= GLOW COMO NEGOCIO: cobros a los salones, aliados y comisiones ================= */
-export const PRECIOS = { instalacion: 250, Esencial: 35, Pro: 79, Negocio: 149 };
+/* Precios de Glow (desde el 1 de enero de 2027). Mensualidad sin contrato de permanencia.
+   Instalación opcional: por tu cuenta (gratis), Express (remota) o Completa (presencial con material impreso y reel).
+   Pago anual = 10 meses: Personal y Básico traen la Express incluida; Pro y Business, la Completa. */
+export const PLANES = [
+  { k: 'Personal', p: 25, pros: 1, wa: 150, camp: 0, d: 'Para barberos y estilistas que trabajan solos' },
+  { k: 'Básico', p: 49, pros: 5, wa: 300, camp: 0, d: 'Para llenar la agenda de tu local' },
+  { k: 'Pro', p: 79, pros: 12, wa: 800, camp: 100, d: 'Tu negocio agenda y vende solo, con IA' },
+  { k: 'Business', p: 119, pros: 0, wa: 2000, camp: 400, d: 'Para varias sucursales y equipos grandes' },
+];
+export const INSTALACION = { propia: 0, express: 99, completa: 249 };
+export const INST_NOMBRE = { propia: 'Por tu cuenta', express: 'Express', completa: 'Completa' };
+export const PRECIOS = { instalacion: INSTALACION.completa, express: INSTALACION.express, Personal: 25, 'Básico': 49, Pro: 79, Business: 119 };
+export const PRUEBA_DIAS = 14;
+/* Lanzamiento: 25% de descuento en el primer mes pagado de Pro y Business para quien se registre hasta el 28 de febrero de 2027. */
+export const PROMO = { pct: 25, planes: ['Pro', 'Business'], hasta: '2027-02-28' };
+export const COMISION_PCT = 30; // aliados y vendedores: 30% de la instalación pagada + 30% del primer mes pagado
+export const anual = plan => (PRECIOS[plan] || 49) * 10;
+export const instIncluida = plan => ['Pro', 'Business'].includes(plan) ? 'completa' : 'express';
+/** Precio del primer mes pagado, con la promo de lanzamiento si aplica. */
+export const primerMes = t => { const base = PRECIOS[t?.plan] || 49; return PROMO.planes.includes(t?.plan) && String(t?.creado || '').slice(0, 10) <= PROMO.hasta ? Math.round(base * (100 - PROMO.pct) / 100) : base; };
+export const cuotaInst = t => INSTALACION[t?.cobro?.inst || 'completa'] ?? INSTALACION.completa;
 export const aliados = () => db.aliados.filter(a => !a.borrado);
 export const aliado = cod => db.aliados.find(a => a.codigo.toUpperCase() === String(cod || '').toUpperCase());
 export const chats = tid => of('chats', tid);
@@ -622,7 +642,9 @@ export const referidos = cod => db.tenants.filter(t => (t.ref || '').toUpperCase
 /** Estado de cobro de un salón. */
 export function estadoCobro(t) {
   const c = t.cobro; if (!c) return { k: 'demo', l: 'Ejemplo', dias: null };
-  if (!c.instPagada) return { k: 'instalar', l: 'Instalación pendiente', dias: null };
+  if (!c.instPagada && cuotaInst(t) > 0) return { k: 'instalar', l: 'Instalación pendiente', dias: null };
+  if (!c.proximo) return { k: 'ok', l: 'En instalación', dias: null };
+  if (c.prueba && !c.pagos && ymd(new Date()) <= c.prueba) return { k: 'prueba', l: 'Prueba gratis hasta ' + c.prueba.slice(8, 10) + '/' + c.prueba.slice(5, 7), dias: null };
   const dias = Math.round((parse(c.proximo + 'T00:00') - parse(ymd(new Date()) + 'T00:00')) / 864e5);
   if (dias < 0) return { k: 'atrasado', l: `Atrasado ${-dias} día${dias === -1 ? '' : 's'}`, dias };
   if (dias <= 3) return { k: 'pronto', l: dias === 0 ? 'Vence hoy' : `Vence en ${dias} día${dias === 1 ? '' : 's'}`, dias };
@@ -635,10 +657,10 @@ export const PASOS_INST = [
   ['datos', 'Formulario de datos recibido', () => 'Recibimos tus datos ✓ Ya estamos armando tu app con tu logo y tus colores.'],
   ['app', 'App creada con su marca', t => `Tu app ya existe ✓ Mírala aquí: https://somosglow.github.io/demo/plataforma/?s=${t.slug}`],
   ['google', 'Perfil de Google optimizado', () => 'Listo tu perfil de Google ✓ Ahora tiene el botón de reservar y la app para dejar reseñas.'],
-  ['material', 'Vinil, póster NFC y stickers a impresión', () => 'Tu vinil, tu póster NFC y los stickers de tus estaciones están en impresión 🖨️'],
-  ['meta', 'Meta y asistente IA conectados', () => 'Tu asistente ya responde y agenda solo por WhatsApp, Instagram y Facebook ✓', t => t.plan === 'Pro'],
-  ['visita', 'Visita, instalación y capacitación', () => '¡Gracias por recibirnos! Tu equipo ya sabe usar Glow ✓ Cualquier duda, escríbeme por aquí.'],
-  ['reel', 'Reel en colaboración publicado', () => 'Ya está publicado el reel en colaboración 🎬 Compártelo en tus historias.'],
+  ['material', 'Vinil, póster NFC y stickers a impresión', () => 'Tu vinil, tu póster NFC y los stickers de tus estaciones están en impresión 🖨️', t => (t.cobro?.inst || 'completa') === 'completa'],
+  ['meta', 'Meta y asistente IA conectados', () => 'Tu asistente ya responde y agenda solo por WhatsApp, Instagram y Facebook ✓', t => ['Pro', 'Business'].includes(t.plan) && (t.cobro?.inst || 'completa') !== 'propia'],
+  ['visita', 'Instalación y capacitación', () => '¡Gracias por recibirnos! Tu equipo ya sabe usar Glow ✓ Cualquier duda, escríbeme por aquí.'],
+  ['reel', 'Reel en colaboración publicado', () => 'Ya está publicado el reel en colaboración 🎬 Compártelo en tus historias.', t => (t.cobro?.inst || 'completa') === 'completa'],
   ['linea', 'App en línea (empieza la mensualidad)', t => `🎉 ¡${t.nombre} ya está en línea! Desde hoy tus clientes reservan solos aquí: https://somosglow.github.io/demo/plataforma/?s=${t.slug}`],
 ];
 export const pasosInst = t => PASOS_INST.filter(p => !p[3] || p[3](t));
@@ -646,7 +668,7 @@ export function pasoInstalacion(tid, k, hecho = true) {
   const t = tenant(tid); if (!t) return; const inst = { ...(t.inst || {}) }; const p = PASOS_INST.find(x => x[0] === k); if (!p) return;
   if (!hecho) { delete inst[k]; put('tenants', { id: tid, inst }); return; }
   if (inst[k]) return; inst[k] = iso(new Date()); const extra = {};
-  if (k === 'linea' && t.cobro) { const c = { ...t.cobro }; c.enLinea = ymd(new Date()); c.proximo = ymd(addDays(new Date(), c.mesGratis ? 60 : 30)); extra.cobro = c; }
+  if (k === 'linea' && t.cobro) { const c = { ...t.cobro }; c.enLinea = ymd(new Date()); if (!c.pagos) { c.prueba = ymd(addDays(new Date(), PRUEBA_DIAS + (c.mesGratis ? 30 : 0))); c.proximo = c.prueba; } extra.cobro = c; }
   put('tenants', { id: tid, inst, ...extra });
   const texto = p[2](t); msg(tid, { canal: 'Panel', estado: 'entregado', para: 'dueno', tipo: 'Instalación', texto });
   if (t.tel) msg(tid, { canal: 'WhatsApp', para: 'dueno', tipo: 'Instalación: ' + p[1], tel: t.tel, texto });
@@ -659,40 +681,41 @@ export function avanceInst(t) {
 /** Registra un pago de un salón a Glow (instalación o mensualidad). Si vino por un aliado, genera su comisión y sus bonos. */
 export function registrarPago(tid, { concepto = 'mensualidad', monto, metodo = 'Yappy', nota = '' }) {
   const t = tenant(tid); const c = { ...(t.cobro || {}) }; const hoy = new Date();
-  monto = Number(monto ?? (concepto === 'instalacion' ? PRECIOS.instalacion : PRECIOS[t.plan] || 35));
+  monto = Number(monto ?? (concepto === 'instalacion' ? cuotaInst(t) : c.pagos ? (PRECIOS[t.plan] || 49) : primerMes(t)));
+  const al = t.ref ? aliado(t.ref) : null; const pct = al ? (al.pct ?? COMISION_PCT) : 0;
+  const comision = (concepto2, base) => { if (!al || !(base > 0)) return; const m = Math.round(base * pct) / 100; put('comisiones', { id: uid('cm'), aliado: al.codigo, tid, concepto: concepto2 + ': ' + t.nombre, monto: m, estado: 'pendiente', fecha: iso(hoy) }); msg('aliado:' + al.codigo, { canal: 'WhatsApp', para: 'aliado', tipo: 'Comisión', tel: al.tel || '', texto: `🎉 ${t.nombre} pagó su ${concepto2.toLowerCase()}. Ganaste ${money(m)} (${pct}%).` }); msgGlow('glow', { tipo: 'Comisión por pagar', texto: `${al.nombre}: ${money(m)} por ${concepto2.toLowerCase()} de ${t.nombre}.` }); };
   put('pagos', { id: uid('pg'), tid, concepto, monto, metodo, nota, fecha: iso(hoy) });
   if (concepto === 'instalacion' && !c.instPagada) {
-    c.instPagada = iso(hoy); c.proximo = ymd(addDays(hoy, c.mesGratis ? 60 : 30));
+    c.instPagada = iso(hoy);
     setTimeout(() => pasoInstalacion(tid, 'pago'), 0);
-    if (t.ref) { const a = aliado(t.ref); if (a) {
-      put('comisiones', { id: uid('cm'), aliado: a.codigo, tid, concepto: 'Venta: ' + t.nombre, monto: a.comision ?? 62.5, estado: 'pendiente', fecha: iso(hoy) });
-      const n = referidos(a.codigo).filter(x => x.id === tid || x.cobro?.instPagada).length;
-      (a.bonos || BONOS_DEF).forEach(([meta, bono]) => { if (n === meta) put('comisiones', { id: uid('cm'), aliado: a.codigo, tid: null, concepto: `Bono por ${meta} salones`, monto: bono, estado: 'pendiente', fecha: iso(hoy) }); });
-      msg('aliado:' + a.codigo, { canal: 'WhatsApp', para: 'aliado', tipo: 'Venta confirmada', tel: a.tel || '', texto: `🎉 ¡Venta confirmada! ${t.nombre} pagó su instalación. Ganaste ${money(a.comision ?? 62.5)}. Llevas ${n} salón${n === 1 ? '' : 'es'} con Glow.` });
-      msgGlow('glow', { tipo: 'Comisión por pagar', texto: `${a.nombre} vendió ${t.nombre}: comisión de ${money(a.comision ?? 62.5)} pendiente.` }); } }
+    comision('Instalación', monto);
+    if (al) { const n = referidos(al.codigo).filter(x => x.id === tid || x.cobro?.instPagada || x.cobro?.pagos).length;
+      (al.bonos || BONOS_DEF).forEach(([meta, bono]) => { if (n === meta) put('comisiones', { id: uid('cm'), aliado: al.codigo, tid: null, concepto: `Bono por ${meta} salones`, monto: bono, estado: 'pendiente', fecha: iso(hoy) }); }); }
   } else if (concepto === 'mensualidad') {
+    if (!c.pagos) comision('Primer mes', monto); c.pagos = (c.pagos || 0) + 1;
     const base = c.proximo && parse(c.proximo + 'T00:00') > hoy ? parse(c.proximo + 'T00:00') : hoy; c.proximo = ymd(addDays(base, 30));
     if (t.estado === 'pausado') put('tenants', { id: tid, estado: 'activo' });
   }
   put('tenants', { id: tid, cobro: { ...c, avisos: {} } });
-  msg(tid, { canal: 'WhatsApp', para: 'dueno', tipo: 'Pago recibido', tel: t.tel, texto: `✅ Recibimos tu pago de ${money(monto)} (${concepto === 'instalacion' ? 'instalación' : 'mensualidad ' + t.plan}). ¡Gracias por confiar en Glow! Próximo cobro: ${fechaTxt(c.proximo)}.` });
+  msg(tid, { canal: 'WhatsApp', para: 'dueno', tipo: 'Pago recibido', tel: t.tel, texto: `✅ Recibimos tu pago de ${money(monto)} (${concepto === 'instalacion' ? 'instalación' : 'mensualidad ' + t.plan}). ¡Gracias por confiar en Glow! ${c.proximo ? 'Próximo cobro: ' + fechaTxt(c.proximo) + '.' : 'Tu mensualidad empieza cuando tu app quede en línea, después de tus ' + PRUEBA_DIAS + ' días de prueba.'}` });
 }
 export function pagarComision(id, metodo = 'Yappy') {
   const c = db.comisiones.find(x => x.id === id); if (!c || c.estado === 'pagada') return; put('comisiones', { id, estado: 'pagada', pagada: iso(new Date()), metodo });
   const a = aliado(c.aliado); msg('aliado:' + c.aliado, { canal: 'WhatsApp', para: 'aliado', tipo: 'Comisión pagada', tel: a?.tel || '', texto: `💸 Te pagamos ${money(c.monto)} por ${c.concepto.replace('Venta: ', '')} (${metodo}). ¡Gracias por crecer con Glow!` });
 }
+const c0 = t => t.cobro?.pagos ? (PRECIOS[t.plan] || 49) : primerMes(t);
 /** Recordatorios de cobro a los dueños y avisos a Glow. En la versión real corre cada día en el servidor. */
 export function procesarGlow() {
   enLote(() => db.tenants.filter(t => t.cobro && !t.demo).forEach(t => {
     const e = estadoCobro(t); const av = t.cobro.avisos || {}; const k = t.cobro.proximo;
     const aviso = (clave, texto, glow) => { if (av[clave] === k) return; msg(t.id, { canal: 'WhatsApp', para: 'dueno', tipo: 'Cobro Glow', tel: t.tel, texto }); if (glow) msgGlow('glow', { tipo: 'Cobro', texto: glow }); put('tenants', { id: t.id, cobro: { ...t.cobro, avisos: { ...av, [clave]: k } } }); };
-    if (e.k === 'pronto' && e.dias === 3) aviso('d3', `Hola 👋 Tu mensualidad de Glow (${money(PRECIOS[t.plan])}) vence el ${fechaTxt(k)}. Puedes pagar por Yappy o transferencia. ¡Gracias!`);
-    if (e.k === 'pronto' && e.dias === 0) aviso('d0', `Hoy vence tu mensualidad de Glow (${money(PRECIOS[t.plan])}). Cuando pagues, envíanos el comprobante por aquí 🙏`);
+    if (e.k === 'pronto' && e.dias === 3) aviso('d3', `Hola 👋 Tu mensualidad de Glow (${money(c0(t))}) vence el ${fechaTxt(k)}. Puedes pagar por Yappy o transferencia. ¡Gracias!`);
+    if (e.k === 'pronto' && e.dias === 0) aviso('d0', `Hoy vence tu mensualidad de Glow (${money(c0(t))}). Cuando pagues, envíanos el comprobante por aquí 🙏`);
     if (e.k === 'atrasado' && e.dias <= -5) aviso('d5', `Tu mensualidad de Glow tiene 5 días de atraso. Para que tus clientes sigan reservando sin interrupción, ponte al día hoy 🙏`, `${t.nombre} tiene 5 días de atraso.`);
   }));
 }
 function seedGlow(dbx) {
-  if (!dbx.aliados.some(a => a.codigo === 'DIVAS')) dbx.aliados.push({ id: uid('al'), nombre: "Diva's Beauty Supply", codigo: 'DIVAS', tel: '', pin: '4444', comision: 62.5, bonos: BONOS_DEF, beneficio: 'Primer mes gratis', creado: iso(new Date()), demo: true });
+  if (!dbx.aliados.some(a => a.codigo === 'DIVAS')) dbx.aliados.push({ id: uid('al'), nombre: "Diva's Beauty Supply", codigo: 'DIVAS', tel: '', pin: '4444', pct: COMISION_PCT, bonos: BONOS_DEF, beneficio: 'Primer mes gratis', creado: iso(new Date()), demo: true });
 }
 
 /* arrancar al final: todas las funciones ya existen */

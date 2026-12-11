@@ -50,7 +50,7 @@ async function procesar(data, env) {
   for (const m of entrantes(data)) {
     const negocio = await DB.negocioPorCuenta(env, m.canal, m.cuenta);
     if (!negocio) continue;
-    if (!['Pro', 'Negocio'].includes(negocio.plan) || negocio.asistente?.activo === false) continue; // Esencial: lo atiende el dueño
+    if (!['Pro', 'Business', 'Negocio'].includes(negocio.plan) || negocio.asistente?.activo === false) continue; // Personal y Básico: lo atiende el dueño
     if (await DB.yaProcesado(env, m.id)) continue; // Meta a veces reenvía el mismo mensaje
     const chat = await DB.chat(env, negocio.id, m.canal, m.de, m.nombre);
     await DB.guardarMensaje(env, chat, 'cliente', m.texto);

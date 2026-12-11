@@ -10,7 +10,7 @@ const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', '
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9ñ:$ ]/g, ' ').replace(/\s+/g, ' ').trim();
 const nombreCorto = n => String(n || '').split(' ')[0];
 
-export const esPro = t => ['Pro', 'Negocio'].includes(t?.plan);
+export const esPro = t => ['Pro', 'Business', 'Negocio'].includes(t?.plan);
 export const config = t => ({ activo: true, nombre: 'Glow', tono: 'cercano', instrucciones: '', ...(t.asistente || {}) });
 
 /* ---------- acciones (las mismas "herramientas" que usa la IA del servidor) ---------- */

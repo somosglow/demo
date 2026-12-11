@@ -325,7 +325,7 @@ footer{margin-top:60px}
         </div>
       </div>
       <div class="acts"><a class="b1" href="#pn3">Agendar mi demo gratis</a><a class="b2" href="#pn2">Ver precios</a></div>
-      <p class="fine">Lanzamos el 10 de diciembre, desde Panamá. La demo dura 20 minutos y es sin compromiso.</p>
+      <p class="fine">Empezamos el 1 de enero, desde Panamá. La demo dura 20 minutos y es sin compromiso.</p>
     </div>
 
     <div class="heroR">
@@ -390,15 +390,15 @@ footer{margin-top:60px}
   </section>
 
   <section class="sec" id="equipo">
-    <h2>Tu equipo crece, tu mensualidad no</h2>
-    <p class="sub2">No cobramos por persona. Mueve la barra y mira lo que pagas con todo tu equipo dentro.</p>
+    <h2>Un precio fijo para todo tu equipo</h2>
+    <p class="sub2">No cobramos por cada persona: pagas por tu tamaño. Mueve la barra y mira tu plan.</p>
     <div class="calc">
       <label for="cuantos">Personas que atienden en tu negocio: <b id="cN">5</b></label>
       <input type="range" id="cuantos" min="1" max="15" value="5">
       <div class="cres">
-        <div><span>Esencial</span><b id="cE">$35</b><small>al mes, para <i class="cP">5 personas</i></small></div>
-        <div class="pro"><span>Pro</span><b id="cPr">$79</b><small>al mes, para <i class="cP">5 personas</i></small></div>
-        <div><span>Primer año en Esencial</span><b id="cY">$670</b><small>con la instalación incluida</small></div>
+        <div><span>Tu plan</span><b id="cE">Básico · $49</b><small>al mes, para <i class="cP">5 personas</i></small></div>
+        <div class="pro"><span>Con asistente IA</span><b id="cPr">Pro · $79</b><small>al mes, para <i class="cP">5 personas</i></small></div>
+        <div><span>Pagando anual</span><b id="cY">$490</b><small>al año, con la instalación Express incluida</small></div>
       </div>
       <div class="people" id="ppl" aria-hidden="true"></div>
     </div>
@@ -406,26 +406,37 @@ footer{margin-top:60px}
 
   <div class="panel" id="pn2">
   <section class="plans" id="planes">
-    <div class="tog" role="group" aria-label="Forma de pago"><button class="on" data-p="m">Mensual</button><button data-p="a">Anual <em>2 meses gratis + instalación $125</em></button></div>
-    <div class="plan best"><span class="pb">Para que tu negocio funcione solo</span>
-      <h3>Esencial</h3><div class="pr"><b data-m="$35" data-a="$350">$35</b><span data-m="/mes" data-a="/año">/mes</span></div>
-      <div class="inst">Instalación <b data-m="$250" data-a="$125">$250</b> <small data-m="(una sola vez)" data-a="(mitad de precio con el pago anual)">(una sola vez)</small></div>
-      <ul><li>Tu app y tu link de reservas, con tu logo y tus colores</li><li>Citas ilimitadas y todo tu equipo incluido, sin cobro por persona</li><li>Agenda, recepción, panel de cada profesional y caja</li><li>Recordatorios y confirmaciones automáticas, con hasta 300 mensajes de WhatsApp al mes</li><li>Tarjeta de fidelidad, promociones, cupones y tarjetas de regalo</li><li>Pide la reseña en Google después de cada cita</li><li>Reporte del mes con todo lo que Glow hizo por tu negocio</li><li>Soporte por WhatsApp con una persona en Panamá</li></ul>
-      <button class="pick" onclick="elegir('Esencial')">Elegir Esencial</button>
+    <div class="tog" role="group" aria-label="Forma de pago"><button class="on" data-p="m">Mensual</button><button data-p="a">Anual <em>2 meses gratis + instalación incluida</em></button></div>
+    <p class="promo" style="text-align:center;margin:6px 0 14px">🎉 Lanzamiento: si te registras antes del 28 de febrero, tu primer mes de Pro o Business tiene 25% de descuento.</p>
+    <div class="plan"><span class="pb gray">Para independientes</span><h3>Personal</h3><div class="pr"><b data-m="$25" data-a="$250">$25</b><span data-m="/mes" data-a="/año">/mes</span></div>
+      <div class="inst"><small data-m="14 días gratis · instalación opcional" data-a="Instalación Express incluida · equivale a 2 meses gratis">14 días gratis · instalación opcional</small></div>
+      <ul><li>1 profesional: tú</li><li>Tu app y tu link de reservas, con tu nombre y tus colores</li><li>Reservas las 24 horas, recordatorios y confirmaciones automáticas, con hasta 150 mensajes de WhatsApp al mes</li><li>Tarjeta de fidelidad y reseñas en Google</li><li>Soporte por WhatsApp con una persona en Panamá</li></ul>
+      <button class="pick" onclick="elegir('Personal')">Elegir Personal</button>
+    </div>
+    <div class="plan best"><span class="pb">Para que tu local funcione solo</span><h3>Básico</h3><div class="pr"><b data-m="$49" data-a="$490">$49</b><span data-m="/mes" data-a="/año">/mes</span></div>
+      <div class="inst"><small data-m="14 días gratis · instalación opcional" data-a="Instalación Express incluida · equivale a 2 meses gratis">14 días gratis · instalación opcional</small></div>
+      <ul><li>Hasta 5 profesionales</li><li>Todo lo de Personal</li><li>Agenda por profesional, recepción, panel de cada profesional y caja</li><li>Hasta 300 mensajes de WhatsApp al mes</li><li>Promociones, cupones y tarjetas de regalo</li><li>Reporte del mes con todo lo que Glow hizo por tu negocio</li></ul>
+      <button class="pick" onclick="elegir('Básico')">Elegir Básico</button>
     </div>
     <div class="plan pro"><span class="pb pro">Para que tu negocio venda solo</span><h3>Pro</h3><div class="pr"><b data-m="$79" data-a="$790">$79</b><span data-m="/mes" data-a="/año">/mes</span></div>
-      <div class="inst">Instalación <b data-m="$250" data-a="$125">$250</b> <small data-m="(una sola vez, con Meta y el asistente conectados)" data-a="(mitad de precio con el pago anual, con Meta y el asistente conectados)">(una sola vez, con Meta y el asistente conectados)</small></div>
-      <ul><li>Todo lo de Esencial</li><li>Asistente con IA que responde, agenda, cambia y cancela citas por WhatsApp, Instagram y Facebook, las 24 horas</li><li>Mensajes desde el número de WhatsApp de tu propio negocio</li><li>Hasta 800 recordatorios y confirmaciones por WhatsApp al mes</li><li>Campañas para recuperar clientes, cumpleaños y "ya te toca", con 100 mensajes de campaña al mes</li><li>Hasta 3 sucursales en una sola cuenta</li><li>Reportes por profesional, servicio y canal</li><li>Soporte prioritario y una revisión de resultados cada mes</li></ul>
+      <div class="inst"><small data-m="14 días gratis · instalación opcional" data-a="Instalación Completa incluida · equivale a 2 meses gratis">14 días gratis · instalación opcional</small></div>
+      <ul><li>Hasta 12 profesionales</li><li>Todo lo de Básico</li><li>Asistente con IA que responde, agenda, cambia y cancela citas por WhatsApp, Instagram y Facebook, las 24 horas</li><li>Mensajes desde el número de WhatsApp de tu negocio</li><li>Hasta 800 recordatorios al mes y 100 mensajes de campaña (cumpleaños, "ya te toca", te extrañamos)</li><li>Depósitos para apartar, paquetes y membresías</li><li>Reportes por profesional, servicio y canal</li></ul>
       <button class="pick pro" onclick="elegir('Pro')">Elegir Pro</button>
     </div>
-    <div class="extras"><h4>Extras, solo si los necesitas</h4><ul><li><span>500 recordatorios más por WhatsApp</span><b>$9</b></li><li><span>100 mensajes de campaña más</span><b>$12</b></li><li><span>Sucursal adicional en Pro</span><b>$25/mes</b></li><li><span>Pasar de Esencial a Pro después</span><b>sin costo de instalación</b></li></ul></div>
-    <div class="trato"><div><b>Sin contrato</b><span>Cancelas cuando quieras.</span></div><div><b>30 días de garantía</b><span>Si el primer mes no te sirve, te devolvemos la mensualidad.</span></div><div><b>Pago anual</b><span>2 meses gratis y la instalación a mitad de precio.</span></div><div><b>Pagas con Yappy, ACH o tarjeta</b><span>La mensualidad empieza el día que tu app queda en línea.</span></div></div>
+    <div class="plan pro"><span class="pb pro">Para varias sucursales</span><h3>Business</h3><div class="pr"><b data-m="$119" data-a="$1190">$119</b><span data-m="/mes" data-a="/año">/mes</span></div>
+      <div class="inst"><small data-m="14 días gratis · instalación opcional" data-a="Instalación Completa incluida · equivale a 2 meses gratis">14 días gratis · instalación opcional</small></div>
+      <ul><li>Profesionales ilimitados</li><li>Todo lo de Pro</li><li>Hasta 3 sucursales en un solo panel</li><li>Hasta 2.000 recordatorios y 400 mensajes de campaña al mes</li><li>Inventario y reportes por sucursal</li><li>Soporte prioritario y revisión de resultados cada mes</li></ul>
+      <button class="pick pro" onclick="elegir('Business')">Elegir Business</button>
+    </div>
+    <div class="extras"><h4>Instalación opcional (una sola vez)</h4><ul><li><span><b>Por tu cuenta</b> · guía paso a paso, videos y soporte por WhatsApp</span><b>Gratis</b></li><li><span><b>Express</b> · la configuramos por videollamada: servicios, equipo, horarios, Google y 1 hora de capacitación</span><b>$99</b></li><li><span><b>Completa</b> · vamos a tu local: todo lo de Express, tus clientes cargados, vinil, póster NFC, stickers, reel en colaboración y capacitación a todo el equipo (en Pro y Business, Meta y el asistente conectados)</span><b>$249</b></li></ul></div>
+    <div class="extras"><h4>Extras, solo si los necesitas</h4><ul><li><span>500 recordatorios más por WhatsApp</span><b>$9</b></li><li><span>100 mensajes de campaña más</span><b>$12</b></li><li><span>Sucursal adicional en Business</span><b>$25/mes</b></li><li><span>Subir de plan</span><b>pagas solo la diferencia</b></li></ul></div>
+    <div class="trato"><div><b>14 días gratis</b><span>Lo pruebas con tus clientes reales antes del primer cobro.</span></div><div><b>Sin contrato</b><span>Cancelas cuando quieras y te llevas tus datos.</span></div><div><b>Precio congelado</b><span>Tu mensualidad no sube durante los primeros 12 meses.</span></div><div><b>Pagas con Yappy, ACH o tarjeta</b><span>Mes a mes por adelantado, o anual con 2 meses gratis.</span></div></div>
     <h3 style="margin:22px 0 0;text-align:center">¿Qué pagas y por qué?</h3>
     <div class="porque">
-      <div class="pq"><h4>💼 Instalación · $250 (una sola vez)</h4><p class="s">Es el trabajo de dejarte todo listo. Tú no tienes que configurar nada.</p><ul><li>Tu app con tu logo, colores, fotos y tu propio link de reservas</li><li>Cargamos tus servicios, precios, duraciones, equipo y horarios</li><li>Pasamos tus clientes de la libreta, Excel o la app que uses hoy</li><li>Dejamos tu perfil de Google listo para que te encuentren y reserven</li><li>Vinil personalizado en la entrada de tu local</li><li>Póster NFC para la recepción: tus clientes acercan el celular para reservar o dejar su reseña en Google</li><li>Stickers personalizados para la estación de cada estilista</li><li>Un video de publicidad en colaboración, publicado como reel en tu Instagram y el nuestro</li><li>Dejamos listos tus recordatorios, la tarjeta de fidelidad y los mensajes automáticos</li><li>Capacitamos al dueño, a recepción y a cada profesional</li><li>En el plan Pro, además: configuramos tu cuenta de Meta, conectamos tu WhatsApp Business, Facebook e Instagram, y entrenamos el asistente con tus precios, horarios y reglas</li></ul></div>
-      <div class="pq"><h4>🔁 Mensualidad · $35 Esencial o $79 Pro</h4><p class="s">Es lo que mantiene tu app funcionando y mejorando cada mes.</p><ul><li>Tu app siempre en línea, segura y con respaldo de tus datos</li><li>Citas ilimitadas para todo tu equipo: no cobramos por persona</li><li>Recordatorios, confirmaciones y mensajes automáticos funcionando solos, incluidos los mensajes de WhatsApp de tu plan</li><li>Un reporte cada mes con las citas que entraron solas, los clientes que volvieron y tus reseñas nuevas</li><li>Tarjeta de fidelidad, promociones y reseñas incluidas</li><li>Cambios cuando los necesites: servicios, precios, horarios o promociones</li><li>Soporte por WhatsApp con una persona en Panamá</li><li>Mejoras y funciones nuevas sin costo extra</li></ul><p class="pro">El Pro suma el asistente con IA que responde y agenda solo por WhatsApp, Instagram y Facebook, las 24 horas.</p></div>
+      <div class="pq"><h4>🔁 Mensualidad · desde $25</h4><p class="s">Es lo que mantiene tu app funcionando y mejorando cada mes.</p><ul><li>Tu app siempre en línea, segura y con respaldo de tus datos</li><li>Citas ilimitadas</li><li>Recordatorios, confirmaciones y mensajes automáticos funcionando solos, incluidos los mensajes de WhatsApp de tu plan</li><li>Un reporte cada mes con las citas que entraron solas, los clientes que volvieron y tus reseñas nuevas</li><li>Cambios cuando los necesites: servicios, precios, horarios o promociones</li><li>Soporte por WhatsApp con una persona en Panamá</li><li>Mejoras y funciones nuevas sin costo extra</li></ul><p class="pro">Pro y Business suman el asistente con IA que responde y agenda solo por WhatsApp, Instagram y Facebook, las 24 horas.</p></div>
+      <div class="pq"><h4>💼 Instalación · opcional</h4><p class="s">Pagas instalación solo si quieres que lo hagamos por ti.</p><ul><li><b>Gratis</b> si lo configuras tú con nuestra guía</li><li><b>$99 Express</b>: lo dejamos listo por videollamada</li><li><b>$249 Completa</b>: vamos a tu local con material impreso, reel y capacitación a todo tu equipo</li><li>Con el pago anual, la instalación va incluida</li></ul></div>
     </div>
-    <a class="showcta" href="#" onclick="elegir('Esencial');return false">📅 Agendar mi demo gratis</a>
+    <a class="showcta" href="#" onclick="elegir('Básico');return false">📅 Agendar mi demo gratis</a>
   </section>
   <script>
 let FREQ="Mensual";window.PLAN="";
@@ -498,7 +509,7 @@ function elegir(p){window.PLAN=p+" · "+FREQ;document.getElementById("planName")
 
   <div class="faq">
     <details><summary>¿Qué pasa en la demo?</summary><p>Te mostramos tu app de reservas con el nombre de tu negocio, hacemos una cita de prueba en vivo y ves los recordatorios, la tarjeta de fidelidad y el panel del dueño.</p></details>
-    <details><summary>¿Cuánto cuesta Glow?</summary><p>Mira la pestaña Planes: La instalación es de $250, una sola vez. Después eliges Esencial ($35 al mes) o Pro ($79 al mes, con el asistente con IA que agenda por WhatsApp, Instagram y Facebook). Si pagas anual, te regalamos 2 meses y la instalación te sale en $125. La demo es gratis y sin compromiso.</p></details>
+    <details><summary>¿Cuánto cuesta Glow?</summary><p>Desde $25 al mes. Personal $25 (1 profesional), Básico $49 (hasta 5), Pro $79 (hasta 12, con el asistente con IA que agenda por WhatsApp, Instagram y Facebook) y Business $119 (varias sucursales). Tienes 14 días gratis y no hay contrato. La instalación es opcional: gratis si lo haces tú, $99 Express o $249 Completa en tu local. Si pagas anual, te regalamos 2 meses y la instalación va incluida</p></details>
     <details><summary>¿Por qué hay una instalación?</summary><p>Porque te entregamos todo listo: tu app con tu marca, tus servicios y clientes cargados, tu Google, el vinil, el póster NFC y los stickers para tu local, un video de publicidad y tu equipo capacitado. Si eliges el pago anual, la instalación te sale a mitad de precio.</p></details>
     <details><summary>¿Qué pasa si me paso de los mensajes de WhatsApp?</summary><p>Te avisamos antes de llegar al límite. Puedes sumar 500 recordatorios por $9 o 100 mensajes de campaña por $12, o pasarte al plan Pro. Nunca se cortan las reservas.</p></details>
     <details><summary>¿Puedo cancelar?</summary><p>Sí, cuando quieras y sin multa. Si el primer mes no te sirve, te devolvemos esa mensualidad. La instalación no se devuelve, porque el material ya queda en tu local.</p></details>
@@ -617,7 +628,7 @@ if(!RM)setInterval(()=>{ri=(ri+1)%R.length;const el=$("kRes");el.textContent=R[r
 
 /* calculadora de equipo */
 const rg=$("cuantos"),ppl=$("ppl"),EM=["💇‍♀️","💈","💅","🧖‍♀️","✂️"];
-function calc(){const n=+rg.value;$("cN").textContent=n;document.querySelectorAll(".cP").forEach(e=>e.textContent=n===1?"1 persona":n+" personas");
+function calc(){const n=+rg.value;$("cN").textContent=n;const P=n===1?["Personal",25]:n<=5?["Básico",49]:n<=12?["Pro",79]:["Business",119],Q=n<=12?["Pro",79]:["Business",119];$("cE").textContent=P[0]+" · $"+P[1];$("cPr").textContent=Q[0]+" · $"+Q[1];$("cY").textContent="$"+P[1]*10;$("cY").nextElementSibling.textContent="al año, con la instalación "+(P[1]>=79?"Completa":"Express")+" incluida";document.querySelectorAll(".cP").forEach(e=>e.textContent=n===1?"1 persona":n+" personas");
   while(ppl.children.length<n){const i=document.createElement("i");i.textContent=EM[ppl.children.length%EM.length];ppl.appendChild(i)}
   while(ppl.children.length>n)ppl.lastChild.remove()}
 rg.addEventListener("input",calc);calc();

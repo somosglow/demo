@@ -104,7 +104,7 @@ function plantillas(l){
   return[
     ["✅ Confirmar demo",`Hola ${nom(l)}, soy ${YO} de Glow 👋 Te confirmo la demo de ${l.negocio} ${cuando}${modo?" por "+modo:""}.${modo.includes("video")&&z?" Este es el link: "+z:""}${modo.includes("visita")?" ¿Me compartes la ubicación del local?":""} ¿Te queda bien?`],
     ["⏰ Recordatorio (día de la demo)",`¡Hola ${nom(l)}! Hoy ${l.hora?"a las "+h12(l.hora)+" ":""}es nuestra demo de Glow para ${l.negocio}.${modo.includes("video")&&z?" Entras aquí: "+z:""} Nos vemos 🙌`],
-    ["🎯 Después de la demo",`Gracias por tu tiempo hoy, ${nom(l)} 🙏 Como viste, con Glow ${l.negocio} tiene su propia app de citas con su marca, recordatorios automáticos y tarjeta de fidelidad, y nosotros lo dejamos todo listo. La instalación es de $250 (una sola vez) y el plan desde $35/mes; con el Pro ($79/mes) el asistente con IA agenda solo por WhatsApp, Instagram y Facebook. Aquí está tu propuesta: ${DEMO_LINK}propuesta/?id=${l.id} ¿Lo dejamos listo para el lanzamiento del 10 de diciembre?`],
+    ["🎯 Después de la demo",`Gracias por tu tiempo hoy, ${nom(l)} 🙏 Como viste, con Glow ${l.negocio} tiene su propia app de citas con su marca, recordatorios automáticos y tarjeta de fidelidad, y nosotros lo dejamos todo listo. Los planes van desde $25/mes, con 14 días gratis y sin contrato; con el Pro ($79/mes) el asistente con IA agenda solo por WhatsApp, Instagram y Facebook, y si te registras antes del 28 de febrero tu primer mes de Pro tiene 25% de descuento. La instalación es opcional. Aquí está tu propuesta: ${DEMO_LINK}propuesta/?id=${l.id} ¿Empezamos tus 14 días gratis?`],
     ["💬 Seguimiento",`Hola ${nom(l)}, ¿pudiste pensar lo de Glow para ${l.negocio}? Si tienes alguna duda te la resuelvo en 2 minutos 😊`],
     ["📅 Reagendar",`Hola ${nom(l)}, ¿te queda mejor otro día para ver la demo de Glow? Elige aquí el que te convenga 👉 ${DEMO_LINK}?o=wander&negocio=${encodeURIComponent(l.negocio||"")}`],
     ["👋 Último mensaje",`Hola ${nom(l)}, no te quiero llenar de mensajes 🙏 Si más adelante quieres tu app de citas para ${l.negocio}, aquí estamos. ¡Mucho éxito!`],
@@ -184,7 +184,7 @@ function links(l){const n=encodeURIComponent(l.negocio||""),qs=`negocio=${n}&nom
   return{pres:[`Hola ${nom(l)} 👋 Te preparé una presentación de cómo se vería Glow en ${l.negocio}. Mírala aquí (1 minuto):`,`${DEMO_LINK}presentacion/?${qs}`],
   app:[`${nom(l)}, prueba aquí la app de ${l.negocio} como si fueras tu cliente (30 segundos) 📱`,`${DEMO_LINK}app/?negocio=${n}&tipo=${encodeURIComponent(l.tipo||"")}&zona=${encodeURIComponent(l.zona||"")}&id=${l.id}`],
   vitrina:[`Mira cómo se vería la app de ${l.negocio} 📱✨`,`${DEMO_LINK}?negocio=${n}&o=wander`],
-  planes:[`Estos son nuestros planes: instalación de $250 (una sola vez) y desde $35/mes 👇`,`${DEMO_LINK}?negocio=${n}&o=whatsapp#planes`],
+  planes:[`Estos son nuestros planes: desde $25/mes, 14 días gratis y sin contrato 👇`,`${DEMO_LINK}?negocio=${n}&o=whatsapp#planes`],
   prop:[`Aquí está tu propuesta personalizada para ${l.negocio} 👇`,`${DEMO_LINK}propuesta/?id=${l.id}&negocio=${n}`],
   video:[`Mira este video de Glow 🎬`,DATA.config.video||""]}}
 function mandar(id,k){const l=DATA.leads.find(x=>x.id===id),m=links(l)[k];window.open(`https://wa.me/${tel(l.whatsapp)}?text=${encodeURIComponent(m[0]+"\n"+m[1])}`,"_blank");

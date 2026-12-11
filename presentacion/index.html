@@ -117,11 +117,11 @@ p.l{color:#d9dce5;font-size:16px;margin-top:12px;line-height:1.55}
 
 <section class="sl" data-d="10">
   <div class="k an">Tu plan recomendado</div>
-  <h2 class="an" id="planT">Plan Esencial</h2>
-  <div class="plan an"><span class="pb">Lanzamiento 10 de diciembre</span>
-    <div class="pr"><b>$35</b>/mes <span class="hint">· o anual con 2 meses gratis</span></div>
-    <div class="in">Instalación <b>$250</b>, una sola vez</div>
-    <div class="in">¿Quieres que tus clientes agenden solos por WhatsApp, Instagram y Facebook? Plan Pro: <b>$79</b>/mes</div>
+  <h2 class="an" id="planT">Plan Básico</h2>
+  <div class="plan an"><span class="pb">14 días gratis · sin contrato</span>
+    <div class="pr"><b id="planP">$49</b>/mes <span class="hint">· o anual con 2 meses gratis e instalación incluida</span></div>
+    <div class="in">Instalación opcional: gratis si lo haces tú, <b>$99</b> Express o <b>$249</b> Completa en tu local</div>
+    <div class="in">¿Quieres que tus clientes agenden solos por WhatsApp, Instagram y Facebook? Plan Pro: <b>$79</b>/mes (25% de descuento el primer mes si te registras antes del 28 de febrero)</div>
     <p class="hint" id="planNota" style="margin-top:8px"></p>
   </div>
 </section>
@@ -152,8 +152,8 @@ function datos(d){
   document.querySelectorAll('[data-f="zona"]').forEach(e=>e.textContent=d.zona||"tu zona");
   const eq=String(d.equipo||"");document.querySelectorAll('[data-f="equipo"]').forEach(e=>e.textContent=eq?`tu equipo (${eq} personas)`:"todo tu equipo");
   $("svcs").innerHTML=(SV[tipo]||SV["Barbería"]).map(s=>`<div class="sv"><span>${s[0]}</span><b>${s[1]}</b></div>`).join("");
-  const grande=/7|más|mas|\+/.test(eq);
-  $("planNota").textContent=grande?"Con un equipo grande te conviene mirar también el plan Pro: asistente con IA que agenda por WhatsApp, Instagram y Facebook, reportes y varias sucursales.":"Perfecto para empezar: todo lo que necesitas para que tus clientes reserven solos.";
+  const n=parseInt(eq)||0,grande=n>5||/más|mas|\+/.test(eq),solo=n===1;$("planT").textContent=solo?"Plan Personal":grande?"Plan Pro":"Plan Básico";$("planP").textContent=solo?"$25":grande?"$79":"$49";
+  $("planNota").textContent=grande?"Para un equipo de más de 5 personas, el Pro incluye hasta 12 profesionales y el asistente con IA que agenda solo. Si tienes varias sucursales, mira Business ($119).":"Perfecto para empezar: todo lo que necesitas para que tus clientes reserven solos.";
   if(d.fecha&&d.hora){const f=new Date(d.fecha+"T12:00:00"),D=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"],M=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];let[h,m]=d.hora.split(":").map(Number);const ap=h>=12?"pm":"am";h=h%12||12;
     $("finT").textContent="Nos vemos el "+D[f.getDay()]+" "+f.getDate()+" de "+M[f.getMonth()]+" 🙌";$("finP").textContent=`A las ${h}:${String(m).padStart(2,"0")} ${ap}${d.modo?" por "+String(d.modo).toLowerCase():""}. En 20 minutos te mostramos tu app funcionando con el nombre de ${neg}.`}
   $("probar").href=`../app/?negocio=${encodeURIComponent(neg)}&tipo=${encodeURIComponent(tipo)}&zona=${encodeURIComponent(d.zona||"")}${q.get("id")?"&id="+encodeURIComponent(q.get("id")):""}`;

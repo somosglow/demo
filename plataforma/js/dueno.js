@@ -602,7 +602,7 @@ export function render(el, [slug, sec = 'inicio']) {
       layout(`${head('Asistente IA', 'Agenda solo por WhatsApp, Instagram y Facebook, las 24 horas.')}
         <div class="card glass tilt in2"><div class="pop"><span class="pill br">Plan Pro</span><h2 style="margin:12px 0 6px">Tu recepcionista que nunca duerme</h2>
         <p class="mut">Responde a tus clientes en WhatsApp, Instagram y Facebook, les da precios y horarios, y les agenda la cita en tu agenda sin que tú toques el celular. También cambia y cancela citas, y te pasa la conversación cuando alguien pide hablar con una persona.</p>
-        <div class="stat-line"><span>Tu plan actual</span><b>${t.plan} · ${S.money(S.PRECIOS[t.plan] || 35)}/mes</b></div><div class="stat-line"><span>Plan Pro</span><b>${S.money(S.PRECIOS.Pro)}/mes</b></div>
+        <div class="stat-line"><span>Tu plan actual</span><b>${t.plan} · ${S.money(S.PRECIOS[t.plan] || 49)}/mes</b></div><div class="stat-line"><span>Plan Pro</span><b>${S.money(S.PRECIOS.Pro)}/mes</b></div>
         <button class="btn w" data-pro style="margin-top:14px">${ic('spark', 17)} Quiero el plan Pro</button></div></div>`);
       $('[data-pro]', el).onclick = () => { S.msg('glow', { canal: 'Panel', estado: 'entregado', tipo: 'Solicitud de plan Pro', texto: `${t.nombre} quiere pasar al plan Pro.` }); toast('¡Listo! Glow te contacta para activarlo ✦'); };
       return;
