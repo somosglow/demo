@@ -20,10 +20,10 @@ export const ITBMS = 0.07;
 
 let db = null;
 export const _nube = { hook: null, silencio: false };
-const COLS = ['tenants', 'services', 'staff', 'clients', 'bookings', 'sales', 'waitlist', 'reviews', 'offers', 'coupons', 'giftcards', 'products', 'packages', 'cpackages', 'expenses', 'queue', 'outbox', 'promos', 'vouchers', 'aliados', 'pagos', 'comisiones', 'chats', 'prospectos'];
+const COLS = ['tenants', 'services', 'staff', 'clients', 'bookings', 'sales', 'waitlist', 'reviews', 'offers', 'coupons', 'giftcards', 'products', 'packages', 'cpackages', 'expenses', 'queue', 'outbox', 'promos', 'vouchers', 'aliados', 'pagos', 'comisiones', 'chats', 'prospectos', 'disenos'];
 function load() {
-  try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.v === 4) { COLS.forEach(k => x[k] = x[k] || []); if (!x.aliadosV1) { x.aliadosV1 = 1; try { seedGlow(x); } catch (e) { console.warn(e); } } if (!x.extraV2) { x.extraV1 = x.extraV2 = 1; try { seedExtra(x); } catch (e) { console.warn(e); } } x.tenants.forEach(t => { if (t.plan === 'Esencial') t.plan = 'Básico'; if (t.plan === 'Negocio') t.plan = 'Business'; t.estilo = t.estilo || estiloDe(t.tipo); if (t.fidelidad && t.fidelidad.meta === 10 && !t.fidelidad.v12) { t.fidelidad.meta = 12; t.fidelidad.v12 = 1; } if (t.demo && !x.vouchers.some(v => v.tid === t.id && v.tipo === 'premio')) seedPremios(x, t); if (t.demo && !x.promos.some(p => p.tid === t.id)) { seedPromos(x, t); if (t.slug === 'barberia-ejemplo') t.destacado = { hasta: ymd(addDays(new Date(), 6)), plan: 'Semana' }; } }); return x; } } catch (e) {}
-  const s = seed(); COLS.forEach(k => s[k] = s[k] || []); s.aliadosV1 = 1; try { seedGlow(s); } catch (e) {} try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} return s;
+  try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.v === 4) { COLS.forEach(k => x[k] = x[k] || []); if (!x.aliadosV1) { x.aliadosV1 = 1; try { seedGlow(x); } catch (e) { console.warn(e); } } if (x.unasV1 === 1 || x.unasV1 === 2) { x.disenos = x.disenos.filter(d => !d.ejemplo); x.unasV1 = 0; } if (!x.unasV1) { x.unasV1 = 3; try { seedUnas(x); } catch (e) { console.warn(e); } } if (!x.extraV2) { x.extraV1 = x.extraV2 = 1; try { seedExtra(x); } catch (e) { console.warn(e); } } x.tenants.forEach(t => { if (t.plan === 'Esencial') t.plan = 'Básico'; if (t.plan === 'Negocio') t.plan = 'Business'; t.estilo = t.estilo || estiloDe(t.tipo); if (t.fidelidad && t.fidelidad.meta === 10 && !t.fidelidad.v12) { t.fidelidad.meta = 12; t.fidelidad.v12 = 1; } if (t.demo && !x.vouchers.some(v => v.tid === t.id && v.tipo === 'premio')) seedPremios(x, t); if (t.demo && !x.promos.some(p => p.tid === t.id)) { seedPromos(x, t); if (t.slug === 'barberia-ejemplo') t.destacado = { hasta: ymd(addDays(new Date(), 6)), plan: 'Semana' }; } }); return x; } } catch (e) {}
+  const s = seed(); COLS.forEach(k => s[k] = s[k] || []); s.aliadosV1 = 1; s.unasV1 = 3; try { seedGlow(s); } catch (e) {} try { seedUnas(s); } catch (e) {} try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} return s;
 }
 let lote = 0, pendiente = false;
 /** Agrupa muchos cambios en un solo guardado (para el motor de automatizaciones). */
@@ -313,9 +313,52 @@ export function upsertClient(tid, { nombre, tel, email, promos, consentimiento }
   return put('clients', { id: uid('c'), tid, nombre, tel, email: email || '', creado: iso(new Date()), sellos: 0, notas: '', cumple: '', ...perm });
 }
 
+/* ===== Uñas: catálogo de diseños del salón y foto de referencia al reservar (planes Básico, Pro y Business) ===== */
+export const disenos = tid => of('disenos', tid).filter(d => !d.borrado).sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99));
+export const diseno = id => db.disenos.find(d => d.id === id);
+export const saveDiseno = d => put('disenos', d);
+export const FORMAS = ['Cuadrada', 'Redonda', 'Almendra', 'Bailarina', 'Stiletto'];
+export const LARGOS = ['Corto', 'Medio', 'Largo', 'Extra largo'];
+const RE_UNAS = /u[ñn]as?\b|manicur|pedicur|acr[ií]lic|poligel|\bgel\b|nail|esmalt|semipermanente/i;
+export const esUnas = sv => !!sv && RE_UNAS.test(`${sv.cat || ''} ${sv.nombre || ''}`);
+/** El negocio usa diseños de uñas: viene activo en uñas, salones, spas y estética; el dueño lo apaga o lo prende. No está en el plan Personal. */
+export const unasActivo = t => !!t && t.plan !== 'Personal' && (t.unas?.activo ?? ['unas', 'salon', 'spa', 'estetica'].includes(t.tipo));
+export const pideDiseno = (t, items) => unasActivo(t) && (items || []).some(i => t.tipo === 'unas' || esUnas(service(i)));
+/** Solo se guarda lo que sirve: la foto (JPEG pequeño), la forma, el largo y una nota corta. */
+function limpiaRef(r) {
+  if (!r) return null; const o = {};
+  if (typeof r.foto === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(r.foto) && r.foto.length <= 300000) o.foto = r.foto;
+  if (FORMAS.includes(r.forma)) o.forma = r.forma; if (LARGOS.includes(r.largo)) o.largo = r.largo;
+  if (typeof r.nota === 'string' && r.nota.trim()) o.nota = r.nota.trim().slice(0, 200);
+  return Object.keys(o).length ? o : null;
+}
+/* Dibujo de ejemplo para el catálogo demo (no es foto de un trabajo real): cinco uñas con el color y el detalle del diseño. */
+export function unaSvg({ c1 = '#F7B7C8', c2 = '#E25A86', deco = 'liso', forma = 'Almendra' } = {}) {
+  const r = { Cuadrada: 4, Redonda: 14, Almendra: 18, Bailarina: 6, Stiletto: 22 }[forma] ?? 14, punta = forma === 'Stiletto' || forma === 'Almendra';
+  const una = (x, h, i) => { const w = 34, y = 150 - h; const path = punta ? `M${x} ${y + h}V${y + 22}Q${x} ${y} ${x + w / 2} ${y - (forma === 'Stiletto' ? 18 : 6)}Q${x + w} ${y} ${x + w} ${y + 22}V${y + h}Z` : `M${x} ${y + h}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h}Z`;
+    const det = deco === 'frances' ? `<g clip-path="url(#k${i})"><path d="${path}" fill="#fff" transform="translate(0 ${-h * 0.8})"/></g>` : deco === 'puntos' ? [0, 1, 2].map(k => `<circle cx="${x + 9 + k * 8}" cy="${y + 26 + (k % 2) * 12}" r="3" fill="#fff" opacity=".9"/>`).join('') : deco === 'brillo' ? [0, 1, 2, 3, 4].map(k => `<circle cx="${x + 6 + (k * 7) % 24}" cy="${y + 14 + k * 9}" r="1.6" fill="#FFF3B0"/>`).join('') : deco === 'flor' ? `<g transform="translate(${x + w / 2} ${y + 40})">${[0, 72, 144, 216, 288].map(a => `<ellipse rx="4" ry="8" transform="rotate(${a}) translate(0 -6)" fill="#fff" opacity=".92"/>`).join('')}<circle r="3" fill="#FFD166"/></g>` : deco === 'ombre' ? '' : '';
+    return `<clipPath id="k${i}"><path d="${path}"/></clipPath><path d="${path}" fill="url(#g)"/>${det}<path d="${path}" fill="none" stroke="#7A4B4B" stroke-opacity=".18" stroke-width="1.5"/><path d="M${x + 7} ${y + 30}v${h - 44}" stroke="#fff" stroke-opacity=".45" stroke-width="3" stroke-linecap="round"/>`; };
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${deco === 'ombre' ? '#fff' : c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="240" height="180" fill="#FBF6F2"/>${[[22, 96], [62, 112], [102, 120], [142, 110], [182, 88]].map(([x, h], i) => una(x, h, i)).join('')}</svg>`;
+  return 'data:image/svg+xml;base64,' + (typeof btoa === 'function' ? btoa(svg) : Buffer.from(svg).toString('base64'));
+}
+function seedUnas(dbx) {
+  dbx.tenants.filter(t => t.demo && t.tipo === 'unas').forEach(t => {
+    if (dbx.disenos.some(d => d.tid === t.id)) return;
+    const sv = n => dbx.services.find(x => x.tid === t.id && x.nombre === n)?.id || dbx.services.find(x => x.tid === t.id)?.id;
+    [['Francés clásico', 'Manicure semipermanente', 5, 10, { c1: '#F6D5CF', c2: '#EFC2B8', deco: 'frances', forma: 'Almendra' }],
+     ['Nude con brillo', 'Manicure semipermanente', 6, 10, { c1: '#E9C4B0', c2: '#C98F78', deco: 'brillo', forma: 'Bailarina' }],
+     ['Flores de verano', 'Acrílicas', 12, 25, { c1: '#9BD7F5', c2: '#3E8EDE', deco: 'flor', forma: 'Almendra' }],
+     ['Ombré rosado', 'Poligel', 10, 20, { c1: '#fff', c2: '#E25A86', deco: 'ombre', forma: 'Bailarina' }],
+     ['Puntos minimalistas', 'Manicure semipermanente', 4, 10, { c1: '#2B2B35', c2: '#111118', deco: 'puntos', forma: 'Cuadrada' }],
+     ['Stiletto rojo', 'Acrílicas', 8, 15, { c1: '#E63946', c2: '#9D0208', deco: 'liso', forma: 'Stiletto' }]]
+      .forEach(([nombre, base, precio, dur, look], i) => dbx.disenos.push({ id: uid('dz'), tid: t.id, nombre, servicio: sv(base), precio, dur, forma: look.forma, foto: unaSvg(look), ejemplo: true, orden: i, creado: iso(new Date()) }));
+  });
+}
+
 /** Precio de una reserva: servicios (con precio por profesional), extras, oferta y cupón. */
-export function cotizar(tid, { items, extras = [], staffId, cupon = '' }) {
-  const ex = extrasDe(tid).filter(e => extras.includes(e.id));
+export function cotizar(tid, { items, extras = [], staffId, cupon = '', diseno = '' }) {
+  const dz = diseno ? disenos(tid).find(d => d.id === diseno) : null;
+  const ex = [...extrasDe(tid).filter(e => extras.includes(e.id)), ...(dz ? [{ id: dz.id, nombre: 'Diseño: ' + dz.nombre, precio: +dz.precio || 0, dur: +dz.dur || 0, diseno: true }] : [])];
   const lineas = items.map(i => { const base = precio(i, staffId); const of = ofertaActiva(tid, i); const d = of ? (of.tipo === 'pct' ? base * of.valor / 100 : Math.min(base, of.valor)) : 0; return { id: i, nombre: service(i)?.nombre, base, desc: +d.toFixed(2), oferta: of?.titulo || '' }; });
   const sub = lineas.reduce((a, l) => a + l.base, 0) + ex.reduce((a, e) => a + e.precio, 0);
   const dOf = lineas.reduce((a, l) => a + l.desc, 0);
@@ -324,12 +367,14 @@ export function cotizar(tid, { items, extras = [], staffId, cupon = '' }) {
   return { lineas, extras: ex, sub, descuento: +(dOf + dCp).toFixed(2), cupon: cp, total: +Math.max(0, sub - dOf - dCp).toFixed(2), dur };
 }
 export function cuponValido(tid, code) { const c = coupons(tid).find(x => x.codigo.toUpperCase() === String(code).trim().toUpperCase()); if (!c || !c.activo) return null; if (c.vence && c.vence < ymd(new Date())) return null; if (c.max && (c.usos || 0) >= c.max) return null; return c; }
-export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, nota = '', origen = 'app', deposito = 0, metodo = '', cupon = '', sucursal = '' }) {
-  const c = upsertClient(tid, cliente); const q = cotizar(tid, { items, extras, staffId, cupon });
+export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, nota = '', origen = 'app', deposito = 0, metodo = '', cupon = '', sucursal = '', diseno = '', referencia = null }) {
+  const c = upsertClient(tid, cliente); const q = cotizar(tid, { items, extras, staffId, cupon, diseno });
   if (!libre(tid, staffId, inicio, q.dur)) throw new Error('Ese horario se acaba de ocupar. Elige otro, por favor.');
   const t = tenant(tid);
   const b = { id: uid('b'), tid, cid: c.id, items, extras, staffId, inicio, dur: q.dur, total: q.total, bruto: q.sub, descuento: q.descuento, cupon: q.cupon?.codigo || '', estado: 'confirmada', origen, nota, sucursal,
     pago: { deposito, pagado: deposito > 0 ? deposito : 0, metodo }, creado: iso(new Date()), codigo: codigo(t), avisos: {} };
+  const dz = q.extras.find(e => e.diseno); if (dz) b.diseno = { id: dz.id, nombre: dz.nombre.replace(/^Diseño: /, '') };
+  const rf = limpiaRef(referencia); if (rf) b.referencia = rf;
   /* regalo de bienvenida: sellos gratis la primera vez que el cliente reserva en este negocio desde la app (una sola vez por número) */
   const reg = t.fidelidad?.regalo ?? 2;
   if (origen === 'app' && reg > 0 && !c.bienvenida) { const cc = client(c.id); put('clients', { id: c.id, sellos: Math.min((t.fidelidad?.meta || 12) - 1, (cc.sellos || 0) + reg), bienvenida: iso(new Date()) }); b.bienvenida = reg; }

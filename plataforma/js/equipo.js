@@ -1,6 +1,6 @@
 import * as S from './store.js';
 import { canjear as canjearCupon } from './canje.js';
-import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, toast, sheet, closeSheet, tilt, setBrand, vibrar, contar, wa, avatar, estrellas, leerImagen , premioBanner, confetti, candado } from './ui.js';
+import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, toast, sheet, closeSheet, tilt, setBrand, vibrar, contar, wa, avatar, estrellas, leerImagen , premioBanner, confetti, candado , disenoHtml } from './ui.js';
 
 export function render(el, [slug]) {
   const t = S.tenant(slug); if (!t) { location.hash = '#/'; return; }
@@ -51,7 +51,7 @@ export function render(el, [slug]) {
           return `<div class="grid g3 eq-kpi in3" style="margin-top:14px"><div class="kpi"><div class="l">Atendidos</div><div class="v">${hechos.length}</div></div><div class="kpi"><div class="l">Te faltan</div><div class="v">${faltan}</div></div><div class="kpi"><div class="l">Ganaste hoy</div><div class="v grad-t">${S.money(gan)}</div></div></div>`; })() : ''}
         <div class="row sp" style="margin:22px 0 8px"><h3>${mias.length} cita${mias.length === 1 ? '' : 's'}</h3><button class="btn ghost sm" data-a="bloq">${ic('lock', 15)} Bloquear tiempo</button></div>
         <div class="col stagger">${mias.length ? mias.map(b => `<div class="card flat" style="padding:14px;border-left:3px solid ${b.estado === 'completada' ? 'var(--ok)' : b.estado === 'no-show' ? 'var(--bad)' : 'var(--brand)'}">
-          <div class="row" data-fc="${b.cid}" style="cursor:pointer"><div style="width:74px;white-space:nowrap"><div class="b">${h12(b.inicio.slice(11))}</div><div class="xs mut">${durL(b.dur)}</div></div><div class="g"><div class="b">${esc(S.client(b.cid)?.nombre)}</div><div class="xs mut">${b.items.map(i => esc(S.service(i)?.nombre)).join(' + ')}</div></div>${pill(b.estado)}</div>
+          <div class="row" data-fc="${b.cid}" style="cursor:pointer"><div style="width:74px;white-space:nowrap"><div class="b">${h12(b.inicio.slice(11))}</div><div class="xs mut">${durL(b.dur)}</div></div><div class="g"><div class="b">${esc(S.client(b.cid)?.nombre)}</div><div class="xs mut">${b.items.map(i => esc(S.service(i)?.nombre)).join(' + ')}</div></div>${pill(b.estado)}</div>${disenoHtml(b, b.diseno && S.diseno(b.diseno.id), 96)}
           ${['llegó', 'en curso'].includes(b.estado) || (b.estado === 'confirmada' && dia === 0 && Math.abs(S.parse(b.inicio) - new Date()) < 3600000) ? `<div class="row" style="margin-top:10px">${acciones(b)}</div>` : ''}</div>`).join('') : `<div class="empty">${ic('sun', 36)}<p>Día libre de citas.</p></div>`}</div>
         ${(m.bloqueos || []).filter(x => x.fecha === d).map(x => `<div class="card flat sm" style="margin-top:8px">🔒 ${h12(x.desde)} – ${h12(x.hasta)} · ${esc(x.motivo || 'Bloqueado')} <button class="btn ghost sm" data-unb="${x.desde}">Quitar</button></div>`).join('')}`;
     } else if (vista === 'num') {

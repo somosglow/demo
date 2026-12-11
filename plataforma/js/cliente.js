@@ -1,5 +1,5 @@
 import * as S from './store.js';
-import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, MESES, toast, sheet, closeSheet, confetti, tilt, setBrand, vibrar, ics, wa, estrellas, avatar , tarjetaFid, selloHtml , animarFid, llenarFid , celebrarPremio } from './ui.js';
+import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, MESES, toast, sheet, closeSheet, confetti, tilt, setBrand, vibrar, ics, wa, estrellas, avatar , tarjetaFid, selloHtml , animarFid, llenarFid , celebrarPremio, leerImagen } from './ui.js';
 import qrcode from '../vendor/qrcode.mjs';
 
 const PAISES = [['507', '🇵🇦'], ['1', '🇺🇸'], ['57', '🇨🇴'], ['58', '🇻🇪'], ['506', '🇨🇷'], ['52', '🇲🇽'], ['593', '🇪🇨'], ['51', '🇵🇪'], ['34', '🇪🇸'], ['53', '🇨🇺'], ['505', '🇳🇮'], ['54', '🇦🇷']];
@@ -17,7 +17,7 @@ export function render(el, [slug]) {
   const qs = new URLSearchParams(location.hash.split('?')[1] || '');
   const ref = qs.get('ref') || sessionStorage.getItem('glow.ref.' + tid) || '';
   if (ref) sessionStorage.setItem('glow.ref.' + tid, ref);
-  const st = { paso: 0, items: [], extras: [], staffId: null, fecha: null, hora: null, asignado: null, cat: null, reag: null, suc: T().sucursales?.[0]?.id || 'principal', cupon: ref && S.cuponValido(tid, 'AMIGO-' + ref) ? 'AMIGO-' + ref : '' };
+  const st = { paso: 0, items: [], extras: [], staffId: null, fecha: null, hora: null, asignado: null, cat: null, reag: null, suc: T().sucursales?.[0]?.id || 'principal', cupon: ref && S.cuponValido(tid, 'AMIGO-' + ref) ? 'AMIGO-' + ref : '', diseno: '', ref: {} };
   const pasos = ['Servicios', 'Profesional', 'Día y hora', 'Confirmar'];
   const suc = () => (T().sucursales || []).find(s => s.id === st.suc) || T().sucursales?.[0];
   const prosSuc = () => S.staff(tid).filter(m => !T().sucursales || T().sucursales.length < 2 || (m.sucursal || 'principal') === st.suc);
@@ -31,7 +31,7 @@ export function render(el, [slug]) {
     return '';
   }
   const rating = sid => { const r = S.reviews(tid).filter(x => !sid || x.staffId === sid); return r.length ? [(r.reduce((a, x) => a + x.estrellas, 0) / r.length).toFixed(1), r.length] : null; };
-  const q = () => S.cotizar(tid, { items: st.items, extras: st.extras, staffId: st.asignado || st.staffId, cupon: st.cupon });
+  const q = () => S.cotizar(tid, { items: st.items, extras: st.extras, staffId: st.asignado || st.staffId, cupon: st.cupon, diseno: S.pideDiseno(T(), st.items) ? st.diseno : '' });
   const precioTxt = s => { const ps = Object.values(s.precios || {}).map(Number).filter(n => !isNaN(n)); const min = Math.min(s.precio, ...ps), max = Math.max(s.precio, ...ps); return (s.desde || min !== max ? 'desde ' : '') + S.money(min); };
 
   /* resumen lateral (computadora): negocio + tu reserva + cómo llegar */
@@ -116,6 +116,9 @@ export function render(el, [slug]) {
             <div class="b" style="text-align:right;white-space:nowrap">${precioTxt(s)}</div><div class="chk">${st.items.includes(s.id) ? ic('check', 15) : ''}</div>
           </div>`; }).join('')}</div>
       </div>
+      ${S.unasActivo(T()) && S.disenos(tid).length ? `<div class="in3" style="margin-top:26px" id="disenos"><div class="row sp"><h2>Diseños de uñas</h2><span class="xs mut">toca uno para reservarlo</span></div>
+        <div class="scroll-x" style="margin-top:12px">${S.disenos(tid).map(d => `<button class="card flat" data-dz="${d.id}" style="min-width:172px;max-width:172px;padding:0;overflow:hidden;text-align:left;cursor:pointer"><img src="${esc(d.foto)}" alt="${esc(d.nombre)}" loading="lazy" style="width:100%;aspect-ratio:4/3;height:auto;object-fit:cover;display:block"><div style="padding:10px 12px"><div class="b sm">${esc(d.nombre)}</div><div class="xs mut">+${S.money(d.precio)} · +${durL(d.dur)}${d.ejemplo ? ' · ejemplo' : ''}</div></div></button>`).join('')}</div>
+        <p class="xs mut" style="margin-top:8px">¿Quieres otro diseño? Al confirmar tu cita puedes subir la foto del que te gusta.</p></div>` : ''}
       <div style="margin-top:26px" id="equipo"><h2>${L('Nuestro equipo')}</h2><div class="scroll-x" style="margin-top:12px"><div class="card flat c" style="min-width:160px;cursor:pointer" data-cual="1"><div class="av lg r" style="margin:0 auto;--c:var(--grad)">${ic('bolt', 26)}</div><div class="b" style="margin-top:10px">Cualquiera</div><div class="xs mut">El más pronto</div><span class="btn sm" style="margin-top:10px">Reservar</span></div>${prosSuc().map(m => { const r = rating(m.id); return `<div class="card tilt c" style="min-width:170px;cursor:pointer" data-verpro="${m.id}"><div class="pop">${avatar(m, 'lg r', 'margin:0 auto')}<div class="b" style="margin-top:10px">${esc(m.nombre)}</div><div class="xs mut">${esc(m.rol.split('·')[0])}</div>${r ? `<div class="xs" style="margin-top:4px">${estrellas(+r[0], 12)} <span class="mut">${r[0]}</span></div>` : ''}<span class="btn ghost sm" style="margin-top:10px">Ver perfil</span></div></div>`; }).join('')}</div></div>
       <div class="card glass" style="margin-top:22px"><div class="row sp"><div><div class="xs mut">Programa de fidelidad</div><h3>${esc(t.fidelidad?.premio || 'Premio')} al completar ${t.fidelidad?.meta || 12} visitas</h3></div><div style="font-size:30px">🎁</div></div>
         ${(t.fidelidad?.regalo ?? 2) > 0 && !miCliente()?.bienvenida ? `<div class="pill br" style="margin-top:8px">🎁 ${t.fidelidad?.regalo ?? 2} sellos de regalo en tu primera reserva</div>` : ''}<div class="row" style="gap:6px;margin-top:10px">${Array.from({ length: Math.min(5, t.fidelidad?.meta || 12) }, (_, i) => `<div class="fs ${i < 2 ? 'on' : ''}" style="width:34px;color:var(--mut);--sc:${t.color}">${i < 2 ? selloHtml(t) : ''}</div>`).join('')}<span class="xs mut">…</span></div>
@@ -220,6 +223,7 @@ export function render(el, [slug]) {
         ${c.descuento ? `<div class="row sp sm" style="margin:6px 0;color:var(--ok)"><span>Descuentos${c.cupon ? ' · ' + esc(c.cupon.codigo) : ''}</span><span>-${S.money(c.descuento)}</span></div>` : ''}
         <div class="row sp" style="margin-top:10px"><span class="b">Total</span><span class="b" style="font-size:22px">${S.money(c.total)}</span></div><div class="xs dim">+ ITBMS 7% al pagar en el local</div></div>
       <div class="row in3" style="margin-top:12px"><input id="f-cup" placeholder="¿Tienes un cupón?" value="${esc(st.cupon)}" style="text-transform:uppercase"><button class="btn ghost" data-a="cupon">Aplicar</button></div>
+      ${S.pideDiseno(t, st.items) ? unasCard() : ''}
       <div class="in3" style="margin-top:14px">
         <div class="field"><label>Tu nombre</label><input id="f-nom" autocomplete="name" value="${esc(y.nombre || '')}" placeholder="Nombre y apellido"></div>
         <div class="field"><label>WhatsApp</label><div class="row"><select id="f-pais" style="width:112px;flex:none">${PAISES.map(([k, f]) => `<option value="${k}" ${k === pais ? 'selected' : ''}>${f} +${k}</option>`).join('')}</select><input id="f-tel" type="tel" inputmode="tel" autocomplete="tel" value="${esc(y.telLocal || '')}" placeholder="6000-0000"></div></div>
@@ -229,17 +233,38 @@ export function render(el, [slug]) {
       <label class="row xs" style="gap:10px;margin-top:12px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="f-promo" ${y.promos ? 'checked' : ''} style="width:20px;height:20px;flex:none;margin-top:1px"><span>Quiero recibir promociones y avisos de ${esc(t.nombre)} por WhatsApp. Puedo darme de baja cuando quiera.</span></label>
       <p class="xs dim" style="margin-top:10px">Te enviaremos la confirmación y los recordatorios de tu cita por WhatsApp. Al confirmar aceptas que ${esc(t.nombre)} use tus datos solo para atenderte. <a href="#/privacidad/${esc(t.slug)}">Política de privacidad</a></p>
     `, `<div class="dock"><div style="max-width:560px;margin:0 auto"><button class="btn w" data-a="reservar">${dep ? ic('lock', 17) + ' Pagar ' + S.money(dep) + ' y reservar' : ic('check', 18) + ' ' + L('Confirmar reserva')}</button></div></div>`);
+    const fr = $('#f-ref'); if (fr) fr.onchange = async e => { const f = e.target.files[0]; if (!f) return; try { $('#ref-txt').textContent = 'Subiendo…'; let ft = await leerImagen(f, 800, .7); if (ft.length > 290000) ft = await leerImagen(f, 560, .55); st.ref.foto = ft; const im = $('#ref-img'); im.src = st.ref.foto; im.style.display = ''; $('#ref-txt').textContent = 'Cambiar foto'; toast('Foto lista: tu manicurista la verá antes de tu cita', 'check'); } catch (er) { $('#ref-txt').textContent = 'Subir foto de referencia'; toast('No pudimos leer esa foto. Prueba con otra.', 'x'); } };
   }
+  /* Tu diseño de uñas: el del catálogo y/o una foto de referencia, con forma y largo. Lo ve tu manicurista antes de la cita. */
+  function unasCard() {
+    const dz = st.diseno && S.disenos(tid).find(d => d.id === st.diseno); const r = st.ref;
+    return `<div class="card flat in3" style="margin-top:12px" id="unas"><div class="row sp"><div class="b">💅 Tu diseño de uñas</div>${dz ? '<button class="chip" data-a="quitadz">Quitar diseño</button>' : ''}</div>
+      ${dz ? `<div class="row" style="gap:10px;margin-top:10px"><img src="${esc(dz.foto)}" alt="${esc(dz.nombre)}" style="width:64px;height:64px;object-fit:cover;border-radius:12px;flex:none"><div class="g"><div class="b sm">${esc(dz.nombre)}</div><div class="xs mut">+${S.money(dz.precio)} · +${durL(dz.dur)}, ya sumado a tu total</div></div></div>`
+        : `<p class="xs mut" style="margin:6px 0 0">Opcional. Sube la foto del diseño que quieres: tu manicurista lo ve antes de la cita, prepara los materiales y te dice el precio exacto si cambia.${S.disenos(tid).length ? ' También puedes escoger uno del catálogo.' : ''}</p>`}
+      <div class="row" style="gap:10px;margin-top:12px;align-items:center"><img id="ref-img" src="${esc(r.foto || '')}" alt="Tu foto de referencia" style="width:64px;height:64px;object-fit:cover;border-radius:12px;flex:none;${r.foto ? '' : 'display:none'}"><label class="btn ghost" style="cursor:pointer;flex:1">${ic('plus', 16)} <span id="ref-txt">${r.foto ? 'Cambiar foto' : 'Subir foto de referencia'}</span><input type="file" accept="image/*" id="f-ref" hidden></label></div>
+      <div class="xs mut" style="margin:12px 0 6px">Forma</div><div class="row wrapx" style="gap:6px">${S.FORMAS.map(f => `<button class="chip ${r.forma === f ? 'on' : ''}" data-forma="${f}">${f}</button>`).join('')}</div>
+      <div class="xs mut" style="margin:12px 0 6px">Largo</div><div class="row wrapx" style="gap:6px">${S.LARGOS.map(f => `<button class="chip ${r.largo === f ? 'on' : ''}" data-largo="${f}">${f}</button>`).join('')}</div>
+      <input id="f-refn" maxlength="200" placeholder="Detalle (opcional): color, piedritas, solo 2 uñas con diseño…" value="${esc(r.nota || '')}" style="margin-top:12px"></div>`;
+  }
+  function verDiseno(id) {
+    const d = S.disenos(tid).find(x => x.id === id); if (!d) return; const sv = S.service(d.servicio);
+    sheet(`<img src="${esc(d.foto)}" alt="${esc(d.nombre)}" style="width:100%;max-height:340px;object-fit:cover;border-radius:18px;display:block">
+      <h2 style="margin:14px 0 4px">${esc(d.nombre)}</h2>${d.ejemplo ? '<p class="xs mut" style="margin:0 0 6px">Dibujo de ejemplo de la demo</p>' : ''}
+      <div class="card flat" style="margin-top:8px">${sv ? `<div class="row sp sm" style="margin:4px 0"><span>${esc(sv.nombre)}</span><span>${precioTxt(sv)}</span></div>` : ''}<div class="row sp sm" style="margin:4px 0"><span>Diseño</span><span>+${S.money(d.precio)}</span></div><div class="row sp xs mut" style="margin:4px 0"><span>Tiempo</span><span>${durL((sv?.dur || 0) + (+d.dur || 0))}</span></div></div>
+      <button class="btn w" data-dzok style="margin-top:14px">${ic('cal', 17)} Reservar este diseño</button>`);
+    $('.sheet [data-dzok]').onclick = () => { closeSheet(); if (sv && !st.items.includes(sv.id)) st.items.push(sv.id); st.diseno = d.id; if (d.forma && !st.ref.forma) st.ref.forma = d.forma; profesional(); };
+  }
+  function leerRef() { const n = $('#f-refn'); if (n) st.ref.nota = n.value.trim(); }
   function reservar() {
     const nombre = $('#f-nom').value.trim(), local = $('#f-tel').value.trim(), pais = $('#f-pais').value, nota = $('#f-nota').value.trim();
     if (nombre.length < 2) return toast('Escribe tu nombre', 'user'); if (local.replace(/\D/g, '').length < 7) return toast('Revisa tu WhatsApp', 'wa');
-    const tel = '+' + pais + ' ' + local; const promos = !!$('#f-promo')?.checked; localStorage.setItem(yoKey, JSON.stringify({ nombre, tel, telLocal: local, pais, promos }));
+    leerRef(); const tel = '+' + pais + ' ' + local; const promos = !!$('#f-promo')?.checked; localStorage.setItem(yoKey, JSON.stringify({ nombre, tel, telLocal: local, pais, promos }));
     const t = T(); const c = q(); const dep = S.depositoPara(t, c.total, tel);
     const hacer = (metodo) => {
       try {
         if (st.reag) S.estado(st.reag, 'cancelada', { nota: 'Reagendada por el cliente' }, { silencio: true });
-        const b = S.crearCita(tid, { items: st.items, extras: st.extras, staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, cliente: { nombre, tel, promos, consentimiento: S.iso(new Date()) }, nota, deposito: dep, metodo, origen: 'app', cupon: st.cupon, sucursal: st.suc });
-        st.reag = null; listo(b);
+        const b = S.crearCita(tid, { items: st.items, extras: st.extras, staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, cliente: { nombre, tel, promos, consentimiento: S.iso(new Date()) }, nota, deposito: dep, metodo, origen: 'app', cupon: st.cupon, sucursal: st.suc, diseno: S.pideDiseno(T(), st.items) ? st.diseno : '', referencia: S.pideDiseno(T(), st.items) ? st.ref : null });
+        st.reag = null; st.diseno = ''; st.ref = {}; listo(b);
       } catch (e) { toast(e.message, 'x'); st.hora = null; hora(); }
     };
     if (!dep) return hacer('');
@@ -425,7 +450,9 @@ export function render(el, [slug]) {
 
   /* ================= EVENTOS ================= */
   el.onclick = e => {
-    const a = e.target.closest('[data-promo],[data-ir],[data-cual],[data-a],[data-svc],[data-cat],[data-pro],[data-dia],[data-hora],[data-ex],[data-suc],[data-of],[data-verpro],[data-mem],[data-gal]'); if (!a) return; vibrar(8);
+    const a = e.target.closest('[data-promo],[data-ir],[data-cual],[data-a],[data-svc],[data-cat],[data-pro],[data-dia],[data-hora],[data-ex],[data-suc],[data-of],[data-verpro],[data-mem],[data-gal],[data-dz],[data-forma],[data-largo]'); if (!a) return; vibrar(8);
+    if (a.dataset.dz) return verDiseno(a.dataset.dz);
+    if (a.dataset.forma || a.dataset.largo) { const k = a.dataset.forma ? 'forma' : 'largo', v = a.dataset[k]; st.ref[k] = st.ref[k] === v ? '' : v; a.parentElement.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === a && !!st.ref[k])); return; }
     if (a.dataset.ir) return document.getElementById(a.dataset.ir)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     if (a.dataset.cual) { st.staffId = null; if (st.items.length) return hora(); $('#svcs')?.scrollIntoView({ behavior: 'smooth' }); return toast('Elige tu servicio', 'scissors'); }
     if (a.dataset.go && a.dataset.svc) { if (!st.items.includes(a.dataset.svc)) st.items.push(a.dataset.svc); return profesional(); }
@@ -446,12 +473,13 @@ export function render(el, [slug]) {
     if (k === 'sig') { if (st.paso === 0) profesional(); else if (st.paso === 1) hora(); else if (st.paso === 2) confirmar(); }
     if (k === 'atras') { if (st.paso === 1) inicio(); else if (st.paso === 2) profesional(); else if (st.paso === 3) hora(); }
     if (k === 'reservar') reservar();
+    if (k === 'quitadz') { leerRef(); st.diseno = ''; return keep(confirmar); }
     if (k === 'cupon') { const v = $('#f-cup').value.trim().toUpperCase(); if (!v) return; if (S.cuponValido(tid, v)) { st.cupon = v; toast('Cupón aplicado ✦', 'gift'); keep(confirmar); } else toast('Cupón no válido o vencido', 'x'); }
     if (k === 'mis') mis();
     if (k === 'pase') verPase(a.dataset.b);
     if (k === 'llegue') llegue(a.dataset.b);
     if (k === 'ics') { const b = S.booking(a.dataset.b); ics({ titulo: `${T().nombre}: ${b.items.map(i => S.service(i).nombre).join(' + ')}`, inicio: S.parse(b.inicio), dur: b.dur, lugar: suc()?.dir || T().zona }); }
-    if (k === 'inicio') { Object.assign(st, { items: [], extras: [], staffId: null, fecha: null, hora: null }); inicio(); }
+    if (k === 'inicio') { Object.assign(st, { items: [], extras: [], staffId: null, fecha: null, hora: null, diseno: '', ref: {} }); inicio(); }
     if (k === 'scrollsvc') { $('#svcs')?.scrollIntoView({ behavior: 'smooth' }); toast('Elige uno o varios servicios', 'scissors'); }
     if (k === 'lang') { lang = lang === 'es' ? 'en' : 'es'; localStorage.setItem('glow.lang', lang); inicio(); }
     if (k === 'tarjeta') tarjeta(); if (k === 'wallet') wallet('apple');

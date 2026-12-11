@@ -8,7 +8,7 @@ import * as S from './store.js';
 import CFG from './nube-config.js';
 
 export const activa = () => !!(CFG && CFG.projectId);
-const PUBLICAS = ['services', 'staff', 'offers', 'promos', 'products', 'packages', 'reviews'];
+const PUBLICAS = ['services', 'staff', 'offers', 'promos', 'products', 'packages', 'reviews', 'disenos'];
 const CLIENTE_ESCRIBE = ['bookings', 'clients', 'queue', 'waitlist', 'reviews', 'coupons', 'outbox', 'chats', 'vouchers', 'giftcards', 'sales'];
 let fb, app, auth, fs, usuario = null, modo = null, subs = [], cola = new Map(), timer = null, listo = null;
 export const user = () => usuario;

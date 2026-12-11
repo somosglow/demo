@@ -99,6 +99,12 @@ export function leerImagen(file, max = 1200, q = 0.78) {
     r.onload = () => { const im = new Image(); im.onerror = mal; im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
       c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', q)); }; im.src = r.result; }; r.readAsDataURL(file); });
 }
+/* Diseño de uñas de una cita: foto de referencia de la clienta (o la del catálogo), forma, largo y nota. Lo ven el profesional, recepción y el dueño. */
+export function disenoHtml(b, dz, px = 64) {
+  if (!b || (!b.diseno && !b.referencia)) return ''; const r = b.referencia || {}; const foto = r.foto || dz?.foto || '';
+  const det = [b.diseno?.nombre, r.forma, r.largo].filter(Boolean).map(esc).join(' · ');
+  return `<div class="row dz-ref" style="gap:10px;margin-top:8px;align-items:center">${foto ? `<img src="${esc(foto)}" alt="Diseño que pidió la clienta" style="width:${px}px;height:${px}px;object-fit:cover;border-radius:12px;flex:none;border:1px solid var(--line)">` : ''}<div class="sm"><b>💅 ${r.foto ? 'Foto de referencia' : 'Diseño del catálogo'}</b>${det ? `<div class="xs mut">${det}</div>` : ''}${r.nota ? `<div class="xs">${esc(r.nota)}</div>` : ''}</div></div>`;
+}
 export const estrellas = (n, size = 16) => `<span style="color:#F5A623;font-size:${size}px;letter-spacing:1px">${'★'.repeat(Math.round(n))}<span style="color:#D9D6CF">${'★'.repeat(5 - Math.round(n))}</span></span>`;
 export const avatar = (o, cls = '', estilo = '') => o?.foto ? `<div class="av ${cls}" style="${estilo};background:url(${o.foto}) center/cover"></div>` : `<div class="av ${cls}" style="--c:${o?.color || 'var(--grad)'};${estilo}">${esc(ini(o?.nombre))}</div>`;
 

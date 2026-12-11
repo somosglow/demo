@@ -51,6 +51,7 @@ service cloud.firestore {
       match /promos/{id}   { allow read: if true; allow write: if miembro(tid); }
       match /products/{id} { allow read: if true; allow write: if miembro(tid); }
       match /packages/{id} { allow read: if true; allow write: if miembro(tid); }
+      match /disenos/{id}  { allow read: if true; allow write: if miembro(tid); }
       match /reviews/{id}  { allow read: if true; allow create: if miembro(tid) || (autenticado() && firmaSuya() && request.resource.data.estrellas is int && request.resource.data.estrellas >= 1 && request.resource.data.estrellas <= 5 && request.resource.data.get('texto', '') is string && request.resource.data.get('texto', '').size() <= 600); allow update, delete: if miembro(tid); }
       match /ocupado/{id}  { allow read: if true; allow write: if miembro(tid) || (autenticado() && firmaSuya() && getAfter(/databases/$(database)/documents/negocios/$(tid)/bookings/$(id)).data._autor == request.auth.uid); }
 
@@ -70,6 +71,7 @@ service cloud.firestore {
         return nuevo().keys().size() <= 45 && corto('nombre', 80) && corto('nota', 500) && corto('email', 120) && corto('tel', 30)
           && col in ['bookings','clients','queue','waitlist','coupons','outbox','chats','vouchers','giftcards','sales']
           && (col != 'bookings' || nuevo().get('estado', 'confirmada') in ['confirmada', 'pendiente'])
+          && (col != 'bookings' || refSana())
           && (col != 'clients' || (nuevo().get('sellos', 0) is int && nuevo().get('sellos', 0) <= regalo() && nuevo().get('notas', '') == ''))
           && (col != 'queue' || nuevo().get('estado', 'esperando') == 'esperando')
           && (col != 'outbox' || avisoSano())
@@ -82,6 +84,13 @@ service cloud.firestore {
               && nuevo().get('tel', '') == getAfter(/databases/$(database)/documents/negocios/$(tid)/clients/$(nuevo().cid)).data.get('tel', '-'))
           || (nuevo().get('para', '') == 'equipo' && nuevo().get('staffId', null) is string
               && nuevo().get('tel', '') == get(/databases/$(database)/documents/negocios/$(tid)/staff/$(nuevo().staffId)).data.get('tel', ''));
+      }
+      // Foto de referencia de uñas: solo una imagen pequeña, forma, largo y nota corta.
+      function refSana() {
+        return !('referencia' in nuevo()) || (nuevo().referencia is map
+          && nuevo().referencia.keys().hasOnly(['foto', 'forma', 'largo', 'nota'])
+          && (!('foto' in nuevo().referencia) || (nuevo().referencia.foto is string && nuevo().referencia.foto.size() <= 300000 && nuevo().referencia.foto.matches('data:image/(jpeg|png|webp);base64,.*')))
+          && (!('nota' in nuevo().referencia) || (nuevo().referencia.nota is string && nuevo().referencia.nota.size() <= 200)));
       }
       function cambia() { return request.resource.data.diff(resource.data).affectedKeys(); }
       function cambiaPoco(col) {
