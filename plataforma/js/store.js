@@ -22,7 +22,7 @@ let db = null;
 export const _nube = { hook: null, silencio: false };
 const COLS = ['tenants', 'services', 'staff', 'clients', 'bookings', 'sales', 'waitlist', 'reviews', 'offers', 'coupons', 'giftcards', 'products', 'packages', 'cpackages', 'expenses', 'queue', 'outbox', 'promos', 'vouchers', 'aliados', 'pagos', 'comisiones', 'chats', 'prospectos', 'disenos'];
 function load() {
-  try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.v === 4) { COLS.forEach(k => x[k] = x[k] || []); if (!x.aliadosV1) { x.aliadosV1 = 1; try { seedGlow(x); } catch (e) { console.warn(e); } } if (x.unasV1 === 1 || x.unasV1 === 2) { x.disenos = x.disenos.filter(d => !d.ejemplo); x.unasV1 = 0; } if (!x.unasV1) { x.unasV1 = 3; try { seedUnas(x); } catch (e) { console.warn(e); } } if (!x.extraV2) { x.extraV1 = x.extraV2 = 1; try { seedExtra(x); } catch (e) { console.warn(e); } } x.tenants.forEach(t => { if (t.plan === 'Esencial') t.plan = 'Básico'; if (t.plan === 'Negocio') t.plan = 'Business'; t.estilo = t.estilo || estiloDe(t.tipo); if (t.fidelidad && t.fidelidad.meta === 10 && !t.fidelidad.v12) { t.fidelidad.meta = 12; t.fidelidad.v12 = 1; } if (t.demo && !x.vouchers.some(v => v.tid === t.id && v.tipo === 'premio')) seedPremios(x, t); if (t.demo && !x.promos.some(p => p.tid === t.id)) { seedPromos(x, t); if (t.slug === 'barberia-ejemplo') t.destacado = { hasta: ymd(addDays(new Date(), 6)), plan: 'Semana' }; } }); return x; } } catch (e) {}
+  try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.v === 4) { COLS.forEach(k => x[k] = x[k] || []); if (!x.aliadosV1) { x.aliadosV1 = 1; try { seedGlow(x); } catch (e) { console.warn(e); } } if (x.unasV1 === 1 || x.unasV1 === 2) { x.disenos = x.disenos.filter(d => !d.ejemplo); x.unasV1 = 0; } if (!x.unasV1) { x.unasV1 = 3; try { seedUnas(x); } catch (e) { console.warn(e); } } if (!x.refV1) { x.refV1 = 1; try { seedReferidos(x); } catch (e) { console.warn(e); } } if (!x.extraV2) { x.extraV1 = x.extraV2 = 1; try { seedExtra(x); } catch (e) { console.warn(e); } } x.tenants.forEach(t => { if (t.plan === 'Esencial') t.plan = 'Básico'; if (t.plan === 'Negocio') t.plan = 'Business'; t.estilo = t.estilo || estiloDe(t.tipo); if (t.fidelidad && t.fidelidad.meta === 10 && !t.fidelidad.v12) { t.fidelidad.meta = 12; t.fidelidad.v12 = 1; } if (t.demo && !x.vouchers.some(v => v.tid === t.id && v.tipo === 'premio')) seedPremios(x, t); if (t.demo && !x.promos.some(p => p.tid === t.id)) { seedPromos(x, t); if (t.slug === 'barberia-ejemplo') t.destacado = { hasta: ymd(addDays(new Date(), 6)), plan: 'Semana' }; } }); return x; } } catch (e) {}
   const s = seed(); COLS.forEach(k => s[k] = s[k] || []); s.aliadosV1 = 1; s.unasV1 = 3; try { seedGlow(s); } catch (e) {} try { seedUnas(s); } catch (e) {} try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} return s;
 }
 let lote = 0, pendiente = false;
@@ -272,6 +272,12 @@ function revisar(tid, ahora) {
     if (dias >= 45 && dias < 120 && au.extr !== u) { if (disparar(tid, 'extranamos', { c })) usados++; marca('clients', c.id, 'extr', u); return; }
     if (dias >= ciclo && dias < 45 && au.tetoca !== u) { if (disparar(tid, 'tetoca', { c })) usados++; marca('clients', c.id, 'tetoca', u); }
   });
+  /* lunes desde las 9 am: informe semanal de Invita a un amigo */
+  if (ahora.getDay() === 1 && ahora.getHours() >= 9 && t.referidos?.activo !== false && (t.auto || {}).informeRef !== hoy) {
+    const r = referidosInfo(tid, 7);
+    disparar(tid, 'informe_referidos', { v: { nuevos: r.nuevos.length, quienes: r.nuevos.slice(0, 5).map(x => `${x.c.nombre.split(' ')[0]} (por ${x.por.nombre.split(' ')[0]})`).join(', ') || 'nadie todavía', top: r.top[0] ? `${r.top[0].c.nombre} con ${r.top[0].n}` : '—' } });
+    put('tenants', { id: tid, auto: { ...(t.auto || {}), informeRef: hoy } });
+  }
   /* resumen nocturno para el dueño */
   if (ahora.getHours() >= 20 && (t.auto || {}).resumenDia !== hoy) {
     const bs = bookings(tid).filter(b => b.inicio.startsWith(hoy)); const ventas = sales(tid).filter(s => s.fecha.startsWith(hoy)).reduce((x, s) => x + s.total, 0);
@@ -396,6 +402,10 @@ export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, n
     pago: { deposito, pagado: deposito > 0 ? deposito : 0, metodo }, creado: iso(new Date()), codigo: codigo(t), avisos: {} };
   const dz = q.extras.find(e => e.diseno); if (dz) b.diseno = { id: dz.id, nombre: dz.nombre.replace(/^Diseño: /, '') };
   const rf = limpiaRef(referencia); if (rf) b.referencia = rf;
+  /* Invita a un amigo: si reservó con el link/cupón de otro cliente y es su primera cita, queda anotado quién lo trajo */
+  const rcid = q.cupon?.refDe;
+  if (rcid && rcid !== c.id && t.referidos?.activo !== false && client(rcid) && !client(c.id).invitadoPor && !bookings(tid).some(x => x.cid === c.id && x.estado !== 'cancelada')) {
+    put('clients', { id: c.id, invitadoPor: rcid, invitadoEn: iso(new Date()) }); b.referido = rcid; }
   /* regalo de bienvenida: sellos gratis la primera vez que el cliente reserva en este negocio desde la app (una sola vez por número) */
   const reg = t.fidelidad?.regalo ?? 2;
   if (origen === 'app' && reg > 0 && !c.bienvenida) { const cc = client(c.id); put('clients', { id: c.id, sellos: Math.min((t.fidelidad?.meta || 12) - 1, (cc.sellos || 0) + reg), bienvenida: iso(new Date()) }); b.bienvenida = reg; }
@@ -423,7 +433,46 @@ export function estado(bid, estado, extra = {}, opts = {}) {
     if (c) { const meta = t.fidelidad?.meta || 12; const nuevos = (c.sellos || 0) + 1; const lleno = nuevos % meta === 0;
       put('clients', { id: c.id, sellos: lleno ? 0 : nuevos, premios: lleno ? (c.premios || 0) + 1 : (c.premios || 0) });
       if (lleno) crearPremio(t, client(c.id)); else if (meta - nuevos <= 2) disparar(b.tid, 'tarjeta_casi', { b: bb, v: { faltan: meta - nuevos } }); }
+    /* Invita a un amigo: en su primera visita completada, el amigo y quien lo invitó ganan sello(s) de regalo */
+    if (bb.referido && !bb.refPagado && c) {
+      const n = Math.max(1, +(t.referidos?.sellos ?? 1)); const r = client(bb.referido);
+      put('bookings', { id: bid, refPagado: iso(new Date()) });
+      sumarSellos(t, c.id, n); if (r) sumarSellos(t, r.id, n);
+      disparar(b.tid, 'referido_bienvenida', { b: booking(bid), v: { sellos: n, amigo: (r?.nombre || '').split(' ')[0] } });
+      if (r) disparar(b.tid, 'referido_gano', { c: client(r.id), v: { sellos: n, amigo: c.nombre.split(' ')[0] } });
+      disparar(b.tid, 'referido_dueno', { b: booking(bid), v: { amigo: r?.nombre || '' } });
+    }
   }
+}
+/* demo: algunos clientes que llegaron invitados por otros, para ver el informe de Invita a un amigo */
+function seedReferidos(dbx) {
+  dbx.tenants.filter(t => t.demo).forEach(t => {
+    const cs = dbx.clients.filter(c => c.tid === t.id && !c.invitadoPor); if (cs.length < 12) return;
+    const raiz = cs.slice(0, 3); const resto = cs.slice(cs.length - 9);
+    const plan = [[0, 1], [0, 2], [0, 5], [1, 3], [1, 6], [2, 4], [2, 7], [3, 8]]; const lista = [...raiz, ...resto];
+    plan.forEach(([de, a], i) => { const h = resto[a]; const p = de < 3 ? raiz[de] : resto[de - 3]; if (!h || !p || h === p) return;
+      h.invitadoPor = p.id; h.invitadoEn = iso(addDays(new Date(), -(i % 6) - (i > 5 ? 9 : 0))); });
+    void lista;
+  });
+}
+/** Suma sellos a la tarjeta de un cliente; si la completa, crea su premio. */
+export function sumarSellos(t, cid, n = 1) {
+  const meta = t.fidelidad?.meta || 12;
+  for (let i = 0; i < n; i++) { const c = client(cid); if (!c) return; const nuevos = (c.sellos || 0) + 1; const lleno = nuevos % meta === 0;
+    put('clients', { id: cid, sellos: lleno ? 0 : nuevos, premios: lleno ? (c.premios || 0) + 1 : (c.premios || 0) }); if (lleno) crearPremio(t, client(cid)); }
+}
+/** Invita a un amigo: clientes nuevos que llegaron invitados, quién trae más y el árbol de quién trajo a quién. */
+export function referidosInfo(tid, dias = 7) {
+  const cs = clients(tid); const desde = iso(addDays(new Date(), -dias));
+  const inv = cs.filter(c => c.invitadoPor && client(c.invitadoPor));
+  const vino = new Set(bookings(tid).filter(b => b.estado === 'completada').map(b => b.cid));
+  const nuevos = inv.filter(c => (c.invitadoEn || '') >= desde).sort((a, b) => (b.invitadoEn || '').localeCompare(a.invitadoEn || '')).map(c => ({ c, por: client(c.invitadoPor), vino: vino.has(c.id) }));
+  const cuenta = {}; inv.forEach(c => { cuenta[c.invitadoPor] = (cuenta[c.invitadoPor] || 0) + 1; });
+  const top = Object.entries(cuenta).map(([id, n]) => ({ c: client(id), n })).filter(x => x.c).sort((a, b) => b.n - a.n);
+  const hijos = id => inv.filter(c => c.invitadoPor === id).map(c => ({ c, hijos: hijos(c.id) }));
+  const raices = top.filter(x => !x.c.invitadoPor).map(x => ({ c: x.c, hijos: hijos(x.c.id) }));
+  const semana = bookings(tid).filter(b => b.referido && b.inicio >= desde.slice(0, 10)); const ventas = sales(tid).filter(v => semana.some(b => b.id === v.bid)).reduce((a, v) => a + v.total, 0);
+  return { nuevos, top, raices, total: inv.length, ventas: +ventas.toFixed(2) };
 }
 /** Cobro en caja: cita (opcional) + productos, con descuento, propina, tarjeta de regalo y paquete. */
 export function cobrar(bid, { metodo, propina = 0, descuento = 0, productos = [], gift = '', paquete = '' , tid = null, cid = null, staffId = null }) {
@@ -554,7 +603,7 @@ export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#F
   const t = { id: tid, slug, invitacion, nombre, tipo, zona, color, color2, tel, plan, estilo: estilo || estiloDe(tipo), estado: 'activo', creado: iso(new Date()), demo, ref: ref ? String(ref).toUpperCase() : '',
     cobro: demo ? null : (() => { const mg = !!(ref && aliado(ref)); const f = inst === 'propia' ? ymd(addDays(new Date(), PRUEBA_DIAS + (mg ? 30 : 0))) : ''; return { alta: ymd(new Date()), inst, instPagada: '', proximo: f, prueba: f, mesGratis: mg, avisos: {} }; })(),
     horario: HOR(), deposito: { activo: true, modo: 'opcional', tipo: 'fijo', monto: 5, pct: 20, a: 'todos', metodos: ['Yappy', 'Tarjeta'] }, politica: 'Puedes cancelar o cambiar gratis hasta 4 horas antes.',
-    fidelidad: { meta: 12, premio: 'Servicio gratis', regalo: 2, sello: 'logo', fondo: 'marca' }, referidos: { activo: true, pct: 10 }, avisos: { h24: true, antes: 120, gracias: true, tetoca: 21 },
+    fidelidad: { meta: 12, premio: 'Servicio gratis', regalo: 2, sello: 'logo', fondo: 'marca' }, referidos: { activo: true, pct: 10, sellos: 1 }, avisos: { h24: true, antes: 120, gracias: true, tetoca: 21 },
     sucursales: [{ id: 'principal', nombre: zona ? zona.split(',')[0] : 'Principal', dir: zona }], fila: true, idiomas: ['es', 'en'],
     cierres: [{ fecha: `${anio}-12-25`, motivo: 'Navidad' }, { fecha: `${anio + 1}-01-01`, motivo: 'Año Nuevo' }],
     extras: (EXTRAS[tipo] || EXTRAS.barberia).map(([n, p, d]) => ({ id: uid('e'), nombre: n, precio: p, dur: d })),
@@ -599,6 +648,7 @@ function seed() {
   [a, b, c].forEach(t => seedPromos(db, t));
   [a, b, c].forEach(t => seedPremios(db, t));
   seedExtra(db);
+  try { seedReferidos(db); db.refV1 = 1; } catch (e) { console.warn(e); }
   [a, b, c].forEach(t => db.clients.filter(c2 => c2.tid === t.id).slice(0, 7).forEach((c2, i) => { if (t.membresias[i % 2]) c2.membresia = t.membresias[i % 2].nombre; }));
   return db;
 }

@@ -97,6 +97,7 @@ service cloud.firestore {
         return (col == 'bookings' && cambia().hasOnly(['estado', 'nota', 't_cancelada', 't_llegó', 'confirmo']) && request.resource.data.estado in ['confirmada', 'pendiente', 'cancelada', 'llegó'])
           || (col == 'queue' && cambia().hasOnly(['estado', 't_cancelado']) && request.resource.data.estado in ['esperando', 'cancelado'])
           || (col == 'clients' && cambia().hasOnly(['nombre', 'email', 'promos', 'consentimiento', 'baja']))
+          || (col == 'clients' && !('invitadoPor' in resource.data) && cambia().hasOnly(['invitadoPor', 'invitadoEn']) && request.resource.data.invitadoPor is string && request.resource.data.invitadoPor.size() < 40)
           || (col == 'clients' && !('bienvenida' in resource.data) && cambia().hasOnly(['nombre', 'email', 'promos', 'consentimiento', 'sellos', 'bienvenida']) && request.resource.data.sellos is int && request.resource.data.sellos <= resource.data.get('sellos', 0) + regalo())
           || (col == 'waitlist' && cambia().hasOnly(['estado']))
           || (col == 'chats');
