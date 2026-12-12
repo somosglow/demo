@@ -33,7 +33,7 @@ export function render(el, [slug]) {
     return '';
   }
   const rating = sid => { const r = S.reviews(tid).filter(x => !sid || x.staffId === sid); return r.length ? [(r.reduce((a, x) => a + x.estrellas, 0) / r.length).toFixed(1), r.length] : null; };
-  const q = () => S.cotizar(tid, { items: st.items, extras: st.extras, staffId: st.asignado || st.staffId, cupon: st.cupon, diseno: S.pideDiseno(T(), st.items) ? st.diseno : '', domicilio: domSel() });
+  const q = () => S.cotizar(tid, { items: st.items, extras: st.extras, staffId: st.asignado || st.staffId, cupon: st.cupon, diseno: S.pideDiseno(T(), st.items) ? st.diseno : '', domicilio: domSel(), fecha: st.fecha ? `${st.fecha}T${st.hora || '00:00'}` : '' });
   const precioTxt = s => { const ps = Object.values(s.precios || {}).map(Number).filter(n => !isNaN(n)); const min = Math.min(s.precio, ...ps), max = Math.max(s.precio, ...ps); return (s.desde || min !== max ? 'desde ' : '') + S.money(min); };
 
   /* resumen lateral (computadora): negocio + tu reserva + cómo llegar */
@@ -85,7 +85,7 @@ export function render(el, [slug]) {
     const lista = svs.filter(s => !s.oculto && (!st.cat || s.cat === st.cat) && (!st.q || s.nombre.toLowerCase().includes(st.q.toLowerCase())));
     const c = miCliente(); const ahora = S.iso(new Date());
     const prox = c ? S.activas(tid).filter(b => b.cid === c.id && ['confirmada', 'llegó'].includes(b.estado) && b.inicio.slice(0, 10) >= ahora.slice(0, 10)).sort((a, b) => a.inicio.localeCompare(b.inicio))[0] : null;
-    const ofs = S.offers(tid).filter(o => o.activa && (!o.vence || o.vence >= S.ymd(new Date())));
+    const ofs = S.tiene(t, 'promos') ? S.offers(tid).filter(o => o.activa && (!o.vence || o.vence >= S.ymd(new Date()))) : [];
     const rt = rating(); const fila = S.esperaFila(tid); const ps = S.products(tid).filter(p => p.stock > 0).slice(0, 8); const pk = S.tiene(t, 'paquetes') ? S.packages(tid).filter(k => k.activo) : [];
     const mem = S.tiene(t, 'paquetes') ? (t.membresias || []).filter(m => m.activa) : []; const rs = S.reviews(tid);
     const mes0 = S.ymd(new Date()).slice(0, 7); const top = Object.entries(S.bookings(tid).filter(b => b.inicio.startsWith(mes0) && b.estado !== 'cancelada').flatMap(b => b.items).reduce((o, k) => (o[k] = (o[k] || 0) + 1, o), {})).sort((a, b) => b[1] - a[1]).slice(0, 6);
@@ -108,7 +108,7 @@ export function render(el, [slug]) {
       ${miCliente() && S.premiosDe(tid, miCliente().id).length ? `<div class="prem-ban in2" style="margin-top:14px;cursor:pointer" data-a="mipremio"><span class="pb-ic">🎁</span><div class="g"><div class="b">¡Tienes un regalo esperándote!</div><div class="xs">${esc(S.premiosDe(tid, miCliente().id)[0].titulo)} · muéstralo en tu próxima visita</div></div><span class="btn sm">Ver</span></div>` : ''}
       ${misVch().length ? `<div class="card glass in2" style="margin-top:14px;cursor:pointer" data-a="misvch"><div class="row"><div class="ico" style="background:var(--grad);color:var(--ink);border:0">${ic('gift')}</div><div class="g"><div class="xs mut">Tus cupones</div><div class="b">${misVch().length} cupón${misVch().length > 1 ? 'es' : ''} listo${misVch().length > 1 ? 's' : ''} para usar</div></div><span class="btn sm">Ver</span></div></div>` : ''}
       ${prs.length ? `<div class="in2" style="margin-top:22px"><div class="row sp"><h2>Promos</h2><span class="xs mut">Cupos limitados</span></div><div class="scroll-x" style="margin-top:12px">${prs.map(promoCard).join('')}</div></div>` : ''}
-      ${ofs.length ? `<div class="in2" style="margin-top:22px"><h2>${L('Ofertas')}</h2><div class="scroll-x" style="margin-top:12px">${ofs.map(o => `<div class="offer" data-of="${o.id}" style="cursor:pointer"><span class="tag">${o.tipo === 'pct' ? '-' + o.valor + '%' : '-' + S.money(o.valor)}</span><div class="b" style="padding-right:60px">${esc(o.titulo)}</div><p class="sm mut" style="margin:6px 0 10px">${esc(o.desc)}</p><span class="xs mut">${o.vence ? 'Hasta el ' + S.parse(o.vence + 'T00:00').getDate() + ' ' + MESES[S.parse(o.vence + 'T00:00').getMonth()] : 'Por tiempo limitado'}</span></div>`).join('')}</div></div>` : ''}
+      ${ofs.length ? `<div class="in2" style="margin-top:22px"><h2>${L('Ofertas')}</h2><div class="scroll-x" style="margin-top:12px">${ofs.map(o => `<div class="offer" data-of="${o.id}" style="cursor:pointer"><span class="tag">${o.tipo === 'pct' ? '-' + o.valor + '%' : '-' + S.money(o.valor)}</span><div class="b" style="padding-right:60px">${esc(o.titulo)}</div><p class="sm mut" style="margin:6px 0 10px">${esc(o.desc)}</p><span class="xs mut">${S.diasOferta(o) ? S.diasOferta(o) + ' · ' : ''}${o.vence ? 'Hasta el ' + S.parse(o.vence + 'T00:00').getDate() + ' ' + MESES[S.parse(o.vence + 'T00:00').getMonth()] : 'Por tiempo limitado'}</span></div>`).join('')}</div></div>` : ''}
       <div class="in3" style="margin-top:24px" id="svcs"><h2>${L('Servicios')}</h2>
         <div style="position:relative;margin-top:12px"><input id="buscar" placeholder="Buscar servicio" value="${esc(st.q || '')}" style="padding-left:42px"><span style="position:absolute;left:14px;top:13px;color:var(--mut)">${ic('search', 18)}</span></div>
         <div class="scroll-x" style="margin:12px -18px 14px"><button class="chip ${!st.cat ? 'on' : ''}" data-cat="">${L('Todos')}</button>${cats.map(k => `<button class="chip ${st.cat === k ? 'on' : ''}" data-cat="${esc(k)}">${esc(k)}</button>`).join('')}</div>
@@ -226,7 +226,7 @@ export function render(el, [slug]) {
         ${c.extras.map(e => `<div class="row sp sm" style="margin:6px 0"><span class="mut">+ ${esc(e.nombre)}</span><span>${S.money(e.precio)}</span></div>`).join('')}
         ${c.descuento ? `<div class="row sp sm" style="margin:6px 0;color:var(--ok)"><span>Descuentos${c.cupon ? ' · ' + esc(c.cupon.codigo) : ''}</span><span>-${S.money(c.descuento)}</span></div>` : ''}
         <div class="row sp" style="margin-top:10px"><span class="b">Total</span><span class="b" style="font-size:22px">${S.money(c.total)}</span></div>${S.ITBMS ? `<div class="xs dim">+ ${S.impTxt()} al pagar en el local</div>` : ''}</div>
-      <div class="row in3" style="margin-top:12px"><input id="f-cup" placeholder="¿Tienes un cupón?" value="${esc(st.cupon)}" style="text-transform:uppercase"><button class="btn ghost" data-a="cupon">Aplicar</button></div>
+      ${S.tiene(t, 'promos') || /^AMIGO-/.test(st.cupon || '') ? `<div class="row in3" style="margin-top:12px"><input id="f-cup" placeholder="¿Tienes un cupón?" value="${esc(st.cupon)}" style="text-transform:uppercase"><button class="btn ghost" data-a="cupon">Aplicar</button></div>` : ''}
       ${domCard()}
       ${fichaCard()}
       ${S.pideDiseno(t, st.items) ? unasCard() : ''}

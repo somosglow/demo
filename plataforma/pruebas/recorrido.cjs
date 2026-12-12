@@ -181,6 +181,71 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
         return A.responder(t.id, 'whatsapp', { tel: '+507 61236666', nombre: 'Ventana Prueba (ejemplo)' }, 'quiero cancelar mi cita').respuestas.join(' '); });
       prueba('asistente: dentro de la ventana no cancela y pasa a una persona', /menos de 4 h/.test(r) && /persona del equipo/.test(r), r.slice(0, 200));
       prueba('la cita sigue confirmada', (await S(p, (S, id) => S.booking(id).estado, bid)) === 'confirmada'); }
+
+    console.log('12. Planes: cada plan muestra solo lo suyo (Max, 11 dic)');
+    { const p = await nueva(br, true); await panel(p);
+      const plan = pl => S(p, (S, pl) => { const t = S.tenant('barberia-ejemplo'); S.saveTenant({ id: t.id, plan: pl }); }, pl);
+      const ver = async sec => { await p.goto(B + '#/s/barberia-ejemplo/panel/' + sec); await esperar(p, 800); return texto(p); };
+      await plan('Personal');
+      for (const sec of ['caja', 'fila', 'promos', 'marketing', 'reportes']) { const t = await ver(sec); prueba(`Personal: ${sec} muestra el aviso del plan, no un error`, /Tu plan Personal no lo incluye/.test(t) && /Ver mi plan y cambiarlo/.test(t)); }
+      prueba('Personal: asistente IA muestra "Plan Pro"', /Plan Pro/.test(await ver('asistente')));
+      for (const r of ['recepcion', 'equipo', 'tv']) { await p.goto(B + '#/s/barberia-ejemplo/' + r); await esperar(p, 800); prueba(`Personal: /${r} dice qué plan lo tiene`, /Plan Básico/.test(await texto(p))); }
+      await plan('Básico');
+      prueba('Básico: la caja abre', !/no lo incluye/.test(await ver('caja')));
+      prueba('Básico: reportes piden Pro', /Tu plan Básico no lo incluye/.test(await ver('reportes')));
+      await plan('Pro');
+      prueba('Pro: reportes abren', !/no lo incluye/.test(await ver('reportes')));
+      prueba('sin errores', !p.errs.length, p.errs.join(' · '));
+
+      /* Personal no tiene promociones: no se muestran ni se aplican (el dueño no las puede apagar desde su panel) */
+      await plan('Personal');
+      const r = await S(p, S => { const t = S.tenant('barberia-ejemplo'); const of = S.offers(t.id).find(o => o.activa && o.servicios?.length); const cp = S.coupons(t.id).find(c => c.activo && !/^AMIGO-/.test(c.codigo));
+        const q = S.cotizar(t.id, { items: [of.servicios[0]], staffId: S.staff(t.id)[0].id, cupon: cp ? cp.codigo : '' }); return { desc: q.descuento, cupon: cp ? !!S.cuponValido(t.id, cp.codigo) : 'sin cupón' }; });
+      prueba('Personal: ofertas y cupones no se aplican', r.desc === 0 && r.cupon !== true, JSON.stringify(r));
+      await p.goto(B + '#/s/barberia-ejemplo'); await esperar(p, 1000);
+      prueba('Personal: la app del cliente no muestra "Ofertas"', !/\| Ofertas \|/.test(await texto(p)));
+      await plan('Pro');
+
+      /* oferta de los martes: solo en citas de martes */
+      const m = await S(p, S => { const t = S.tenant('barberia-ejemplo'); const sv = S.services(t.id)[0]; const o = S.guardar('offers', { tid: t.id, titulo: 'Martes (ejemplo)', desc: '', tipo: 'pct', valor: 50, servicios: [sv.id], dias: [2], vence: '', activa: true });
+        let mar = new Date(); while (mar.getDay() !== 2) mar = S.addDays(mar, 1); const mie = S.addDays(mar, 1); const st = S.staff(t.id)[0].id;
+        const r = { martes: S.cotizar(t.id, { items: [sv.id], staffId: st, fecha: S.ymd(mar) + 'T10:00' }).descuento, miercoles: S.cotizar(t.id, { items: [sv.id], staffId: st, fecha: S.ymd(mie) + 'T10:00' }).descuento, txt: S.diasOferta(S.offers(t.id).find(x => x.titulo === 'Martes (ejemplo)')) };
+        S.offers(t.id).filter(x => x.titulo === 'Martes (ejemplo)').forEach(x => S.guardar('offers', { id: x.id, borrado: true })); return r; });
+      prueba('oferta de martes: descuenta el martes y no el miércoles', m.martes > 0 && m.miercoles === 0 && m.txt === 'Solo mar', JSON.stringify(m));
+
+      /* bajar de plan con más profesionales de los que incluye: aviso claro, no cambia */
+      await p.goto(B + '#/s/barberia-ejemplo/panel/plan'); await esperar(p, 900);
+      await tocar(p, '[data-plan2="Personal"]'); await esperar(p, 300);
+      prueba('bajar a Personal con 3 profesionales: no cambia y explica por qué', (await S(p, S => S.tenant('barberia-ejemplo').plan)) === 'Pro' && /incluye hasta 1 profesional y tienes 3/.test(await texto(p)));
+      await tocar(p, '[data-plan2="Business"]'); await tocar(p, '[data-plan2="Business"]');
+      prueba('subir a Business sí cambia (con segundo toque)', (await S(p, S => S.tenant('barberia-ejemplo').plan)) === 'Business');
+      await plan('Pro'); }
+
+    console.log('13. Panel Glow: alta con plan e instalación');
+    { const p = await nueva(br, true); await p.goto(B + '#/glow/nuevo'); await esperar(p, 1200);
+      if (/PIN|Clave/i.test(await texto(p)) && !(await p.locator('#d-n').count())) await pin(p, '9999');
+      await p.goto(B + '#/glow/nuevo'); await esperar(p, 1000);
+      if (await p.locator('#d-n').count()) {
+        await p.fill('#d-n', 'Barbería Alta Prueba (ejemplo)'); await tocar(p, '[data-a=sig]'); await tocar(p, '[data-a=sig]'); await tocar(p, '[data-a=sig]');
+        await p.fill('#d-e', 'Uno, Dos, Tres'); await tocar(p, '[data-plan="Personal"]'); await tocar(p, '[data-inst="express"]'); await tocar(p, '[data-a=sig]');
+        prueba('alta: Personal con 3 profesionales avisa y no sigue', (await p.locator('#d-e').count()) === 1 && /incluye hasta 1 profesional/.test(await texto(p)));
+        await tocar(p, '[data-plan="Básico"]'); await tocar(p, '[data-a=sig]'); await tocar(p, '[data-a=sig]'); await esperar(p, 800);
+        const t = await S(p, S => { const t = S.tenants().find(x => /Alta Prueba/.test(x.nombre)); return t && { plan: t.plan, inst: t.cobro?.inst, pros: S.staff(t.id).length, cuota: S.cuotaInst(t) }; });
+        prueba('alta: Básico + Express queda creado con 3 profesionales y $99 de instalación', t && t.plan === 'Básico' && t.inst === 'express' && t.pros === 3 && t.cuota === 99, JSON.stringify(t));
+      } else console.log('  (no se pudo abrir el alta: se omite)', (await texto(p)).slice(0, 120));
+      prueba('sin errores', !p.errs.length, p.errs.join(' · ')); }
+
+    console.log('14. Uñas: diseño del catálogo + foto de referencia');
+    { const p = await nueva(br, true); await p.goto(B + '#/s/nails-ejemplo'); await esperar(p, 1200);
+      await tocar(p, '[data-dz]'); await tocar(p, '.sheet [data-dzok]'); await tocar(p, '[data-pro]:not([data-pro=""])'); await tocar(p, '[data-a=sig]');
+      await tocar(p, '[data-dia]:not(.off)', 1); await tocar(p, '[data-hora]'); await tocar(p, '[data-a=sig]');
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
+      await p.setInputFiles('#f-ref', { name: 'ref.png', mimeType: 'image/png', buffer: png }); await esperar(p, 1200);
+      await tocar(p, '[data-forma]:not(.on)', 1); await tocar(p, '[data-largo]:not(.on)', 1);
+      await p.fill('#f-nom', 'Uñas Prueba (ejemplo)'); await p.fill('#f-tel', '61234444'); await tocar(p, '[data-a=reservar]'); await pagar(p);
+      const b = await S(p, S => { const t = S.tenant('nails-ejemplo'); const c = S.clients(t.id).find(c => /Uñas Prueba/.test(c.nombre)); const b = c && S.bookings(t.id).find(b => b.cid === c.id); return b && { dz: b.diseno?.nombre, foto: /^data:image\/jpeg/.test(b.referencia?.foto || ''), forma: b.referencia?.forma, largo: b.referencia?.largo }; });
+      prueba('la cita guarda el diseño, la foto, la forma y el largo', b && b.dz && b.foto && b.forma && b.largo, JSON.stringify(b));
+      prueba('sin errores', !p.errs.length, p.errs.join(' · ')); }
   } finally { await br.close(); srv.kill(); }
   console.log(`\n${ok} bien · ${mal} mal`); process.exit(mal ? 1 : 0);
 })();

@@ -124,7 +124,14 @@ export function seedPromos(dbx, t) {
 }
 export const precio = (sid, staffId) => { const s = service(sid); if (!s) return 0; const p = staffId && s.precios && s.precios[staffId]; return p != null && p !== '' ? Number(p) : s.precio; };
 export const extrasDe = tid => (tenant(tid)?.extras || []);
-export const ofertaActiva = (tid, sid) => offers(tid).find(o => o.activa && (!o.vence || o.vence >= ymd(new Date())) && (!o.servicios?.length || o.servicios.includes(sid)));
+/* Oferta que aplica a un servicio. Con `fecha` (la de la cita) respeta los días de la semana de la oferta (o.dias: 0 = domingo … 6 = sábado)
+   y que no haya vencido ese día. En el plan Personal no hay promociones: no se muestran ni se aplican (Max, 11 dic). */
+export const ofertaActiva = (tid, sid, fecha = '') => {
+  if (!tiene(tenant(tid), 'promos')) return null; const f = String(fecha || ymd(new Date())).slice(0, 10); const dow = fecha ? parse(f + 'T00:00').getDay() : null;
+  return offers(tid).find(o => o.activa && (!o.vence || o.vence >= f) && (!o.servicios?.length || o.servicios.includes(sid)) && (dow === null || !o.dias?.length || o.dias.includes(dow)));
+};
+export const DIAS_CORTO = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+export const diasOferta = o => o?.dias?.length && o.dias.length < 7 ? 'Solo ' + [...o.dias].sort().map(d => DIAS_CORTO[d]).join(', ') : '';
 export const activas = tid => bookings(tid).filter(b => !['cancelada'].includes(b.estado));
 
 /* ---------- escritura ---------- */
@@ -439,24 +446,24 @@ export function leerClientes(texto) {
    t.domicilio = { activo, solo (solo trabaja a domicilio), zonas: [{ nombre, recargo ($), traslado (min) }] } */
 export const domicilioDe = t => (t?.domicilio?.activo && (t.domicilio.zonas || []).length) ? t.domicilio : null;
 export function zonaDom(t, nombre) { const d = domicilioDe(t); return d ? d.zonas.find(z => z.nombre === nombre) || null : null; }
-export function cotizar(tid, { items, extras = [], staffId, cupon = '', diseno = '', domicilio = null }) {
+export function cotizar(tid, { items, extras = [], staffId, cupon = '', diseno = '', domicilio = null, fecha = '' }) {
   const dz = diseno ? disenos(tid).find(d => d.id === diseno) : null;
   const zn = domicilio?.zona ? zonaDom(tenant(tid), domicilio.zona) : null;
   const ex = [...extrasDe(tid).filter(e => extras.includes(e.id)), ...(dz ? [{ id: dz.id, nombre: 'Diseño: ' + dz.nombre, precio: +dz.precio || 0, dur: +dz.dur || 0, diseno: true }] : []),
     ...(zn ? [{ id: 'domicilio', nombre: 'A domicilio · ' + zn.nombre, precio: +zn.recargo || 0, dur: +zn.traslado || 0, domicilio: true }] : [])];
-  const lineas = items.map(i => { const base = precio(i, staffId); const of = ofertaActiva(tid, i); const d = of ? (of.tipo === 'pct' ? base * of.valor / 100 : Math.min(base, of.valor)) : 0; return { id: i, nombre: service(i)?.nombre, base, desc: +d.toFixed(2), oferta: of?.titulo || '' }; });
+  const lineas = items.map(i => { const base = precio(i, staffId); const of = ofertaActiva(tid, i, fecha); const d = of ? (of.tipo === 'pct' ? base * of.valor / 100 : Math.min(base, of.valor)) : 0; return { id: i, nombre: service(i)?.nombre, base, desc: +d.toFixed(2), oferta: of?.titulo || '' }; });
   const sub = lineas.reduce((a, l) => a + l.base, 0) + ex.reduce((a, e) => a + e.precio, 0);
   const dOf = lineas.reduce((a, l) => a + l.desc, 0);
   const cp = cupon ? cuponValido(tid, cupon) : null; const dCp = cp ? +((sub - dOf) * (cp.tipo === 'pct' ? cp.valor / 100 : 0) + (cp.tipo === 'monto' ? Math.min(cp.valor, sub - dOf) : 0)).toFixed(2) : 0;
   const dur = items.reduce((a, i) => a + (service(i)?.dur || 0), 0) + ex.reduce((a, e) => a + (e.dur || 0), 0);
   return { lineas, extras: ex, sub, descuento: +(dOf + dCp).toFixed(2), cupon: cp, total: +Math.max(0, sub - dOf - dCp).toFixed(2), dur };
 }
-export function cuponValido(tid, code) { const c = coupons(tid).find(x => x.codigo.toUpperCase() === String(code).trim().toUpperCase()); if (!c || !c.activo) return null; if (c.vence && c.vence < ymd(new Date())) return null; if (c.max && (c.usos || 0) >= c.max) return null; return c; }
+export function cuponValido(tid, code) { if (!tiene(tenant(tid), 'promos') && !/^AMIGO-/i.test(String(code).trim())) return null; /* Personal: solo el cupón de referidos */ const c = coupons(tid).find(x => x.codigo.toUpperCase() === String(code).trim().toUpperCase()); if (!c || !c.activo) return null; if (c.vence && c.vence < ymd(new Date())) return null; if (c.max && (c.usos || 0) >= c.max) return null; return c; }
 /* reemplaza = id de la cita que se está cambiando de hora: la nueva se crea primero (si el horario ya no está libre, la vieja queda intacta),
    hereda el abono ya pagado y solo entonces la vieja pasa a "cancelada" sin avisar al cliente (Max, 9 dic). */
 export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, nota = '', origen = 'app', deposito = 0, metodo = '', cupon = '', sucursal = '', diseno = '', referencia = null, pagoEnLinea = null, domicilio = null, ficha = null, reemplaza = null }) {
   const vieja = reemplaza ? booking(reemplaza) : null; const excl = vieja && vieja.tid === tid && ['confirmada', 'llegó', 'pendiente'].includes(vieja.estado) ? vieja.id : null;
-  const q = cotizar(tid, { items, extras, staffId, cupon, diseno, domicilio });
+  const q = cotizar(tid, { items, extras, staffId, cupon, diseno, domicilio, fecha: inicio });
   const zd = q.extras.find(e => e.domicilio);
   if (esClase(items[0])) { const ses = sesiones(tid, items[0], parse(inicio), staffId).find(x => `${inicio.slice(0, 10)}T${x.hora}` === inicio);
     if (!ses) throw new Error('Esa clase ya se llenó o ya no está disponible. Elige otro horario, por favor.'); }
@@ -801,7 +808,7 @@ function seed() {
     const ms = db.staff.filter(m => m.tid === t.id); ms.forEach((m, i) => m.bio = BIOS[(i + k) % BIOS.length]);
     db.services.filter(s => s.tid === t.id).forEach(s => { s.precios = { [ms[0].id]: s.precio + (t.tipo === 'spa' ? 10 : 3) }; });
     const sv = db.services.filter(s => s.tid === t.id);
-    db.offers.push({ id: uid('f'), tid: t.id, titulo: 'Martes de ' + sv[1].nombre.toLowerCase(), desc: '20% de descuento en ' + sv[1].nombre + ' todos los martes de diciembre.', tipo: 'pct', valor: 20, servicios: [sv[1].id], vence: ymd(addDays(new Date(), 30)), activa: true });
+    db.offers.push({ id: uid('f'), tid: t.id, titulo: 'Martes de ' + sv[1].nombre.toLowerCase(), desc: '20% de descuento en ' + sv[1].nombre + ' todos los martes de diciembre.', tipo: 'pct', valor: 20, servicios: [sv[1].id], dias: [2], vence: ymd(addDays(new Date(), 30)), activa: true });
     db.offers.push({ id: uid('f'), tid: t.id, titulo: 'Combo navideño', desc: '$5 menos en ' + sv[sv.length - 3].nombre + ' hasta el 24.', tipo: 'monto', valor: 5, servicios: [sv[sv.length - 3].id], vence: ymd(addDays(new Date(), 26)), activa: true });
     db.coupons.push({ id: uid('u'), tid: t.id, codigo: 'NAVIDAD', tipo: 'monto', valor: 3, activo: true, usos: 4, max: 50, vence: ymd(addDays(new Date(), 30)), nota: 'Campaña de diciembre' });
     [['Ana Ríos', 'Para mamá', 40, 25], ['Luis Vega', 'Cumpleaños de Pedro', 25, 25]].forEach(([de, para, m, sal]) => db.giftcards.push({ id: uid('g'), tid: t.id, codigo: 'REGALO-' + Math.random().toString(36).slice(2, 6).toUpperCase(), monto: m, saldo: sal, de, para, tel: '', creado: iso(addDays(new Date(), -10)) }));
@@ -912,6 +919,13 @@ export const tiene = (t, f) => !!t && (!FUNCION[f] || rango(t.plan) >= rango(FUN
 export const planPara = f => FUNCION[f]?.[0] || 'Básico';
 export const limitePros = t => (PLANES.find(p => p.k === t?.plan)?.pros) || Infinity;
 export const limiteSucursales = t => t?.plan === 'Business' ? 3 : 1;
+/** ¿Cabe el negocio en otro plan? Si tiene más profesionales o sucursales de las que ese plan incluye, dice qué sobra (Max, 11 dic). */
+export function cabeEnPlan(t, plan) {
+  const n = { ...t, plan }; const pros = staff(t.id).length, lp = limitePros(n), suc = (t.sucursales || []).length, ls = limiteSucursales(n);
+  if (pros > lp) return { ok: false, txt: `${plan} incluye hasta ${lp} profesional${lp > 1 ? 'es' : ''} y tienes ${pros}. Quita ${pros - lp} en Equipo antes de cambiar.` };
+  if (suc > ls) return { ok: false, txt: `${plan} incluye ${ls} sucursal${ls > 1 ? 'es' : ''} y tienes ${suc}. Escríbenos por WhatsApp para quitar ${suc - ls > 1 ? "las que sobran" : "una"} antes de cambiar.` };
+  return { ok: true, txt: '' };
+}
 export const INSTALACION = { propia: 0, express: 99, completa: 249 };
 export const INST_NOMBRE = { propia: 'Por tu cuenta', express: 'Express', completa: 'Completa' };
 export const PRECIOS = { instalacion: INSTALACION.completa, express: INSTALACION.express, Personal: 25, 'Básico': 49, Pro: 79, Business: 119 };
