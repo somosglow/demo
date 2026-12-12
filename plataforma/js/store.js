@@ -1,6 +1,7 @@
 /* Glow Plataforma — capa de datos multi-negocio.
    Modo demo: todo vive en este navegador (localStorage) y se sincroniza en vivo entre pestañas.
    La forma de los datos es la misma que tendrá la base real (Firestore): cada documento lleva tid (id del negocio). */
+import VIT from './vitrina.js';
 import { flujo, rellenar } from './flujos.js';
 const KEY = 'glow.plataforma.v5';
 const bc = 'BroadcastChannel' in window ? new BroadcastChannel('glow-plataforma') : null;
@@ -646,6 +647,42 @@ export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#F
   save(); return t;
 }
 
+
+/* ---------- Salones de Wander como vitrina (King y Wanda) ----------
+   Copia de sus apps actuales (servicios, precios, equipo, horarios). Son negocios de ejemplo (demo): nadie reserva
+   de verdad aquí y no se le escribe al salón real; sirven para enseñarle Glow a otros dueños con salones reales. */
+function vitrinaNegocio({ slug, nombre, tipo, zona, color, color2, plan, geo, politica, lema, ramas }) {
+  const servicios = []; const vistos = new Set();
+  ramas.forEach(r => r.datos.servicios.forEach(x => { if (!vistos.has(x.id)) { vistos.add(x.id); servicios.push(x); } }));
+  const equipo = ramas.flatMap(r => r.datos.equipo.map(m => m.nombre));
+  const t = crearNegocioSeed({ nombre, tipo, zona, color, color2, equipo, plan, servicios: servicios.map(x => ({ cat: x.cat, nombre: x.nombre, dur: x.dur, precio: x.precio })) }, slug);
+  const svs = db.services.filter(x => x.tid === t.id); const mapa = {};
+  servicios.forEach((x, i) => { mapa[x.id] = svs[i].id; svs[i].desde = !!x.desde; });
+  const ms = db.staff.filter(m => m.tid === t.id); let k = 0;
+  ramas.forEach(r => r.datos.equipo.forEach(e => { const m = ms[k++]; if (!m) return;
+    m.rol = e.rol || 'Profesional'; m.horario = r.datos.horario[e.id] || null; if (ramas.length > 1) m.sucursal = r.id;
+    const sk = r.datos.skills?.[e.id]; m.servicios = sk && sk.length ? sk.map(id => mapa[id]).filter(Boolean) : null; }));
+  // horario del negocio: desde el que abre primero hasta el que cierra último, cada día
+  const H = {}; for (let d = 0; d < 7; d++) { const rs = ms.map(m => m.horario?.[d]?.[0]).filter(Boolean); H[d] = rs.length ? [[rs.map(x => x[0]).sort()[0], rs.map(x => x[1]).sort().slice(-1)[0]]] : []; }
+  Object.assign(t, { horario: H, geo, politica, lema, tel: '', vitrina: true, sucursales: ramas.map(r => ({ id: ramas.length > 1 ? r.id : 'principal', nombre: r.nombre, dir: r.dir })) });
+  historia(t.id, { clientes: 45, desde: -6 });
+  db.reviews = db.reviews.filter(r => r.tid !== t.id); // sin reseñas inventadas: son salones reales
+  return t;
+}
+export function seedVitrina() {
+  if (db.tenants.some(t => t.vitrina)) return;
+  vitrinaNegocio({ slug: 'king-barbershop', nombre: 'King Barber Shop & Salon', tipo: 'barberia', zona: 'Coronado y Vía España, Panamá', color: '#151515', color2: '#F2C230', plan: 'Business', geo: [8.5287, -79.9006],
+    politica: 'Cambios y cancelaciones sin costo hasta 2 horas antes. 15 minutos de tolerancia al llegar.', lema: 'Barbería, uñas y salón en Coronado y Vía España.',
+    ramas: [{ id: 'coronado', nombre: 'Coronado', dir: 'Plaza del Supermercado Rey, planta baja, Coronado', datos: VIT.king.coronado }, { id: 'via', nombre: 'Vía España', dir: 'Calle Ricardo Arias, Edificio Esparta, Local 7, frente a la Iglesia del Carmen', datos: VIT.king.via }] });
+  vitrinaNegocio({ slug: 'wanda-coronado', nombre: 'Wanda Fashion Salon · Coronado', tipo: 'salon', zona: 'Coronado, Panamá', color: '#1A1A1A', color2: '#E9D8C4', plan: 'Pro', geo: [8.5275, -79.8979],
+    politica: 'Puedes cambiar o cancelar tu cita gratis hasta 2 horas antes.', lema: 'Tu salón de confianza en Coronado.',
+    ramas: [{ id: 'principal', nombre: 'Coronado', dir: VIT.wanda.coronado.dir, datos: VIT.wanda.coronado }] });
+  vitrinaNegocio({ slug: 'wanda-vista-alegre', nombre: 'Wanda Fashion Salon · Vista Alegre', tipo: 'salon', zona: 'Vista Alegre, Panamá Oeste', color: '#1A1A1A', color2: '#E9D8C4', plan: 'Pro', geo: [8.9330, -79.6620],
+    politica: 'Puedes cambiar o cancelar tu cita gratis hasta 2 horas antes.', lema: 'Más de 30 años en el West.',
+    ramas: [{ id: 'principal', nombre: 'Vista Alegre', dir: VIT.wanda.va.dir, datos: VIT.wanda.va }] });
+  save();
+}
+
 /* ---------- datos de ejemplo ---------- */
 function seed() {
   db = { v: 4, tenants: [], services: [], staff: [], clients: [], bookings: [], sales: [], waitlist: [], reviews: [], offers: [], coupons: [], giftcards: [], products: [], packages: [], cpackages: [], expenses: [], queue: [], outbox: [], promos: [], vouchers: [] };
@@ -712,23 +749,25 @@ function crearNegocioSeed(o, slug) { const t = crearNegocio({ ...o, demo: true }
 const NOM = ['María', 'José', 'Ana', 'Luis', 'Carmen', 'Jorge', 'Gabriela', 'Ricardo', 'Paola', 'Daniel', 'Valeria', 'Andrés', 'Lucía', 'Fernando', 'Isabel', 'Miguel', 'Sara', 'Diego', 'Natalia', 'Roberto', 'Camila', 'Kevin', 'Yariela', 'Eduardo', 'Melissa', 'Óscar', 'Daniela', 'Alexis', 'Katherine', 'Iván'];
 const APE = ['González', 'Rodríguez', 'Pérez', 'Castillo', 'Díaz', 'Herrera', 'Ríos', 'Vega', 'Moreno', 'Ortiz', 'Núñez', 'Batista', 'Samaniego', 'Quintero', 'Arosemena', 'Chen', 'Barría', 'Pinzón', 'Jaén', 'Méndez', 'Sánchez', 'De León', 'Tejada', 'Cedeño'];
 function rnd(n) { return Math.floor(Math.random() * n); }
-function historia(tid) {
+function historia(tid, { clientes = 260, desde = -90 } = {}) {
   // 260 clientes (ejemplo): unos fieles, muchos ocasionales y algunos que dejaron de venir
-  const cs = Array.from({ length: 260 }, (_, i) => { const c = { id: uid('c'), tid, nombre: NOM[rnd(NOM.length)] + ' ' + APE[rnd(APE.length)], tel: '+507 6' + (100 + rnd(899)) + '-' + (1000 + rnd(8999)), email: '', creado: iso(addDays(new Date(), -150 + rnd(60))), sellos: 0, premios: 0, notas: i % 9 === 0 ? 'Prefiere la mañana.' : i % 13 === 0 ? 'Le gusta conversar poco.' : '', cumple: `19${80 + rnd(20)}-${pad(1 + rnd(12))}-${pad(1 + rnd(28))}`, perfil: i < 40 ? 'fiel' : i < 200 ? 'normal' : 'perdido' }; db.clients.push(c); return c; });
+  const cs = Array.from({ length: clientes }, (_, i) => { const c = { id: uid('c'), tid, nombre: NOM[rnd(NOM.length)] + ' ' + APE[rnd(APE.length)], tel: '+507 6' + (100 + rnd(899)) + '-' + (1000 + rnd(8999)), email: '', creado: iso(addDays(new Date(), -150 + rnd(60))), sellos: 0, premios: 0, notas: i % 9 === 0 ? 'Prefiere la mañana.' : i % 13 === 0 ? 'Le gusta conversar poco.' : '', cumple: `19${80 + rnd(20)}-${pad(1 + rnd(12))}-${pad(1 + rnd(28))}`, perfil: i < 40 ? 'fiel' : i < 200 ? 'normal' : 'perdido' }; db.clients.push(c); return c; });
   const peso = cs.map(c => c.perfil === 'fiel' ? 2.6 : c.perfil === 'normal' ? 1 : 1.2); const tot = peso.reduce((a, b) => a + b, 0);
-  const elegir = d => { for (let k = 0; k < 6; k++) { let r = Math.random() * tot, i = 0; while ((r -= peso[i]) > 0) i++; const c = cs[i]; if (c.perfil === 'perdido' && d > -55) continue; return c; } return cs[rnd(200)]; };
+  const elegir = d => { for (let k = 0; k < 6; k++) { let r = Math.random() * tot, i = 0; while ((r -= peso[i]) > 0) i++; const c = cs[i]; if (c.perfil === 'perdido' && d > -55) continue; return c; } return cs[rnd(Math.min(200, cs.length))]; };
   const svs = db.services.filter(s => s.tid === tid); const ms = db.staff.filter(s => s.tid === tid);
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0); const ahoraMin = new Date().getHours() * 60 + new Date().getMinutes();
-  for (let d = -90; d <= 10; d++) {
+  for (let d = desde; d <= 10; d++) {
     const dia = addDays(hoy, d); const dow = dia.getDay(); const t = db.tenants.find(x => x.id === tid);
     const h = t.horario[dow]; if (!h || !h.length) continue;
     const fin_sem = dow === 5 || dow === 6 ? 0.12 : 0;
     ms.forEach(m => {
-      let cur = toMin(h[0][0]) + rnd(3) * 15; const fin = toMin(h[0][1]);
+      const hm = (m.horario && m.horario[dow]) || h; if (!hm || !hm.length) return; // cada profesional con su horario y su día libre
+      const svm = m.servicios ? svs.filter(x => m.servicios.includes(x.id)) : svs; if (!svm.length) return;
+      let cur = toMin(hm[0][0]) + rnd(3) * 15; const fin = toMin(hm[0][1]);
       const prob = (d < 0 ? 0.42 : d === 0 ? 0.48 : Math.max(0.08, 0.36 - d * 0.03)) + fin_sem;
       while (cur < fin - 30) {
         if (Math.random() < prob) {
-          const s = svs[rnd(svs.length)]; if (cur + s.dur > fin) break;
+          const s = svm[rnd(svm.length)]; if (cur + s.dur > fin) break;
           const c = elegir(d); const inicio = `${ymd(dia)}T${fromMin(cur)}`;
           const pasado = d < 0 || (d === 0 && cur + s.dur < ahoraMin);
           const r = Math.random(); const est = pasado ? (r < 0.88 ? 'completada' : r < 0.94 ? 'no-show' : 'cancelada') : 'confirmada';
@@ -899,3 +938,5 @@ function seedGlow(dbx) {
 
 /* arrancar al final: todas las funciones ya existen */
 db = load();
+if (!db.vitrinaV1) { try { seedVitrina(); } catch (e) { console.warn('vitrina', e); } db.vitrinaV1 = 1; save(); }
+if (!db.vitrinaV2) { const vt = new Set(db.tenants.filter(t => t.vitrina).map(t => t.id)); db.reviews = db.reviews.filter(r => !vt.has(r.tid)); db.vitrinaV2 = 1; save(); }
