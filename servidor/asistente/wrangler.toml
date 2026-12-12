@@ -20,6 +20,7 @@ WA_PLANTILLA = ""       # nombre de la plantilla aprobada en Meta, cuerpo sugeri
 # Cobro automático (cobros.js). COBRO_REAL = "1" solo cuando Wander lo apruebe; mientras tanto es un ensayo que no cobra.
 COBRO_REAL = "0"
 PF_ENTORNO = "sandbox"   # "produccion" cuando la cuenta de PagueloFacil esté aprobada
+APP_URL = "https://somosglow.github.io/demo/plataforma/"   # a dónde vuelve el cliente después de pagar
 
 [triggers]
 crons = ["*/5 * * * *"]

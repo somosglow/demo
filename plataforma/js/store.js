@@ -272,6 +272,9 @@ function revisar(tid, ahora) {
     if (dias >= 45 && dias < 120 && au.extr !== u) { if (disparar(tid, 'extranamos', { c })) usados++; marca('clients', c.id, 'extr', u); return; }
     if (dias >= ciclo && dias < 45 && au.tetoca !== u) { if (disparar(tid, 'tetoca', { c })) usados++; marca('clients', c.id, 'tetoca', u); }
   });
+  /* citas con abono obligatorio que no se pagaron en 30 minutos: se libera la hora */
+  bookings(tid).filter(b => b.estado === 'pendiente' && b.pago?.pendiente && !(b.pago?.pagado > 0) && (ahora - parse(String(b.creado).slice(0, 16))) > 30 * 6e4)
+    .forEach(b => estado(b.id, 'cancelada', { nota: 'Abono no pagado a tiempo' }, { silencio: true }));
   /* lunes desde las 9 am: informe semanal de Invita a un amigo */
   if (ahora.getDay() === 1 && ahora.getHours() >= 9 && t.referidos?.activo !== false && (t.auto || {}).informeRef !== hoy) {
     const r = referidosInfo(tid, 7);
@@ -394,12 +397,15 @@ export function cotizar(tid, { items, extras = [], staffId, cupon = '', diseno =
   return { lineas, extras: ex, sub, descuento: +(dOf + dCp).toFixed(2), cupon: cp, total: +Math.max(0, sub - dOf - dCp).toFixed(2), dur };
 }
 export function cuponValido(tid, code) { const c = coupons(tid).find(x => x.codigo.toUpperCase() === String(code).trim().toUpperCase()); if (!c || !c.activo) return null; if (c.vence && c.vence < ymd(new Date())) return null; if (c.max && (c.usos || 0) >= c.max) return null; return c; }
-export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, nota = '', origen = 'app', deposito = 0, metodo = '', cupon = '', sucursal = '', diseno = '', referencia = null }) {
+export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, nota = '', origen = 'app', deposito = 0, metodo = '', cupon = '', sucursal = '', diseno = '', referencia = null, pagoEnLinea = null }) {
   const c = upsertClient(tid, cliente); const q = cotizar(tid, { items, extras, staffId, cupon, diseno });
   if (!libre(tid, staffId, inicio, q.dur)) throw new Error('Ese horario se acaba de ocupar. Elige otro, por favor.');
   const t = tenant(tid);
   const b = { id: uid('b'), tid, cid: c.id, items, extras, staffId, inicio, dur: q.dur, total: q.total, bruto: q.sub, descuento: q.descuento, cupon: q.cupon?.codigo || '', estado: 'confirmada', origen, nota, sucursal,
     pago: { deposito, pagado: deposito > 0 ? deposito : 0, metodo }, creado: iso(new Date()), codigo: codigo(t), avisos: {} };
+  /* Abono real con PagueloFacil: la cita nace sin pagar; el servidor marca el pago cuando PagueloFacil lo aprueba.
+     Si el abono es obligatorio queda "pendiente" (aparta la hora 30 min); si es opcional, la cita ya está confirmada. */
+  if (pagoEnLinea && deposito > 0) { b.pago = { deposito, pagado: 0, metodo: 'Tarjeta', pendiente: true }; if (pagoEnLinea.obligatorio) b.estado = 'pendiente'; }
   const dz = q.extras.find(e => e.diseno); if (dz) b.diseno = { id: dz.id, nombre: dz.nombre.replace(/^Diseño: /, '') };
   const rf = limpiaRef(referencia); if (rf) b.referencia = rf;
   /* Invita a un amigo: si reservó con el link/cupón de otro cliente y es su primera cita, queda anotado quién lo trajo */
@@ -411,7 +417,7 @@ export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, n
   if (origen === 'app' && reg > 0 && !c.bienvenida) { const cc = client(c.id); put('clients', { id: c.id, sellos: Math.min((t.fidelidad?.meta || 12) - 1, (cc.sellos || 0) + reg), bienvenida: iso(new Date()) }); b.bienvenida = reg; }
   put('bookings', b);
   if (q.cupon) put('coupons', { id: q.cupon.id, usos: (q.cupon.usos || 0) + 1 });
-  disparar(tid, 'confirmacion', { b });
+  if (b.estado !== 'pendiente') disparar(tid, 'confirmacion', { b });
   if (b.bienvenida) disparar(tid, 'bienvenida_sellos', { b, v: { sellos: b.bienvenida } });
   disparar(tid, 'nueva_cita_equipo', { b }); disparar(tid, 'nueva_cita_dueno', { b });
   return b;

@@ -4,6 +4,7 @@
 import * as DB from './db.js';
 import { enviarPendientes } from './envios.js';
 import * as COB from './cobros.js';
+import * as PAG from './pagos.js';
 
 const GRAPH = 'https://graph.facebook.com/v21.0';
 
@@ -11,6 +12,16 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (url.pathname === '/cobros/aviso') return COB.aviso(req, env).catch(e => { console.error('cobros', e); return new Response('error', { status: 500 }); });
+    // Pagos en línea con PagueloFacil: abono de citas (al negocio) y cobros de Glow (a los negocios)
+    if (url.pathname.startsWith('/pagos/') || url.pathname === '/cobros/enlace') {
+      if (req.method === 'OPTIONS') return new Response(null, { headers: PAG.cors() });
+      const falla = e => { console.error('pagos', e); return new Response(JSON.stringify({ error: e.message || 'error' }), { status: 500, headers: { 'content-type': 'application/json', ...PAG.cors() } }); };
+      if (url.pathname === '/pagos/abono' && req.method === 'POST') return PAG.abono(req, env).catch(falla);
+      if (url.pathname === '/pagos/probar' && req.method === 'POST') return PAG.probar(req).catch(falla);
+      if (url.pathname === '/cobros/enlace' && req.method === 'POST') return PAG.enlaceGlow(req, env, { montoMensual: COB.montoMensual, cuotaInstalacion: COB.cuotaInstalacion }).catch(falla);
+      if (url.pathname === '/pagos/retorno') return PAG.retorno(req, env, { registrarGlow: COB.registrar, esperadoGlow: COB.esperado }).catch(e => { console.error('pagos', e); return new Response('Hubo un problema confirmando tu pago. Escríbenos y lo revisamos.', { status: 500 }); });
+      return new Response('no', { status: 404, headers: PAG.cors() });
+    }
     if (url.pathname !== '/webhook') return new Response('Glow asistente ✦', { status: 200 });
     // 1) Verificación del webhook (Meta la pide una sola vez al configurarlo)
     if (req.method === 'GET') {

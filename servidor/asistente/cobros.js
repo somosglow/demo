@@ -8,14 +8,19 @@
       (las reservas en línea se detienen, los datos se guardan) hasta que pague.
    Mientras COBRO_REAL no sea "1" todo es un ensayo: calcula y registra en el log, pero no cobra.
 
-   PENDIENTE AL CONECTAR (con la cuenta de Wander aprobada): confirmar en la documentación del sandbox de PagueloFacil
-   las rutas y los nombres de campos de pfRecurrente y pfConsultar. Sus credenciales son CCLW y el Access Token API,
-   con llaves distintas para pruebas y producción. */
+   El primer pago se hace con el Enlace de Pago (pagos.js → /cobros/enlace). Credenciales: CCLW y Access Token API,
+   distintas para pruebas (sandbox) y producción. Antes de COBRO_REAL=1: probar pfRecurrente en el sandbox. */
 import * as DB from './db.js';
+import * as PF from './pagos.js';
 
 /* ---------- Lógica pura (probada en cobros.test.mjs) ---------- */
 export const PRECIOS = { Personal: 25, 'Básico': 49, Pro: 79, Business: 119 };
 export const PROMO = { pct: 25, planes: ['Pro', 'Business'], hasta: '2027-02-28' };
+export const INSTALACION = { propia: 0, express: 99, completa: 249 };
+/** Instalación que le falta pagar a un negocio (0 si ya la pagó o si no pidió instalación). */
+export const cuotaInstalacion = n => n.cobro?.instPagada ? 0 : (INSTALACION[n.cobro?.inst || 'completa'] ?? INSTALACION.completa);
+/** Lo que se espera cobrar por concepto (para verificar el monto que aprobó PagueloFacil). */
+export const esperado = (n, concepto) => concepto === 'instalacion' ? cuotaInstalacion(n) : montoMensual(n);
 export const DIAS_REINTENTO = [3, 2]; // primer reintento a los 3 días, segundo 2 días después (día 5)
 
 export const sumarDias = (ymd, n) => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -55,28 +60,24 @@ export function textoFallo(n, monto, r) {
     : `⚠️ No pudimos cobrar la mensualidad de Glow (${plata(monto)}) a tu tarjeta. Lo intentamos de nuevo el ${r.cobro.reintento}. Si cambiaste de tarjeta, actualízala en tu panel, en Mi plan Glow.`;
 }
 
-/* ---------- PagueloFacil (rutas por confirmar con su sandbox) ---------- */
-const pfBase = env => env.PF_ENTORNO === 'produccion' ? 'https://secure.paguelofacil.com' : 'https://sandbox.paguelofacil.com';
-/** Cobra de nuevo a la tarjeta de una operación anterior (codOper). Devuelve { ok, codOper, mensaje }. */
+/* ---------- PagueloFacil ---------- */
+const credGlow = env => ({ cclw: env.PF_CCLW, token: env.PF_TOKEN, entorno: env.PF_ENTORNO === 'produccion' ? 'produccion' : 'sandbox' });
+/** Cobra de nuevo a la tarjeta de una operación anterior (codOper). Devuelve { ok, codOper, mensaje }.
+    Ruta según API-Transacciones de PagueloFacil (Tokenización: /rest/processTx/RECURRENT). Confirmar en el sandbox antes de COBRO_REAL=1. */
 export async function pfRecurrente(env, { codOper, monto, concepto, descripcion, email = '', telefono = '' }) {
-  const r = await fetch(`${pfBase(env)}/rest/processTx/RECURRENT`, { method: 'POST', headers: { authorization: env.PF_TOKEN, 'content-type': 'application/json' },
-    body: JSON.stringify({ cclw: env.PF_CCLW, amount: monto, taxAmount: 0, email, phone: telefono, concept: concepto, description: descripcion, codOper }) });
+  const r = await fetch(`${PF.base(credGlow(env).entorno).api}/rest/processTx/RECURRENT`, { method: 'POST', headers: { authorization: env.PF_TOKEN, 'content-type': 'application/json' },
+    body: JSON.stringify({ cclw: env.PF_CCLW, amount: Number(PF.dinero(monto)), taxAmount: 0, email, phone: telefono, concept: concepto, description: descripcion, codOper }) });
   const j = await r.json().catch(() => ({}));
   const ok = r.ok && (j.success === true || j.data?.status === 1 || j.headerStatus?.code === 200);
   return { ok, codOper: j.data?.codOper || codOper, mensaje: j.data?.messageSys || j.message || String(r.status) };
 }
 /** Consulta una operación para no confiar en lo que llega al aviso. Devuelve { aprobada, monto, codOper }. */
-export async function pfConsultar(env, codOper) {
-  const r = await fetch(`${pfBase(env)}/rest/tx/${encodeURIComponent(codOper)}`, { headers: { authorization: env.PF_TOKEN } });
-  const j = await r.json().catch(() => ({}));
-  const d = j.data || {};
-  return { aprobada: r.ok && (d.status === 1 || d.status === 'APPROVED'), monto: Number(d.amount || d.totalPay || 0), codOper };
-}
+export const pfConsultar = (env, codOper) => PF.consultar(credGlow(env), codOper);
 
 /* ---------- Escritura en Firestore ---------- */
 const uid = p => p + Math.random().toString(36).slice(2, 10);
 const outbox = (env, ruta, m) => { const id = uid('o'); return DB.escribir(env, `${ruta}/${id}`, { ...m, id }); };
-async function registrar(env, n, { concepto, monto, metodo, codOper, guardar }) {
+export async function registrar(env, n, { concepto, monto, metodo, codOper, guardar }) {
   const hoy = DB.hoyPA(); const fecha = DB.ahoraPA();
   const p = { id: uid('pg'), tid: n.id, concepto, monto, metodo, nota: codOper ? 'PagueloFacil ' + codOper : '', fecha };
   let c = n.cobro || {};

@@ -1,5 +1,6 @@
 import * as S from './store.js';
 import * as N from './nube.js';
+import * as PG from './pagos.js';
 import { esc, ic, setBrand, pagoSheet, confetti } from './ui.js';
 import * as CAP from './capacitacion.js';
 
@@ -19,6 +20,10 @@ export function render(el, [slug]) {
   const caja = body => { el.innerHTML = `<main class="wrap" style="padding-top:36px;max-width:480px"><div class="c"><img src="img/glow-logo-dark.png" alt="Glow" style="height:30px"></div>${body}</main>`; };
   if (!t) return caja(`<div class="card flat c" style="margin-top:24px"><h2>No encontramos este link</h2><p class="mut sm">Escríbenos por WhatsApp y te mandamos uno nuevo.</p></div>`);
   const c = new URLSearchParams(location.hash.split('?')[1] || '').get('c') || '';
+  /* regreso de PagueloFacil: el servidor ya verificó y registró el pago */
+  const vuelta = new URLSearchParams(location.hash.split('?')[1] || '').get('pago');
+  if (vuelta === 'ok') { confetti(); return caja(`<div class="card glass c in" style="margin-top:20px"><div class="ico" style="margin:0 auto;width:64px;height:64px;border-radius:22px;background:var(--grad);color:var(--ink);border:0">${ic('check', 30)}</div><h2 style="margin:14px 0 6px">¡Pago recibido!</h2><p class="mut sm">Gracias, ${esc(t.nombre)}. Te llega el comprobante por WhatsApp.</p>${S.tenant(slug).capacitacion ? '' : `<div class="card flat" style="margin-top:14px;text-align:left">${CAP.html(t.id)}</div>`}</div>`), el.querySelector('#cap') && CAP.bind(el, t.id); }
+  if (vuelta === 'no') setTimeout(() => import('./ui.js').then(u => u.toast('El pago no se completó. Puedes intentarlo de nuevo.', 'x')), 300);
   const pinta = () => {
     const tt = t.cobro ? S.tenant(slug) : { ...t, cobro: { inst: 'completa' } };
     const pp = S.porPagarGlow(tt, c === 'instalacion' || c === 'mensualidad' ? c : '');
@@ -33,7 +38,7 @@ export function render(el, [slug]) {
       <div class="row xs mut" style="gap:6px;justify-content:center;margin-top:12px">${ic('lock', 14)} Pago protegido · Glow no ve ni guarda los datos de tu tarjeta</div></div>
       <p class="xs dim c" style="margin-top:12px">Sin contrato. Si tienes dudas, responde al WhatsApp por donde te llegó este link.</p>`);
     const b = el.querySelector('[data-a=pagar]'); if (!b) return;
-    b.onclick = () => pagoSheet({ monto: pp.monto, a: 'GLOW APP', concepto: pp.txt + ' · ' + tt.nombre, metodos: ['Tarjeta', 'ACH'], tel: tt.tel || '', guardar: true, onPagado: (m, ex = {}) => {
+    b.onclick = () => pagoSheet({ monto: pp.monto, a: 'GLOW APP', concepto: pp.txt + ' · ' + tt.nombre, metodos: ['Tarjeta', 'ACH'], tel: tt.tel || '', guardar: true, enLinea: PG.real(tt) ? (ex) => PG.irAPagar('/cobros/enlace', { tid: tt.id, c: pp.concepto, guardar: !!ex.guardar }) : null, onPagado: (m, ex = {}) => {
       /* Prototipo: con la nube activa el registro lo hace el servidor al recibir el aviso del procesador; aquí solo en modo demo. */
       if (!N.activa() && t.cobro) { S.registrarPago(t.id, { concepto: pp.concepto, monto: pp.monto, metodo: m === 'Tarjeta' ? 'Link de pago (tarjeta)' : 'Transferencia', nota: 'Pago por link' }); if (ex.guardar) S.guardar('tenants', { id: t.id, cobro: { ...S.tenant(t.id).cobro, auto: true, tarjeta: 'Visa •••• 4242 (ejemplo)' } }); }
       confetti();

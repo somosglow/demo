@@ -1,4 +1,5 @@
 import * as S from './store.js';
+import * as PG from './pagos.js';
 import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, MESES, toast, sheet, closeSheet, confetti, tilt, setBrand, vibrar, ics, wa, estrellas, avatar , tarjetaFid, selloHtml , animarFid, llenarFid , celebrarPremio, leerImagen, pagoSheet } from './ui.js';
 import qrcode from '../vendor/qrcode.mjs';
 
@@ -271,6 +272,16 @@ export function render(el, [slug]) {
       } catch (e) { toast(e.message, 'x'); st.hora = null; hora(); }
     };
     if (!dep) return hacer('');
+    /* Negocio con PagueloFacil conectado: la cita se crea sin pagar y llevamos al cliente a la página segura */
+    if (PG.abonoEnLinea(t)) return pagoSheet({ monto: dep, a: t.nombre, concepto: 'Abono para separar tu cita', metodos: ['Tarjeta'], tel, onPagado: () => {}, enLinea: async () => {
+      let b; try {
+        if (st.reag) S.estado(st.reag, 'cancelada', { nota: 'Reagendada por el cliente' }, { silencio: true });
+        b = S.crearCita(tid, { items: st.items, extras: st.extras, staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, cliente: { nombre, tel, promos, consentimiento: S.iso(new Date()) }, nota, deposito: dep, metodo: 'Tarjeta', origen: 'app', cupon: st.cupon, sucursal: st.suc, diseno: S.pideDiseno(T(), st.items) ? st.diseno : '', referencia: S.pideDiseno(T(), st.items) ? st.ref : null, pagoEnLinea: { obligatorio: !!ab?.obligatorio } });
+        st.reag = null; st.diseno = ''; st.ref = {}; st.abonar = false;
+      } catch (e) { closeSheet(); toast(e.message, 'x'); st.hora = null; hora(); return; }
+      try { await PG.irAPagar('/pagos/abono', { tid, bid: b.id }); }
+      catch (e) { closeSheet(); toast(ab?.obligatorio ? 'No pudimos abrir el pago. Tu hora queda apartada 30 minutos: intenta de nuevo desde Mis citas.' : 'No pudimos abrir el pago, pero tu cita quedó confirmada sin abono.', 'x'); listo(b); }
+    } });
     pagoSheet({ monto: dep, a: t.nombre, concepto: 'Abono para separar tu cita', metodos: S.abonoConf(t)?.metodos || ['Yappy', 'Tarjeta'], tel, onPagado: hacer });
   }
 
@@ -303,13 +314,14 @@ export function render(el, [slug]) {
     if (!y.tel) { sheet(`<h2>${L('Mis citas')}</h2><p class="mut sm">Escribe el WhatsApp con el que reservaste.</p><div class="field"><input id="m-tel" type="tel" placeholder="6000-0000" autofocus></div><button class="btn w" id="m-ok">Ver mis citas</button>`); $('#m-ok').onclick = () => { const v = $('#m-tel').value; if (v.replace(/\D/g, '').length < 7) return; localStorage.setItem(yoKey, JSON.stringify({ ...y, tel: v, telLocal: v })); closeSheet(); mis(); }; return; }
     const t = T(); const c = miCliente();
     const bs = c ? S.bookings(tid).filter(b => b.cid === c.id).sort((a, b) => b.inicio.localeCompare(a.inicio)) : [];
-    const hoyS = S.ymd(new Date()); const fut = bs.filter(b => b.inicio.slice(0, 10) >= hoyS && ['confirmada', 'llegó'].includes(b.estado)).reverse(); const pas = bs.filter(b => !fut.includes(b)).slice(0, 10);
+    const hoyS = S.ymd(new Date()); const fut = bs.filter(b => b.inicio.slice(0, 10) >= hoyS && ['confirmada', 'llegó', 'pendiente'].includes(b.estado)).reverse(); const pas = bs.filter(b => !fut.includes(b)).slice(0, 10);
     const rv = S.reviews(tid); const paqs = c ? S.cpackages(tid).filter(k => k.cid === c.id && k.restantes > 0) : [];
     sheet(`<div class="row sp"><h2>${L('Mis citas')}</h2><button class="btn ghost sm" id="m-salir">Cambiar número</button></div>
       ${c ? `<div class="card glass" style="margin-top:12px"><div class="row"><div class="ico" style="background:var(--grad);color:var(--ink);border:0">${ic('gift')}</div><div class="g"><div class="b">${c.sellos || 0} de ${t.fidelidad?.meta || 12} sellos</div><div class="xs mut">${c.premios ? `🎁 Tienes ${c.premios} premio(s) para usar` : 'Sigue sumando para tu premio'}</div></div></div>
         ${t.referidos?.activo !== false ? `<button class="btn w sm" style="margin-top:12px" id="m-inv">${ic('gift', 15)} Invita a un amigo · los dos ganan un sello</button>` : ''}${c.membresia ? `<div class="xs" style="margin-top:6px">💎 Membresía ${esc(c.membresia)}</div>` : ''}${paqs.map(k => `<div class="xs" style="margin-top:6px">🎟️ ${esc(k.nombre)}: te quedan <b>${k.restantes}</b></div>`).join('')}</div>` : ''}
       <h3 style="margin:18px 0 8px">Próximas</h3>
       ${fut.length ? fut.map(b => `<div class="card flat" style="margin-bottom:10px"><div class="b">${fechaL(S.parse(b.inicio))} · ${h12(b.inicio.slice(11))}</div><div class="sm mut">${b.items.map(i => esc(S.service(i)?.nombre)).join(' + ')} · ${esc(S.member(b.staffId)?.nombre)}</div>
+        ${b.pago?.pendiente && !(b.pago?.pagado > 0) && PG.abonoEnLinea(t) ? `<button class="btn w sm" style="margin-top:10px" data-pagab="${b.id}">${ic('lock', 15)} Pagar abono de ${S.money(b.pago.deposito)}${b.estado === 'pendiente' ? ' (aparta tu hora)' : ''}</button>` : ''}
         <div class="row" style="margin-top:10px"><button class="btn sm g" data-pase="${b.id}">${ic('qr', 15)} Pase</button><button class="btn ghost sm g" data-reag="${b.id}">Cambiar</button><button class="btn danger sm" data-can="${b.id}">Cancelar</button></div></div>`).join('') : '<p class="mut sm">No tienes citas próximas.</p>'}
       <h3 style="margin:18px 0 8px">Historial</h3>
       ${pas.length ? pas.map(b => `<div class="li"><div class="g"><div class="sm b">${b.items.map(i => esc(S.service(i)?.nombre)).join(' + ')}</div><div class="xs mut">${S.parse(b.inicio).toLocaleDateString('es-PA')} · ${b.estado}</div></div>
@@ -320,6 +332,7 @@ export function render(el, [slug]) {
     $$('[data-reag]').forEach(x => x.onclick = () => { const b = S.booking(x.dataset.reag); Object.assign(st, { items: b.items, extras: b.extras || [], staffId: b.staffId, fecha: null, hora: null, reag: b.id }); closeSheet(); hora(); toast('Elige la nueva hora', 'cal'); });
     $$('[data-rep]').forEach(x => x.onclick = () => { const b = S.booking(x.dataset.rep); Object.assign(st, { items: b.items.filter(S.service), extras: [], staffId: b.staffId, fecha: null, hora: null }); closeSheet(); hora(); });
     $$('[data-pase]').forEach(x => x.onclick = () => { closeSheet(); verPase(x.dataset.pase); });
+    $$('[data-pagab]').forEach(x => x.onclick = async () => { x.textContent = 'Abriendo PagueloFacil…'; try { await PG.irAPagar('/pagos/abono', { tid, bid: x.dataset.pagab }); } catch (e) { toast(e.message, 'x'); mis(); } });
     $$('[data-res]').forEach(x => x.onclick = () => resena(x.dataset.res, c));
   }
   const refCode = c => (c.nombre.split(' ')[0].normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().slice(0, 5) + c.id.slice(-3).toUpperCase());
@@ -509,6 +522,9 @@ export function render(el, [slug]) {
   const svcQ = qs.get('svc'); if (svcQ && S.service(svcQ)?.tid === tid) { st.items = [svcQ]; if (qs.get('dia') && qs.get('hora')) { st.fecha = qs.get('dia'); st.hora = qs.get('hora'); st.asignado = qs.get('pro') || null; st.staffId = null; if (st.asignado && S.libre(tid, st.asignado, st.fecha + 'T' + st.hora, S.service(svcQ).dur)) confirmar(); else hora(); } else profesional(); }
   const promoQ = qs.get('promo'); if (promoQ && S.promo(promoQ)?.tid === tid) setTimeout(() => comprar(promoQ), 500);
   const cita = qs.get('cita'); if (cita) { const b = S.bookings(tid).find(x => x.codigo === cita); b && verPase(b.id); }
+  /* regreso de PagueloFacil */
+  if (qs.get('pago') === 'ok') { confetti(); toast('¡Abono recibido! Tu cita quedó apartada ✦', 'check'); }
+  if (qs.get('pago') === 'no') toast('El pago no se completó. Puedes intentarlo de nuevo desde Mis citas.', 'x');
   const conf = qs.get('confirmar'); if (conf) { const b = S.bookings(tid).find(x => x.codigo === conf); if (b && b.estado === 'confirmada') { S.confirmarCita(b.id); verPase(b.id); toast('¡Gracias! Tu cita quedó confirmada ✦'); } }
   const res = qs.get('resena'); if (res) { const b = S.bookings(tid).find(x => x.codigo === res); if (b && b.estado === 'completada' && !S.reviews(tid).some(r => r.bid === b.id)) setTimeout(() => resena(b.id, S.client(b.cid)), 400); }
   return () => { off(); el.onclick = null; };

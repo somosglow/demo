@@ -42,6 +42,8 @@ export async function anonimo() { await iniciar(); if (!usuario) { const r = awa
 export async function esAdmin() { if (!usuario || usuario.isAnonymous) return false; try { return (await fb.getDoc(fb.doc(fs, 'admins', usuario.uid))).exists(); } catch (e) { return false; } }
 export async function esMiembro(tid) { if (!usuario || usuario.isAnonymous) return false; if (await esAdmin()) return true; try { return (await fb.getDoc(fb.doc(fs, 'negocios', tid, 'miembros', usuario.uid))).exists(); } catch (e) { return false; } }
 /** El dueño se une a su negocio con el código de invitación que le da Glow. */
+/** Guarda datos privados del negocio (p. ej. llaves de PagueloFacil) en negocios/{tid}/privado/{doc}: solo los miembros y el servidor los leen. */
+export async function guardarPrivado(tid, doc, datos) { await iniciar(); await fb.setDoc(fb.doc(fs, 'negocios', tid, 'privado', doc), datos, { merge: true }); }
 export async function unirse(tid, codigo) { await fb.setDoc(fb.doc(fs, 'negocios', tid, 'miembros', usuario.uid), { codigo: String(codigo).trim().toUpperCase(), correo: usuario.email || '', rol: 'dueno', desde: new Date().toISOString() }); }
 
 /* ---------- buscar el negocio por su enlace ---------- */
