@@ -369,7 +369,7 @@ export function render(el, [slug]) {
     const regalo = `${pct ? pct + '% de descuento y ' : ''}${n} sello${n > 1 ? 's' : ''} de regalo`;
     if (!c) return sheet(`<div class="c"><div style="font-size:44px">💌</div><h2>Invita a un amigo</h2><p class="mut">Reserva tu primera cita para tener tu tarjeta. Luego invitas a tus amigos: ellos reciben ${regalo} y tú ganas ${n} sello cuando vengan.</p></div>`);
     const code = refCode(c); const link = `${location.href.split('#')[0]}#/s/${t.slug}?ref=${code}`;
-    if (!S.coupons(tid).find(x => x.codigo === 'AMIGO-' + code)) S.guardar('coupons', { tid, codigo: 'AMIGO-' + code, tipo: 'pct', valor: pct, activo: true, usos: 0, max: 50, vence: '', nota: 'Invitación de ' + c.nombre, refDe: c.id });
+    if (!S.coupons(tid).find(x => x.codigo === 'AMIGO-' + code)) S.guardar('coupons', { tid, codigo: 'AMIGO-' + code, tipo: 'pct', valor: pct, activo: true, usos: 0, max: 20, vence: '', nota: 'Invitación de ' + c.nombre, refDe: c.id });
     const mios = S.clients(tid).filter(x => x.invitadoPor === c.id); const vinieron = mios.filter(x => S.bookings(tid).some(b => b.cid === x.id && b.estado === 'completada'));
     const texto = `Ven a ${t.nombre} 💈✨ Reserva con mi link y te regalan ${regalo}. Cuando vengas, yo también gano un sello 😄 👉 ${link}`;
     sheet(`<div class="c"><div style="font-size:44px">💌</div><h2>Invita a un amigo</h2><p class="mut">Tu amigo recibe <b>${regalo}</b> en su primera cita. Cuando venga, <b>tú ganas ${n} sello${n > 1 ? 's' : ''}</b> en tu tarjeta.</p>
