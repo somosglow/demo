@@ -69,10 +69,15 @@ service cloud.firestore {
       function corto(k, n) { return !(k in nuevo()) || (nuevo()[k] is string && nuevo()[k].size() <= n); }
       function creaLimpio(col) {
         return nuevo().keys().size() <= 45 && corto('nombre', 80) && corto('nota', 500) && corto('email', 120) && corto('tel', 30)
-          && col in ['bookings','clients','queue','waitlist','coupons','outbox','chats','vouchers','giftcards','sales']
+          && col in ['bookings','clients','queue','waitlist','coupons','outbox','chats','vouchers','giftcards']
           && (col != 'bookings' || nuevo().get('estado', 'confirmada') in ['confirmada', 'pendiente'])
           && (col != 'bookings' || refSana())
-          && (col != 'clients' || (nuevo().get('sellos', 0) is int && nuevo().get('sellos', 0) <= regalo() && nuevo().get('notas', '') == ''))
+          // el cliente no marca su abono como pagado (lo confirma el servidor con PagueloFacil o el negocio) ni se pone descuentos de más
+          && (col != 'bookings' || (nuevo().get('pago', {}).get('pagado', 0) == 0 && nuevo().get('total', 0) is number && nuevo().get('total', 0) >= 0 && nuevo().get('descuento', 0) <= nuevo().get('bruto', 0)))
+          && (col != 'clients' || (nuevo().get('sellos', 0) is int && nuevo().get('sellos', 0) <= regalo() && nuevo().get('notas', '') == '' && !('membresia' in nuevo()) && !('premios' in nuevo())))
+          // tarjetas de regalo y cupones de promo que compra el cliente nacen sin saldo: se activan cuando el negocio cobra
+          && (col != 'giftcards' || (nuevo().get('estado', '') == 'pendiente' && nuevo().get('saldo', 1) == 0))
+          && (col != 'vouchers' || nuevo().get('estado', '') == 'pendiente')
           && (col != 'queue' || nuevo().get('estado', 'esperando') == 'esperando')
           && (col != 'outbox' || avisoSano())
           && (col != 'coupons' || (nuevo().codigo is string && nuevo().codigo.size() <= 30 && nuevo().codigo.matches('AMIGO-.+') && nuevo().get('valor', 0) <= 30 && nuevo().get('max', 20) <= 20 && nuevo().get('usos', 0) == 0));

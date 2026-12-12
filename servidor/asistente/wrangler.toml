@@ -21,6 +21,7 @@ WA_PLANTILLA = ""       # nombre de la plantilla aprobada en Meta, cuerpo sugeri
 COBRO_REAL = "0"
 PF_ENTORNO = "sandbox"   # "produccion" cuando la cuenta de PagueloFacil esté aprobada
 APP_URL = "https://somosglow.github.io/demo/plataforma/"   # a dónde vuelve el cliente después de pagar
+APP_ORIGENES = "https://somosglow.github.io"   # quién puede llamar a /pagos desde el navegador
 
 [triggers]
 crons = ["*/5 * * * *"]

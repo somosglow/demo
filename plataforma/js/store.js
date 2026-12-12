@@ -69,17 +69,23 @@ export const promo = id => db.promos.find(x => x.id === id);
 export const vouchers = tid => of('vouchers', tid);
 /* promo que se compra en la app: precio fijo, cupos limitados y fecha límite. Al comprarla, el cliente recibe un cupón con código y QR para canjear en el local */
 export const promoDisponible = p => p && p.activa && !p.borrado && (!p.vence || p.vence >= ymd(new Date())) && (p.vendidos || 0) < p.cupos;
-export function comprarPromo(pid, cliente, metodo = 'Tarjeta') {
+export function comprarPromo(pid, cliente, metodo = 'Tarjeta', { pendiente = false } = {}) {
   const p = promo(pid); if (!promoDisponible(p)) throw new Error('Esta promo ya no está disponible');
   const c = upsertClient(p.tid, cliente); let codigo; do { codigo = 'PROMO-' + Math.random().toString(36).slice(2, 7).toUpperCase(); } while (db.vouchers.some(v => v.codigo === codigo));
-  const v = { id: uid('v'), tid: p.tid, pid, cid: c.id, codigo, precio: p.precio, metodo, estado: 'activo', creado: iso(new Date()), vence: p.validez ? ymd(addDays(new Date(), p.validez)) : '' };
+  const v = { id: uid('v'), tid: p.tid, pid, cid: c.id, codigo, precio: p.precio, metodo, estado: pendiente ? 'pendiente' : 'activo', creado: iso(new Date()), vence: p.validez ? ymd(addDays(new Date(), p.validez)) : '' };
+  if (pendiente) { put('vouchers', v); return v; } // se paga en el local; el negocio lo activa al cobrar
   db.vouchers.push(v); put('promos', { id: p.id, vendidos: (p.vendidos || 0) + 1 });
   disparar(p.tid, 'cupon_promo', { c, v: { promo: p.titulo, cupon: codigo } });
   return v;
 }
+/** El negocio cobró un cupón de promo apartado desde la app: queda activo para usarse. */
+export function activarVoucher(vid, metodo = 'Efectivo') { const v = db.vouchers.find(x => x.id === vid); if (!v || v.estado !== 'pendiente') return null; const p = promo(v.pid);
+  put('vouchers', { id: vid, estado: 'activo', metodo, activado: iso(new Date()) }); if (p) put('promos', { id: p.id, vendidos: (p.vendidos || 0) + 1 });
+  put('sales', { id: uid('v'), tid: v.tid, bid: null, cid: v.cid, fecha: iso(new Date()), sub: v.precio, servicios: v.precio, productos: [], itbms: 0, propina: 0, total: v.precio, cobrado: v.precio, metodo, concepto: 'Promo ' + v.codigo });
+  return db.vouchers.find(x => x.id === vid); }
 export function canjearVoucher(tid, codigo) {
   const v = vouchers(tid).find(x => x.codigo.toUpperCase() === String(codigo).trim().toUpperCase());
-  if (!v) throw new Error('No existe ese cupón'); if (v.estado === 'canjeado') throw new Error('Ese cupón ya se usó el ' + v.canjeado.slice(0, 10));
+  if (!v) throw new Error('No existe ese cupón'); if (v.estado === 'pendiente') throw new Error('Ese cupón está apartado pero no pagado: cóbralo primero y actívalo'); if (v.estado === 'canjeado') throw new Error('Ese cupón ya se usó el ' + v.canjeado.slice(0, 10));
   if (v.vence && v.vence < ymd(new Date())) throw new Error('Ese cupón venció');
   return put('vouchers', { id: v.id, estado: 'canjeado', canjeado: iso(new Date()) });
 }
@@ -500,8 +506,18 @@ export function cobrar(bid, { metodo, propina = 0, descuento = 0, productos = []
   prods.forEach(x => { const p = product(x.pid); if (p && p.stock > 3 && (p.auto || {}).stock) put('products', { id: p.id, auto: { ...(p.auto || {}), stock: 0 } }); if (p && p.stock <= 3 && !(p.auto || {}).stock) { disparar(tid, 'stock_bajo', { v: { producto: p.nombre, stock: p.stock } }); put('products', { id: p.id, auto: { ...(p.auto || {}), stock: 1 } }); } });
   return { sub, itbms, total, pendiente, pagoGift };
 }
-export function venderRegalo(tid, { monto, de, para, tel, metodo }) {
-  const g = put('giftcards', { id: uid('g'), tid, codigo: 'REGALO-' + Math.random().toString(36).slice(2, 6).toUpperCase(), monto: +monto, saldo: +monto, de, para, tel, creado: iso(new Date()) });
+/* Seguridad: si la compra la hace el cliente desde la app y el pago todavía no es real, la tarjeta nace "pendiente"
+   con saldo 0. Solo el negocio la activa al cobrarla (así nadie se regala saldo sin pagar). */
+/** El negocio cobró una tarjeta de regalo pendiente: se activa con su saldo y se registra la venta. */
+export function activarRegalo(gid, metodo = 'Efectivo') {
+  const g = db.giftcards.find(x => x.id === gid); if (!g || g.estado !== 'pendiente') return null;
+  put('giftcards', { id: gid, estado: 'activa', saldo: g.monto, activada: iso(new Date()) });
+  put('sales', { id: uid('v'), tid: g.tid, bid: null, fecha: iso(new Date()), sub: g.monto, servicios: 0, productos: [], itbms: 0, propina: 0, total: g.monto, cobrado: g.monto, metodo, concepto: 'Tarjeta de regalo ' + g.codigo });
+  return db.giftcards.find(x => x.id === gid);
+}
+export function venderRegalo(tid, { monto, de, para, tel, metodo, pendiente = false }) {
+  if (pendiente) return put('giftcards', { id: uid('g'), tid, codigo: 'REGALO-' + Math.random().toString(36).slice(2, 6).toUpperCase(), monto: +monto, saldo: 0, estado: 'pendiente', de, para, tel, creado: iso(new Date()) });
+  const g = put('giftcards', { id: uid('g'), tid, codigo: 'REGALO-' + Math.random().toString(36).slice(2, 6).toUpperCase(), monto: +monto, saldo: +monto, estado: 'activa', de, para, tel, creado: iso(new Date()) });
   put('sales', { id: uid('v'), tid, bid: null, fecha: iso(new Date()), sub: +monto, servicios: 0, productos: [], itbms: 0, propina: 0, total: +monto, cobrado: +monto, metodo, concepto: 'Tarjeta de regalo ' + g.codigo });
   return g;
 }

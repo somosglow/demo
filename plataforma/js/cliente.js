@@ -157,16 +157,16 @@ export function render(el, [slug]) {
       <div class="field"><label>Tu nombre</label><input id="pr-n" value="${esc(y.nombre || '')}" placeholder="Nombre y apellido"></div>
       <div class="field"><label>WhatsApp (te enviamos el cupón)</label><input id="pr-t" type="tel" value="${esc(y.telLocal || '')}" placeholder="6000-0000"></div>
       <label>Paga con</label><div class="row" style="margin-bottom:6px"><button class="btn g" data-pm="Yappy" style="background:linear-gradient(135deg,#2F8CFF,#0A5BD3);color:#fff">Yappy</button><button class="btn dark g" data-pm="Tarjeta" style="background:var(--txt);color:var(--bg)">${ic('cash', 17)} Tarjeta</button></div>
-      <p class="xs dim c">Demo: el pago es simulado. En la versión real se cobra con PagueloFácil o Yappy.</p>`);
+      <p class="xs dim c">${T().demo ? 'Demo: el pago es simulado.' : 'Apartas tu cupo ahora y pagas en el local; se activa al cobrarlo.'}</p>`);
     $$('.sheet [data-pm]').forEach(bn => bn.onclick = () => {
       const nombre = $('#pr-n').value.trim(), tel = $('#pr-t').value.trim(); if (nombre.length < 2) return toast('Escribe tu nombre', 'user'); if (tel.replace(/\D/g, '').length < 7) return toast('Revisa tu WhatsApp', 'wa');
       localStorage.setItem(yoKey, JSON.stringify({ ...yo(), nombre, tel: '+507 ' + tel, telLocal: tel, pais: yo().pais || '507' }));
-      bn.innerHTML = 'Procesando…'; setTimeout(() => { try { const v = S.comprarPromo(pid, { nombre, tel: '+507 ' + tel }, bn.dataset.pm); let ids = []; try { ids = JSON.parse(localStorage.getItem(vchKey)) || []; } catch (e) {} ids.push(v.id); localStorage.setItem(vchKey, JSON.stringify(ids)); closeSheet(); confetti(); verVch(v.id); inicio(); } catch (e) { toast(e.message, 'x'); closeSheet(); inicio(); } }, 900);
+      bn.innerHTML = 'Procesando…'; setTimeout(() => { try { const v = S.comprarPromo(pid, { nombre, tel: '+507 ' + tel }, bn.dataset.pm, { pendiente: !T().demo }); let ids = []; try { ids = JSON.parse(localStorage.getItem(vchKey)) || []; } catch (e) {} ids.push(v.id); localStorage.setItem(vchKey, JSON.stringify(ids)); closeSheet(); confetti(); verVch(v.id); inicio(); } catch (e) { toast(e.message, 'x'); closeSheet(); inicio(); } }, 900);
     });
   }
   function verVch(id) {
     const v = S.vouchers(tid).find(x => x.id === id); if (v.tipo === 'premio') { closeSheet(); return abrirPremio(v); } const p = S.promo(v.pid); const qr = qrcode(0, 'M'); qr.addData(v.codigo); qr.make();
-    sheet(`<div class="pass tilt"><div class="hd"><div class="row sp"><b>${esc(T().nombre)}</b><span class="pill">Cupón pagado</span></div><h2 style="margin-top:10px;color:#fff">${esc(p?.titulo || 'Promo')}</h2><div class="sm" style="opacity:.9">Pagado ${S.money(v.precio)} · ${esc(v.metodo)}</div></div><div class="cut"></div>
+    sheet(`<div class="pass tilt"><div class="hd"><div class="row sp"><b>${esc(T().nombre)}</b><span class="pill">${v.estado === 'pendiente' ? 'Apartado · pagas en el local' : 'Cupón pagado'}</span></div><h2 style="margin-top:10px;color:#fff">${esc(p?.titulo || 'Promo')}</h2><div class="sm" style="opacity:.9">${v.estado === 'pendiente' ? 'Paga ' + S.money(v.precio) + ' al llegar y se activa' : 'Pagado ' + S.money(v.precio) + ' · ' + esc(v.metodo)}</div></div><div class="cut"></div>
       <div class="c" style="padding:18px"><div class="qr" style="border:1px solid var(--line)">${qr.createSvgTag({ cellSize: 5, margin: 1, scalable: true }).replace('<svg ', '<svg style="width:170px;height:170px" ')}</div><div class="b" style="font-size:22px;letter-spacing:.08em;margin-top:10px">${v.codigo}</div><div class="xs mut">${v.vence ? 'Válido hasta el ' + S.parse(v.vence + 'T00:00').getDate() + ' ' + MESES[S.parse(v.vence + 'T00:00').getMonth()] : ''} · Muéstralo al llegar</div></div></div>
       <button class="btn w" style="margin-top:14px" data-a="scrollsvc">${ic('cal', 17)} Reservar mi cita</button>`);
     $('.sheet [data-a=scrollsvc]').onclick = () => { closeSheet(); st.items = p ? [...p.servicios] : []; inicio(); $('#svcs')?.scrollIntoView({ behavior: 'smooth' }); };
@@ -215,7 +215,7 @@ export function render(el, [slug]) {
   /* ================= CONFIRMAR ================= */
   function confirmar() {
     st.paso = 3; const y = yo(); const t = T(); const c = q(); const m = S.member(st.asignado);
-    const ab = S.abonoPara(t, c.total, y.tel); const dep = ab?.obligatorio ? ab.monto : 0; const confia = !!S.abonoConf(t) && !ab; const paga = ab && (ab.obligatorio || st.abonar);
+    const ab = abonoDe(t, c.total, y.tel); const dep = ab?.obligatorio ? ab.monto : 0; const confia = (t.demo || PG.abonoEnLinea(t)) && !!S.abonoConf(t) && !ab; const paga = ab && (ab.obligatorio || st.abonar);
     const pais = y.pais || '507';
     shell(`<h2 class="in" style="margin:18px 0 14px">${L('Confirma tu cita')}</h2>
       <div class="card glass tilt in2"><div class="row pop"><div class="av r" style="--c:${m.color}">${esc(ini(m.nombre))}</div><div class="g"><div class="b">${fechaL(S.parse(st.fecha + 'T00:00'))}</div><div class="mut sm">${h12(st.hora)} · ${durL(c.dur)} · con ${esc(m.nombre)}</div><div class="xs mut">${esc(suc()?.nombre || '')}</div></div></div>
@@ -263,7 +263,7 @@ export function render(el, [slug]) {
     const nombre = $('#f-nom').value.trim(), local = $('#f-tel').value.trim(), pais = $('#f-pais').value, nota = $('#f-nota').value.trim();
     if (nombre.length < 2) return toast('Escribe tu nombre', 'user'); if (local.replace(/\D/g, '').length < 7) return toast('Revisa tu WhatsApp', 'wa');
     leerRef(); const tel = '+' + pais + ' ' + local; const promos = !!$('#f-promo')?.checked; localStorage.setItem(yoKey, JSON.stringify({ nombre, tel, telLocal: local, pais, promos }));
-    const t = T(); const c = q(); const ab = S.abonoPara(t, c.total, tel); const dep = ab && (ab.obligatorio || st.abonar) ? ab.monto : 0;
+    const t = T(); const c = q(); const ab = abonoDe(t, c.total, tel); const dep = ab && (ab.obligatorio || st.abonar) ? ab.monto : 0;
     const hacer = (metodo) => {
       try {
         if (st.reag) S.estado(st.reag, 'cancelada', { nota: 'Reagendada por el cliente' }, { silencio: true });
@@ -335,6 +335,8 @@ export function render(el, [slug]) {
     $$('[data-pagab]').forEach(x => x.onclick = async () => { x.textContent = 'Abriendo PagueloFacil…'; try { await PG.irAPagar('/pagos/abono', { tid, bid: x.dataset.pagab }); } catch (e) { toast(e.message, 'x'); mis(); } });
     $$('[data-res]').forEach(x => x.onclick = () => resena(x.dataset.res, c));
   }
+  /* el abono solo se pide si se puede cobrar de verdad (PagueloFacil conectado) o en los negocios de ejemplo */
+  const abonoDe = (t, total, tel) => (t?.demo || PG.abonoEnLinea(t)) ? S.abonoPara(t, total, tel) : null;
   const refCode = c => (c.nombre.split(' ')[0].normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().slice(0, 5) + c.id.slice(-3).toUpperCase());
   function verPase(bid) { sheet(pase(S.booking(bid))); tilt(document.querySelector('.sheet')); const ll = $('.sheet [data-a=llegue]'); if (ll) ll.onclick = () => llegue(bid); }
   function llegue(bid) { const b = S.booking(bid); S.estado(bid, 'llegó'); S.msg(tid, { cid: b.cid, bid, tipo: 'Llegada', canal: 'Panel', texto: `${S.client(b.cid)?.nombre} llegó a su cita (${b.inicio.slice(11)}).` }); closeSheet(); confetti(); toast('¡Bienvenido! Ya le avisamos a tu profesional'); inicio(); }
@@ -370,10 +372,12 @@ export function render(el, [slug]) {
     sheet(`<div class="c"><div style="font-size:44px">🎁</div><h2>Tarjeta de regalo</h2><p class="mut sm">Se envía por WhatsApp con un código para usar en ${esc(T().nombre)}.</p></div>
       <div class="row" style="justify-content:center;margin:14px 0">${[15, 25, 50, 100].map(v => `<button class="chip ${v === monto ? 'on' : ''}" data-m="${v}">${S.money(v)}</button>`).join('')}</div>
       <div class="field"><label>De</label><input id="g-de" value="${esc(yo().nombre || '')}"></div><div class="field"><label>Para</label><input id="g-para" placeholder="Nombre de quien lo recibe"></div><div class="field"><label>WhatsApp de quien lo recibe</label><input id="g-tel" type="tel"></div>
-      <button class="btn w" id="g-ok">Pagar y enviar</button><p class="xs dim c">Demo: no se cobra.</p>`);
+      <button class="btn w" id="g-ok">${T().demo ? 'Pagar y enviar' : 'Apartar tarjeta'}</button><p class="xs dim c">${T().demo ? 'Demo: no se cobra.' : 'La pagas en el local o por WhatsApp y se activa al cobrarla.'}</p>`);
     $$('.sheet [data-m]').forEach(x => x.onclick = () => { monto = +x.dataset.m; $$('.sheet [data-m]').forEach(y => y.classList.toggle('on', y === x)); });
     $('#g-ok').onclick = () => { const para = $('#g-para').value.trim(); if (!para) return toast('¿Para quién es?', 'gift'); const tel = $('#g-tel').value;
-      const g = S.venderRegalo(tid, { monto, de: $('#g-de').value, para, tel, metodo: 'Yappy' });
+      const real = !T().demo; const g = S.venderRegalo(tid, { monto, de: $('#g-de').value, para, tel, metodo: 'Yappy', pendiente: real });
+      if (real) { S.msg(tid, { canal: 'Panel', estado: 'entregado', tipo: 'Tarjeta de regalo por cobrar', texto: `${$('#g-de').value || 'Un cliente'} apartó una tarjeta de regalo de ${S.money(monto)} para ${para} (${g.codigo}). Cóbrala y actívala en Ofertas y regalos.` });
+        return sheet(`<div class="c"><div style="font-size:44px">🎁</div><h2>Tarjeta apartada</h2><p class="mut">Código <b>${esc(g.codigo)}</b> por ${S.money(monto)}. Págala en ${esc(T().nombre)} (o escríbeles por WhatsApp) y se activa al instante para ${esc(para)}.</p><a class="btn w" target="_blank" href="${wa(T().tel || '', `Hola 👋 Quiero pagar la tarjeta de regalo ${g.codigo} de ${S.money(monto)}.`)}">${ic('wa', 17)} Escribir al negocio</a></div>`); }
       sheet(`<div class="c"><div style="font-size:44px">🎉</div><h2>¡Regalo listo!</h2><div class="pass" style="margin:14px 0"><div class="hd"><div class="b">${esc(T().nombre)}</div><div style="font-size:40px;font-weight:800">${S.money(g.monto)}</div><div class="sm">Para ${esc(para)}</div></div><div style="padding:14px"><div class="b" style="letter-spacing:.1em">${g.codigo}</div></div></div>
         <a class="btn w" target="_blank" href="${wa(tel, `🎁 ${g.de || 'Alguien especial'} te regaló ${S.money(g.monto)} en ${T().nombre}. Código: ${g.codigo}. Reserva aquí 👉 ${location.href.split('#')[0]}#/s/${T().slug}`)}">${ic('wa', 17)} Enviar por WhatsApp</a></div>`); confetti(); };
   }
@@ -406,7 +410,9 @@ export function render(el, [slug]) {
       <div class="field"><label>Nombre</label><input id="mb-n" value="${esc(y.nombre || '')}"></div><div class="field"><label>WhatsApp</label><input id="mb-t" type="tel" value="${esc(y.telLocal || '')}"></div>
       <button class="btn w" id="mb-ok">Activar con pago mensual</button><p class="xs dim c">Se cobra cada mes con tarjeta o Yappy. Cancelas cuando quieras. Demo: no se cobra.</p>`);
     $('#mb-ok').onclick = () => { const n = $('#mb-n').value.trim(), tel = $('#mb-t').value.trim(); if (!n || tel.replace(/\D/g, '').length < 7) return toast('Completa tus datos', 'user');
-      localStorage.setItem(yoKey, JSON.stringify({ ...y, nombre: n, tel, telLocal: tel })); const c = S.upsertClient(tid, { nombre: n, tel }); S.saveClient({ id: c.id, membresia: m.nombre, membresiaDesde: S.ymd(new Date()) });
+      localStorage.setItem(yoKey, JSON.stringify({ ...y, nombre: n, tel, telLocal: tel })); const c = S.upsertClient(tid, { nombre: n, tel });
+      if (!T().demo) { S.msg(tid, { canal: 'Panel', estado: 'entregado', tipo: 'Quiere membresía', cid: c.id, texto: `${n} (${tel}) quiere la membresía ${m.nombre} de ${S.money(m.precio)}/mes. Escríbele para cobrarla y actívala en su ficha.` }); closeSheet(); return toast('¡Listo! El negocio te escribe para activar tu membresía', 'check'); }
+      S.saveClient({ id: c.id, membresia: m.nombre, membresiaDesde: S.ymd(new Date()) });
       S.guardar('sales', { tid, bid: null, cid: c.id, fecha: S.iso(new Date()), sub: m.precio, servicios: m.precio, productos: [], itbms: +(m.precio * S.ITBMS).toFixed(2), propina: 0, total: +(m.precio * (1 + S.ITBMS)).toFixed(2), cobrado: +(m.precio * (1 + S.ITBMS)).toFixed(2), metodo: 'Tarjeta', concepto: 'Membresía ' + m.nombre });
       closeSheet(); confetti(); toast('¡Bienvenido al club! 💎'); };
   }
@@ -455,7 +461,7 @@ export function render(el, [slug]) {
       if (/regalo|gift/.test(s)) return 'Tenemos tarjetas de regalo desde $15. Toca "Regala" en la página 🎁';
       if (/hola|buenas|hey|saludos/.test(s)) return '¡Hola! ¿Qué servicio te interesa?';
       return null; };
-    const pinta = () => { const m = $('.sheet .msgs'); if (m) { m.innerHTML = hist.map(([k, x]) => `<div class="bub ${k}">${x}</div>`).join(''); m.scrollTop = 1e6; } };
+    const pinta = () => { const m = $('.sheet .msgs'); if (m) { m.innerHTML = hist.map(([k, x]) => `<div class="bub ${k === 'yo' ? 'yo' : 'ia'}">${esc(x)}</div>`).join(''); m.scrollTop = 1e6; } };
     sheet(`<div class="row"><div class="av r" style="--c:var(--grad)">${ic('spark', 20)}</div><div class="g"><div class="b">Asistente de ${esc(t.nombre)}</div><div class="xs mut">Asistente virtual · responde 24/7</div></div></div>
       <div class="msgs" style="margin:14px 0"></div>
       <div class="row wrapx" style="margin-bottom:10px">${['Precios', 'Horario', 'Ofertas', '¿Dónde están?'].map(x => `<button class="chip" data-qq="${x}">${x}</button>`).join('')}</div>
@@ -469,7 +475,7 @@ export function render(el, [slug]) {
   /* ================= EVENTOS ================= */
   el.onclick = e => {
     const a = e.target.closest('[data-promo],[data-ir],[data-cual],[data-a],[data-svc],[data-cat],[data-pro],[data-dia],[data-hora],[data-ex],[data-suc],[data-of],[data-verpro],[data-mem],[data-gal],[data-dz],[data-forma],[data-largo],[data-abono]'); if (!a) return; vibrar(8);
-    if (a.dataset.abono !== undefined) { st.abonar = a.dataset.abono === '1'; a.parentElement.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === a)); const ab = S.abonoPara(T(), q().total, yo().tel); const bt = $('#btn-res'); if (bt && ab) bt.innerHTML = st.abonar ? ic('lock', 17) + ' Abonar ' + S.money(ab.monto) + ' y reservar' : ic('check', 18) + ' ' + L('Confirmar reserva'); return; }
+    if (a.dataset.abono !== undefined) { st.abonar = a.dataset.abono === '1'; a.parentElement.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === a)); const ab = abonoDe(T(), q().total, yo().tel); const bt = $('#btn-res'); if (bt && ab) bt.innerHTML = st.abonar ? ic('lock', 17) + ' Abonar ' + S.money(ab.monto) + ' y reservar' : ic('check', 18) + ' ' + L('Confirmar reserva'); return; }
     if (a.dataset.dz) return verDiseno(a.dataset.dz);
     if (a.dataset.forma || a.dataset.largo) { const k = a.dataset.forma ? 'forma' : 'largo', v = a.dataset[k]; st.ref[k] = st.ref[k] === v ? '' : v; a.parentElement.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === a && !!st.ref[k])); return; }
     if (a.dataset.ir) return document.getElementById(a.dataset.ir)?.scrollIntoView({ behavior: 'smooth', block: 'start' });

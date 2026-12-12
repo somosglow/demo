@@ -57,7 +57,16 @@ export async function consultar(cred, codOper) {
 
 /* ---------- Rutas del servidor ---------- */
 const json = (o, s = 200, extra = {}) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', ...cors(), ...extra } });
-export const cors = () => ({ 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-allow-headers': 'content-type' });
+/* Solo la app de Glow puede llamar a estas rutas desde el navegador (APP_ORIGENES, separadas por coma). */
+let ORIGEN = 'https://somosglow.github.io';
+export const fijarOrigen = (req, env) => { const o = req.headers.get('origin') || ''; const ok = String(env.APP_ORIGENES || 'https://somosglow.github.io').split(',').map(x => x.trim()); ORIGEN = ok.includes(o) ? o : ok[0]; return !o || ok.includes(o); };
+export const cors = () => ({ 'access-control-allow-origin': ORIGEN, vary: 'origin', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-allow-headers': 'content-type' });
+/* Límite de intentos por IP (por instancia del servidor; además conviene una regla de Cloudflare). */
+const VISTAS = new Map();
+export function demasiados(req, max = 20, ventanaMs = 60e3) {
+  const ip = req.headers.get('cf-connecting-ip') || 'x'; const ahora = Date.now(); const l = (VISTAS.get(ip) || []).filter(t => ahora - t < ventanaMs); l.push(ahora); VISTAS.set(ip, l);
+  if (VISTAS.size > 5000) VISTAS.clear(); return l.length > max;
+}
 const ir = url => new Response(null, { status: 302, headers: { location: url } });
 const credNegocio = async (env, tid) => { const p = await DB.leer(env, `negocios/${tid}/privado/pagos`); return p?.cclw && p?.token ? { cclw: p.cclw, token: p.token, entorno: p.entorno || 'sandbox' } : null; };
 const credGlow = env => ({ cclw: env.PF_CCLW, token: env.PF_TOKEN, entorno: env.PF_ENTORNO === 'produccion' ? 'produccion' : 'sandbox' });
