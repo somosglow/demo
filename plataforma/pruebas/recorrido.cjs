@@ -12,9 +12,20 @@ const raiz = path.resolve(__dirname, '..', '..');
 let ok = 0, mal = 0;
 const prueba = (nombre, cond, extra = '') => { if (cond) { ok++; console.log('  ✓', nombre); } else { mal++; console.log('  ✗', nombre, extra); } };
 
+/* Reloj: de noche el local de ejemplo está cerrado y no hay citas que cobrar. Si la hora de Panamá está fuera de 9 a.m.–5 p.m.,
+   las pruebas corren con el reloj del navegador en hoy a las 10:30 a.m. (Panamá). RELOJ=2026-12-11T15:00:00-05:00 fija otra hora; RELOJ=real usa la hora real. */
+const RELOJ = (() => {
+  if (process.env.RELOJ === 'real') return null; if (process.env.RELOJ) return new Date(process.env.RELOJ);
+  const pa = new Date(Date.now() - 5 * 3600e3); const h = pa.getUTCHours();
+  if (h >= 9 && h < 17) return null;
+  return new Date(`${pa.toISOString().slice(0, 10)}T10:30:00-05:00`);
+})();
+if (RELOJ) console.log(`(reloj del navegador: ${RELOJ.toISOString()} · hora de Panamá ${new Date(RELOJ - 5 * 3600e3).toISOString().slice(11, 16)})`);
+
 /* bypassCSP solo en las pruebas que leen el store desde la página (la CSP real no deja evaluar texto como código). */
 async function nueva(br, bypassCSP = false) {
   const ctx = await br.newContext({ viewport: { width: 375, height: 740 }, isMobile: true, hasTouch: true, bypassCSP });
+  if (RELOJ) await ctx.clock.install({ time: RELOJ });
   const p = await ctx.newPage(); p.errs = [];
   p.on('pageerror', e => p.errs.push('JS: ' + e.message));
   p.on('console', m => { if (m.type() === 'error') p.errs.push('consola: ' + m.text().slice(0, 160)); });
@@ -23,6 +34,8 @@ async function nueva(br, bypassCSP = false) {
 const esperar = (p, ms = 500) => p.waitForTimeout(ms);
 const tocar = async (p, sel, n = 0) => { await p.locator(sel).locator('visible=true').nth(n).click({ timeout: 5000 }); await esperar(p); };
 const texto = async p => (await p.evaluate(() => document.body.innerText)).replace(/\n+/g, ' | ');
+/* Hoja de pago (prototipo, ui.js pagoSheet): paga con tarjeta si está abierta. */
+async function pagar(p) { if (!(await p.locator('.sheet [data-mp]:visible').count())) return false; await tocar(p, '.sheet [data-mp="Tarjeta"]'); await tocar(p, '#pt-ok'); await esperar(p, 1600); return true; }
 async function pin(p, num) { for (const d of num) { await p.locator('button:visible', { hasText: new RegExp('^' + d + '$') }).first().click(); await esperar(p, 120); } await esperar(p, 900); }
 const S = (p, fn, arg) => p.evaluate(async ([src, a]) => { const S = await import('/plataforma/js/store.js'); return (0, eval)(src)(S, a); }, [fn.toString(), arg]);
 async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel'); await esperar(p, 1000); if (/PIN del dueño/.test(await texto(p))) await pin(p, '1111'); if (sec) { await p.goto(B + '#/s/barberia-ejemplo/panel/' + sec); await esperar(p, 1000); } }
@@ -50,7 +63,7 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
       await p.fill('#f-nom', 'Prueba Recorrido (ejemplo)'); await p.fill('#f-tel', '61230000');
       await tocar(p, '[data-a=reservar]'); await esperar(p, 1000);
       const t = await texto(p);
-      if (/Depósito|Pagar/.test(t)) { await tocar(p, '[data-pagar], [data-pm]').catch(() => {}); await esperar(p, 1500); }
+      if (/Abono|Pagar/.test(t)) await pagar(p);
       prueba('la reserva queda confirmada', /confirmada/i.test(await texto(p)));
       prueba('sin errores', !p.errs.length, p.errs.join(' · ')); }
 
@@ -119,9 +132,9 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
     console.log('8. Cliente de confianza sin depósito');
     { const p = await nueva(br, true); await p.goto(B + '#/s/spa-ejemplo'); await esperar(p, 1200);
       const r = await S(p, S => { const t = S.tenant('spa-ejemplo'); if (!t.deposito?.activo) return null; const c = S.clients(t.id).find(c => { const bs = S.bookings(t.id).filter(b => b.cid === c.id); return bs.filter(b => b.estado === 'completada').length >= 3 && !bs.some(b => b.estado === 'no-show'); });
-        const nuevo = S.depositoPara(t, 100, '+507 6999-0001'); return { conf: c ? S.depositoPara(t, 100, c.tel) : 'sin cliente', nuevo }; });
+        const nuevo = S.abonoPara(t, 100, '+507 6999-0001')?.monto || 0; return { conf: c ? (S.abonoPara(t, 100, c.tel)?.monto || 0) : 'sin cliente', nuevo }; });
       if (r) { prueba('cliente nuevo paga depósito', r.nuevo > 0, JSON.stringify(r)); prueba('cliente frecuente (3+ visitas, sin "no vino") no paga depósito', r.conf === 0, JSON.stringify(r)); }
-      const real = await S(p, S => { const t = S.tenant('spa-ejemplo'); const sinPasarela = S.depositoPara({ ...t, demo: false }, 100, '+507 6999-0001'); const conPasarela = S.depositoPara({ ...t, demo: false, pagos: { enLinea: true } }, 100, '+507 6999-0001'); return { sinPasarela, conPasarela }; });
+      const real = await S(p, S => { const t = S.tenant('spa-ejemplo'); const sinPasarela = S.abonoPara({ ...t, demo: false }, 100, '+507 6999-0001')?.monto || 0; const conPasarela = S.abonoPara({ ...t, demo: false, pagos: { enLinea: true } }, 100, '+507 6999-0001')?.monto || 0; return { sinPasarela, conPasarela }; });
       prueba('negocio real sin pasarela: no se simula el depósito (la caja no descuenta plata que no entró)', real.sinPasarela === 0 && real.conPasarela > 0, JSON.stringify(real)); }
 
     console.log('9. Panel en 320 px (Max, 9 dic)');
@@ -135,19 +148,22 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
     console.log('10. Cambiar la hora de una cita (Mis citas)');
     for (const slug of ['barberia-ejemplo', 'spa-ejemplo']) {
       const p = await nueva(br, true); await p.goto(B + '#/s/' + slug); await esperar(p, 1200);
+      /* abono obligatorio en el spa, para probar que no se cobra dos veces */
+      await S(p, (S, slug) => { const t = S.tenant(slug); if (t.deposito?.activo) S.saveTenant({ id: t.id, deposito: { ...t.deposito, modo: 'obligatorio' } }); }, slug);
+      await p.goto(B + '#/s/' + slug); await esperar(p, 1000);
       await tocar(p, '[data-go]'); await tocar(p, '[data-pro]:not([data-pro=""])'); await tocar(p, '[data-a=sig]');
-      await tocar(p, '[data-dia]', 2); await tocar(p, '[data-hora]'); await tocar(p, '[data-a=sig]');
+      await tocar(p, '[data-dia]:not(.off)', 1); await tocar(p, '[data-hora]'); await tocar(p, '[data-a=sig]');
       await p.fill('#f-nom', 'Cambio Prueba (ejemplo)'); await p.fill('#f-tel', '61237777'); await tocar(p, '[data-a=reservar]');
-      if (await p.locator('[data-pagar]:visible').count()) { await tocar(p, '[data-pagar]'); await esperar(p, 1500); }
+      await pagar(p);
       const b1 = await S(p, (S, slug) => { const t = S.tenant(slug); const c = S.clients(t.id).find(c => /Cambio Prueba/.test(c.nombre)); return S.bookings(t.id).find(b => b.cid === c.id && b.estado === 'confirmada'); }, slug);
       const cambiarA = async (dia) => { await p.goto(B + '#/s/' + slug); await esperar(p, 1000); await tocar(p, '[data-a=mis]'); await tocar(p, `[data-reag="${b1.id}"]`); await tocar(p, '[data-dia]:not(.off)', dia); await tocar(p, '[data-hora]'); await tocar(p, '[data-a=sig]'); };
-      await p.goto(B + '#/s/' + slug); await esperar(p, 1000); await tocar(p, '[data-a=mis]'); await tocar(p, `[data-reag="${b1.id}"]`); await tocar(p, '[data-dia]', 3); await tocar(p, '[data-hora]'); await tocar(p, '[data-a=sig]');
+      await p.goto(B + '#/s/' + slug); await esperar(p, 1000); await tocar(p, '[data-a=mis]'); await tocar(p, `[data-reag="${b1.id}"]`); const dSel = await p.locator('[data-dia]:not(.off)').locator('visible=true').nth(2).getAttribute('data-dia'); await tocar(p, '[data-dia]:not(.off)', 2); await tocar(p, '[data-hora]'); await tocar(p, '[data-a=sig]');
       prueba(`${slug}: al cambiar no vuelve a cobrar el depósito ya pagado`, !/Pagar \$/.test(await texto(p)));
       /* mientras el cliente confirma, otra persona ocupa todas las horas de ese día */
-      await S(p, (S, b) => { const t = S.tenant(b.tid); const f = S.addDays(new Date(), 3); let n = 0; for (const s of S.slots(t.id, b.items, b.staffId, f)) { try { S.crearCita(t.id, { items: b.items, staffId: b.staffId, inicio: S.ymd(f) + 'T' + s.hora, cliente: { nombre: 'Ocupa (ejemplo)', tel: '+507 610000' + (n++ % 100) }, origen: 'panel' }); } catch (e) {} } }, b1);
-      await tocar(p, '[data-a=reservar]'); if (await p.locator('[data-pagar]:visible').count()) { await tocar(p, '[data-pagar]'); await esperar(p, 1500); }
+      await S(p, (S, [b, d]) => { const t = S.tenant(b.tid); const f = S.parse(d + 'T00:00'); let n = 0; for (const s of S.slots(t.id, b.items, b.staffId, f)) { try { S.crearCita(t.id, { items: b.items, staffId: b.staffId, inicio: S.ymd(f) + 'T' + s.hora, cliente: { nombre: 'Ocupa (ejemplo)', tel: '+507 610000' + (n++ % 100) }, origen: 'panel' }); } catch (e) {} } }, [b1, dSel]);
+      await tocar(p, '[data-a=reservar]'); await pagar(p);
       prueba(`${slug}: si la hora nueva se ocupó, la cita original sigue en pie`, (await S(p, (S, id) => S.booking(id).estado, b1.id)) === 'confirmada');
-      await cambiarA(4); await tocar(p, '[data-a=reservar]'); if (await p.locator('[data-pagar]:visible').count()) { await tocar(p, '[data-pagar]'); await esperar(p, 1500); }
+      await cambiarA(4); await tocar(p, '[data-a=reservar]'); await pagar(p);
       const r = await S(p, (S, b) => { const n = S.bookings(b.tid).find(x => x.reagendada === b.id); return { vieja: S.booking(b.id).estado, nueva: n && n.estado, pagado: n && n.pago.pagado, antes: b.pago.pagado }; }, b1);
       prueba(`${slug}: cambio hecho: la vieja se cancela y la nueva hereda el depósito`, r.vieja === 'cancelada' && r.nueva === 'confirmada' && r.pagado === r.antes, JSON.stringify(r));
       prueba('sin errores', !p.errs.length, p.errs.join(' · ')); }
