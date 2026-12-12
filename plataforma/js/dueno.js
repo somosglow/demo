@@ -1,5 +1,6 @@
 import * as S from './store.js';
 import * as PG from './pagos.js';
+import * as WA from './whatsapp.js';
 import * as N from './nube.js';
 import { canjear as canjearCupon } from './canje.js';
 import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, MESES, MESES_L, toast, sheet, closeSheet, tilt, setBrand, vibrar, contar, wa, confetti, leerImagen, estrellas, avatar , pickerEstilos, ESTILOS , tarjetaFid , DISENOS, DISENO_TIPO , premioBanner , celebrarPremio, candado , disenoHtml , pagoSheet } from './ui.js';
@@ -668,9 +669,9 @@ export function render(el, [slug, sec = 'inicio']) {
     const porIA = S.bookings(tid).filter(b => b.nota === 'Agendada por el asistente');
     const tab = st.atab || 'probar'; const can = st.acan || 'whatsapp';
     const icCanal = k => ({ whatsapp: ic('wa', 15), instagram: '📸', facebook: '💬' }[k]);
-    const conectado = k => !!(t.canales || {})[k]?.conectado;
+    const conectado = k => !!(t.canales || {})[k]?.conectado || (k === 'whatsapp' && !!t.whatsapp?.conectado);
     const canales = `<div class="grid g3 rsp stagger">${Object.entries(A.CANALES).map(([k, l]) => `<div class="card flat"><div class="row sp"><b>${icCanal(k)} ${l}</b><span class="pill ${conectado(k) ? 'ok' : 'warn'}">${conectado(k) ? 'Conectado' : 'Por conectar'}</span></div>
-      <p class="xs mut" style="margin:8px 0 0">${k === 'whatsapp' ? 'Con el WhatsApp Business oficial de tu negocio.' : k === 'instagram' ? 'Mensajes directos de tu cuenta de Instagram profesional.' : 'Mensajes de tu página de Facebook (Messenger).'} Glow lo conecta contigo en la instalación.</p></div>`).join('')}</div>`;
+      <p class="xs mut" style="margin:8px 0 0">${k === 'whatsapp' ? 'Con el WhatsApp Business oficial de tu negocio.' : k === 'instagram' ? 'Mensajes directos de tu cuenta de Instagram profesional.' : 'Mensajes de tu página de Facebook (Messenger).'} ${k === 'whatsapp' ? (conectado(k) ? `Número ${esc(t.whatsapp?.numero || '')} conectado: los recordatorios salen desde él y el asistente contesta solo.` : 'Tu número sigue funcionando en tu teléfono.') : 'Glow lo conecta contigo en la instalación.'}</p>${k === 'whatsapp' && !conectado(k) ? `<button class="btn sm w" data-a="wa-con" style="margin-top:10px">${ic('wa', 15)} Conectar WhatsApp</button>` : ''}</div>`).join('')}</div>`;
     const probar = `<div class="card flat" style="max-width:560px"><div class="row wrapx" style="gap:6px;margin-bottom:10px">${Object.entries(A.CANALES).map(([k, l]) => `<button class="chip ${can === k ? 'on' : ''}" data-can="${k}">${icCanal(k)} ${l}</button>`).join('')}<button class="chip" data-a="reiniciar">Reiniciar prueba</button></div>
       <div id="ia-chat" class="col" style="gap:8px;min-height:260px;max-height:52vh;overflow:auto;padding:8px;border-radius:16px;background:var(--surf)">${(() => { const ch = S.chats(tid).find(c => c.clave === 'prueba-' + can); return ch ? ch.msgs.map(m => `<div class="bub ${m.de === 'cliente' ? 'yo' : 'ia'}" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(m.t)}</div>`).join('') : `<p class="xs mut c" style="margin:auto">Escribe como si fueras un cliente. Prueba: «Hola», «¿cuánto cuesta el corte?», «quiero cita mañana en la tarde», «quiero cancelar».</p>`; })()}</div>
       <form id="ia-f" class="row" style="gap:8px;margin-top:10px"><input id="ia-in" placeholder="Escribe un mensaje…" autocomplete="off"><button class="btn" aria-label="Enviar">${ic('next', 16)}</button></form></div>`;
@@ -695,6 +696,13 @@ export function render(el, [slug, sec = 'inicio']) {
       if (!ch) { ch = S.saveChat({ id: S.uid('ch'), tid, canal: can, clave: 'prueba-' + can, contacto: { nombre: '', tel: can === 'whatsapp' ? '6' + String(Math.random()).slice(2, 9) : '', handle: 'prueba-' + can }, msgs: [], paso: 'inicio', datos: {}, estado: 'ia', creado: S.iso(new Date()) }); }
       A.responder(tid, can, { ...ch.contacto, tel: ch.contacto.tel, handle: ch.contacto.handle, clave: 'prueba-' + can }, v); st.atab = 'probar'; asistente(); setTimeout(() => $('#ia-in', el)?.focus(), 50); };
     $$('[data-ch]', el).forEach(x => x.onclick = () => verChat(x.dataset.ch));
+    $('[data-a="wa-con"]', el) && ($('[data-a="wa-con"]', el).onclick = async e => {
+      if (!WA.disponible(t)) return sheet(`<h2>Conectar tu WhatsApp</h2><p class="mut">Cuando tu cuenta de Glow esté activa, tocas este botón, entras con tu Facebook, eliges el número de tu negocio y escaneas un código desde WhatsApp Business. Tarda unos 2 minutos.</p>
+        <div class="stat-line"><span>Tu número</span><b>Sigue en tu teléfono</b></div><div class="stat-line"><span>Recordatorios</span><b>Salen desde tu número</b></div><div class="stat-line"><span>Asistente IA</span><b>Contesta y agenda solo</b></div>
+        <p class="xs dim" style="margin-top:10px">Meta cobra aparte los mensajes que envía tu negocio fuera de una conversación abierta (recordatorios). Lo agregas en tu cuenta de Meta al conectar.</p>`);
+      const b = e.currentTarget; b.disabled = true; const txt = b.innerHTML; b.textContent = 'Conectando…';
+      try { const r = await WA.conectar(t); S.saveTenant({ id: tid, whatsapp: { conectado: true, numero: r.numero || '', desde: S.iso(new Date()) }, asistente: { ...A.config(T()), activo: true } }); toast('¡WhatsApp conectado! El asistente ya contesta ✦'); asistente(); }
+      catch (err) { toast(err.message); b.disabled = false; b.innerHTML = txt; } });
     $('[data-act]', el) && ($('[data-act]', el).onclick = e => { const on = !e.target.classList.contains('on'); e.target.classList.toggle('on', on); S.saveTenant({ id: tid, asistente: { ...A.config(T()), activo: on } }); toast(on ? 'Asistente encendido' : 'Asistente apagado'); });
     $('[data-a="guardar-ia"]', el) && ($('[data-a="guardar-ia"]', el).onclick = () => { S.saveTenant({ id: tid, asistente: { ...A.config(T()), nombre: $('#ia-n', el).value.trim() || 'Glow', tono: $('#ia-t', el).value, instrucciones: $('#ia-i', el).value.trim() } }); toast('Asistente guardado ✦'); });
   }

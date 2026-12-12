@@ -21,7 +21,9 @@ WA_PLANTILLA = ""       # nombre de la plantilla aprobada en Meta, cuerpo sugeri
 COBRO_REAL = "0"
 PF_ENTORNO = "sandbox"   # "produccion" cuando la cuenta de PagueloFacil esté aprobada
 APP_URL = "https://somosglow.github.io/demo/plataforma/"   # a dónde vuelve el cliente después de pagar
-APP_ORIGENES = "https://somosglow.github.io"   # quién puede llamar a /pagos desde el navegador
+APP_ORIGENES = "https://somosglow.github.io"   # quién puede llamar a /pagos y /whatsapp desde el navegador
+FIREBASE_API_KEY = "AIzaSyCl2o3JH7IY__3DtsHfe4mUfzniBODYdJk"   # clave pública web de Firebase (para verificar sesiones)
+META_APP_ID = ""   # id de la app de Meta de Glow (Embedded Signup); el secreto va con: npx wrangler secret put META_APP_SECRET
 
 [triggers]
 crons = ["*/5 * * * *"]

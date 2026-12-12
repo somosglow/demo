@@ -5,6 +5,8 @@ import * as DB from './db.js';
 import { enviarPendientes } from './envios.js';
 import * as COB from './cobros.js';
 import * as PAG from './pagos.js';
+import * as WA from './whatsapp.js';
+import { generar as generarRecordatorios } from './recordatorios.js';
 
 const GRAPH = 'https://graph.facebook.com/v21.0';
 
@@ -13,6 +15,14 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === '/cobros/aviso') return COB.aviso(req, env).catch(e => { console.error('cobros', e); return new Response('error', { status: 500 }); });
     // Pagos en línea con PagueloFacil: abono de citas (al negocio) y cobros de Glow (a los negocios)
+    // Conectar el WhatsApp del negocio (Embedded Signup de Meta)
+    if (url.pathname === '/whatsapp/conectar') {
+      const origenOk = PAG.fijarOrigen(req, env);
+      if (req.method === 'OPTIONS') return new Response(null, { status: origenOk ? 204 : 403, headers: { ...PAG.cors(), 'access-control-allow-headers': 'content-type, authorization' } });
+      if (req.method !== 'POST' || !origenOk) return new Response('no', { status: 403 });
+      if (PAG.demasiados(req, 6)) return new Response(JSON.stringify({ error: 'Demasiados intentos. Espera un minuto.' }), { status: 429, headers: { 'content-type': 'application/json', ...PAG.cors() } });
+      return WA.conectar(req, env, PAG.cors()).catch(e => { console.error('whatsapp', e); return new Response(JSON.stringify({ error: 'Error conectando WhatsApp' }), { status: 500, headers: { 'content-type': 'application/json', ...PAG.cors() } }); });
+    }
     if (url.pathname.startsWith('/pagos/') || url.pathname === '/cobros/enlace') {
       const origenOk = PAG.fijarOrigen(req, env);
       if (req.method === 'OPTIONS') return new Response(null, { status: origenOk ? 204 : 403, headers: PAG.cors() });
@@ -42,7 +52,8 @@ export default {
   },
   // Cada 5 minutos: manda los avisos de WhatsApp pendientes (en ensayo mientras ENVIO_REAL no sea "1").
   async scheduled(evento, env, ctx) {
-    ctx.waitUntil(enviarPendientes(env).catch(e => console.error('envios', e)));
+    // primero se generan los recordatorios que tocan (24 h y un rato antes) y luego se envía toda la cola
+    ctx.waitUntil(generarRecordatorios(env).catch(e => console.error('recordatorios', e)).then(() => enviarPendientes(env)).catch(e => console.error('envios', e)));
     // Cobro automático de mensualidades: una vez al día, 8:00 a. m. de Panamá (13:00 UTC).
     const d = new Date(evento.scheduledTime || Date.now()); if (d.getUTCHours() === 13 && d.getUTCMinutes() < 5) ctx.waitUntil(COB.cobrosDelDia(env).catch(e => console.error('cobros', e)));
   },
