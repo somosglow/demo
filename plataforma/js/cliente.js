@@ -280,7 +280,7 @@ export function render(el, [slug]) {
         st.reag = null; st.diseno = ''; st.ref = {}; st.abonar = false;
       } catch (e) { closeSheet(); toast(e.message, 'x'); st.hora = null; hora(); return; }
       try { await PG.irAPagar('/pagos/abono', { tid, bid: b.id }); }
-      catch (e) { closeSheet(); toast(ab?.obligatorio ? 'No pudimos abrir el pago. Tu hora queda apartada 30 minutos: intenta de nuevo desde Mis citas.' : 'No pudimos abrir el pago, pero tu cita quedó confirmada sin abono.', 'x'); listo(b); }
+      catch (e) { closeSheet(); toast((ab?.obligatorio ? 'No pudimos abrir el pago. Tu hora queda apartada 30 minutos: intenta de nuevo desde Mis citas.' : 'No pudimos abrir el pago, pero tu cita quedó confirmada sin abono.') + (e?.message ? ' (' + e.message + ')' : ''), 'x'); listo(b); }
     } });
     pagoSheet({ monto: dep, a: t.nombre, concepto: 'Abono para separar tu cita', metodos: S.abonoConf(t)?.metodos || ['Yappy', 'Tarjeta'], tel, onPagado: hacer });
   }
