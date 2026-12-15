@@ -37,7 +37,7 @@ export async function entrar(correo, clave) { await iniciar(); const r = await f
 export async function crearCuenta(correo, clave) { await iniciar(); const r = await fb.createUserWithEmailAndPassword(auth, correo.trim(), clave); usuario = r.user; return usuario; }
 export async function olvide(correo) { await iniciar(); return fb.sendPasswordResetEmail(auth, correo.trim()); }
 export async function salir() { await iniciar(); limpiarSubs(); await fb.signOut(auth); usuario = null; modo = null; }
-export async function anonimo() { await iniciar(); if (!usuario) { const r = await fb.signInAnonymously(auth); usuario = r.user; } return usuario; }
+export async function anonimo() { await iniciar(); if (!usuario) { try { const r = await fb.signInAnonymously(auth); usuario = r.user; } catch (e) { import('./pagos.js').then(P => P.reportar('nube-invitado', e)).catch(() => {}); throw e; } } return usuario; }
 
 export async function esAdmin() { if (!usuario || usuario.isAnonymous) return false; try { return (await fb.getDoc(fb.doc(fs, 'admins', usuario.uid))).exists(); } catch (e) { return false; } }
 export async function esMiembro(tid) { if (!usuario || usuario.isAnonymous) return false; if (await esAdmin()) return true; try { return (await fb.getDoc(fb.doc(fs, 'negocios', tid, 'miembros', usuario.uid))).exists(); } catch (e) { return false; } }
@@ -125,7 +125,7 @@ export async function vaciar() {
   for (let i = 0; i < items.length; i += 150) {
     const b = fb.writeBatch(fs);
     items.slice(i, i + 150).forEach(([col, o]) => escribir(b, col, o));
-    try { await b.commit(); } catch (e) { console.warn('nube: no se pudo guardar', e.code || e.message); if (e.code === 'permission-denied') items.slice(i, i + 150).forEach(([c, o]) => reintentoSolo(c, o)); }
+    try { await b.commit(); } catch (e) { console.warn('nube: no se pudo guardar', e.code || e.message); import('./pagos.js').then(P => P.reportar('nube-guardar', e)).catch(() => {}); if (e.code === 'permission-denied') items.slice(i, i + 150).forEach(([c, o]) => reintentoSolo(c, o)); }
   }
 }
 function escribir(b, col, o) {

@@ -268,7 +268,7 @@ export function render(el, [slug]) {
       try {
         if (st.reag) S.estado(st.reag, 'cancelada', { nota: 'Reagendada por el cliente' }, { silencio: true });
         const b = S.crearCita(tid, { items: st.items, extras: st.extras, staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, cliente: { nombre, tel, promos, consentimiento: S.iso(new Date()) }, nota, deposito: dep, metodo, origen: 'app', cupon: st.cupon, sucursal: st.suc, diseno: S.pideDiseno(T(), st.items) ? st.diseno : '', referencia: S.pideDiseno(T(), st.items) ? st.ref : null });
-        st.reag = null; st.diseno = ''; st.ref = {}; st.abonar = false; listo(b);
+        PG.respaldarCita(t, b, S.client(b.cid)); st.reag = null; st.diseno = ''; st.ref = {}; st.abonar = false; listo(b);
       } catch (e) { toast(e.message, 'x'); st.hora = null; hora(); }
     };
     if (!dep) return hacer('');

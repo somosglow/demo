@@ -28,3 +28,14 @@ export async function probar(datos) {
   const r = await fetch(servidor() + '/pagos/probar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(datos) });
   return r.json().catch(() => ({ ok: false, error: 'Sin respuesta del servidor' }));
 }
+
+/** Reporta al servidor un error de la app (solo queda en su registro) para saber qué falla en cada celular. */
+export function reportar(donde, e) {
+  try { if (!servidor()) return; fetch(servidor() + '/diag', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ donde, codigo: e?.code || e?.name || '', detalle: String(e?.message || e || '').slice(0, 300) }) }).catch(() => {}); } catch (x) {}
+}
+/** Respaldo: la reserva del cliente también va al servidor, así el negocio la recibe aunque el celular no logre escribir en la nube. */
+export function respaldarCita(t, b, cliente) {
+  if (!real(t) || !b?.id) return;
+  fetch(servidor() + '/citas/guardar', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tid: t.id, cita: b, cliente: cliente ? { id: cliente.id, nombre: cliente.nombre, tel: cliente.tel } : null }) })
+    .then(r => { if (!r.ok) r.json().then(j => reportar('respaldo', { message: j.error || r.status })).catch(() => {}); }).catch(e => reportar('respaldo', e));
+}

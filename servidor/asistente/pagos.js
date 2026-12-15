@@ -35,18 +35,36 @@ export function abonoMaximo(n, total) {
   return d.tipo === 'pct' ? Math.ceil(total * pct / 100) : Math.min(monto, Math.ceil(total));
 }
 /** Guarda la cita que manda la app cuando aún no llegó a la base (red lenta del celular). El abono lo valida el servidor con los precios guardados. */
-async function citaDesdeApp(env, n, bid, c) {
+async function citaDesdeApp(env, n, bid, c, { conAbono = true, cliente = null } = {}) {
   if (!c || c.id !== bid || c.tid !== n.id || !Array.isArray(c.items) || !c.items.length || !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(c.inicio || '')) return null;
   const svs = (await DB.lista(env, `negocios/${n.id}/services`)).filter(s => s.activo !== false); const precio = id => svs.find(s => s.id === id)?.precio;
   if (c.items.some(id => precio(id) == null)) return null;
   const total = c.items.reduce((a, id) => a + Number(precio(id) || 0), 0);
-  const dep = Math.min(Number(c.pago?.deposito || 0), abonoMaximo(n, total)); if (!(dep >= 1)) return null;
+  const dep = Math.min(Number(c.pago?.deposito || 0), abonoMaximo(n, total)); if (conAbono && !(dep >= 1)) return null;
   const b = { id: bid, tid: n.id, cid: String(c.cid || ''), items: c.items.map(String), extras: [], staffId: String(c.staffId || ''), inicio: c.inicio, dur: Number(c.dur) || 30, total: Number(c.total) || total,
     estado: c.estado === 'pendiente' ? 'pendiente' : 'confirmada', origen: 'app', nota: String(c.nota || '').slice(0, 300), sucursal: String(c.sucursal || ''), codigo: String(c.codigo || '').slice(0, 12),
-    creado: String(c.creado || DB.ahoraPA()), avisos: {}, pago: { deposito: dep, pagado: 0, metodo: 'Tarjeta', pendiente: true } };
+    creado: String(c.creado || DB.ahoraPA()), avisos: {}, origenServidor: true, pago: dep >= 1 ? { deposito: dep, pagado: 0, metodo: 'Tarjeta', pendiente: !!c.pago?.pendiente || conAbono } : { deposito: 0, pagado: 0, metodo: String(c.pago?.metodo || '') } };
+  if (cliente && /^[\w-]{3,40}$/.test(cliente.id || '') && cliente.id === b.cid) await DB.escribir(env, `negocios/${n.id}/clients/${cliente.id}`, { id: cliente.id, tid: n.id, nombre: String(cliente.nombre || '').slice(0, 80), tel: String(cliente.tel || '').slice(0, 30), email: '', creado: DB.ahoraPA(), sellos: 0, premios: 0 }, { soloSiNuevo: true }).catch(() => {});
   try { await DB.escribir(env, `negocios/${n.id}/bookings/${bid}`, b, { soloSiNuevo: true }); } catch (e) { return DB.leer(env, `negocios/${n.id}/bookings/${bid}`); }
   await DB.escribir(env, `negocios/${n.id}/ocupado/${bid}`, { staffId: b.staffId || null, inicio: b.inicio, dur: b.dur, estado: b.estado, sucursal: b.sucursal });
   return b;
+}
+
+/** POST /citas/guardar { tid, cita, cliente }: la app manda cada reserva también aquí, así llega al negocio aunque el celular
+    no logre escribir en la base (redes lentas, Safari). El servidor revisa servicios y precios; si ya existe, no la toca. */
+export async function guardarCita(req, env) {
+  const { tid, cita, cliente } = await req.json().catch(() => ({}));
+  if (!/^[\w-]{3,40}$/.test(tid || '') || !/^[\w-]{3,40}$/.test(cita?.id || '')) return json({ error: 'faltan datos' }, 400);
+  const n = await DB.leer(env, `negocios/${tid}`); if (!n || n.demo) return json({ error: 'no existe' }, 404);
+  if (await DB.leer(env, `negocios/${tid}/bookings/${cita.id}`)) return json({ ok: true, ya: true });
+  const b = await citaDesdeApp(env, n, cita.id, cita, { conAbono: false, cliente });
+  return b ? json({ ok: true }) : json({ error: 'cita inválida' }, 422);
+}
+/** POST /diag { donde, codigo, detalle }: errores de la app del cliente (para ver qué falla en cada celular). Solo va al registro. */
+export async function diag(req) {
+  const d = await req.json().catch(() => ({}));
+  console.warn('diag', JSON.stringify({ donde: String(d.donde || '').slice(0, 40), codigo: String(d.codigo || '').slice(0, 80), detalle: String(d.detalle || '').slice(0, 300), ua: (req.headers.get('user-agent') || '').slice(0, 160) }));
+  return json({ ok: true });
 }
 
 /** POST /pagos/abono { tid, bid } → { url } de la página de pago de Tilopay. El monto lo pone el servidor, no el cliente. */

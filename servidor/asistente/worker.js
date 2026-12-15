@@ -23,7 +23,7 @@ export default {
       if (PAG.demasiados(req, 6)) return new Response(JSON.stringify({ error: 'Demasiados intentos. Espera un minuto.' }), { status: 429, headers: { 'content-type': 'application/json', ...PAG.cors() } });
       return WA.conectar(req, env, PAG.cors()).catch(e => { console.error('whatsapp', e); return new Response(JSON.stringify({ error: 'Error conectando WhatsApp' }), { status: 500, headers: { 'content-type': 'application/json', ...PAG.cors() } }); });
     }
-    if (url.pathname.startsWith('/pagos/') || url.pathname === '/cobros/enlace') {
+    if (url.pathname.startsWith('/pagos/') || ['/cobros/enlace', '/citas/guardar', '/diag'].includes(url.pathname)) {
       const origenOk = PAG.fijarOrigen(req, env);
       if (req.method === 'OPTIONS') return new Response(null, { status: origenOk ? 204 : 403, headers: PAG.cors() });
       if (req.method === 'POST' && !origenOk) return new Response('origen no permitido', { status: 403 });
@@ -31,6 +31,8 @@ export default {
       const falla = e => { console.error('pagos', e); return new Response(JSON.stringify({ error: e.message || 'error' }), { status: 500, headers: { 'content-type': 'application/json', ...PAG.cors() } }); };
       if (url.pathname === '/pagos/abono' && req.method === 'POST') return PAG.abono(req, env).catch(falla);
       if (url.pathname === '/pagos/probar' && req.method === 'POST') return PAG.probar(req).catch(falla);
+      if (url.pathname === '/citas/guardar' && req.method === 'POST') return PAG.guardarCita(req, env).catch(falla);
+      if (url.pathname === '/diag' && req.method === 'POST') return PAG.diag(req).catch(falla);
       if (url.pathname === '/cobros/enlace' && req.method === 'POST') return PAG.enlaceGlow(req, env, { montoMensual: COB.montoMensual, cuotaInstalacion: COB.cuotaInstalacion }).catch(falla);
       if (url.pathname === '/pagos/retorno') return PAG.retorno(req, env, { registrarGlow: COB.registrar, esperadoGlow: COB.esperado }).catch(e => { console.error('pagos', e); return new Response('Hubo un problema confirmando tu pago. Escríbenos y lo revisamos.', { status: 500 }); });
       return new Response('no', { status: 404, headers: PAG.cors() });

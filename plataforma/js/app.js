@@ -62,7 +62,7 @@ async function ir() {
     const m = hq.match(re); if (!m) continue;
     try { limpiar && limpiar(); } catch (e) {}
     limpiar = null; closeSheet(); window.scrollTo(0, 0);
-    if (!(await guardia(hq).catch(e => { console.warn('nube', e); return true; }))) return;
+    if (!(await guardia(hq).catch(e => { console.warn('nube', e); import('./pagos.js').then(P => P.reportar('nube-inicio', e)).catch(() => {}); return true; }))) return;
     const M = await mod();
     app.classList.remove('vt'); void app.offsetWidth; app.classList.add('vt');
     limpiar = M.render(app, m.slice(1)) || null;
