@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['servidor/asistente/**', 'plataforma/js/flujos.js']
+    paths: ['servidor/asistente/**', 'plataforma/js/flujos.js', '.github/workflows/servidor.yml']
 concurrency: servidor
 jobs:
   publicar:
@@ -24,13 +24,15 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           workingDirectory: servidor/asistente
           command: deploy
-          secrets: |
-            FIREBASE_SERVICE_ACCOUNT
-            TILOPAY_KEY
-            TILOPAY_USER
-            TILOPAY_PASS
+      - name: Cargar las claves que ya existan (las que falten se cargan al volver a correr)
+        working-directory: servidor/asistente
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           TILOPAY_KEY: ${{ secrets.TILOPAY_KEY }}
           TILOPAY_USER: ${{ secrets.TILOPAY_USER }}
           TILOPAY_PASS: ${{ secrets.TILOPAY_PASS }}
+        run: |
+          for k in FIREBASE_SERVICE_ACCOUNT TILOPAY_KEY TILOPAY_USER TILOPAY_PASS; do
+            if [ -n "${!k}" ]; then printf '%s' "${!k}" | npx -y wrangler@3 secret put "$k" >/dev/null && echo "$k cargada"; else echo "$k falta"; fi
+          done
