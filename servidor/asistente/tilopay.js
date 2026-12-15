@@ -48,7 +48,8 @@ export function leerConsulta(j, orden) {
   const lista = Array.isArray(j?.response) ? j.response : [];
   const op = lista.find(x => String(x.orderNumber) === String(orden));
   if (!op) return { aprobada: false, monto: 0, orden };
-  return { aprobada: String(op.code) === '1', monto: Number(op.amount || 0), orden, id: String(op.id_tilopay || op.id || ''), auth: op.auth || '', ultimos: op.last || '', entorno: op.environment || '', moneda: op.currency || 'USD' };
+  return { aprobada: String(op.code) === '1', monto: Number(op.amount || 0), orden, id: String(op.id_tilopay || op.id || ''), auth: op.auth || '', ultimos: op.last || '', entorno: op.environment || '', moneda: op.currency || 'USD',
+    capturada: op.capture == null ? null : /^capt/i.test(String(op.capture)) };
 }
 
 /* ---------- Llamadas a Tilopay ---------- */
@@ -86,6 +87,19 @@ export async function cobrarGuardada(cred, { monto, orden, email, token }, fetch
   if (!(Number(monto) >= 1)) throw new Error('El cobro mínimo es $1.00');
   const j = await llamar(cred, 'processRecurrentPayment', { key: cred.key, amount: dinero(monto), currency: 'USD', orderNumber: orden, capture: '1',
     email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email || '') ? email : 'pagos@somosglow.app', card: token, hashVersion: 'V2' }, fetcher);
-  const v = await consultar(cred, orden, fetcher);
-  return { ok: String(j.response) === '1' && v.aprobada && montoCuadra(v.monto, monto), id: v.id || String(j.tilopayTransaction || ''), mensaje: j.description || j.result || j.message || '' };
+  const v = await asegurarCaptura(cred, await consultar(cred, orden, fetcher), fetcher);
+  return { ok: String(j.response) === '1' && v.aprobada && v.capturada !== false && montoCuadra(v.monto, monto), id: v.id || String(j.tilopayTransaction || ''), mensaje: j.description || j.result || j.message || '' };
+}
+
+/** Si Tilopay dejó el pago "aprobado no capturado", lo capturamos (processModification type 1) para que el dinero sí se cobre. */
+export async function capturar(cred, orden, monto, fetcher = fetch) {
+  const j = await llamar(cred, 'processModification', { key: cred.key, orderNumber: orden, type: '1', amount: dinero(monto) }, fetcher);
+  return { ok: !['300', '400'].includes(String(j.type)) && String(j.ReasonCode || '') !== '3', codigo: String(j.ReasonCode || j.type || ''), mensaje: j.ReasonCodeDescription || j.message || '' };
+}
+/** Aprobado y capturado: captura si hace falta y devuelve la consulta final. */
+export async function asegurarCaptura(cred, v, fetcher = fetch) {
+  if (!v?.aprobada || v.capturada !== false) return v;
+  const c = await capturar(cred, v.orden, v.monto, fetcher);
+  if (!c.ok) console.error('captura', v.orden, c.codigo, c.mensaje);
+  return { ...v, capturada: c.ok };
 }

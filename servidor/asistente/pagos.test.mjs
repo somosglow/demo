@@ -69,3 +69,10 @@ test('comprobante por correo: no envía sin servicio activo y escapa el texto', 
   assert.deepEqual(enviado.to, ['a@b.co']);
   assert.ok(!CO.comprobanteHTML({ titulo: '<b>', negocio: 'n', filas: [['a', '<script>']] }).includes('<script>'));
 });
+test('si Tilopay deja el pago aprobado sin capturar, Glow lo captura', async () => {
+  const { asegurarCaptura } = await import('./tilopay.js'); let pedida;
+  const f = async (url, o) => ({ json: async () => url.endsWith('/login') ? { access_token: 'T', expires_in: 86400 } : (pedida = JSON.parse(o.body), { type: '100', ReasonCode: '1101' }) });
+  const v = await asegurarCaptura({ apiuser: 'u' + Math.random(), password: 'p', key: 'K' }, { aprobada: true, capturada: false, orden: 'ab-1-x', monto: 1 }, f);
+  assert.equal(v.capturada, true); assert.equal(pedida.type, '1'); assert.equal(pedida.amount, '1.00');
+  const w = await asegurarCaptura({}, { aprobada: true, capturada: true, orden: 'o', monto: 1 }); assert.equal(w.capturada, true);
+});

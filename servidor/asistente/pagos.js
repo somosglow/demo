@@ -109,7 +109,7 @@ export async function retorno(req, env, { registrarGlow, esperadoGlow }) {
   if (t === 'abono') {
     const bid = q.get('bid') || ''; const b = /^[\w-]{3,40}$/.test(bid) ? await DB.leer(env, `negocios/${tid}/bookings/${bid}`) : null; const cred = await credNegocio(env, tid);
     if (!b || !cred || !b.pago?.orden) return volver('pago=no');
-    const v = await TP.consultar(cred, b.pago.orden); const esperado = Math.min(Number(b.pago?.deposito || 0), Number(b.total || 0)) - Number(b.pago?.pagado || 0);
+    const v = await TP.asegurarCaptura(cred, await TP.consultar(cred, b.pago.orden)); const esperado = Math.min(Number(b.pago?.deposito || 0), Number(b.total || 0)) - Number(b.pago?.pagado || 0);
     if (!v.aprobada || !montoCuadra(v.monto, Math.max(0, esperado))) return volver(`cita=${b.codigo}&pago=no`);
     if (await DB.yaProcesado(env, 'tpa_' + b.pago.orden)) return volver(`cita=${b.codigo}&pago=ok`); // ya se registró (recargó la página)
     const pago = { ...(b.pago || {}), pagado: Number(b.pago?.pagado || 0) + v.monto, metodo: 'Tilopay', idTilopay: v.id, pagadoEn: DB.ahoraPA(), enLinea: true, prueba: v.entorno === 'Test' };
@@ -128,7 +128,7 @@ export async function retorno(req, env, { registrarGlow, esperadoGlow }) {
   if (t === 'glow') {
     const pend = await DB.leer(env, `negocios/${tid}/privado/cobroPendiente`); const cred = credGlow(env);
     if (!pend?.orden || !cred) return volver('pago=no');
-    const v = await TP.consultar(cred, pend.orden);
+    const v = await TP.asegurarCaptura(cred, await TP.consultar(cred, pend.orden));
     if (!v.aprobada || !montoCuadra(v.monto, esperadoGlow(n, pend.concepto))) return volver('pago=no');
     if (await DB.yaProcesado(env, 'tp_' + pend.orden)) return volver('pago=ok');
     const crd = q.get('crd') || '';

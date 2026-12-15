@@ -69,7 +69,7 @@ export async function pfRecurrente(env, { tid, monto, email = '' }) {
   catch (e) { return { ok: false, codOper: orden, mensaje: e.message }; }
 }
 /** Consulta una orden en Tilopay para no confiar en lo que llega al aviso. Devuelve { aprobada, monto, orden }. */
-export const pfConsultar = (env, orden) => { const c = PF.credGlow(env); return c ? TP.consultar(c, orden) : Promise.resolve({ aprobada: false, monto: 0, orden }); };
+export const pfConsultar = async (env, orden) => { const c = PF.credGlow(env); return c ? TP.asegurarCaptura(c, await TP.consultar(c, orden)) : { aprobada: false, monto: 0, orden }; };
 
 /* ---------- Escritura en Firestore ---------- */
 const uid = p => p + Math.random().toString(36).slice(2, 10);
