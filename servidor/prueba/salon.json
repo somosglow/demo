@@ -1,0 +1,272 @@
+{
+ "tenant": {
+  "id": "tqvf3pvj3t",
+  "slug": "prueba-glow",
+  "invitacion": "WPV45T",
+  "nombre": "Salón de prueba Glow",
+  "tipo": "salon",
+  "zona": "Panamá",
+  "color": "#FF7A59",
+  "color2": "#FFB547",
+  "tel": "",
+  "plan": "Básico",
+  "estilo": "clasico",
+  "estado": "activo",
+  "creado": "2026-12-15T17:52",
+  "demo": false,
+  "ref": "",
+  "cobro": {
+   "alta": "2026-12-15",
+   "inst": "express",
+   "instPagada": "",
+   "proximo": "",
+   "prueba": "",
+   "mesGratis": false,
+   "avisos": {}
+  },
+  "horario": {
+   "0": [],
+   "1": [
+    [
+     "09:00",
+     "19:00"
+    ]
+   ],
+   "2": [
+    [
+     "09:00",
+     "19:00"
+    ]
+   ],
+   "3": [
+    [
+     "09:00",
+     "19:00"
+    ]
+   ],
+   "4": [
+    [
+     "09:00",
+     "19:00"
+    ]
+   ],
+   "5": [
+    [
+     "09:00",
+     "19:00"
+    ]
+   ],
+   "6": [
+    [
+     "09:00",
+     "17:00"
+    ]
+   ]
+  },
+  "deposito": {
+   "activo": true,
+   "modo": "obligatorio",
+   "tipo": "fijo",
+   "monto": 1,
+   "pct": 20,
+   "a": "todos",
+   "metodos": [
+    "Tarjeta"
+   ]
+  },
+  "politica": "Puedes cancelar o cambiar gratis hasta 4 horas antes.",
+  "fidelidad": {
+   "meta": 12,
+   "premio": "Servicio gratis",
+   "regalo": 2,
+   "sello": "logo",
+   "fondo": "marca"
+  },
+  "referidos": {
+   "activo": true,
+   "pct": 10,
+   "sellos": 1
+  },
+  "avisos": {
+   "h24": true,
+   "antes": 120,
+   "gracias": true,
+   "tetoca": 21
+  },
+  "sucursales": [
+   {
+    "id": "principal",
+    "nombre": "Panamá",
+    "dir": "Panamá"
+   }
+  ],
+  "fila": true,
+  "idiomas": [
+   "es",
+   "en"
+  ],
+  "cierres": [
+   {
+    "fecha": "2026-12-25",
+    "motivo": "Navidad"
+   },
+   {
+    "fecha": "2027-01-01",
+    "motivo": "Año Nuevo"
+   }
+  ],
+  "extras": [
+   {
+    "id": "enwu1ayj3t",
+    "nombre": "Plancha adicional",
+    "precio": 8,
+    "dur": 15
+   },
+   {
+    "id": "ey99xgaj3t",
+    "nombre": "Ampolla",
+    "precio": 10,
+    "dur": 5
+   },
+   {
+    "id": "ew03slzj3t",
+    "nombre": "Lavado especial",
+    "precio": 5,
+    "dur": 10
+   },
+   {
+    "id": "euhpj00j3t",
+    "nombre": "Ondas",
+    "precio": 10,
+    "dur": 15
+   }
+  ],
+  "membresias": [
+   {
+    "id": "mbzy3qmnj3t",
+    "nombre": "Blower Club",
+    "precio": 45,
+    "incluye": "4 blowers al mes",
+    "activa": true
+   },
+   {
+    "id": "mbabnqjuj3t",
+    "nombre": "Cabello perfecto",
+    "precio": 85,
+    "incluye": "4 blowers + 1 hidratación profunda al mes",
+    "activa": true
+   }
+  ],
+  "lema": "Tu estilo, a tu hora.",
+  "geo": [
+   8.981456580959165,
+   -79.52042152192939
+  ],
+  "publico": false,
+  "prueba": true,
+  "pagos": {
+   "enLinea": true,
+   "proveedor": "tilopay",
+   "desde": "2026-12-15T17:52"
+  }
+ },
+ "services": [
+  {
+   "id": "sxgxzguj3t",
+   "tid": "tqvf3pvj3t",
+   "cat": "Corte",
+   "nombre": "Corte de dama",
+   "dur": 45,
+   "precio": 25,
+   "desde": false,
+   "precios": {}
+  },
+  {
+   "id": "s1avlh2j3t",
+   "tid": "tqvf3pvj3t",
+   "cat": "Corte",
+   "nombre": "Corte de caballero",
+   "dur": 30,
+   "precio": 12,
+   "desde": false,
+   "precios": {}
+  },
+  {
+   "id": "ss6z294j3t",
+   "tid": "tqvf3pvj3t",
+   "cat": "Color",
+   "nombre": "Tinte completo",
+   "dur": 120,
+   "precio": 60,
+   "desde": false,
+   "precios": {}
+  },
+  {
+   "id": "sfizuu5j3t",
+   "tid": "tqvf3pvj3t",
+   "cat": "Color",
+   "nombre": "Mechas / balayage",
+   "dur": 180,
+   "precio": 120,
+   "desde": false,
+   "precios": {}
+  },
+  {
+   "id": "sat34blj3t",
+   "tid": "tqvf3pvj3t",
+   "cat": "Tratamientos",
+   "nombre": "Keratina",
+   "dur": 150,
+   "precio": 90,
+   "desde": false,
+   "precios": {}
+  },
+  {
+   "id": "sj8ct63j3t",
+   "tid": "tqvf3pvj3t",
+   "cat": "Tratamientos",
+   "nombre": "Hidratación profunda",
+   "dur": 45,
+   "precio": 30,
+   "desde": false,
+   "precios": {}
+  },
+  {
+   "id": "sh9otafj3t",
+   "tid": "tqvf3pvj3t",
+   "cat": "Peinados",
+   "nombre": "Blower",
+   "dur": 45,
+   "precio": 20,
+   "desde": false,
+   "precios": {}
+  },
+  {
+   "id": "skeurfnj3t",
+   "tid": "tqvf3pvj3t",
+   "cat": "Peinados",
+   "nombre": "Peinado de evento",
+   "dur": 60,
+   "precio": 40,
+   "desde": false,
+   "precios": {}
+  }
+ ],
+ "staff": [
+  {
+   "id": "mntlqmwj3t",
+   "tid": "tqvf3pvj3t",
+   "nombre": "Prueba",
+   "rol": "Dueño(a) · Salón de belleza",
+   "color": "#FF7A59",
+   "pin": "9173",
+   "servicios": null,
+   "comision": 40,
+   "bloqueos": [],
+   "libres": [],
+   "sucursal": "principal",
+   "bio": "",
+   "estadoFila": "disponible"
+  }
+ ]
+}
