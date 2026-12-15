@@ -3,12 +3,13 @@
    2) Al volver (/pagos/retorno) o por el aviso de Tilopay (/cobros/aviso) NO confiamos en lo que llega: consultamos la orden
       en Tilopay y, si está aprobada y el monto cuadra, registramos el pago una sola vez y mandamos el comprobante por WhatsApp.
       Glow nunca ve ni guarda el número de la tarjeta.
-   3) Cada día a las 8 a. m. (Panamá) revisamos a quién le toca pagar. El cobro automático con tarjeta guardada de Tilopay
-      todavía no está activado (pfRecurrente devuelve sinSoporte): mientras tanto NO se marca como fallo ni se pausa a nadie.
+   3) Cada día a las 8 a. m. (Panamá) cobramos la mensualidad a la tarjeta guardada (Tilopay processRecurrentPayment) de los
+      negocios a los que les toca. Si falla: aviso al dueño, reintento a los 3 y 5 días y pausa al tercer fallo.
    Mientras COBRO_REAL no sea "1" todo es un ensayo: calcula y registra en el log, pero no cobra. */
 import * as DB from './db.js';
 import * as PF from './pagos.js';
 import * as TP from './tilopay.js';
+import * as CO from './correo.js';
 
 /* ---------- Lógica pura (probada en cobros.test.mjs) ---------- */
 export const PRECIOS = { Personal: 25, 'Básico': 49, Pro: 79, Business: 119 };
@@ -58,11 +59,14 @@ export function textoFallo(n, monto, r) {
 }
 
 /* ---------- Tilopay ---------- */
-/** Cobro automático a la tarjeta guardada del negocio. PENDIENTE: Tilopay ofrece "Cobros recurrentes" y
-    "Cobros con tarjetas almacenadas"; falta confirmar con Tilopay la ruta de API para cobrar una tarjeta guardada.
-    Mientras tanto devuelve ok:false y el negocio recibe su link de pago del mes (no se cobra nada a ciegas). */
-export async function pfRecurrente(env, { codOper }) {
-  return { ok: false, sinSoporte: true, codOper, mensaje: 'Cobro automático con Tilopay aún no activado' };
+/** Cobro automático de la mensualidad a la tarjeta guardada (Tilopay processRecurrentPayment + consult).
+    La tarjeta (token) vive en negocios/{tid}/privado/cobro, nunca en el documento público. */
+export async function pfRecurrente(env, { tid, monto, email = '' }) {
+  const cred = PF.credGlow(env); if (!cred) return { ok: false, sinSoporte: true, mensaje: 'Glow sin Tilopay' };
+  const g = await DB.leer(env, `negocios/${tid}/privado/cobro`); if (!g?.token) return { ok: false, mensaje: 'Sin tarjeta guardada' };
+  const orden = TP.nuevaOrden('rc', tid);
+  try { const r = await TP.cobrarGuardada(cred, { monto, orden, email, token: g.token }); return { ok: r.ok, codOper: r.id || orden, mensaje: r.mensaje }; }
+  catch (e) { return { ok: false, codOper: orden, mensaje: e.message }; }
 }
 /** Consulta una orden en Tilopay para no confiar en lo que llega al aviso. Devuelve { aprobada, monto, orden }. */
 export const pfConsultar = (env, orden) => { const c = PF.credGlow(env); return c ? TP.consultar(c, orden) : Promise.resolve({ aprobada: false, monto: 0, orden }); };
@@ -70,15 +74,16 @@ export const pfConsultar = (env, orden) => { const c = PF.credGlow(env); return 
 /* ---------- Escritura en Firestore ---------- */
 const uid = p => p + Math.random().toString(36).slice(2, 10);
 const outbox = (env, ruta, m) => { const id = uid('o'); return DB.escribir(env, `${ruta}/${id}`, { ...m, id }); };
-export async function registrar(env, n, { concepto, monto, metodo, codOper, guardar }) {
+export async function registrar(env, n, { concepto, monto, metodo, codOper, guardar, ultimos = '' }) {
   const hoy = DB.hoyPA(); const fecha = DB.ahoraPA();
   const p = { id: uid('pg'), tid: n.id, concepto, monto, metodo, nota: codOper ? 'Tilopay ' + codOper : '', fecha };
   let c = n.cobro || {};
   if (concepto === 'instalacion') c = { ...c, instPagada: c.instPagada || fecha };
   else c = trasPago(c, hoy);
-  if (guardar && codOper) c = { ...c, auto: true, token: codOper };
+  if (guardar) c = { ...c, auto: true, token: 'tilopay', tarjeta: ultimos ? 'Tarjeta •••• ' + String(ultimos).slice(-4) : 'Tarjeta guardada' }; // token: solo indica que hay tarjeta; la real está en privado/cobro
   await DB.escribir(env, `negocios/glow/pagos/${p.id}`, p);
   await DB.escribir(env, `negocios/${n.id}`, { cobro: c, ...(n.estado === 'pausado' && concepto === 'mensualidad' ? { estado: 'activo' } : {}) });
+  await CO.enviar(env, { para: [n.email, env.CORREO_GLOW].filter(Boolean), ...CO.pagoGlow({ ...n, cobro: c }, p) }).catch(e => console.error('correo', e.message));
   if (n.tel) await outbox(env, `negocios/${n.id}/outbox`, { tid: n.id, canal: 'WhatsApp', para: 'dueno', tipo: 'Comprobante Glow', tel: n.tel, texto: textoComprobante({ ...n, cobro: c }, p), estado: 'pendiente', fecha });
   return p;
 }
@@ -101,8 +106,8 @@ export async function cobrosDelDia(env) {
   const hoy = DB.hoyPA(); const real = env.COBRO_REAL === '1'; const negocios = await DB.lista(env, 'negocios');
   for (const n of negocios.filter(x => tocaCobrar(x, hoy))) {
     const monto = montoMensual(n);
-    if (!real) { console.log(`[ensayo cobro] ${n.nombre}: cobraría ${monto} a la operación ${n.cobro.token}`); continue; }
-    const r = await pfRecurrente(env, { codOper: n.cobro.token, monto, concepto: 'Mensualidad Glow', descripcion: `Plan ${n.plan} · ${n.nombre}`, email: n.email || '', telefono: n.tel || '' });
+    if (!real) { console.log(`[ensayo cobro] ${n.nombre}: cobraría ${monto} a su tarjeta guardada`); continue; }
+    const r = await pfRecurrente(env, { tid: n.id, monto, email: n.email || '' });
     if (r.sinSoporte) { console.log(`[cobro] ${n.nombre}: cobro automático no activado; recibe su link de pago`); continue; }
     if (r.ok) { await registrar(env, n, { concepto: 'mensualidad', monto, metodo: 'Tarjeta (automático)', codOper: r.codOper, guardar: true }); continue; }
     const f = trasFallo(n.cobro, hoy);

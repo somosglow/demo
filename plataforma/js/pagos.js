@@ -8,10 +8,10 @@ export const real = t => !!(servidor() && t && !t.demo);
 export const PROVEEDOR = 'tilopay';
 export const abonoEnLinea = t => !!PROVEEDOR && real(t) && !!t?.pagos?.enLinea;
 /** Pide al servidor el enlace de pago y lleva al cliente a la página segura de pago. Reintenta si la cita todavía no llegó a la nube. */
-export async function irAPagar(ruta, datos, intentos = 10) {
+export async function irAPagar(ruta, datos, intentos = 6) {
   let ultimo = 'No pudimos abrir la página de pago';
   /* Primero sube ya a la nube lo pendiente (la cita recién creada): en el celular la red es más lenta. */
-  try { const N = await import('./nube.js'); if (N.activa()) await N.vaciar(); } catch (e) {}
+  try { const N = await import('./nube.js'); if (N.activa()) N.vaciar().catch(() => {}); } catch (e) {} // se sube en paralelo; el servidor ya recibe la cita
   for (let i = 0; i < intentos; i++) {
     try {
       const r = await fetch(servidor() + ruta, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(datos) });
@@ -19,7 +19,7 @@ export async function irAPagar(ruta, datos, intentos = 10) {
       if (r.ok && j.url) { location.href = j.url; return true; }
       ultimo = j.error || ultimo; if (r.status !== 404) break;
     } catch (e) { ultimo = 'Sin conexión. Intenta de nuevo.'; }
-    await new Promise(z => setTimeout(z, 2000));
+    await new Promise(z => setTimeout(z, 1200));
   }
   throw new Error(ultimo);
 }

@@ -10,7 +10,7 @@ test('primer mes de Pro con descuento si se registró antes del 28 feb', () => {
   assert.equal(montoMensual({ plan: 'Básico', creado: '2027-01-10T10:00', cobro: {} }), 49);
 });
 test('solo cobra si tiene cobro automático, tarjeta guardada y ya llegó la fecha', () => {
-  const n = { plan: 'Pro', cobro: { auto: true, token: 'AUTH-1', proximo: '2027-02-01' } };
+  const n = { plan: 'Pro', cobro: { auto: true, token: 'tilopay', proximo: '2027-02-01' } };
   assert.equal(tocaCobrar(n, '2027-01-31'), false);
   assert.equal(tocaCobrar(n, '2027-02-01'), true);
   assert.equal(tocaCobrar({ ...n, cobro: { ...n.cobro, auto: false } }, '2027-02-01'), false);

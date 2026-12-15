@@ -279,7 +279,7 @@ export function render(el, [slug]) {
         b = S.crearCita(tid, { items: st.items, extras: st.extras, staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, cliente: { nombre, tel, promos, consentimiento: S.iso(new Date()) }, nota, deposito: dep, metodo: 'Tarjeta', origen: 'app', cupon: st.cupon, sucursal: st.suc, diseno: S.pideDiseno(T(), st.items) ? st.diseno : '', referencia: S.pideDiseno(T(), st.items) ? st.ref : null, pagoEnLinea: { obligatorio: !!ab?.obligatorio } });
         st.reag = null; st.diseno = ''; st.ref = {}; st.abonar = false;
       } catch (e) { closeSheet(); toast(e.message, 'x'); st.hora = null; hora(); return; }
-      try { await PG.irAPagar('/pagos/abono', { tid, bid: b.id }); }
+      try { await PG.irAPagar('/pagos/abono', { tid, bid: b.id, cita: b }); }
       catch (e) { closeSheet(); toast((ab?.obligatorio ? 'No pudimos abrir el pago. Tu hora queda apartada 30 minutos: intenta de nuevo desde Mis citas.' : 'No pudimos abrir el pago, pero tu cita quedó confirmada sin abono.') + (e?.message ? ' (' + e.message + ')' : ''), 'x'); listo(b); }
     } });
     pagoSheet({ monto: dep, a: t.nombre, concepto: 'Abono para separar tu cita', metodos: S.abonoConf(t)?.metodos || ['Yappy', 'Tarjeta'], tel, onPagado: hacer });
@@ -332,7 +332,7 @@ export function render(el, [slug]) {
     $$('[data-reag]').forEach(x => x.onclick = () => { const b = S.booking(x.dataset.reag); Object.assign(st, { items: b.items, extras: b.extras || [], staffId: b.staffId, fecha: null, hora: null, reag: b.id }); closeSheet(); hora(); toast('Elige la nueva hora', 'cal'); });
     $$('[data-rep]').forEach(x => x.onclick = () => { const b = S.booking(x.dataset.rep); Object.assign(st, { items: b.items.filter(S.service), extras: [], staffId: b.staffId, fecha: null, hora: null }); closeSheet(); hora(); });
     $$('[data-pase]').forEach(x => x.onclick = () => { closeSheet(); verPase(x.dataset.pase); });
-    $$('[data-pagab]').forEach(x => x.onclick = async () => { x.textContent = 'Abriendo el pago seguro…'; try { await PG.irAPagar('/pagos/abono', { tid, bid: x.dataset.pagab }); } catch (e) { toast(e.message, 'x'); mis(); } });
+    $$('[data-pagab]').forEach(x => x.onclick = async () => { x.textContent = 'Abriendo el pago seguro…'; try { await PG.irAPagar('/pagos/abono', { tid, bid: x.dataset.pagab, cita: S.bookings(tid).find(z => z.id === x.dataset.pagab) || null }); } catch (e) { toast(e.message, 'x'); mis(); } });
     $$('[data-res]').forEach(x => x.onclick = () => resena(x.dataset.res, c));
   }
   /* el abono solo se pide si se puede cobrar de verdad (pasarela conectada) o en los negocios de ejemplo */

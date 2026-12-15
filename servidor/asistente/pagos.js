@@ -8,6 +8,7 @@
    consultamos ESA orden en Tilopay; solo si está aprobada y el monto cuadra la registramos (una sola vez). */
 import * as DB from './db.js';
 import * as TP from './tilopay.js';
+import * as CO from './correo.js';
 export const { dinero, montoCuadra } = TP;
 
 /* ---------- Rutas del servidor ---------- */
@@ -27,11 +28,33 @@ const credNegocio = async (env, tid) => { const p = await DB.leer(env, `negocios
 export const credGlow = env => env.TILOPAY_USER && env.TILOPAY_PASS && env.TILOPAY_KEY ? { apiuser: env.TILOPAY_USER, password: env.TILOPAY_PASS, key: env.TILOPAY_KEY } : null;
 const appUrl = (env, n) => `${env.APP_URL || 'https://somosglow.github.io/demo/plataforma/'}#/s/${n.slug}`;
 
+/** Abono máximo que permite el negocio para un total (misma regla que la app, store.js → abonoConf/abonoPara). */
+export function abonoMaximo(n, total) {
+  const d = n?.deposito || {}; if (!d.activo || n.plan === 'Personal' || !(total > 0)) return 0;
+  const pct = Math.min(100, Math.max(5, +d.pct || 20)), monto = Math.max(1, +d.monto || 5);
+  return d.tipo === 'pct' ? Math.ceil(total * pct / 100) : Math.min(monto, Math.ceil(total));
+}
+/** Guarda la cita que manda la app cuando aún no llegó a la base (red lenta del celular). El abono lo valida el servidor con los precios guardados. */
+async function citaDesdeApp(env, n, bid, c) {
+  if (!c || c.id !== bid || c.tid !== n.id || !Array.isArray(c.items) || !c.items.length || !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(c.inicio || '')) return null;
+  const svs = (await DB.lista(env, `negocios/${n.id}/services`)).filter(s => s.activo !== false); const precio = id => svs.find(s => s.id === id)?.precio;
+  if (c.items.some(id => precio(id) == null)) return null;
+  const total = c.items.reduce((a, id) => a + Number(precio(id) || 0), 0);
+  const dep = Math.min(Number(c.pago?.deposito || 0), abonoMaximo(n, total)); if (!(dep >= 1)) return null;
+  const b = { id: bid, tid: n.id, cid: String(c.cid || ''), items: c.items.map(String), extras: [], staffId: String(c.staffId || ''), inicio: c.inicio, dur: Number(c.dur) || 30, total: Number(c.total) || total,
+    estado: c.estado === 'pendiente' ? 'pendiente' : 'confirmada', origen: 'app', nota: String(c.nota || '').slice(0, 300), sucursal: String(c.sucursal || ''), codigo: String(c.codigo || '').slice(0, 12),
+    creado: String(c.creado || DB.ahoraPA()), avisos: {}, pago: { deposito: dep, pagado: 0, metodo: 'Tarjeta', pendiente: true } };
+  try { await DB.escribir(env, `negocios/${n.id}/bookings/${bid}`, b, { soloSiNuevo: true }); } catch (e) { return DB.leer(env, `negocios/${n.id}/bookings/${bid}`); }
+  await DB.escribir(env, `negocios/${n.id}/ocupado/${bid}`, { staffId: b.staffId || null, inicio: b.inicio, dur: b.dur, estado: b.estado, sucursal: b.sucursal });
+  return b;
+}
+
 /** POST /pagos/abono { tid, bid } → { url } de la página de pago de Tilopay. El monto lo pone el servidor, no el cliente. */
 export async function abono(req, env) {
-  const { tid, bid } = await req.json().catch(() => ({}));
+  const { tid, bid, cita } = await req.json().catch(() => ({}));
   if (!/^[\w-]{3,40}$/.test(tid || '') || !/^[\w-]{3,40}$/.test(bid || '')) return json({ error: 'faltan datos' }, 400);
-  const [n, b, cred] = await Promise.all([DB.leer(env, `negocios/${tid}`), DB.leer(env, `negocios/${tid}/bookings/${bid}`), credNegocio(env, tid)]);
+  let [n, b, cred] = await Promise.all([DB.leer(env, `negocios/${tid}`), DB.leer(env, `negocios/${tid}/bookings/${bid}`), credNegocio(env, tid)]);
+  if (n && !b && cita) b = await citaDesdeApp(env, n, bid, cita).catch(e => { console.error('cita', e.message); return null; }); // el celular todavía no la subió: la guarda el servidor
   if (!n || !b) return json({ error: 'no existe' }, 404);
   if (!cred || !n.pagos?.enLinea) return json({ error: 'Este negocio todavía no recibe pagos en línea' }, 409);
   const falta = Math.min(Number(b.pago?.deposito || 0), Number(b.total || 0)) - Number(b.pago?.pagado || 0);
@@ -77,6 +100,11 @@ export async function retorno(req, env, { registrarGlow, esperadoGlow }) {
     if (c?.tel) await DB.escribir(env, `negocios/${tid}/outbox/o${ref}`, { tid, cid: c.id, bid, canal: 'WhatsApp', para: 'cliente', tipo: 'Abono recibido', tel: c.tel, estado: 'pendiente', fecha: DB.ahoraPA(),
       texto: `✅ ${n.nombre} recibió tu abono de $${dinero(v.monto)}. Tu cita quedó apartada (código ${b.codigo}). Se descuenta del total. Comprobante: ${v.id || b.pago.orden}.` });
     await DB.escribir(env, `negocios/${tid}/outbox/p${ref}`, { tid, bid, canal: 'Panel', para: 'dueno', tipo: 'Abono en línea', estado: 'entregado', fecha: DB.ahoraPA(), texto: `💳 ${c?.nombre || 'Un cliente'} abonó $${dinero(v.monto)} en línea para su cita ${b.codigo}.${v.entorno === 'Test' ? ' (pago de prueba)' : ''}` });
+    const refPago = v.id || b.pago.orden;
+    await Promise.all([ // comprobantes por correo (si hay correo y el servicio está activo)
+      c?.email ? CO.enviar(env, { para: c.email, ...CO.abonoCliente(n, b, v.monto, refPago) }) : null,
+      n.email ? CO.enviar(env, { para: n.email, ...CO.abonoNegocio(n, b, v.monto, refPago, c?.nombre) }) : null,
+    ].filter(Boolean)).catch(e => console.error('correo', e.message));
     return volver(`cita=${b.codigo}&pago=ok`);
   }
   if (t === 'glow') {
@@ -85,7 +113,9 @@ export async function retorno(req, env, { registrarGlow, esperadoGlow }) {
     const v = await TP.consultar(cred, pend.orden);
     if (!v.aprobada || !montoCuadra(v.monto, esperadoGlow(n, pend.concepto))) return volver('pago=no');
     if (await DB.yaProcesado(env, 'tp_' + pend.orden)) return volver('pago=ok');
-    await registrarGlow(env, n, { concepto: pend.concepto, monto: v.monto, metodo: 'Tilopay', codOper: v.id || pend.orden, guardar: !!pend.guardar });
+    const crd = q.get('crd') || '';
+    if (pend.guardar && TP.tokenValido(crd)) await DB.escribir(env, `negocios/${tid}/privado/cobro`, { token: crd, ultimos: v.ultimos || '', desde: DB.ahoraPA() }); // tarjeta para la mensualidad: solo la lee el servidor
+    await registrarGlow(env, n, { concepto: pend.concepto, monto: v.monto, metodo: 'Tilopay', codOper: v.id || pend.orden, guardar: !!pend.guardar && TP.tokenValido(crd), ultimos: v.ultimos || '' });
     return volver('pago=ok');
   }
   return new Response('no', { status: 400 });

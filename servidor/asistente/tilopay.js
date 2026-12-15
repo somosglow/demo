@@ -77,3 +77,15 @@ export async function consultar(cred, orden, fetcher = fetch) {
 }
 /** Prueba credenciales (login): no crea ningún cobro. */
 export async function probar(cred, fetcher = fetch) { TOKENS.delete(cred.apiuser); await token(cred, fetcher); return true; }
+
+/** Cobra a una tarjeta guardada (token v2 que Tilopay devuelve como "crd" al pagar con subscription=1).
+    Después se confirma con consult: solo cuenta si Tilopay dice aprobada y el monto cuadra. */
+export const tokenValido = t => /^[\w\-+/=.:]{8,500}$/.test(String(t || ''));
+export async function cobrarGuardada(cred, { monto, orden, email, token }, fetcher = fetch) {
+  if (!tokenValido(token)) throw new Error('Tarjeta guardada inválida');
+  if (!(Number(monto) >= 1)) throw new Error('El cobro mínimo es $1.00');
+  const j = await llamar(cred, 'processRecurrentPayment', { key: cred.key, amount: dinero(monto), currency: 'USD', orderNumber: orden, capture: '1',
+    email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email || '') ? email : 'pagos@somosglow.app', card: token, hashVersion: 'V2' }, fetcher);
+  const v = await consultar(cred, orden, fetcher);
+  return { ok: String(j.response) === '1' && v.aprobada && montoCuadra(v.monto, monto), id: v.id || String(j.tilopayTransaction || ''), mensaje: j.description || j.result || j.message || '' };
+}

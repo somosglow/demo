@@ -46,3 +46,26 @@ test('credenciales malas: error claro', async () => {
   const f = async () => ({ json: async () => ({ message: 'Unauthorized' }) });
   await assert.rejects(() => probar({ apiuser: 'x', password: 'y', key: 'K' }, f), /no aceptó/);
 });
+test('cobro a tarjeta guardada: aprobado solo si Tilopay y consult lo confirman', async () => {
+  const { cobrarGuardada } = await import('./tilopay.js');
+  const hacer = (resp, code) => async (url) => ({ json: async () => url.endsWith('/login') ? { access_token: 'T', expires_in: 86400 }
+    : url.endsWith('/processRecurrentPayment') ? resp : { response: [{ orderNumber: 'rc-1-x', code, amount: '49.00' }] } });
+  const cred = () => ({ apiuser: 'u' + Math.random(), password: 'p', key: 'K' });
+  assert.equal((await cobrarGuardada(cred(), { monto: 49, orden: 'rc-1-x', token: 'tok_abcdef12' }, hacer({ response: '1' }, '1'))).ok, true);
+  assert.equal((await cobrarGuardada(cred(), { monto: 49, orden: 'rc-1-x', token: 'tok_abcdef12' }, hacer({ response: '0' }, '0'))).ok, false);
+  await assert.rejects(() => cobrarGuardada(cred(), { monto: 49, orden: 'rc-1-x', token: '' }, hacer({}, '1')));
+});
+test('abono máximo según la regla del negocio', async () => {
+  const { abonoMaximo } = await import('./pagos.js');
+  assert.equal(abonoMaximo({ plan: 'Básico', deposito: { activo: true, tipo: 'fijo', monto: 1 } }, 12), 1);
+  assert.equal(abonoMaximo({ plan: 'Pro', deposito: { activo: true, tipo: 'pct', pct: 20 } }, 50), 10);
+  assert.equal(abonoMaximo({ plan: 'Personal', deposito: { activo: true, monto: 5 } }, 50), 0);
+});
+test('comprobante por correo: no envía sin servicio activo y escapa el texto', async () => {
+  const CO = await import('./correo.js');
+  assert.equal(await CO.enviar({}, { para: 'a@b.co', asunto: 'x', html: 'y' }), false);
+  let enviado; const f = async (u, o) => { enviado = JSON.parse(o.body); return { ok: true }; };
+  assert.equal(await CO.enviar({ RESEND_API_KEY: 'k' }, { para: ['a@b.co', 'malo'], asunto: 'x', html: 'y' }, f), true);
+  assert.deepEqual(enviado.to, ['a@b.co']);
+  assert.ok(!CO.comprobanteHTML({ titulo: '<b>', negocio: 'n', filas: [['a', '<script>']] }).includes('<script>'));
+});
