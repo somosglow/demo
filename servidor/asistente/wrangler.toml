@@ -1,6 +1,7 @@
 name = "glow-asistente"
 main = "worker.js"
 compatibility_date = "2026-11-01"
+workers_dev = true
 
 # Secretos (se cargan con: npx wrangler secret put NOMBRE). Nunca se escriben aquí.
 #   META_APP_SECRET     -> App de Meta > Configuración > Básica > Clave secreta

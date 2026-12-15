@@ -22,6 +22,7 @@ jobs:
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          wranglerVersion: '4'
           workingDirectory: servidor/asistente
           command: deploy
       - name: Cargar las claves que ya existan (las que falten se cargan al volver a correr)
@@ -34,5 +35,5 @@ jobs:
           TILOPAY_PASS: ${{ secrets.TILOPAY_PASS }}
         run: |
           for k in FIREBASE_SERVICE_ACCOUNT TILOPAY_KEY TILOPAY_USER TILOPAY_PASS; do
-            if [ -n "${!k}" ]; then printf '%s' "${!k}" | npx -y wrangler@3 secret put "$k" >/dev/null && echo "$k cargada"; else echo "$k falta"; fi
+            if [ -n "${!k}" ]; then printf '%s' "${!k}" | npx -y wrangler@4 secret put "$k" >/dev/null && echo "$k cargada"; else echo "$k falta"; fi
           done
