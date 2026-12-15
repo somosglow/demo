@@ -69,3 +69,5 @@ Para activarlo: crear en Meta la plantilla de categoría *Utilidad* (por ejemplo
 - **Pendiente**: cobro automático de la mensualidad con tarjeta guardada (Tilopay *Cobros recurrentes*); mientras tanto el negocio recibe su link de pago cada mes.
 - **Activar en la app**: cuando el servidor esté publicado, poner su dirección en `window.GLOW_SERVIDOR` (plataforma/index.html).
 - Pruebas: `node --test servidor/asistente/*.test.mjs`.
+
+<!-- Publicado con claves de Firebase y Tilopay: 15 dic 2026 -->
