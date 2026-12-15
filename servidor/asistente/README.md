@@ -60,10 +60,12 @@ Las automatizaciones de la app (confirmación, recordatorios, "no vino", premio,
 
 Para activarlo: crear en Meta la plantilla de categoría *Utilidad* (por ejemplo `glow_aviso`, cuerpo "Aviso de {{1}}: {{2}}"; Meta puede pedir un texto más específico), poner su nombre en `WA_PLANTILLA`, el `GLOW_WA_PHONE_ID`, `npx wrangler secret put GLOW_WA_TOKEN`, desplegar en ensayo, revisar el log y entonces `ENVIO_REAL = "1"`.
 
-## Pagos en línea con PagueloFacil (pagos.js)
+## Pagos en línea con Tilopay (pagos.js + tilopay.js)
 
-- **Abono de citas** (dinero directo al negocio): el dueño conecta su PagueloFacil en Ajustes → Pagos en línea (CCLW + Access Token API, modo prueba o real). Las llaves se guardan en `negocios/{tid}/privado/pagos` (solo el negocio y este servidor las leen). La app llama `POST /pagos/abono {tid, bid}`; el servidor calcula el monto con la cita guardada, crea el Enlace de Pago (LinkDeamon, 15 min) y devuelve la URL.
-- **Cobros de Glow** (instalación y mensualidad): `POST /cobros/enlace {tid, c, guardar}` con las llaves de Glow (`PF_CCLW`, `PF_TOKEN`, `PF_ENTORNO`).
-- **Regreso**: PagueloFacil devuelve al cliente a `GET /pagos/retorno`. Nunca confiamos en esos datos: consultamos la operación (`MerchantTransactions?filter=codOper::…`) y solo si está aprobada y el monto cuadra la registramos (una sola vez por operación). Luego el cliente vuelve a la app con `?pago=ok` o `?pago=no`.
-- **Activar en la app**: cuando el servidor esté publicado, poner su dirección en `window.GLOW_SERVIDOR` (plataforma/index.html). Sin eso, la app sigue con el pago simulado del prototipo.
+- **Abono de citas** (dinero directo al negocio): el dueño conecta su Tilopay en Ajustes → Pagos en línea (llave, usuario y contraseña de API de *Conexión a plataformas*). Se guardan en `negocios/{tid}/privado/pagos` (solo el negocio y este servidor las leen). La app llama `POST /pagos/abono {tid, bid}`; el servidor calcula el monto con la cita guardada, guarda un número de orden único y pide a Tilopay la página de pago (`/api/v1/processPayment`).
+- **Cobros de Glow** (instalación y mensualidad): `POST /cobros/enlace {tid, c, guardar}` con la cuenta Tilopay de Glow (secretos `TILOPAY_KEY`, `TILOPAY_USER`, `TILOPAY_PASS`).
+- **Regreso**: Tilopay devuelve al cliente a `GET /pagos/retorno`. Nunca confiamos en esos datos: consultamos en Tilopay la orden que guardamos (`/api/v1/consult`) y solo si está aprobada (`code 1`) y el monto cuadra la registramos (una sola vez por orden). Luego el cliente vuelve a la app con `?pago=ok` o `?pago=no`.
+- **Prueba vs real**: el mismo servidor de Tilopay sirve para los dos; lo que cambia es si la cuenta está en modo prueba. En modo prueba los abonos se marcan `prueba: true`.
+- **Pendiente**: cobro automático de la mensualidad con tarjeta guardada (Tilopay *Cobros recurrentes*); mientras tanto el negocio recibe su link de pago cada mes.
+- **Activar en la app**: cuando el servidor esté publicado, poner su dirección en `window.GLOW_SERVIDOR` (plataforma/index.html).
 - Pruebas: `node --test servidor/asistente/*.test.mjs`.

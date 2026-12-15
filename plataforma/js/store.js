@@ -410,7 +410,7 @@ export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, n
   const t = tenant(tid);
   const b = { id: uid('b'), tid, cid: c.id, items, extras, staffId, inicio, dur: q.dur, total: q.total, bruto: q.sub, descuento: q.descuento, cupon: q.cupon?.codigo || '', estado: 'confirmada', origen, nota, sucursal,
     pago: { deposito, pagado: deposito > 0 ? deposito : 0, metodo }, creado: iso(new Date()), codigo: codigo(t), avisos: {} };
-  /* Abono real con PagueloFacil: la cita nace sin pagar; el servidor marca el pago cuando PagueloFacil lo aprueba.
+  /* Abono real con Tilopay: la cita nace sin pagar; el servidor marca el pago cuando Tilopay lo aprueba.
      Si el abono es obligatorio queda "pendiente" (aparta la hora 30 min); si es opcional, la cita ya está confirmada. */
   if (pagoEnLinea && deposito > 0) { b.pago = { deposito, pagado: 0, metodo: 'Tarjeta', pendiente: true }; if (pagoEnLinea.obligatorio) b.estado = 'pendiente'; }
   const dz = q.extras.find(e => e.diseno); if (dz) b.diseno = { id: dz.id, nombre: dz.nombre.replace(/^Diseño: /, '') };
@@ -839,7 +839,7 @@ export function agendarCapacitacion(tid, { fecha, hora }) {
   msg(tid, { canal: 'Panel', estado: 'entregado', para: 'dueno', tipo: 'Capacitación', texto: `Tu capacitación quedó para el ${cuando} (${modo.toLowerCase()}).` });
   if (t.tel) msg(tid, { canal: 'WhatsApp', para: 'dueno', tipo: 'Capacitación agendada', tel: t.tel, texto: `📅 Listo, ${t.nombre}: tu capacitación de Glow es el ${cuando} (${modo.toLowerCase()}). ${modo === 'En tu local' ? 'Te visitamos con el material para tu local.' : 'Te mandamos el link de la videollamada el día antes.'} Ten a mano tu lista de servicios, precios y horarios.` });
 }
-/** Link de pago que Glow le manda al negocio por WhatsApp (en la versión real lo genera PagueloFacil). */
+/** Link de pago que Glow le manda al negocio por WhatsApp (en la versión real lo genera Tilopay). */
 export const linkPagoGlow = (t, concepto) => (typeof location !== 'undefined' ? location.href.split('#')[0] : 'https://somosglow.github.io/demo/plataforma/') + '#/pagar/' + t.slug + (concepto ? '?c=' + concepto : '');
 export const cuotaInst = t => INSTALACION[t?.cobro?.inst || 'completa'] ?? INSTALACION.completa;
 export const aliados = () => db.aliados.filter(a => !a.borrado);
@@ -924,7 +924,7 @@ export function procesarGlow() {
   enLote(() => db.tenants.filter(t => t.cobro && !t.demo).forEach(t => {
     const e = estadoCobro(t); const av = t.cobro.avisos || {}; const k = t.cobro.proximo;
     const aviso = (clave, texto, glow) => { if (av[clave] === k) return; msg(t.id, { canal: 'WhatsApp', para: 'dueno', tipo: 'Cobro Glow', tel: t.tel, texto }); if (glow) msgGlow('glow', { tipo: 'Cobro', texto: glow }); put('tenants', { id: t.id, cobro: { ...t.cobro, avisos: { ...av, [clave]: k } } }); };
-    /* Cobro automático (en la versión real lo hace el servidor con PagueloFacil a las 8 a. m.; aquí se simula). */
+    /* Cobro automático (en la versión real lo hace el servidor con Tilopay a las 8 a. m.; aquí se simula). */
     if (t.cobro.auto && t.cobro.tarjeta && k && k <= ymd(new Date()) && (t.cobro.instPagada || !cuotaInst(t))) { registrarPago(t.id, { concepto: 'mensualidad', monto: c0(t), metodo: 'Tarjeta (automático)', nota: 'Cobro automático' }); return; }
     if (e.k === 'pronto' && e.dias === 3 && t.cobro.auto && t.cobro.tarjeta) { aviso('d3', `Hola 👋 El ${fechaTxt(k)} se cobra automáticamente tu mensualidad de Glow (${money(c0(t))}) a tu ${t.cobro.tarjeta.replace(' (ejemplo)', '')}. No tienes que hacer nada.`); return; }
     if (e.k === 'pronto' && e.dias === 3) aviso('d3', `Hola 👋 Tu mensualidad de Glow (${money(c0(t))}) vence el ${fechaTxt(k)}. Puedes pagar con tarjeta o transferencia ACH desde tu panel, en Mi plan Glow. ¡Gracias!`);

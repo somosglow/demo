@@ -6,7 +6,7 @@ import * as CAP from './capacitacion.js';
 
 /* Link de pago que Glow le manda a un negocio por WhatsApp (instalación o mensualidad).
    El negocio lo abre en su celular y paga con tarjeta o transferencia. El monto lo calcula Glow, no el link.
-   En la versión real el link lo genera PagueloFacil y el pago se confirma con el aviso del procesador en el servidor;
+   En la versión real el link lo genera Tilopay y el pago se confirma con el aviso del procesador en el servidor;
    en este prototipo no se cobra dinero real. */
 const INCLUYE = {
   propia: ['Guía paso a paso y videos', 'Soporte por WhatsApp con una persona en Panamá'],
@@ -20,7 +20,7 @@ export function render(el, [slug]) {
   const caja = body => { el.innerHTML = `<main class="wrap" style="padding-top:36px;max-width:480px"><div class="c"><img src="img/glow-logo-dark.png" alt="Glow" style="height:30px"></div>${body}</main>`; };
   if (!t) return caja(`<div class="card flat c" style="margin-top:24px"><h2>No encontramos este link</h2><p class="mut sm">Escríbenos por WhatsApp y te mandamos uno nuevo.</p></div>`);
   const c = new URLSearchParams(location.hash.split('?')[1] || '').get('c') || '';
-  /* regreso de PagueloFacil: el servidor ya verificó y registró el pago */
+  /* regreso de Tilopay: el servidor ya verificó y registró el pago */
   const vuelta = new URLSearchParams(location.hash.split('?')[1] || '').get('pago');
   if (vuelta === 'ok') { confetti(); return caja(`<div class="card glass c in" style="margin-top:20px"><div class="ico" style="margin:0 auto;width:64px;height:64px;border-radius:22px;background:var(--grad);color:var(--ink);border:0">${ic('check', 30)}</div><h2 style="margin:14px 0 6px">¡Pago recibido!</h2><p class="mut sm">Gracias, ${esc(t.nombre)}. Te llega el comprobante por WhatsApp.</p>${S.tenant(slug).capacitacion ? '' : `<div class="card flat" style="margin-top:14px;text-align:left">${CAP.html(t.id)}</div>`}</div>`), el.querySelector('#cap') && CAP.bind(el, t.id); }
   if (vuelta === 'no') setTimeout(() => import('./ui.js').then(u => u.toast('El pago no se completó. Puedes intentarlo de nuevo.', 'x')), 300);

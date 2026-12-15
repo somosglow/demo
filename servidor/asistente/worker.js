@@ -14,7 +14,7 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (url.pathname === '/cobros/aviso') return COB.aviso(req, env).catch(e => { console.error('cobros', e); return new Response('error', { status: 500 }); });
-    // Pagos en línea con PagueloFacil: abono de citas (al negocio) y cobros de Glow (a los negocios)
+    // Pagos en línea con Tilopay: abono de citas (al negocio) y cobros de Glow (a los negocios)
     // Conectar el WhatsApp del negocio (Embedded Signup de Meta)
     if (url.pathname === '/whatsapp/conectar') {
       const origenOk = PAG.fijarOrigen(req, env);

@@ -384,27 +384,28 @@ export function render(el, [slug, sec = 'inicio']) {
       <div class="card flat"><h3>Quién te trae más clientes</h3>${r.raices.length ? r.raices.slice(0, 4).map(x => nodo(x, 0)).join('') : '<div class="empty">Aún nadie. Recuérdales el botón de su tarjeta.</div>'}</div></div>`;
   }
   function dosToquesD(btn, txt) { if (btn.dataset.ok) return true; btn.dataset.ok = 1; btn.textContent = txt; setTimeout(() => { delete btn.dataset.ok; }, 3000); return false; }
-  /* Conectar PagueloFacil del negocio: las llaves se guardan en privado (solo el negocio y el servidor las leen) */
+  /* Conectar Tilopay del negocio: las credenciales se guardan en privado (solo el negocio y el servidor las leen) */
   function conectarPF() {
     const t = T(); const servidor = PG.servidor();
-    sheet(`<h2>Conectar PagueloFacil</h2><p class="mut sm">Así tus clientes pagan el abono con tarjeta y el dinero entra directo a tu cuenta de PagueloFacil. Glow no ve ni guarda tarjetas.</p>
-      <div class="card flat sm" style="margin:12px 0"><b>Dónde encuentro mis llaves:</b> entra a tu cuenta de PagueloFacil → Mi negocio → Integraciones (o pídelas a soporte de PagueloFacil): necesitas el <b>CCLW</b> y el <b>Access Token API</b>. Para probar usa las de tu cuenta DEMO.</div>
-      <div class="field"><label>Modo</label><select id="pf-e"><option value="sandbox" ${t.pagos?.entorno !== 'produccion' ? 'selected' : ''}>Prueba (cuenta DEMO, no cobra)</option><option value="produccion" ${t.pagos?.entorno === 'produccion' ? 'selected' : ''}>Real (cobra de verdad)</option></select></div>
-      <div class="field"><label>CCLW</label><input id="pf-c" autocomplete="off" spellcheck="false"></div>
-      <div class="field"><label>Access Token API</label><input id="pf-t" type="password" autocomplete="new-password"></div>
+    sheet(`<h2>Conectar Tilopay</h2><p class="mut sm">Así tus clientes abonan con tarjeta (Visa, Mastercard, Amex) o Yappy y el dinero entra directo a tu cuenta de Tilopay. Glow no ve ni guarda tarjetas.</p>
+      <div class="card flat sm" style="margin:12px 0"><b>Dónde encuentro mis datos:</b> entra a admin.tilopay.com → <b>Conexión a plataformas</b>. Ahí están la <b>llave de API</b>, el <b>usuario de API</b> y la <b>contraseña de API</b> (no es la contraseña con la que entras a Tilopay). Mientras tu cuenta esté en modo prueba, los cobros son de prueba.</div>
+      <div class="field"><label>Llave de API (key)</label><input id="tp-k" autocomplete="off" spellcheck="false"></div>
+      <div class="field"><label>Usuario de API</label><input id="tp-u" autocomplete="off" spellcheck="false"></div>
+      <div class="field"><label>Contraseña de API</label><input id="tp-p" type="password" autocomplete="new-password"></div>
       <button class="btn w" id="pf-ok">${ic('check', 17)} Probar y guardar</button>
       ${t.pagos?.enLinea ? '<button class="btn ghost w" id="pf-off" style="margin-top:8px">Desconectar</button>' : ''}
-      <p class="xs dim c" style="margin-top:10px">${servidor ? 'Probamos tus llaves con PagueloFacil antes de guardarlas.' : 'El servidor de pagos de Glow todavía no está publicado: guardamos tus llaves y se activan cuando lo esté.'}</p>`);
-    const off = $('#pf-off'); if (off) off.onclick = () => { S.saveTenant({ id: tid, pagos: { ...(T().pagos || {}), enLinea: false } }); closeSheet(); toast('PagueloFacil desconectado'); ajustes(); };
+      <p class="xs dim c" style="margin-top:10px">${servidor ? 'Probamos tus datos con Tilopay antes de guardarlos.' : 'El servidor de pagos de Glow todavía no está publicado: guardamos tus datos y se activan cuando lo esté.'}</p>`);
+    const off = $('#pf-off'); if (off) off.onclick = () => { S.saveTenant({ id: tid, pagos: { ...(T().pagos || {}), enLinea: false } }); closeSheet(); toast('Pagos en línea desconectados'); ajustes(); };
     $('#pf-ok').onclick = async () => {
-      const d = { cclw: $('#pf-c').value.trim(), token: $('#pf-t').value.trim(), entorno: $('#pf-e').value };
-      if (d.cclw.length < 6 || d.token.length < 6) return toast('Pega el CCLW y el token completos', 'x');
-      const b = $('#pf-ok'); b.textContent = 'Probando con PagueloFacil…';
-      if (servidor) { const r = await PG.probar(d); if (!r.ok) { b.innerHTML = `${ic('check', 17)} Probar y guardar`; return toast('PagueloFacil no aceptó esas llaves: ' + (r.error || 'revísalas'), 'x'); } }
-      try { if (N.activa()) await N.guardarPrivado(tid, 'pagos', { ...d, actualizado: S.iso(new Date()) }); else localStorage.setItem('glow.pf.' + tid, JSON.stringify({ entorno: d.entorno })); }
+      const d = { key: $('#tp-k').value.trim(), apiuser: $('#tp-u').value.trim(), password: $('#tp-p').value.trim() };
+      if (d.key.length < 6 || d.apiuser.length < 3 || d.password.length < 4) return toast('Pega la llave, el usuario y la contraseña de API completos', 'x');
+      const b = $('#pf-ok'); b.textContent = 'Probando con Tilopay…';
+      if (servidor) { const r = await PG.probar(d); if (!r.ok) { b.innerHTML = `${ic('check', 17)} Probar y guardar`; return toast('Tilopay no aceptó esos datos: ' + (r.error || 'revísalos'), 'x'); } }
+      if (!N.activa()) { b.innerHTML = `${ic('check', 17)} Probar y guardar`; return toast('Primero activa la nube de tu negocio: los datos de pago solo se guardan ahí, cifrados.', 'x'); }
+      try { await N.guardarPrivado(tid, 'pagos', { ...d, proveedor: 'tilopay', actualizado: S.iso(new Date()) }); }
       catch (e) { b.innerHTML = `${ic('check', 17)} Probar y guardar`; return toast('No pudimos guardar: ' + e.message, 'x'); }
-      S.saveTenant({ id: tid, pagos: { enLinea: true, entorno: d.entorno, desde: S.iso(new Date()) } });
-      closeSheet(); toast(d.entorno === 'produccion' ? 'Listo: tus clientes ya pueden abonar con tarjeta' : 'Conectado en modo de prueba', 'check'); ajustes(); };
+      S.saveTenant({ id: tid, pagos: { enLinea: true, proveedor: 'tilopay', desde: S.iso(new Date()) } });
+      closeSheet(); toast('Listo: tus clientes ya pueden abonar con tarjeta o Yappy', 'check'); ajustes(); };
   }
   function ficha(cid) {
     const c = S.client(cid); const t = T(); const bs = S.bookings(tid).filter(b => b.cid === cid).sort((a, b) => b.inicio.localeCompare(a.inicio));
@@ -829,7 +830,7 @@ export function render(el, [slug, sec = 'inicio']) {
       <div class="card flat in2"><h3>Horario</h3><div style="margin-top:10px">${[1, 2, 3, 4, 5, 6, 0].map(d => { const h = t.horario[d] || []; return `<div class="row" style="margin-bottom:8px"><div class="switch ${h.length ? 'on' : ''}" data-hd="${d}"></div><span style="width:40px" class="sm">${DIAS[d]}</span><input type="time" data-ha="${d}" value="${h[0]?.[0] || '09:00'}" ${h.length ? '' : 'disabled'} style="padding:9px"><input type="time" data-hb="${d}" value="${h[0]?.[1] || '18:00'}" ${h.length ? '' : 'disabled'} style="padding:9px"></div>`; }).join('')}</div>
         <h3 style="margin-top:14px">Feriados y cierres</h3><div id="a-cz" style="margin-top:8px">${(t.cierres || []).map((c, i) => `<div class="stat-line"><span>${c.fecha} · ${esc(c.motivo)}</span><button class="ico" data-rcz="${i}" style="width:28px;height:28px">${ic('x', 14)}</button></div>`).join('')}</div><div class="row" style="margin-top:8px"><input type="date" id="a-czf"><input id="a-czm" placeholder="Motivo"><button class="btn ghost sm" data-a="addcz">${ic('plus', 15)}</button></div></div>
       <div class="card flat in2"><h3>Sucursales</h3><div style="margin-top:8px">${(t.sucursales || []).map((s, i) => `<div class="row" style="margin-bottom:8px"><input data-sn="${i}" value="${esc(s.nombre)}" placeholder="Nombre"><input data-sd="${i}" value="${esc(s.dir || '')}" placeholder="Dirección"></div>`).join('')}</div><button class="btn ghost sm" data-a="addsuc">${ic('plus', 15)} Agregar sucursal</button>
-        ${t.plan !== 'Personal' ? `<div class="card flat" style="margin-top:16px"><div class="row sp"><div><div class="b">💳 Pagos en línea · tarjeta y Yappy</div><div class="xs mut">Muy pronto: tus clientes abonan con tarjeta o Yappy y el dinero va directo a tu cuenta. Glow te lo activa en la instalación.</div></div><span class="tag" style="flex:none;white-space:nowrap;margin-left:10px">Pronto</span></div></div>` : ''}
+        ${t.plan !== 'Personal' ? `<div class="card flat" style="margin-top:16px"><div class="row sp"><div><div class="b">💳 Pagos en línea · tarjeta y Yappy</div><div class="xs mut">${t.pagos?.enLinea ? 'Conectado con Tilopay: tus clientes abonan con tarjeta o Yappy y el dinero va directo a tu cuenta.' : 'Con Tilopay tus clientes abonan con tarjeta o Yappy y el dinero va directo a tu cuenta.'}</div></div><button class="btn sm ${t.pagos?.enLinea ? 'ghost' : ''}" data-a="pf" style="flex:none;margin-left:10px">${t.pagos?.enLinea ? 'Ajustar' : 'Conectar'}</button></div></div>` : ''}
         <h3 style="margin-top:16px">Reglas de reserva</h3>${t.plan === 'Personal' ? `<div class="card flat" style="margin:12px 0"><div class="sm b">Abono para separar citas</div><div class="xs mut">Está en los planes Básico, Pro y Business: tus clientes abonan al reservar y faltan menos.</div></div>` : `<div class="row sp" style="margin:12px 0"><div><div class="sm b">Abono para separar la cita</div><div class="xs mut">Se descuenta del total y el dinero va directo a tu cuenta</div></div><div class="switch ${t.deposito?.activo ? 'on' : ''}" id="a-dep"></div></div>
         <div class="grid g2"><div class="field"><label>¿Cómo lo pides?</label><select id="a-dm"><option value="opcional" ${t.deposito?.modo !== 'obligatorio' ? 'selected' : ''}>Opcional: el cliente escoge</option><option value="obligatorio" ${t.deposito?.modo === 'obligatorio' ? 'selected' : ''}>Obligatorio para reservar</option></select></div>
         ${S.abonoAvanzado(t) ? `<div class="field"><label>Tipo de abono</label><select id="a-dt"><option value="fijo" ${t.deposito?.tipo !== 'pct' ? 'selected' : ''}>Monto fijo</option><option value="pct" ${t.deposito?.tipo === 'pct' ? 'selected' : ''}>Porcentaje del total</option></select></div>` : '<div class="field"><label>Tipo de abono</label><input value="Monto fijo" disabled></div>'}</div>

@@ -1,59 +1,14 @@
-/* Glow · Pagos en línea con PagueloFacil (Enlace de Pago).
-   Dos usos con el mismo motor:
-   1) Abono de una cita: el cliente paga en la página segura de PagueloFacil y el dinero va DIRECTO a la cuenta
-      PagueloFacil del negocio (sus llaves están en negocios/{tid}/privado/pagos; Glow no toca ese dinero).
-   2) Cobro de Glow a los negocios (instalación y mensualidad): usa las llaves de Glow (secretos PF_CCLW y PF_TOKEN).
-   Seguridad: nunca confiamos en lo que llega al regresar del pago (se puede falsificar en la barra del navegador).
-   Consultamos la operación en la API de PagueloFacil y solo si está aprobada y el monto cuadra la registramos.
-   Documentación: developers.paguelofacil.com → Guías → Enlace de Pago; API-Transacciones (MerchantTransactions). */
+/* Glow · Pagos en línea con Tilopay (tarjeta, Amex y Yappy). PagueloFacil quedó desconectado (dic 2026).
+   Dos usos con el mismo motor (tilopay.js):
+   1) Abono de una cita: el cliente paga en la página de Tilopay y el dinero va DIRECTO a la cuenta Tilopay del negocio
+      (sus credenciales están en negocios/{tid}/privado/pagos: apiuser, password, key; Glow no toca ese dinero).
+   2) Cobro de Glow a los negocios (instalación y mensualidad): credenciales de Glow en los secretos
+      TILOPAY_USER, TILOPAY_PASS y TILOPAY_KEY.
+   Seguridad: nunca confiamos en lo que llega al regresar del pago. La orden la guardamos antes de cobrar y al volver
+   consultamos ESA orden en Tilopay; solo si está aprobada y el monto cuadra la registramos (una sola vez). */
 import * as DB from './db.js';
-
-/* ---------- Lógica pura (probada en pagos.test.mjs) ---------- */
-export const BASES = {
-  sandbox: { checkout: 'https://sandbox.paguelofacil.com/LinkDeamon.cfm', api: 'https://api-sand.pfserver.net' },
-  produccion: { checkout: 'https://secure.paguelofacil.com/LinkDeamon.cfm', api: 'https://api.pfserver.net' },
-};
-export const base = entorno => BASES[entorno === 'produccion' ? 'produccion' : 'sandbox'];
-/** PagueloFacil pide RETURN_URL (y PF_CF) en hexadecimal. */
-export const hex = s => Array.from(new TextEncoder().encode(String(s))).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
-export const dinero = n => (Math.round(Number(n) * 100) / 100).toFixed(2);
-
-/** Campos del Enlace de Pago. Mínimo $1.00, solo USD; la descripción hasta 150 caracteres. */
-export function camposEnlace({ cclw, monto, descripcion, retorno, parms = {}, expira = 900, soloTarjeta = true }) {
-  const m = Number(monto);
-  if (!cclw) throw new Error('El negocio no tiene PagueloFacil conectado');
-  if (!(m >= 1)) throw new Error('PagueloFacil cobra desde $1.00');
-  const f = { CCLW: cclw, CMTN: dinero(m), CDSC: String(descripcion || 'Pago').slice(0, 150), EXPIRES_IN: String(expira) };
-  if (retorno) f.RETURN_URL = hex(retorno);
-  if (soloTarjeta) f.CARD_TYPE = 'CARD';
-  Object.entries(parms).forEach(([k, v]) => { if (/^PARM_\d+$/.test(k)) f[k] = String(v).slice(0, 150); });
-  return f;
-}
-/** Lee la respuesta de la consulta de operaciones y decide si el pago está aprobado. */
-export function leerOperacion(j, codOper) {
-  const lista = Array.isArray(j?.data) ? j.data : Array.isArray(j?.data?.data) ? j.data.data : j?.data ? [j.data] : [];
-  const op = lista.find(x => String(x.codOper || x.CodOper || x.oper || '') === String(codOper)) || lista[0];
-  if (!op) return { aprobada: false, monto: 0, codOper };
-  const est = String(op.status ?? op.estado ?? op.Status ?? op.txStatus ?? '').toLowerCase();
-  const aprobada = op.status === 1 || ['1', 'approved', 'aprobada', 'aprobado', 'success'].includes(est);
-  return { aprobada, monto: Number(op.totalPay ?? op.amount ?? op.TotalPagado ?? 0), codOper: op.codOper || codOper, tarjeta: op.cardType || op.Tipo || '' };
-}
-/** El monto aprobado tiene que cubrir lo que se esperaba (con un centavo de tolerancia). */
-export const montoCuadra = (pagado, esperado) => Number(pagado) + 0.01 >= Number(esperado);
-
-/* ---------- Llamadas a PagueloFacil ---------- */
-export async function crearEnlace(cred, datos) {
-  const f = camposEnlace({ cclw: cred.cclw, ...datos });
-  const r = await fetch(base(cred.entorno).checkout, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(f).toString() });
-  const j = await r.json().catch(() => ({}));
-  if (!(j?.headerStatus?.code === 200 || j?.success) || !j?.data?.url) throw new Error('PagueloFacil no creó el enlace: ' + (j?.headerStatus?.description || j?.message || r.status));
-  return { url: j.data.url, codigo: j.data.code || '' };
-}
-export async function consultar(cred, codOper) {
-  const u = `${base(cred.entorno).api}/PFManagementServices/api/v1/MerchantTransactions?filter=${encodeURIComponent('codOper::' + codOper)}`;
-  const r = await fetch(u, { headers: { authorization: cred.token, 'content-type': 'application/json' } });
-  return leerOperacion(await r.json().catch(() => ({})), codOper);
-}
+import * as TP from './tilopay.js';
+export const { dinero, montoCuadra } = TP;
 
 /* ---------- Rutas del servidor ---------- */
 const json = (o, s = 200, extra = {}) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', ...cors(), ...extra } });
@@ -68,11 +23,11 @@ export function demasiados(req, max = 20, ventanaMs = 60e3) {
   if (VISTAS.size > 5000) VISTAS.clear(); return l.length > max;
 }
 const ir = url => new Response(null, { status: 302, headers: { location: url } });
-const credNegocio = async (env, tid) => { const p = await DB.leer(env, `negocios/${tid}/privado/pagos`); return p?.cclw && p?.token ? { cclw: p.cclw, token: p.token, entorno: p.entorno || 'sandbox' } : null; };
-const credGlow = env => ({ cclw: env.PF_CCLW, token: env.PF_TOKEN, entorno: env.PF_ENTORNO === 'produccion' ? 'produccion' : 'sandbox' });
+const credNegocio = async (env, tid) => { const p = await DB.leer(env, `negocios/${tid}/privado/pagos`); return p?.apiuser && p?.password && p?.key ? { apiuser: p.apiuser, password: p.password, key: p.key } : null; };
+export const credGlow = env => env.TILOPAY_USER && env.TILOPAY_PASS && env.TILOPAY_KEY ? { apiuser: env.TILOPAY_USER, password: env.TILOPAY_PASS, key: env.TILOPAY_KEY } : null;
 const appUrl = (env, n) => `${env.APP_URL || 'https://somosglow.github.io/demo/plataforma/'}#/s/${n.slug}`;
 
-/** POST /pagos/abono { tid, bid } → { url } del pago seguro del abono de esa cita. El monto lo pone el servidor, no el cliente. */
+/** POST /pagos/abono { tid, bid } → { url } de la página de pago de Tilopay. El monto lo pone el servidor, no el cliente. */
 export async function abono(req, env) {
   const { tid, bid } = await req.json().catch(() => ({}));
   if (!/^[\w-]{3,40}$/.test(tid || '') || !/^[\w-]{3,40}$/.test(bid || '')) return json({ error: 'faltan datos' }, 400);
@@ -81,9 +36,11 @@ export async function abono(req, env) {
   if (!cred || !n.pagos?.enLinea) return json({ error: 'Este negocio todavía no recibe pagos en línea' }, 409);
   const falta = Math.min(Number(b.pago?.deposito || 0), Number(b.total || 0)) - Number(b.pago?.pagado || 0);
   if (!(falta >= 1)) return json({ error: 'Esta cita no tiene abono pendiente' }, 409);
+  const c = b.cid ? await DB.leer(env, `negocios/${tid}/clients/${b.cid}`) : null;
+  const orden = TP.nuevaOrden('ab', bid);
+  await DB.escribir(env, `negocios/${tid}/bookings/${bid}`, { pago: { ...(b.pago || {}), orden, ordenEn: DB.ahoraPA() } }); // primero se guarda la orden
   const retorno = `${new URL(req.url).origin}/pagos/retorno?t=abono&tid=${tid}&bid=${bid}`;
-  const e = await crearEnlace(cred, { monto: falta, descripcion: `Abono de tu cita en ${n.nombre}`, retorno, parms: { PARM_1: bid }, expira: 900 });
-  await DB.escribir(env, `negocios/${tid}/bookings/${bid}`, { pago: { ...(b.pago || {}), enlace: e.codigo, enlaceEn: DB.ahoraPA() } });
+  const e = await TP.crearPago(cred, { monto: falta, orden, retorno, cliente: { nombre: c?.nombre || b.nombre, tel: c?.tel || b.tel, email: c?.email }, datos: { t: 'abono', tid, bid } });
   return json({ url: e.url });
 }
 
@@ -91,51 +48,53 @@ export async function abono(req, env) {
 export async function enlaceGlow(req, env, { montoMensual, cuotaInstalacion }) {
   const { tid, c, guardar } = await req.json().catch(() => ({}));
   const n = /^[\w-]{3,40}$/.test(tid || '') ? await DB.leer(env, `negocios/${tid}`) : null; if (!n) return json({ error: 'no existe' }, 404);
-  if (!env.PF_CCLW || !env.PF_TOKEN) return json({ error: 'Glow todavía no tiene PagueloFacil conectado' }, 409);
+  const cred = credGlow(env); if (!cred) return json({ error: 'Glow todavía no tiene Tilopay conectado' }, 409);
   const concepto = c === 'instalacion' ? 'instalacion' : 'mensualidad';
   const monto = concepto === 'instalacion' ? cuotaInstalacion(n) : montoMensual(n);
   if (!(monto >= 1)) return json({ error: 'No hay nada por pagar' }, 409);
-  const retorno = `${new URL(req.url).origin}/pagos/retorno?t=glow&tid=${tid}&c=${concepto}&g=${guardar ? 1 : 0}`;
-  const e = await crearEnlace(credGlow(env), { monto, descripcion: `Glow · ${concepto === 'instalacion' ? 'Instalación' : 'Mensualidad plan ' + n.plan} · ${n.nombre}`, retorno, parms: { PARM_1: tid, PARM_2: concepto }, expira: 1800 });
+  const orden = TP.nuevaOrden('gl', tid);
+  await DB.escribir(env, `negocios/${tid}/privado/cobroPendiente`, { orden, concepto, monto, guardar: !!guardar, fecha: DB.ahoraPA() });
+  const retorno = `${new URL(req.url).origin}/pagos/retorno?t=glow&tid=${tid}`;
+  const e = await TP.crearPago(cred, { monto, orden, retorno, webhook: `${new URL(req.url).origin}/cobros/aviso?tid=${tid}`, guardarTarjeta: !!guardar, cliente: { nombre: n.dueno || n.nombre, tel: n.tel, email: n.email }, datos: { t: 'glow', tid, concepto } });
   return json({ url: e.url });
 }
 
-/** GET /pagos/retorno: PagueloFacil devuelve al cliente aquí. Verificamos con la API y lo mandamos de vuelta a la app. */
+/** GET /pagos/retorno: Tilopay devuelve al cliente aquí. Consultamos en Tilopay la orden que NOSOTROS guardamos y volvemos a la app. */
 export async function retorno(req, env, { registrarGlow, esperadoGlow }) {
-  const q = new URL(req.url).searchParams; const t = q.get('t'); const tid = q.get('tid') || ''; const oper = q.get('Oper') || q.get('oper') || '';
+  const q = new URL(req.url).searchParams; const t = q.get('t'); const tid = q.get('tid') || '';
   const n = /^[\w-]{3,40}$/.test(tid) ? await DB.leer(env, `negocios/${tid}`) : null;
   if (!n) return new Response('Negocio no encontrado', { status: 404 });
   const volver = (extra) => ir(t === 'glow' ? `${env.APP_URL || 'https://somosglow.github.io/demo/plataforma/'}#/pagar/${n.slug}?${extra}` : `${appUrl(env, n)}?${extra}`);
-  if (!/^[\w-]{4,80}$/.test(oper)) return volver('pago=no');
   if (t === 'abono') {
     const bid = q.get('bid') || ''; const b = /^[\w-]{3,40}$/.test(bid) ? await DB.leer(env, `negocios/${tid}/bookings/${bid}`) : null; const cred = await credNegocio(env, tid);
-    if (!b || !cred) return volver('pago=no');
-    const v = await consultar(cred, oper); const esperado = Math.min(Number(b.pago?.deposito || 0), Number(b.total || 0)) - Number(b.pago?.pagado || 0);
+    if (!b || !cred || !b.pago?.orden) return volver('pago=no');
+    const v = await TP.consultar(cred, b.pago.orden); const esperado = Math.min(Number(b.pago?.deposito || 0), Number(b.total || 0)) - Number(b.pago?.pagado || 0);
     if (!v.aprobada || !montoCuadra(v.monto, Math.max(0, esperado))) return volver(`cita=${b.codigo}&pago=no`);
-    if (await DB.yaProcesado(env, 'pfa_' + oper)) return volver(`cita=${b.codigo}&pago=ok`);
-    const pago = { ...(b.pago || {}), pagado: Number(b.pago?.pagado || 0) + v.monto, metodo: 'Tarjeta', codOper: oper, pagadoEn: DB.ahoraPA(), enLinea: true };
+    if (await DB.yaProcesado(env, 'tpa_' + b.pago.orden)) return volver(`cita=${b.codigo}&pago=ok`); // ya se registró (recargó la página)
+    const pago = { ...(b.pago || {}), pagado: Number(b.pago?.pagado || 0) + v.monto, metodo: 'Tilopay', idTilopay: v.id, pagadoEn: DB.ahoraPA(), enLinea: true, prueba: v.entorno === 'Test' };
     await DB.escribir(env, `negocios/${tid}/bookings/${bid}`, { pago, ...(b.estado === 'pendiente' ? { estado: 'confirmada' } : {}) });
-    const c = b.cid ? await DB.leer(env, `negocios/${tid}/clients/${b.cid}`) : null;
-    if (c?.tel) await DB.escribir(env, `negocios/${tid}/outbox/o${oper.replace(/\W/g, '').slice(-12)}`, { tid, cid: c.id, bid, canal: 'WhatsApp', para: 'cliente', tipo: 'Abono recibido', tel: c.tel, estado: 'pendiente', fecha: DB.ahoraPA(),
-      texto: `✅ ${n.nombre} recibió tu abono de $${dinero(v.monto)}. Tu cita quedó apartada (código ${b.codigo}). Se descuenta del total. N.º de operación ${oper}.` });
-    await DB.escribir(env, `negocios/${tid}/outbox/p${oper.replace(/\W/g, '').slice(-12)}`, { tid, bid, canal: 'Panel', para: 'dueno', tipo: 'Abono en línea', estado: 'entregado', fecha: DB.ahoraPA(), texto: `💳 ${c?.nombre || 'Un cliente'} abonó $${dinero(v.monto)} en línea para su cita ${b.codigo}.` });
+    const c = b.cid ? await DB.leer(env, `negocios/${tid}/clients/${b.cid}`) : null; const ref = b.pago.orden.replace(/\W/g, '').slice(-12);
+    if (c?.tel) await DB.escribir(env, `negocios/${tid}/outbox/o${ref}`, { tid, cid: c.id, bid, canal: 'WhatsApp', para: 'cliente', tipo: 'Abono recibido', tel: c.tel, estado: 'pendiente', fecha: DB.ahoraPA(),
+      texto: `✅ ${n.nombre} recibió tu abono de $${dinero(v.monto)}. Tu cita quedó apartada (código ${b.codigo}). Se descuenta del total. Comprobante: ${v.id || b.pago.orden}.` });
+    await DB.escribir(env, `negocios/${tid}/outbox/p${ref}`, { tid, bid, canal: 'Panel', para: 'dueno', tipo: 'Abono en línea', estado: 'entregado', fecha: DB.ahoraPA(), texto: `💳 ${c?.nombre || 'Un cliente'} abonó $${dinero(v.monto)} en línea para su cita ${b.codigo}.${v.entorno === 'Test' ? ' (pago de prueba)' : ''}` });
     return volver(`cita=${b.codigo}&pago=ok`);
   }
   if (t === 'glow') {
-    const concepto = q.get('c') === 'instalacion' ? 'instalacion' : 'mensualidad';
-    const v = await consultar(credGlow(env), oper);
-    if (!v.aprobada || !montoCuadra(v.monto, esperadoGlow(n, concepto))) return volver('pago=no');
-    if (await DB.yaProcesado(env, 'pf_' + oper)) return volver('pago=ok');
-    await registrarGlow(env, n, { concepto, monto: v.monto, metodo: 'Tarjeta', codOper: oper, guardar: q.get('g') === '1' });
+    const pend = await DB.leer(env, `negocios/${tid}/privado/cobroPendiente`); const cred = credGlow(env);
+    if (!pend?.orden || !cred) return volver('pago=no');
+    const v = await TP.consultar(cred, pend.orden);
+    if (!v.aprobada || !montoCuadra(v.monto, esperadoGlow(n, pend.concepto))) return volver('pago=no');
+    if (await DB.yaProcesado(env, 'tp_' + pend.orden)) return volver('pago=ok');
+    await registrarGlow(env, n, { concepto: pend.concepto, monto: v.monto, metodo: 'Tilopay', codOper: v.id || pend.orden, guardar: !!pend.guardar });
     return volver('pago=ok');
   }
   return new Response('no', { status: 400 });
 }
 
-/** POST /pagos/probar { cclw, token, entorno }: el dueño prueba sus llaves antes de guardarlas (crea un enlace de $1 que no se usa). */
+/** POST /pagos/probar { apiuser, password, key }: el dueño prueba sus credenciales de Tilopay antes de guardarlas (no cobra nada). */
 export async function probar(req) {
-  const { cclw, token, entorno } = await req.json().catch(() => ({}));
-  if (!cclw || !token) return json({ ok: false, error: 'Faltan el CCLW o el token' }, 400);
-  try { await crearEnlace({ cclw, token, entorno }, { monto: 1, descripcion: 'Prueba de conexión Glow', expira: 60 }); return json({ ok: true }); }
+  const { apiuser, password, key } = await req.json().catch(() => ({}));
+  if (!apiuser || !password || !key) return json({ ok: false, error: 'Faltan el usuario, la contraseña o la llave de API' }, 400);
+  try { await TP.probar({ apiuser, password, key }); return json({ ok: true }); }
   catch (e) { return json({ ok: false, error: e.message }, 200); }
 }
