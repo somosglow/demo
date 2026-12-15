@@ -1,7 +1,7 @@
 /* Pagos en línea con Tilopay (tarjetas, Amex y Yappy). PagueloFacil quedó desconectado (dic 2026).
    La app solo lleva al cliente a la página segura que cree el servidor. Mientras el servidor no esté publicado (o en negocios
    de ejemplo), la app sigue con el pago simulado del prototipo. */
-export const servidor = () => String((typeof localStorage !== 'undefined' && localStorage.getItem('glow.servidor')) || window.GLOW_SERVIDOR || '').replace(/\/$/, '');
+export const servidor = () => String((typeof localStorage !== 'undefined' && localStorage.getItem('glow.servidor')) || window.GLOW_SERVIDOR || 'https://glow-asistente.somosglowapp.workers.dev').replace(/\/$/, '');
 /** ¿Este negocio cobra de verdad? (servidor publicado y no es un negocio de ejemplo) */
 export const real = t => !!(servidor() && t && !t.demo);
 /** ¿El negocio ya conectó su pasarela para recibir abonos? */
