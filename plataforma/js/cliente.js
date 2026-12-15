@@ -272,7 +272,7 @@ export function render(el, [slug]) {
       } catch (e) { toast(e.message, 'x'); st.hora = null; hora(); }
     };
     if (!dep) return hacer('');
-    /* Negocio con PagueloFacil conectado: la cita se crea sin pagar y llevamos al cliente a la página segura */
+    /* Negocio con pasarela conectada: la cita se crea sin pagar y llevamos al cliente a la página segura */
     if (PG.abonoEnLinea(t)) return pagoSheet({ monto: dep, a: t.nombre, concepto: 'Abono para separar tu cita', metodos: ['Tarjeta'], tel, onPagado: () => {}, enLinea: async () => {
       let b; try {
         if (st.reag) S.estado(st.reag, 'cancelada', { nota: 'Reagendada por el cliente' }, { silencio: true });
@@ -332,10 +332,10 @@ export function render(el, [slug]) {
     $$('[data-reag]').forEach(x => x.onclick = () => { const b = S.booking(x.dataset.reag); Object.assign(st, { items: b.items, extras: b.extras || [], staffId: b.staffId, fecha: null, hora: null, reag: b.id }); closeSheet(); hora(); toast('Elige la nueva hora', 'cal'); });
     $$('[data-rep]').forEach(x => x.onclick = () => { const b = S.booking(x.dataset.rep); Object.assign(st, { items: b.items.filter(S.service), extras: [], staffId: b.staffId, fecha: null, hora: null }); closeSheet(); hora(); });
     $$('[data-pase]').forEach(x => x.onclick = () => { closeSheet(); verPase(x.dataset.pase); });
-    $$('[data-pagab]').forEach(x => x.onclick = async () => { x.textContent = 'Abriendo PagueloFacil…'; try { await PG.irAPagar('/pagos/abono', { tid, bid: x.dataset.pagab }); } catch (e) { toast(e.message, 'x'); mis(); } });
+    $$('[data-pagab]').forEach(x => x.onclick = async () => { x.textContent = 'Abriendo el pago seguro…'; try { await PG.irAPagar('/pagos/abono', { tid, bid: x.dataset.pagab }); } catch (e) { toast(e.message, 'x'); mis(); } });
     $$('[data-res]').forEach(x => x.onclick = () => resena(x.dataset.res, c));
   }
-  /* el abono solo se pide si se puede cobrar de verdad (PagueloFacil conectado) o en los negocios de ejemplo */
+  /* el abono solo se pide si se puede cobrar de verdad (pasarela conectada) o en los negocios de ejemplo */
   const abonoDe = (t, total, tel) => (t?.demo || PG.abonoEnLinea(t)) ? S.abonoPara(t, total, tel) : null;
   const refCode = c => (c.nombre.split(' ')[0].normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().slice(0, 5) + c.id.slice(-3).toUpperCase());
   function verPase(bid) { sheet(pase(S.booking(bid))); tilt(document.querySelector('.sheet')); const ll = $('.sheet [data-a=llegue]'); if (ll) ll.onclick = () => llegue(bid); }
@@ -528,7 +528,7 @@ export function render(el, [slug]) {
   const svcQ = qs.get('svc'); if (svcQ && S.service(svcQ)?.tid === tid) { st.items = [svcQ]; if (qs.get('dia') && qs.get('hora')) { st.fecha = qs.get('dia'); st.hora = qs.get('hora'); st.asignado = qs.get('pro') || null; st.staffId = null; if (st.asignado && S.libre(tid, st.asignado, st.fecha + 'T' + st.hora, S.service(svcQ).dur)) confirmar(); else hora(); } else profesional(); }
   const promoQ = qs.get('promo'); if (promoQ && S.promo(promoQ)?.tid === tid) setTimeout(() => comprar(promoQ), 500);
   const cita = qs.get('cita'); if (cita) { const b = S.bookings(tid).find(x => x.codigo === cita); b && verPase(b.id); }
-  /* regreso de PagueloFacil */
+  /* regreso de la pasarela */
   if (qs.get('pago') === 'ok') { confetti(); toast('¡Abono recibido! Tu cita quedó apartada ✦', 'check'); }
   if (qs.get('pago') === 'no') toast('El pago no se completó. Puedes intentarlo de nuevo desde Mis citas.', 'x');
   const conf = qs.get('confirmar'); if (conf) { const b = S.bookings(tid).find(x => x.codigo === conf); if (b && b.estado === 'confirmada') { S.confirmarCita(b.id); verPase(b.id); toast('¡Gracias! Tu cita quedó confirmada ✦'); } }
