@@ -1,7 +1,7 @@
 # Publica el servidor de Glow (servidor/asistente) en Cloudflare Workers.
 # Corre solo cuando cambia el servidor o a mano (Actions → "Publicar servidor" → Run workflow).
 # Las claves viven SOLO en GitHub → Settings → Secrets and variables → Actions (nunca en el código):
-#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, FIREBASE_SERVICE_ACCOUNT, TILOPAY_KEY, TILOPAY_USER, TILOPAY_PASS
+#   CLOUDFLARE_API_TOKEN, FIREBASE_SERVICE_ACCOUNT, TILOPAY_KEY, TILOPAY_USER, TILOPAY_PASS
 name: Publicar servidor
 on:
   workflow_dispatch:
@@ -22,7 +22,6 @@ jobs:
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: servidor/asistente
           command: deploy
           secrets: |
