@@ -28,3 +28,6 @@ META_APP_ID = ""   # id de la app de Meta de Glow (Embedded Signup); el secreto 
 
 [triggers]
 crons = ["*/5 * * * *"]
+
+[observability]
+enabled = true
