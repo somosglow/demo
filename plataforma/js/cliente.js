@@ -217,6 +217,7 @@ export function render(el, [slug]) {
     st.paso = 3; const y = yo(); const t = T(); const c = q(); const m = S.member(st.asignado);
     const ab = abonoDe(t, c.total, y.tel); const dep = ab?.obligatorio ? ab.monto : 0; const confia = (t.demo || PG.abonoEnLinea(t)) && !!S.abonoConf(t) && !ab; const paga = ab && (ab.obligatorio || st.abonar);
     const pais = y.pais || '507';
+    PG.calentar(t);
     shell(`<h2 class="in" style="margin:18px 0 14px">${L('Confirma tu cita')}</h2>
       <div class="card glass tilt in2"><div class="row pop"><div class="av r" style="--c:${m.color}">${esc(ini(m.nombre))}</div><div class="g"><div class="b">${fechaL(S.parse(st.fecha + 'T00:00'))}</div><div class="mut sm">${h12(st.hora)} · ${durL(c.dur)} · con ${esc(m.nombre)}</div><div class="xs mut">${esc(suc()?.nombre || '')}</div></div></div>
         <hr>${c.lineas.map(l => `<div class="row sp sm" style="margin:6px 0"><span>${esc(l.nombre)}${l.oferta ? ` <span class="pill br" style="font-size:10px">${esc(l.oferta)}</span>` : ''}</span><span>${S.money(l.base)}</span></div>`).join('')}

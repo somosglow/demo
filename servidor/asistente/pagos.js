@@ -35,19 +35,21 @@ export function abonoMaximo(n, total) {
   return d.tipo === 'pct' ? Math.ceil(total * pct / 100) : Math.min(monto, Math.ceil(total));
 }
 /** Guarda la cita que manda la app cuando aún no llegó a la base (red lenta del celular). El abono lo valida el servidor con los precios guardados. */
-async function citaDesdeApp(env, n, bid, c, { conAbono = true, cliente = null } = {}) {
+async function citaDesdeApp(env, n, bid, c, { conAbono = true, cliente = null, servicios = null, orden = '' } = {}) {
   if (!c || c.id !== bid || c.tid !== n.id || !Array.isArray(c.items) || !c.items.length || !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(c.inicio || '')) return null;
-  const svs = (await DB.lista(env, `negocios/${n.id}/services`)).filter(s => s.activo !== false); const precio = id => svs.find(s => s.id === id)?.precio;
+  const svs = (servicios || await DB.lista(env, `negocios/${n.id}/services`)).filter(s => s.activo !== false); const precio = id => svs.find(s => s.id === id)?.precio;
   if (c.items.some(id => precio(id) == null)) return null;
   const total = c.items.reduce((a, id) => a + Number(precio(id) || 0), 0);
   const dep = Math.min(Number(c.pago?.deposito || 0), abonoMaximo(n, total)); if (conAbono && !(dep >= 1)) return null;
   const b = { id: bid, tid: n.id, cid: String(c.cid || ''), items: c.items.map(String), extras: [], staffId: String(c.staffId || ''), inicio: c.inicio, dur: Number(c.dur) || 30, total: Number(c.total) || total,
     estado: c.estado === 'pendiente' ? 'pendiente' : 'confirmada', origen: 'app', nota: String(c.nota || '').slice(0, 300), sucursal: String(c.sucursal || ''), codigo: String(c.codigo || '').slice(0, 12),
-    creado: String(c.creado || DB.ahoraPA()), avisos: {}, origenServidor: true, pago: dep >= 1 ? { deposito: dep, pagado: 0, metodo: 'Tarjeta', pendiente: !!c.pago?.pendiente || conAbono } : { deposito: 0, pagado: 0, metodo: String(c.pago?.metodo || '') } };
-  if (cliente && /^[\w-]{3,40}$/.test(cliente.id || '') && cliente.id === b.cid) await DB.escribir(env, `negocios/${n.id}/clients/${cliente.id}`, { id: cliente.id, tid: n.id, nombre: String(cliente.nombre || '').slice(0, 80), tel: String(cliente.tel || '').slice(0, 30), email: '', creado: DB.ahoraPA(), sellos: 0, premios: 0 }, { soloSiNuevo: true }).catch(() => {});
-  try { await DB.escribir(env, `negocios/${n.id}/bookings/${bid}`, b, { soloSiNuevo: true }); } catch (e) { return DB.leer(env, `negocios/${n.id}/bookings/${bid}`); }
-  await DB.escribir(env, `negocios/${n.id}/ocupado/${bid}`, { staffId: b.staffId || null, inicio: b.inicio, dur: b.dur, estado: b.estado, sucursal: b.sucursal });
-  return b;
+    creado: String(c.creado || DB.ahoraPA()), avisos: {}, origenServidor: true, pago: dep >= 1 ? { deposito: dep, pagado: 0, metodo: 'Tarjeta', pendiente: !!c.pago?.pendiente || conAbono, ...(orden ? { orden, ordenEn: DB.ahoraPA() } : {}) } : { deposito: 0, pagado: 0, metodo: String(c.pago?.metodo || '') } };
+  const cli = cliente && /^[\w-]{3,40}$/.test(cliente.id || '') && cliente.id === b.cid
+    ? DB.escribir(env, `negocios/${n.id}/clients/${cliente.id}`, { id: cliente.id, tid: n.id, nombre: String(cliente.nombre || '').slice(0, 80), tel: String(cliente.tel || '').slice(0, 30), email: '', creado: DB.ahoraPA(), sellos: 0, premios: 0 }, { soloSiNuevo: true }).catch(() => {}) : null;
+  const [ok] = await Promise.all([ // todo a la vez: cita, hora ocupada y cliente
+    DB.escribir(env, `negocios/${n.id}/bookings/${bid}`, b, { soloSiNuevo: true }).then(() => true, () => false),
+    DB.escribir(env, `negocios/${n.id}/ocupado/${bid}`, { staffId: b.staffId || null, inicio: b.inicio, dur: b.dur, estado: b.estado, sucursal: b.sucursal }).catch(() => {}), cli]);
+  return ok ? b : DB.leer(env, `negocios/${n.id}/bookings/${bid}`);
 }
 
 /** POST /citas/guardar { tid, cita, cliente }: la app manda cada reserva también aquí, así llega al negocio aunque el celular
@@ -71,18 +73,30 @@ export async function diag(req) {
 export async function abono(req, env) {
   const { tid, bid, cita } = await req.json().catch(() => ({}));
   if (!/^[\w-]{3,40}$/.test(tid || '') || !/^[\w-]{3,40}$/.test(bid || '')) return json({ error: 'faltan datos' }, 400);
-  let [n, b, cred] = await Promise.all([DB.leer(env, `negocios/${tid}`), DB.leer(env, `negocios/${tid}/bookings/${bid}`), credNegocio(env, tid)]);
-  if (n && !b && cita) b = await citaDesdeApp(env, n, bid, cita).catch(e => { console.error('cita', e.message); return null; }); // el celular todavía no la subió: la guarda el servidor
-  if (!n || !b) return json({ error: 'no existe' }, 404);
+  /* Todo lo que se necesita se pide a la vez (negocio, cita, credenciales, servicios, cliente) para que el pago abra rápido. */
+  const cid = cita?.cid && /^[\w-]{3,40}$/.test(cita.cid) ? cita.cid : '';
+  let [n, b, cred, svs, c] = await Promise.all([DB.leer(env, `negocios/${tid}`), DB.leer(env, `negocios/${tid}/bookings/${bid}`), credNegocio(env, tid),
+    cita ? DB.lista(env, `negocios/${tid}/services`) : null, cid ? DB.leer(env, `negocios/${tid}/clients/${cid}`) : null]);
+  if (!n) return json({ error: 'no existe' }, 404);
   if (!cred || !n.pagos?.enLinea) return json({ error: 'Este negocio todavía no recibe pagos en línea' }, 409);
+  if (cred) TP.token(cred).catch(() => {}); // calienta la sesión con Tilopay mientras se guarda la cita
+  const orden = TP.nuevaOrden('ab', bid);
+  if (!b && cita) b = await citaDesdeApp(env, n, bid, cita, { servicios: svs, orden }).catch(e => { console.error('cita', e.message); return null; }); // el celular todavía no la subió: la guarda el servidor
+  if (!b) return json({ error: 'no existe' }, 404);
   const falta = Math.min(Number(b.pago?.deposito || 0), Number(b.total || 0)) - Number(b.pago?.pagado || 0);
   if (!(falta >= 1)) return json({ error: 'Esta cita no tiene abono pendiente' }, 409);
-  const c = b.cid ? await DB.leer(env, `negocios/${tid}/clients/${b.cid}`) : null;
-  const orden = TP.nuevaOrden('ab', bid);
-  await DB.escribir(env, `negocios/${tid}/bookings/${bid}`, { pago: { ...(b.pago || {}), orden, ordenEn: DB.ahoraPA() } }); // primero se guarda la orden
+  if (!c && b.cid && b.cid !== cid) c = await DB.leer(env, `negocios/${tid}/clients/${b.cid}`);
+  if (b.pago?.orden !== orden) await DB.escribir(env, `negocios/${tid}/bookings/${bid}`, { pago: { ...(b.pago || {}), orden, ordenEn: DB.ahoraPA() } }); // la orden queda guardada antes de cobrar
   const retorno = `${new URL(req.url).origin}/pagos/retorno?t=abono&tid=${tid}&bid=${bid}`;
-  const e = await TP.crearPago(cred, { monto: falta, orden, retorno, cliente: { nombre: c?.nombre || b.nombre, tel: c?.tel || b.tel, email: c?.email }, datos: { t: 'abono', tid, bid } });
+  const e = await TP.crearPago(cred, { monto: falta, orden, retorno, cliente: { nombre: c?.nombre || cita?.nombreCliente || '', tel: c?.tel || '', email: c?.email }, datos: { t: 'abono', tid, bid } });
   return json({ url: e.url });
+}
+
+/** GET /pagos/calentar?tid=: la app lo llama al llegar a confirmar la cita; deja lista la sesión con Tilopay y la base. */
+export async function calentar(req, env) {
+  const tid = new URL(req.url).searchParams.get('tid') || '';
+  if (/^[\w-]{3,40}$/.test(tid)) { const cred = await credNegocio(env, tid).catch(() => null); if (cred) await TP.token(cred).catch(() => {}); }
+  return json({ ok: true }, 200, { 'cache-control': 'no-store' });
 }
 
 /** POST /cobros/enlace { tid, c: instalacion|mensualidad, guardar } → { url } para que el negocio le pague a Glow. */

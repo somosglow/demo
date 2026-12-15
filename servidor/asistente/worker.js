@@ -31,6 +31,7 @@ export default {
       const falla = e => { console.error('pagos', e); return new Response(JSON.stringify({ error: e.message || 'error' }), { status: 500, headers: { 'content-type': 'application/json', ...PAG.cors() } }); };
       if (url.pathname === '/pagos/abono' && req.method === 'POST') return PAG.abono(req, env).catch(falla);
       if (url.pathname === '/pagos/probar' && req.method === 'POST') return PAG.probar(req).catch(falla);
+      if (url.pathname === '/pagos/calentar') return PAG.calentar(req, env).catch(falla);
       if (url.pathname === '/citas/guardar' && req.method === 'POST') return PAG.guardarCita(req, env).catch(falla);
       if (url.pathname === '/diag' && req.method === 'POST') return PAG.diag(req).catch(falla);
       if (url.pathname === '/cobros/enlace' && req.method === 'POST') return PAG.enlaceGlow(req, env, { montoMensual: COB.montoMensual, cuotaInstalacion: COB.cuotaInstalacion }).catch(falla);

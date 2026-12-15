@@ -39,3 +39,10 @@ export function respaldarCita(t, b, cliente) {
   fetch(servidor() + '/citas/guardar', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tid: t.id, cita: b, cliente: cliente ? { id: cliente.id, nombre: cliente.nombre, tel: cliente.tel } : null }) })
     .then(r => { if (!r.ok) r.json().then(j => reportar('respaldo', { message: j.error || r.status })).catch(() => {}); }).catch(e => reportar('respaldo', e));
 }
+
+/** Calienta el servidor y la sesión con Tilopay antes de que el cliente toque pagar (al llegar a confirmar la cita). */
+let calentado = '';
+export function calentar(t) {
+  if (!abonoEnLinea(t) || calentado === t.id) return; calentado = t.id;
+  try { fetch(servidor() + '/pagos/calentar?tid=' + encodeURIComponent(t.id), { cache: 'no-store' }).catch(() => {}); } catch (e) {}
+}
