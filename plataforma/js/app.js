@@ -49,6 +49,8 @@ async function guardia(hq) {
     if (!N.esAnonimo() && await N.esMiembro(tid)) await N.abrirNegocio(tid); else await N.abrirCliente(tid);
     return true;
   }
+  const mpg = hq.match(/^#\/pagar\/([^/?]+)/);
+  if (mpg) { if (!N.user()) await N.anonimo(); await N.tidPorSlug(decodeURIComponent(mpg[1])); return true; } // link de pago a Glow: carga el negocio de la nube
   if (/^#?\/?$/.test(hq) || /^#\/negocios/.test(hq)) { await N.abrirDirectorio(); }
   return true;
 }
