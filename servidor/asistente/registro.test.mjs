@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, createSign } from 'node:crypto';
+import { verificarToken, prepararNegocio } from './registro.js';
+
+const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256', use: 'sig' };
+const b = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+const firmar = (c, kid = 'k1') => { const h = b({ alg: 'RS256', kid }), p = b(c); const s = createSign('RSA-SHA256'); s.update(h + '.' + p); return h + '.' + p + '.' + s.sign(privateKey).toString('base64url'); };
+const env = { FIREBASE_PROJECT: 'glow-plataforma' };
+const fetcher = async () => ({ json: async () => ({ keys: [jwk] }) });
+const ahora = 1800000000000; const seg = ahora / 1000;
+const base = { aud: 'glow-plataforma', iss: 'https://securetoken.google.com/glow-plataforma', sub: 'u1', email: 'a@b.co', iat: seg - 10, exp: seg + 3000, firebase: { sign_in_provider: 'password' } };
+
+test('registro: acepta el token válido de Firebase y rechaza los malos', async () => {
+  assert.deepEqual(await verificarToken(env, firmar(base), { fetcher, ahora }), { uid: 'u1', email: 'a@b.co', proveedor: 'password' });
+  await assert.rejects(verificarToken(env, firmar({ ...base, aud: 'otro' }), { fetcher, ahora }), /inválida/);
+  await assert.rejects(verificarToken(env, firmar({ ...base, exp: seg - 1 }), { fetcher, ahora }), /vencida/);
+  await assert.rejects(verificarToken(env, firmar({ ...base, firebase: { sign_in_provider: 'anonymous' } }), { fetcher, ahora }), /correo/);
+  const malo = firmar(base).split('.'); malo[1] = b({ ...base, sub: 'otro' });
+  await assert.rejects(verificarToken(env, malo.join('.'), { fetcher, ahora }), /inválida/);
+});
+
+test('registro: el servidor fija prueba de 15 días, sin instalación, y no deja tocar el cobro', () => {
+  const t = prepararNegocio({ id: 'tabc123', slug: 'mi-salon', nombre: ' Mi Salón ', plan: 'Pro', tipo: 'salon', cobro: { pagos: 9, instPagada: 'x' }, demo: true, invitacion: 'HACK' }, { uid: 'u1', email: 'a@b.co', hoy: '2027-01-01', invitacion: 'ABC123' });
+  assert.equal(t.nombre, 'Mi Salón'); assert.equal(t.demo, false); assert.equal(t.invitacion, 'ABC123'); assert.equal(t.duenoUid, 'u1');
+  assert.deepEqual(t.cobro, { alta: '2027-01-01', inst: 'propia', instPagada: '', proximo: '2027-01-16', prueba: '2027-01-16', mesGratis: false, pagos: 0, auto: false });
+  assert.throws(() => prepararNegocio({ id: 'x', slug: 'mi', nombre: 'A' }, { uid: 'u', hoy: '2027-01-01' }));
+  assert.equal(prepararNegocio({ id: 'tabc123', slug: 'ok-1', nombre: 'Ok', plan: 'Gratis' }, { uid: 'u', hoy: '2027-01-01' }).plan, 'Básico');
+});

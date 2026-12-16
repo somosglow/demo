@@ -30,7 +30,7 @@ export function render(el) {
       <h1 class="in2" style="margin:14px auto 10px;max-width:720px">Tu negocio, en una app <span class="grad-t">que brilla.</span></h1>
       <p class="mut in3" style="max-width:520px;margin:0 auto 22px;font-size:16.5px">Reservas, recordatorios, caja, fidelidad y reportes en un solo lugar. Para barberías, salones, uñas, spas y estéticas.</p>
       <div class="row in4" style="justify-content:center;flex-wrap:wrap">
-        <a class="btn" href="#/glow/nuevo">${ic('plus', 18)} Crear mi negocio</a>
+        <a class="btn" href="#/crear">${ic('plus', 18)} Crear mi negocio</a>
         <a class="btn ghost" href="#/guia">${ic('play', 16)} Cómo funciona</a>
       </div>
     </section>
@@ -69,14 +69,14 @@ export function render(el) {
       <h2>Planes</h2><p class="mut sm" style="margin:4px 0 16px">${S.PRUEBA_DIAS} días gratis. Sin contrato de permanencia. Paga mensual o anual (2 meses gratis).</p>
       <div class="grid g2 rsp stagger">${S.PLANES.map((P, i) => { const f = [P.pros ? `Hasta ${P.pros} profesional${P.pros > 1 ? 'es' : ''}` : 'Profesionales ilimitados y hasta 3 sucursales', `${P.wa} recordatorios por WhatsApp al mes`, ...(i < 2 ? ESE.filter(x => x !== 'Hasta 3 profesionales').slice(0, i ? 13 : 7) : [...ESE.filter(x => x !== 'Hasta 3 profesionales'), ...PRO.filter(x => x !== 'Hasta 10 profesionales'), ...(i === 3 ? NEG : [])]), ...(P.camp ? [`${P.camp} mensajes de campaña al mes`] : [])]; const top = P.k === 'Pro'; return `<div class="card ${top ? 'glass' : 'flat'} tilt" style="${top ? 'border:2px solid var(--brand)' : ''}"><div class="pop"><div class="row sp"><h3>${P.k}</h3>${top ? '<span class="pill br">Más elegido</span>' : ''}</div><p class="xs mut" style="margin:4px 0 10px">${P.d}</p>
         <div style="font-size:38px;font-weight:800;letter-spacing:-.03em">$${P.p}<span class="sm mut" style="font-weight:500">/mes</span></div><div class="xs mut">o $${S.anual(P.k)}/año (2 meses gratis)</div>
-        <div class="col" style="gap:6px;margin:14px 0">${f.map(x => { const nuevo = (i >= 2 && PRO.includes(x)) || (i === 3 && NEG.includes(x)); return `<div class="row sm" style="gap:8px;align-items:flex-start;${nuevo ? 'font-weight:600' : ''}"><span style="color:${nuevo ? 'var(--brand)' : 'var(--ok)'}">${ic(nuevo ? 'spark' : 'check', 16)}</span>${x}</div>`; }).join('')}</div><a class="btn ${top ? '' : 'ghost'} w" href="#/glow/nuevo">Probar ${S.PRUEBA_DIAS} días gratis</a></div></div>`; }).join('')}</div>
+        <div class="col" style="gap:6px;margin:14px 0">${f.map(x => { const nuevo = (i >= 2 && PRO.includes(x)) || (i === 3 && NEG.includes(x)); return `<div class="row sm" style="gap:8px;align-items:flex-start;${nuevo ? 'font-weight:600' : ''}"><span style="color:${nuevo ? 'var(--brand)' : 'var(--ok)'}">${ic(nuevo ? 'spark' : 'check', 16)}</span>${x}</div>`; }).join('')}</div><a class="btn ${top ? '' : 'ghost'} w" href="#/crear">Probar ${S.PRUEBA_DIAS} días gratis</a></div></div>`; }).join('')}</div>
       <div class="card flat" style="margin-top:14px"><h3 style="margin:0 0 6px">Sin instalación ni contrato</h3><p class="sm mut" style="margin:0">Creas tu app tú mismo en 10 minutos con la guía paso a paso. Pruébala ${S.PRUEBA_DIAS} días gratis con tus clientes reales y te ayudamos gratis por WhatsApp.</p></div>
     </section>
 
     <section class="card glass c" style="margin-top:46px;padding:30px 20px">
       <h2>Tu app lista hoy mismo</h2>
       <p class="mut" style="margin:8px auto 18px;max-width:460px">Dinos el nombre, el tipo de negocio y tus colores. En un minuto tienes tu link para compartir.</p>
-      <a class="btn" href="#/glow/nuevo">${ic('bolt', 18)} Crear mi negocio gratis</a>
+      <a class="btn" href="#/crear">${ic('bolt', 18)} Crear mi negocio gratis</a>
     </section>
     <p class="c dim xs" style="margin-top:30px">Glow · Panamá · Versión demo: los datos se guardan solo en este navegador.</p>
   </main>`;

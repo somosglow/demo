@@ -5,6 +5,7 @@ import * as DB from './db.js';
 import { enviarPendientes } from './envios.js';
 import * as COB from './cobros.js';
 import * as PAG from './pagos.js';
+import * as REG from './registro.js';
 import * as WA from './whatsapp.js';
 import { generar as generarRecordatorios } from './recordatorios.js';
 
@@ -23,13 +24,14 @@ export default {
       if (PAG.demasiados(req, 6)) return new Response(JSON.stringify({ error: 'Demasiados intentos. Espera un minuto.' }), { status: 429, headers: { 'content-type': 'application/json', ...PAG.cors() } });
       return WA.conectar(req, env, PAG.cors()).catch(e => { console.error('whatsapp', e); return new Response(JSON.stringify({ error: 'Error conectando WhatsApp' }), { status: 500, headers: { 'content-type': 'application/json', ...PAG.cors() } }); });
     }
-    if (url.pathname.startsWith('/pagos/') || ['/cobros/enlace', '/citas/guardar', '/diag'].includes(url.pathname)) {
+    if (url.pathname.startsWith('/pagos/') || ['/cobros/enlace', '/citas/guardar', '/diag', '/negocios/crear'].includes(url.pathname)) {
       const origenOk = PAG.fijarOrigen(req, env);
       if (req.method === 'OPTIONS') return new Response(null, { status: origenOk ? 204 : 403, headers: PAG.cors() });
       if (req.method === 'POST' && !origenOk) return new Response('origen no permitido', { status: 403 });
-      if (PAG.demasiados(req, /probar$/.test(url.pathname) ? 5 : url.pathname === '/pagos/estado' || url.pathname.startsWith('/pagos/yappy/ipn') ? 120 : 20)) return new Response(JSON.stringify({ error: 'Demasiados intentos. Espera un minuto.' }), { status: 429, headers: { 'content-type': 'application/json', ...PAG.cors() } });
+      if (PAG.demasiados(req, /probar$/.test(url.pathname) || url.pathname === '/negocios/crear' ? 5 : url.pathname === '/pagos/estado' || url.pathname.startsWith('/pagos/yappy/ipn') ? 120 : 20)) return new Response(JSON.stringify({ error: 'Demasiados intentos. Espera un minuto.' }), { status: 429, headers: { 'content-type': 'application/json', ...PAG.cors() } });
       const falla = e => { console.error('pagos', e); return new Response(JSON.stringify({ error: e.message || 'error' }), { status: 500, headers: { 'content-type': 'application/json', ...PAG.cors() } }); };
       if (url.pathname === '/pagos/abono' && req.method === 'POST') return PAG.abono(req, env).catch(falla);
+      if (url.pathname === '/negocios/crear' && req.method === 'POST') { const r = await REG.crear(req, env).catch(falla); Object.entries(PAG.cors()).forEach(([k, v]) => r.headers.set(k, v)); return r; }
       if (url.pathname === '/pagos/yappy' && req.method === 'POST') return PAG.yappy(req, env).catch(falla);
       if (url.pathname.startsWith('/pagos/yappy/ipn/')) return PAG.yappyIpn(req, env).catch(e => { console.error('yappy ipn', e); return new Response('{"success":false}', { status: 500 }); });
       if (url.pathname === '/pagos/yappy/regalo' && req.method === 'POST') return PAG.regaloYappy(req, env).catch(falla);

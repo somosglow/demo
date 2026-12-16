@@ -642,8 +642,8 @@ export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#F
   (PRODUCTOS[tipo] || PRODUCTOS.barberia).forEach(([n, p, st]) => db.products.push({ id: uid('p'), tid, nombre: n, precio: p, stock: st, minimo: 5, costo: +(p * 0.45).toFixed(2), vendidos: 0 }));
   db.coupons.push({ id: uid('u'), tid, codigo: 'BIENVENIDA10', tipo: 'pct', valor: 10, activo: true, usos: 0, max: 0, vence: '', nota: 'Primera visita' });
   db.packages.push({ id: uid('k'), tid, nombre: '5 visitas de ' + (db.services.find(x => x.id === sids[0])?.nombre || 'servicio'), servicio: sids[0], sesiones: 5, precio: +((db.services.find(x => x.id === sids[0])?.precio || 10) * 4.5).toFixed(2), dias: 120, activo: true });
-  if (!demo) { msg('glow', { canal: 'Panel', estado: 'entregado', tipo: 'Nuevo salón', texto: `${nombre} (${zona || tipo}) creó su app${t.ref ? ' con el link de ' + (aliado(t.ref)?.nombre || t.ref) : ''}. Falta cobrar la instalación.` });
-    if (t.ref && aliado(t.ref)) msg('aliado:' + aliado(t.ref).codigo, { canal: 'WhatsApp', para: 'aliado', tipo: 'Nuevo registro', texto: `🙌 ${nombre} creó su app con tu link. Cuando pague la instalación, tu comisión queda confirmada.` }); }
+  if (!demo) { msg('glow', { canal: 'Panel', estado: 'entregado', tipo: 'Nuevo salón', texto: `${nombre} (${zona || tipo}) creó su app${t.ref ? ' con el link de ' + (aliado(t.ref)?.nombre || t.ref) : ''} y empezó sus ${PRUEBA_DIAS} días gratis.` });
+    if (t.ref && aliado(t.ref)) msg('aliado:' + aliado(t.ref).codigo, { canal: 'WhatsApp', para: 'aliado', tipo: 'Nuevo registro', texto: `🙌 ${nombre} creó su app con tu link. Cuando pague su primer mes, tu comisión queda confirmada.` }); }
   save(); return t;
 }
 

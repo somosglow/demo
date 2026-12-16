@@ -12,6 +12,7 @@ const rutas = [
   [/^#\/s\/([^/]+)\/equipo\/?$/, () => import('./equipo.js')],
   [/^#\/s\/([^/]+)\/panel(?:\/(\w+))?\/?$/, () => import('./dueno.js')],
   [/^#\/glow(?:\/(\w+))?\/?$/, () => import('./glow.js')],
+  [/^#\/(crear)\/?$/, () => import('./glow.js')],
   [/^#\/negocios\/?$/, () => import('./negocios.js')],
   [/^#\/s\/([^/]+)\/tv\/?$/, () => import('./tv.js')],
   [/^#\/s\/([^/]+)\/recepcion\/?$/, () => import('./recepcion.js')],
@@ -35,6 +36,10 @@ async function guardia(hq) {
     const tid = await N.tidPorSlug(decodeURIComponent(mp[1])); if (!tid) { A.aviso(app, 'No encontramos ese negocio', 'Revisa el enlace o escríbele a Glow.'); return false; }
     if (!(await N.esMiembro(tid))) { A.unirse(app, { tid, nombre: S.tenant(tid)?.nombre, listo: otra }); return false; }
     await N.abrirNegocio(tid); return true;
+  }
+  if (/^#\/crear/.test(hq)) { // registro público: primero la cuenta del dueño, luego arma su app
+    if (!N.user() || N.esAnonimo()) { if (N.esAnonimo()) await N.salir(); A.login(app, { titulo: 'Crea tu app gratis', modo: 'crear', texto: 'Tu cuenta para entrar a tu panel. Luego armas tu app en 10 minutos: 15 días gratis, sin tarjeta y sin instalación.', listo: otra }); return false; }
+    return true;
   }
   const ma = hq.match(/^#\/aliado\/([A-Za-z0-9]+)/);
   if (ma) {

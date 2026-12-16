@@ -9,7 +9,7 @@ const PALETAS = [['#FF7A59', '#FFB547'], ['#FF5C8A', '#FFB3C7'], ['#7C5CFF', '#B
 
 export function render(el, [sub]) {
   setBrand(null); document.title = 'Glow · Panel';
-  if (sub === 'nuevo') return nuevo(el);
+  if (sub === 'nuevo' || sub === 'crear') return nuevo(el);
   if (sub === 'anuncios') return anuncios(el);
   if (sub === 'cobros') return cobros(el);
   if (sub === 'aliados') return aliadosP(el);
@@ -80,7 +80,17 @@ function hojaInst(tid) {
   pinta();
 }
 
+/** Registro público: manda el negocio recién armado al servidor, que lo crea a nombre del dueño. */
+async function registrar(tid) {
+  const token = await N.idToken(); if (!token) throw new Error('Inicia sesión con tu correo para crear tu app');
+  const docs = Object.fromEntries(['services', 'staff', 'products', 'coupons', 'packages', 'clients'].map(c => [c, S._col(c).filter(x => x.tid === tid)]));
+  const PG = await import('./pagos.js');
+  const r = await fetch(PG.servidor() + '/negocios/crear', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, tenant: S.tenant(tid), docs }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok || !j.tid) throw new Error(j.error || 'No pudimos crear tu app. Intenta de nuevo.'); return j;
+}
+
 function nuevo(el) {
+  const publico = !location.hash.startsWith('#/glow');
   const d = { nombre: '', tipo: 'barberia', zona: '', tel: '', equipo: '', color: PALETAS[0][0], color2: PALETAS[0][1], plan: 'Pro', inst: 'propia', logo: '', portada: '', servicios: null, clientes: '', estilo: '' }; let paso = 0;
   const pasos = ['Tu negocio', 'Tu estilo', 'Servicios y precios', 'Equipo y plan', 'Tus clientes'];
   const pinta = () => {
@@ -116,7 +126,7 @@ function nuevo(el) {
     el.innerHTML = `<main class="wrap c" style="padding-top:50px"><div class="orb tilt in" style="width:200px"><div class="ring"></div><div class="core"></div><div class="glyph" style="font-size:44px">${esc(ini(t.nombre))}</div></div>
       <h1 class="in2" style="font-size:34px">¡${esc(t.nombre)} ya tiene su app!</h1><p class="mut in2">${S.services(t.id).length} servicios, ${S.staff(t.id).length} en el equipo${n ? ` y ${n} clientes importados` : ''}. PIN del dueño: <b>${S.staff(t.id)[0]?.pin}</b>${t.invitacion ? `<br>Código para conectar la cuenta del dueño: <b style="letter-spacing:.15em">${esc(t.invitacion)}</b>` : ''}</p>
       <div class="card flat in3" style="margin-top:16px;text-align:left"><div class="b">${S.cuotaInst(t) ? 'Siguiente paso: la instalación ' + S.INST_NOMBRE[t.cobro.inst] : 'Tu prueba gratis de ' + S.PRUEBA_DIAS + ' días ya empezó'}</div><div class="sm mut" style="margin-top:4px">${S.cuotaInst(t) ? `Te escribimos por WhatsApp para dejar todo listo. La instalación es de ${S.money(S.cuotaInst(t))} con tarjeta o transferencia. Cuando tu app quede en línea tienes ${S.PRUEBA_DIAS} días gratis antes del primer cobro` : `Tu plan ${esc(t.plan)} se cobra desde el ${esc(t.cobro.prueba)}`}${t.cobro?.mesGratis ? ', y tu primer mes es gratis' : ''}. Primer mes: ${S.money(S.primerMes(t))}.</div></div>
-      <div class="col in3" style="margin-top:20px"><a class="btn w" href="#/s/${t.slug}">${ic('user', 18)} Ver la app de mis clientes</a><a class="btn ghost w" href="#/s/${t.slug}/panel">${ic('chart', 18)} Ir a mi panel</a><a class="btn ghost w" href="#/glow">Volver al panel Glow</a></div></main>`;
+      <div class="col in3" style="margin-top:20px"><a class="btn w" href="#/s/${t.slug}">${ic('user', 18)} Ver la app de mis clientes</a><a class="btn ghost w" href="#/s/${t.slug}/panel">${ic('chart', 18)} Ir a mi panel</a>${publico ? '' : '<a class="btn ghost w" href="#/glow">Volver al panel Glow</a>'}</div>${publico ? '<p class="xs dim" style="margin-top:14px">Guarda tu PIN: lo pides para entrar a tu panel desde cualquier celular.</p>' : ''}</main>`;
     tilt(el); confetti([t.color2, t.color, '#0F1420']);
   };
   const leer = () => { const v = k => $(k)?.value;
@@ -131,7 +141,7 @@ function nuevo(el) {
     if (pf) pf.onchange = async e => { leer(); d.portada = await leerImagen(e.target.files[0], 1400, .75); pinta(); };
     if (cf) cf.onchange = async e => { const f = e.target.files[0]; if (f) $('#d-cl').value = await f.text(); };
   };
-  el.onclick = e => {
+  el.onclick = async e => {
     const x = e.target.closest('[data-a],[data-tipo],[data-pal],[data-plan],[data-inst],[data-del],[data-est]'); if (!x) return; vibrar(8); leer();
     if (x.dataset.est) { d.estilo = x.dataset.est; return pinta(); }
     if (x.dataset.tipo) { d.tipo = x.dataset.tipo; return pinta(); }
@@ -152,7 +162,16 @@ function nuevo(el) {
         try { localStorage.removeItem('glow.ref'); } catch (e) {}
         S.saveTenant({ id: t.id, logo: d.logo, portada: d.portada, modoInicio: true });
         let n = 0; d.clientes.split(/\r?\n/).map(l => l.split(/[,;\t]/).map(z => z.trim())).filter(l => l[0]).forEach(([nombre, tel = '']) => { S.guardar('clients', { tid: t.id, nombre, tel, email: '', cumple: '', notas: '', etiquetas: 'importado', creado: S.iso(new Date()), sellos: 0, premios: 0 }); n++; });
-        if (N.activa()) N.subirTodo(t.id).catch(e => console.warn('nube', e));
+        if (N.activa()) {
+          if (!publico && await N.esAdmin()) N.subirTodo(t.id).catch(e => console.warn('nube', e)); // el equipo de Glow lo sube directo
+          else { // registro público: el servidor lo da de alta a nombre del dueño (verifica su sesión)
+            x.disabled = true; x.innerHTML = 'Creando tu app…';
+            const r = await registrar(t.id).catch(e => ({ error: e.message }));
+            if (r.error) { x.disabled = false; x.innerHTML = ic('bolt', 18) + ' Crear mi app'; S.borrarNegocio?.(t.id); return toast(r.error, 'x'); }
+            if (r.slug !== t.slug || r.invitacion) S.saveTenant({ id: t.id, slug: r.slug, invitacion: r.invitacion });
+            await N.abrirNegocio(t.id).catch(() => {});
+          }
+        }
         listo(S.tenant(t.id), n);
       } catch (err) { toast('No se pudo guardar (fotos muy pesadas para la demo)', 'x'); }
     }

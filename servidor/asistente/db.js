@@ -146,4 +146,4 @@ export async function ventana24h(env, tid) {
 }
 
 /* Para cobros.js */
-export { leer, escribir, lista };
+export { leer, escribir, lista, consulta };

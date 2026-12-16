@@ -6,11 +6,11 @@ const caja = (el, html) => { el.innerHTML = `<main class="wrap c" style="padding
 const err = e => ({ 'auth/invalid-credential': 'Correo o contraseña incorrectos.', 'auth/user-not-found': 'No hay una cuenta con ese correo.', 'auth/wrong-password': 'Contraseña incorrecta.', 'auth/email-already-in-use': 'Ese correo ya tiene cuenta. Inicia sesión.', 'auth/weak-password': 'La contraseña debe tener al menos 6 caracteres.', 'auth/invalid-email': 'Revisa el correo.', 'auth/too-many-requests': 'Demasiados intentos. Espera un momento.', 'auth/network-request-failed': 'Sin conexión. Revisa tu internet.' }[e?.code] || 'No se pudo. Intenta otra vez.');
 
 /** Inicio de sesión del equipo del negocio o de Glow. */
-export function login(el, { titulo = 'Entra a tu panel', listo }) {
-  let modo = 'entrar';
+export function login(el, { titulo = 'Entra a tu panel', listo, modo: inicial = 'entrar', texto = '' }) {
+  let modo = inicial;
   const pintar = () => {
-    caja(el, `<h1 class="in" style="font-size:28px;margin:24px 0 6px">${modo === 'entrar' ? esc(titulo) : 'Crea tu cuenta'}</h1>
-      <p class="mut sm" style="margin-bottom:18px">${modo === 'entrar' ? 'Con el correo que registraste en Glow.' : 'Usa el correo del negocio. Después pondrás el código que te dio Glow.'}</p>
+    caja(el, `<h1 class="in" style="font-size:28px;margin:24px 0 6px">${texto && modo === 'crear' ? esc(titulo) : modo === 'entrar' ? esc(titulo) : 'Crea tu cuenta'}</h1>
+      <p class="mut sm" style="margin-bottom:18px">${texto && modo === 'crear' ? esc(texto) : modo === 'entrar' ? 'Con el correo que registraste en Glow.' : 'Usa el correo del negocio. Después pondrás el código que te dio Glow.'}</p>
       <form id="lf" class="card flat" style="text-align:left">
         <div class="field"><label for="lc">Correo</label><input id="lc" type="email" autocomplete="email" required></div>
         <div class="field"><label for="lp">Contraseña</label><input id="lp" type="password" autocomplete="${modo === 'entrar' ? 'current-password' : 'new-password'}" minlength="6" required></div>

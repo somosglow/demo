@@ -35,6 +35,8 @@ export function iniciar() {
 /* ---------- sesión ---------- */
 export async function entrar(correo, clave) { await iniciar(); const r = await fb.signInWithEmailAndPassword(auth, correo.trim(), clave); usuario = r.user; return usuario; }
 export async function crearCuenta(correo, clave) { await iniciar(); const r = await fb.createUserWithEmailAndPassword(auth, correo.trim(), clave); usuario = r.user; return usuario; }
+/** Token de sesión (Firebase) para que el servidor sepa quién es el dueño. Vacío si es invitado. */
+export async function idToken() { await iniciar(); return usuario && !usuario.isAnonymous ? usuario.getIdToken() : ''; }
 export async function olvide(correo) { await iniciar(); return fb.sendPasswordResetEmail(auth, correo.trim()); }
 export async function salir() { await iniciar(); limpiarSubs(); await fb.signOut(auth); usuario = null; modo = null; }
 export async function anonimo() { await iniciar(); if (!usuario) { try { const r = await fb.signInAnonymously(auth); usuario = r.user; } catch (e) { import('./pagos.js').then(P => P.reportar('nube-invitado', e)).catch(() => {}); throw e; } } return usuario; }
