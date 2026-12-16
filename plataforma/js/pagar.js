@@ -1,6 +1,7 @@
 import * as S from './store.js';
 import * as N from './nube.js';
 import * as PG from './pagos.js';
+import * as CK from './checkout.js';
 import { esc, ic, setBrand, pagoSheet, confetti } from './ui.js';
 import * as CAP from './capacitacion.js';
 
@@ -38,7 +39,7 @@ export function render(el, [slug]) {
       <div class="row xs mut" style="gap:6px;justify-content:center;margin-top:12px">${ic('lock', 14)} Pago protegido · Glow no ve ni guarda los datos de tu tarjeta</div></div>
       <p class="xs dim c" style="margin-top:12px">Sin contrato. Si tienes dudas, responde al WhatsApp por donde te llegó este link.</p>`);
     const b = el.querySelector('[data-a=pagar]'); if (!b) return;
-    b.onclick = () => pagoSheet({ monto: pp.monto, a: 'GLOW APP', concepto: pp.txt + ' · ' + tt.nombre, metodos: ['Tarjeta', 'ACH'], tel: tt.tel || '', guardar: true, enLinea: PG.real(tt) ? (ex) => PG.irAPagar('/cobros/enlace', { tid: tt.id, c: pp.concepto, guardar: !!ex.guardar }) : null, onPagado: (m, ex = {}) => {
+    b.onclick = () => pagoSheet({ monto: pp.monto, a: 'GLOW APP', concepto: pp.txt + ' · ' + tt.nombre, metodos: ['Tarjeta', 'ACH'], tel: tt.tel || '', guardar: true, enLinea: PG.real(tt) ? (ex) => ex.guardar ? PG.irAPagar('/cobros/enlace', { tid: tt.id, c: pp.concepto, guardar: true }) : CK.pagarAqui({ datos: { tipo: 'glow', tid: tt.id, c: pp.concepto }, respaldo: { ruta: '/cobros/enlace', datos: { tid: tt.id, c: pp.concepto, guardar: false } }, monto: pp.monto, a: 'GLOW APP', concepto: pp.txt + ' · ' + tt.nombre }) : null, onPagado: (m, ex = {}) => {
       /* Prototipo: con la nube activa el registro lo hace el servidor al recibir el aviso del procesador; aquí solo en modo demo. */
       if (!N.activa() && t.cobro) { S.registrarPago(t.id, { concepto: pp.concepto, monto: pp.monto, metodo: m === 'Tarjeta' ? 'Link de pago (tarjeta)' : 'Transferencia', nota: 'Pago por link' }); if (ex.guardar) S.guardar('tenants', { id: t.id, cobro: { ...S.tenant(t.id).cobro, auto: true, tarjeta: 'Visa •••• 4242 (ejemplo)' } }); }
       confetti();

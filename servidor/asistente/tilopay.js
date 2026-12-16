@@ -66,6 +66,25 @@ const llamar = async (cred, ruta, cuerpo, fetcher = fetch) => {
   const r = await fetcher(`${HOST}/api/v1/${ruta}`, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', authorization: 'bearer ' + await token(cred, fetcher) }, body: JSON.stringify(cuerpo) });
   return r.json().catch(() => ({}));
 };
+/** Token del SDK (pago dentro de Glow): POST /api/v1/loginSdk con apiuser, password y key. Lo usa el navegador para Tilopay.Init();
+    la tarjeta va del navegador directo a Tilopay, nunca pasa por nuestro servidor. Lo reusamos unos minutos. */
+const SDKT = new Map();
+export async function tokenSdk(cred, fetcher = fetch) {
+  const t = SDKT.get(cred.apiuser); if (t && t.vence > Date.now()) return t.token;
+  const r = await fetcher(`${HOST}/api/v1/loginSdk`, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ apiuser: cred.apiuser, password: cred.password, key: cred.key }) });
+  const j = await r.json().catch(() => ({}));
+  if (!j.access_token) throw new Error('Tilopay no abrió el pago seguro');
+  SDKT.set(cred.apiuser, { token: j.access_token, vence: Date.now() + 5 * 60e3 });
+  return j.access_token;
+}
+/** Datos para Tilopay.Init() en el navegador (mismos datos de cliente que la página alojada). */
+export function datosSdk({ monto, orden, retorno, webhook, cliente = {}, emailRespaldo }) {
+  if (!(Number(monto) >= 1)) throw new Error('El cobro mínimo es $1.00');
+  const { FirstName, LastName } = nombreSeparado(cliente.nombre);
+  const tel = String(cliente.tel || '').replace(/\D/g, '').slice(-8);
+  const email = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cliente.email || '') ? cliente.email : emailRespaldo;
+  return { monto: dinero(monto), orden, redirect: retorno, webhook: webhook || '', email, nombre: FirstName, apellido: LastName, tel: tel ? '507' + tel : '' };
+}
 /** Pide a Tilopay la URL de su página de pago. */
 export async function crearPago(cred, datos, fetcher = fetch) {
   const j = await llamar(cred, 'processPayment', cuerpoPago({ key: cred.key, ...datos }), fetcher);

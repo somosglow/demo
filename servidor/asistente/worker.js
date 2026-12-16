@@ -30,6 +30,7 @@ export default {
       if (PAG.demasiados(req, url.pathname === '/pagos/probar' ? 5 : 20)) return new Response(JSON.stringify({ error: 'Demasiados intentos. Espera un minuto.' }), { status: 429, headers: { 'content-type': 'application/json', ...PAG.cors() } });
       const falla = e => { console.error('pagos', e); return new Response(JSON.stringify({ error: e.message || 'error' }), { status: 500, headers: { 'content-type': 'application/json', ...PAG.cors() } }); };
       if (url.pathname === '/pagos/abono' && req.method === 'POST') return PAG.abono(req, env).catch(falla);
+      if (url.pathname === '/pagos/sdk' && req.method === 'POST') return PAG.sdk(req, env, { montoMensual: COB.montoMensual, cuotaInstalacion: COB.cuotaInstalacion }).catch(falla);
       if (url.pathname === '/pagos/probar' && req.method === 'POST') return PAG.probar(req).catch(falla);
       if (url.pathname === '/pagos/calentar') return PAG.calentar(req, env).catch(falla);
       if (url.pathname === '/citas/guardar' && req.method === 'POST') return PAG.guardarCita(req, env).catch(falla);

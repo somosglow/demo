@@ -69,48 +69,75 @@ export async function diag(req) {
   return json({ ok: true });
 }
 
-/** POST /pagos/abono { tid, bid } → { url } de la página de pago de Tilopay. El monto lo pone el servidor, no el cliente. */
-export async function abono(req, env) {
-  const { tid, bid, cita } = await req.json().catch(() => ({}));
-  if (!/^[\w-]{3,40}$/.test(tid || '') || !/^[\w-]{3,40}$/.test(bid || '')) return json({ error: 'faltan datos' }, 400);
-  /* Todo lo que se necesita se pide a la vez (negocio, cita, credenciales, servicios, cliente) para que el pago abra rápido. */
+/** Prepara el abono de una cita: lee todo a la vez, guarda la cita si el celular aún no la subió y deja la orden guardada antes de cobrar.
+    Devuelve { error, status } o { cred, n, b, c, falta, orden, retorno, cita }. El monto lo pone el servidor, no el cliente. */
+async function prepararAbono(req, env, { tid, bid, cita }) {
+  if (!/^[\w-]{3,40}$/.test(tid || '') || !/^[\w-]{3,40}$/.test(bid || '')) return { error: 'faltan datos', status: 400 };
   const cid = cita?.cid && /^[\w-]{3,40}$/.test(cita.cid) ? cita.cid : '';
   let [n, b, cred, svs, c] = await Promise.all([DB.leer(env, `negocios/${tid}`), DB.leer(env, `negocios/${tid}/bookings/${bid}`), credNegocio(env, tid),
     cita ? DB.lista(env, `negocios/${tid}/services`) : null, cid ? DB.leer(env, `negocios/${tid}/clients/${cid}`) : null]);
-  if (!n) return json({ error: 'no existe' }, 404);
-  if (!cred || !n.pagos?.enLinea) return json({ error: 'Este negocio todavía no recibe pagos en línea' }, 409);
-  if (cred) TP.token(cred).catch(() => {}); // calienta la sesión con Tilopay mientras se guarda la cita
+  if (!n) return { error: 'no existe', status: 404 };
+  if (!cred || !n.pagos?.enLinea) return { error: 'Este negocio todavía no recibe pagos en línea', status: 409 };
   const orden = TP.nuevaOrden('ab', bid);
   if (!b && cita) b = await citaDesdeApp(env, n, bid, cita, { servicios: svs, orden }).catch(e => { console.error('cita', e.message); return null; }); // el celular todavía no la subió: la guarda el servidor
-  if (!b) return json({ error: 'no existe' }, 404);
+  if (!b) return { error: 'no existe', status: 404 };
   const falta = Math.min(Number(b.pago?.deposito || 0), Number(b.total || 0)) - Number(b.pago?.pagado || 0);
-  if (!(falta >= 1)) return json({ error: 'Esta cita no tiene abono pendiente' }, 409);
+  if (!(falta >= 1)) return { error: 'Esta cita no tiene abono pendiente', status: 409 };
   if (!c && b.cid && b.cid !== cid) c = await DB.leer(env, `negocios/${tid}/clients/${b.cid}`);
   if (b.pago?.orden !== orden) await DB.escribir(env, `negocios/${tid}/bookings/${bid}`, { pago: { ...(b.pago || {}), orden, ordenEn: DB.ahoraPA() } }); // la orden queda guardada antes de cobrar
   const retorno = `${new URL(req.url).origin}/pagos/retorno?t=abono&tid=${tid}&bid=${bid}`;
-  const e = await TP.crearPago(cred, { monto: falta, orden, retorno, cliente: { nombre: c?.nombre || cita?.nombreCliente || '', tel: c?.tel || '', email: c?.email }, datos: { t: 'abono', tid, bid } });
+  return { cred, n, b, c, falta, orden, retorno, cliente: { nombre: c?.nombre || cita?.nombreCliente || '', tel: c?.tel || '', email: c?.email } };
+}
+
+/** POST /pagos/abono { tid, bid, cita } → { url } de la página de pago de Tilopay (respaldo si el pago dentro de Glow no carga). */
+export async function abono(req, env) {
+  const d = await req.json().catch(() => ({}));
+  const tok = credNegocio(env, d.tid || '').then(cr => cr && TP.token(cr)).catch(() => {}); // calienta la sesión con Tilopay mientras se guarda la cita
+  const p = await prepararAbono(req, env, d); if (p.error) return json({ error: p.error }, p.status);
+  await tok;
+  const e = await TP.crearPago(p.cred, { monto: p.falta, orden: p.orden, retorno: p.retorno, cliente: p.cliente, datos: { t: 'abono', tid: d.tid, bid: d.bid } });
   return json({ url: e.url });
+}
+
+/** POST /pagos/sdk { tipo: abono|glow, ... } → datos para pagar DENTRO de Glow con el SDK de Tilopay (la tarjeta va directo a Tilopay).
+    abono: { tid, bid, cita }. glow: { tid, c } (sin guardar tarjeta; para guardarla se usa la página de Tilopay). */
+export async function sdk(req, env, { montoMensual, cuotaInstalacion }) {
+  const d = await req.json().catch(() => ({}));
+  if (d.tipo === 'glow') {
+    const g = await prepararGlow(req, env, { ...d, guardar: false }, { montoMensual, cuotaInstalacion }); if (g.error) return json({ error: g.error }, g.status);
+    const token = await TP.tokenSdk(g.cred);
+    return json({ token, ...TP.datosSdk({ monto: g.monto, orden: g.orden, retorno: g.retorno, webhook: g.webhook, cliente: g.cliente, emailRespaldo: `negocio-${g.n.id}@somosglow.app` }) });
+  }
+  const tok = credNegocio(env, d.tid || '').then(cr => cr && TP.tokenSdk(cr)).catch(() => null); // el token se pide mientras se prepara la cita
+  const p = await prepararAbono(req, env, d); if (p.error) return json({ error: p.error }, p.status);
+  const token = (await tok) || await TP.tokenSdk(p.cred);
+  return json({ token, ...TP.datosSdk({ monto: p.falta, orden: p.orden, retorno: p.retorno, cliente: p.cliente, emailRespaldo: `cita-${p.b.id}@clientes.somosglow.app` }) });
 }
 
 /** GET /pagos/calentar?tid=: la app lo llama al llegar a confirmar la cita; deja lista la sesión con Tilopay y la base. */
 export async function calentar(req, env) {
   const tid = new URL(req.url).searchParams.get('tid') || '';
-  if (/^[\w-]{3,40}$/.test(tid)) { const cred = await credNegocio(env, tid).catch(() => null); if (cred) await TP.token(cred).catch(() => {}); }
+  if (/^[\w-]{3,40}$/.test(tid)) { const cred = await credNegocio(env, tid).catch(() => null); if (cred) await Promise.all([TP.token(cred).catch(() => {}), TP.tokenSdk(cred).catch(() => {})]); }
   return json({ ok: true }, 200, { 'cache-control': 'no-store' });
 }
 
-/** POST /cobros/enlace { tid, c: instalacion|mensualidad, guardar } → { url } para que el negocio le pague a Glow. */
-export async function enlaceGlow(req, env, { montoMensual, cuotaInstalacion }) {
-  const { tid, c, guardar } = await req.json().catch(() => ({}));
-  const n = /^[\w-]{3,40}$/.test(tid || '') ? await DB.leer(env, `negocios/${tid}`) : null; if (!n) return json({ error: 'no existe' }, 404);
-  const cred = credGlow(env); if (!cred) return json({ error: 'Glow todavía no tiene Tilopay conectado' }, 409);
+async function prepararGlow(req, env, { tid, c, guardar }, { montoMensual, cuotaInstalacion }) {
+  const n = /^[\w-]{3,40}$/.test(tid || '') ? await DB.leer(env, `negocios/${tid}`) : null; if (!n) return { error: 'no existe', status: 404 };
+  const cred = credGlow(env); if (!cred) return { error: 'Glow todavía no tiene Tilopay conectado', status: 409 };
   const concepto = c === 'instalacion' ? 'instalacion' : 'mensualidad';
   const monto = concepto === 'instalacion' ? cuotaInstalacion(n) : montoMensual(n);
-  if (!(monto >= 1)) return json({ error: 'No hay nada por pagar' }, 409);
+  if (!(monto >= 1)) return { error: 'No hay nada por pagar', status: 409 };
   const orden = TP.nuevaOrden('gl', tid);
   await DB.escribir(env, `negocios/${tid}/privado/cobroPendiente`, { orden, concepto, monto, guardar: !!guardar, fecha: DB.ahoraPA() });
-  const retorno = `${new URL(req.url).origin}/pagos/retorno?t=glow&tid=${tid}`;
-  const e = await TP.crearPago(cred, { monto, orden, retorno, webhook: `${new URL(req.url).origin}/cobros/aviso?tid=${tid}`, guardarTarjeta: !!guardar, cliente: { nombre: n.dueno || n.nombre, tel: n.tel, email: n.email }, datos: { t: 'glow', tid, concepto } });
+  const o = new URL(req.url).origin;
+  return { n, cred, concepto, monto, orden, retorno: `${o}/pagos/retorno?t=glow&tid=${tid}`, webhook: `${o}/cobros/aviso?tid=${tid}`,
+    cliente: { nombre: n.dueno || n.nombre, tel: n.tel, email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(n.email || '') ? n.email : `negocio-${tid}@somosglow.app` } };
+}
+/** POST /cobros/enlace { tid, c: instalacion|mensualidad, guardar } → { url } para que el negocio le pague a Glow en la página de Tilopay. */
+export async function enlaceGlow(req, env, precios) {
+  const d = await req.json().catch(() => ({}));
+  const g = await prepararGlow(req, env, d, precios); if (g.error) return json({ error: g.error }, g.status);
+  const e = await TP.crearPago(g.cred, { monto: g.monto, orden: g.orden, retorno: g.retorno, webhook: g.webhook, guardarTarjeta: !!d.guardar, cliente: g.cliente, datos: { t: 'glow', tid: d.tid, concepto: g.concepto } });
   return json({ url: e.url });
 }
 

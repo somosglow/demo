@@ -1,5 +1,6 @@
 import * as S from './store.js';
 import * as PG from './pagos.js';
+import * as CK from './checkout.js';
 import * as WA from './whatsapp.js';
 import * as N from './nube.js';
 import { canjear as canjearCupon } from './canje.js';
@@ -794,7 +795,7 @@ export function render(el, [slug, sec = 'inicio']) {
   }
   function pagarGlow() {
     const t = T(); const pp = porPagar(t);
-    pagoSheet({ monto: pp.monto, a: 'GLOW APP', concepto: pp.txt, metodos: ['Tarjeta', 'ACH'], tel: t.tel || '', guardar: true, enLinea: PG.real(t) ? (ex) => PG.irAPagar('/cobros/enlace', { tid, c: pp.concepto, guardar: !!ex.guardar }) : null, onPagado: (m, ex = {}) => {
+    pagoSheet({ monto: pp.monto, a: 'GLOW APP', concepto: pp.txt, metodos: ['Tarjeta', 'ACH'], tel: t.tel || '', guardar: true, enLinea: PG.real(t) ? (ex) => ex.guardar ? PG.irAPagar('/cobros/enlace', { tid, c: pp.concepto, guardar: true }) : CK.pagarAqui({ datos: { tipo: 'glow', tid, c: pp.concepto }, respaldo: { ruta: '/cobros/enlace', datos: { tid, c: pp.concepto, guardar: false } }, monto: pp.monto, a: 'GLOW APP', concepto: pp.txt }) : null, onPagado: (m, ex = {}) => {
       if (!t.cobro) S.guardar('tenants', { id: tid, cobro: cobroDe(t) });
       S.registrarPago(tid, { concepto: pp.concepto, monto: pp.monto, metodo: m, nota: cobroDe(T()).ejemplo ? 'Pago de prueba (demo)' : '' });
       if (ex.guardar) S.guardar('tenants', { id: tid, cobro: { ...T().cobro, auto: true, tarjeta: 'Visa •••• 4242 (ejemplo)' } });

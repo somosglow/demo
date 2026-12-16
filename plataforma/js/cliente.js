@@ -1,5 +1,6 @@
 import * as S from './store.js';
 import * as PG from './pagos.js';
+import * as CK from './checkout.js';
 import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, MESES, toast, sheet, closeSheet, confetti, tilt, setBrand, vibrar, ics, wa, estrellas, avatar , tarjetaFid, selloHtml , animarFid, llenarFid , celebrarPremio, leerImagen, pagoSheet } from './ui.js';
 import qrcode from '../vendor/qrcode.mjs';
 
@@ -217,7 +218,7 @@ export function render(el, [slug]) {
     st.paso = 3; const y = yo(); const t = T(); const c = q(); const m = S.member(st.asignado);
     const ab = abonoDe(t, c.total, y.tel); const dep = ab?.obligatorio ? ab.monto : 0; const confia = (t.demo || PG.abonoEnLinea(t)) && !!S.abonoConf(t) && !ab; const paga = ab && (ab.obligatorio || st.abonar);
     const pais = y.pais || '507';
-    PG.calentar(t);
+    PG.calentar(t); if (PG.abonoEnLinea(t)) CK.precargar();
     shell(`<h2 class="in" style="margin:18px 0 14px">${L('Confirma tu cita')}</h2>
       <div class="card glass tilt in2"><div class="row pop"><div class="av r" style="--c:${m.color}">${esc(ini(m.nombre))}</div><div class="g"><div class="b">${fechaL(S.parse(st.fecha + 'T00:00'))}</div><div class="mut sm">${h12(st.hora)} · ${durL(c.dur)} · con ${esc(m.nombre)}</div><div class="xs mut">${esc(suc()?.nombre || '')}</div></div></div>
         <hr>${c.lineas.map(l => `<div class="row sp sm" style="margin:6px 0"><span>${esc(l.nombre)}${l.oferta ? ` <span class="pill br" style="font-size:10px">${esc(l.oferta)}</span>` : ''}</span><span>${S.money(l.base)}</span></div>`).join('')}
@@ -280,7 +281,9 @@ export function render(el, [slug]) {
         b = S.crearCita(tid, { items: st.items, extras: st.extras, staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, cliente: { nombre, tel, promos, consentimiento: S.iso(new Date()) }, nota, deposito: dep, metodo: 'Tarjeta', origen: 'app', cupon: st.cupon, sucursal: st.suc, diseno: S.pideDiseno(T(), st.items) ? st.diseno : '', referencia: S.pideDiseno(T(), st.items) ? st.ref : null, pagoEnLinea: { obligatorio: !!ab?.obligatorio } });
         st.reag = null; st.diseno = ''; st.ref = {}; st.abonar = false;
       } catch (e) { closeSheet(); toast(e.message, 'x'); st.hora = null; hora(); return; }
-      try { await PG.irAPagar('/pagos/abono', { tid, bid: b.id, cita: b }); }
+      const cuerpo = { tid, bid: b.id, cita: b };
+      try { await CK.pagarAqui({ datos: { tipo: 'abono', ...cuerpo }, respaldo: { ruta: '/pagos/abono', datos: cuerpo }, monto: dep, a: t.nombre, concepto: 'Abono para separar tu cita',
+        alCancelar: () => { if (ab?.obligatorio) toast('Tu hora queda apartada 30 minutos. Paga el abono desde Mis citas.'); listo(b); } }); }
       catch (e) { closeSheet(); toast((ab?.obligatorio ? 'No pudimos abrir el pago. Tu hora queda apartada 30 minutos: intenta de nuevo desde Mis citas.' : 'No pudimos abrir el pago, pero tu cita quedó confirmada sin abono.') + (e?.message ? ' (' + e.message + ')' : ''), 'x'); listo(b); }
     } });
     pagoSheet({ monto: dep, a: t.nombre, concepto: 'Abono para separar tu cita', metodos: S.abonoConf(t)?.metodos || ['Yappy', 'Tarjeta'], tel, onPagado: hacer });
@@ -333,7 +336,8 @@ export function render(el, [slug]) {
     $$('[data-reag]').forEach(x => x.onclick = () => { const b = S.booking(x.dataset.reag); Object.assign(st, { items: b.items, extras: b.extras || [], staffId: b.staffId, fecha: null, hora: null, reag: b.id }); closeSheet(); hora(); toast('Elige la nueva hora', 'cal'); });
     $$('[data-rep]').forEach(x => x.onclick = () => { const b = S.booking(x.dataset.rep); Object.assign(st, { items: b.items.filter(S.service), extras: [], staffId: b.staffId, fecha: null, hora: null }); closeSheet(); hora(); });
     $$('[data-pase]').forEach(x => x.onclick = () => { closeSheet(); verPase(x.dataset.pase); });
-    $$('[data-pagab]').forEach(x => x.onclick = async () => { x.textContent = 'Abriendo el pago seguro…'; try { await PG.irAPagar('/pagos/abono', { tid, bid: x.dataset.pagab, cita: S.bookings(tid).find(z => z.id === x.dataset.pagab) || null }); } catch (e) { toast(e.message, 'x'); mis(); } });
+    $$('[data-pagab]').forEach(x => x.onclick = async () => { x.textContent = 'Abriendo el pago seguro…'; const bb = S.bookings(tid).find(z => z.id === x.dataset.pagab) || null; const cuerpo = { tid, bid: x.dataset.pagab, cita: bb };
+      try { await CK.pagarAqui({ datos: { tipo: 'abono', ...cuerpo }, respaldo: { ruta: '/pagos/abono', datos: cuerpo }, monto: Number(bb?.pago?.deposito || 0) - Number(bb?.pago?.pagado || 0), a: T().nombre, concepto: 'Abono de tu cita', alCancelar: mis }); } catch (e) { toast(e.message, 'x'); mis(); } });
     $$('[data-res]').forEach(x => x.onclick = () => resena(x.dataset.res, c));
   }
   /* el abono solo se pide si se puede cobrar de verdad (pasarela conectada) o en los negocios de ejemplo */

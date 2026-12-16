@@ -76,3 +76,13 @@ test('si Tilopay deja el pago aprobado sin capturar, Glow lo captura', async () 
   assert.equal(v.capturada, true); assert.equal(pedida.type, '1'); assert.equal(pedida.amount, '1.00');
   const w = await asegurarCaptura({}, { aprobada: true, capturada: true, orden: 'o', monto: 1 }); assert.equal(w.capturada, true);
 });
+
+test('SDK: token con loginSdk (apiuser, password y key) y datos para Init', async () => {
+  const { tokenSdk, datosSdk } = await import('./tilopay.js');
+  let cuerpo, ruta; const f = async (u, o) => { ruta = u; cuerpo = JSON.parse(o.body); return { json: async () => ({ access_token: 'SDK1' }) }; };
+  assert.equal(await tokenSdk({ apiuser: 'u-sdk', password: 'p', key: 'k' }, f), 'SDK1');
+  assert.match(ruta, /\/api\/v1\/loginSdk$/); assert.deepEqual(cuerpo, { apiuser: 'u-sdk', password: 'p', key: 'k' });
+  const d = datosSdk({ monto: 1, orden: 'ab-x-1', retorno: 'https://w/r', cliente: { nombre: 'Ana Pérez', tel: '6123-4567' }, emailRespaldo: 'cita-x@clientes.somosglow.app' });
+  assert.equal(d.monto, '1.00'); assert.equal(d.email, 'cita-x@clientes.somosglow.app'); assert.equal(d.tel, '50761234567'); assert.equal(d.nombre, 'Ana');
+  assert.throws(() => datosSdk({ monto: 0.5, orden: 'o', retorno: 'r' }));
+});
