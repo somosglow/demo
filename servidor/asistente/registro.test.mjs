@@ -39,4 +39,7 @@ test('foto de la lista de precios: limpia lo que devuelve la IA', async () => {
   const f = async (u, o) => ({ ok: true, json: async () => ({ content: [{ type: 'text', text: 'Aquí va:\n{"servicios":[{"cat":"Uñas","nombre":"Acrílicas","dur":90,"precio":35}]}' }] }) });
   const r = await leerPrecios(req({ imagen: img, tipo: 'unas' }), { ANTHROPIC_API_KEY: 'k' }, f);
   assert.deepEqual(await r.json(), { servicios: [{ cat: 'Uñas', nombre: 'Acrílicas', dur: 90, precio: 35 }] });
+  let fotos = 0; const g = async (u, o) => { fotos = JSON.parse(o.body).messages[0].content.filter(c => c.type === 'image').length; return f(u, o); };
+  await leerPrecios(req({ imagenes: [img, img, img] }), { ANTHROPIC_API_KEY: 'k' }, g); assert.equal(fotos, 3);
+  assert.equal(limpiarServicios({ servicios: [{ nombre: 'Corte', precio: 10 }, { nombre: 'corte', precio: 10 }] }).length, 1);
 });
