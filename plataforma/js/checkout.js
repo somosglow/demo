@@ -55,9 +55,9 @@ export async function pagarAqui({ datos, respaldo, monto, a, concepto, alCancela
       <select id="tlpy_saved_cards" name="tlpy_saved_cards" hidden aria-hidden="true"><option value=""></option></select>
       <div id="tp-card">
         <div class="field"><label for="tlpy_cc_number">Número de tarjeta <span class="xs mut" id="tp-marca"></span></label>
-          <input id="tlpy_cc_number" name="cardnumber" inputmode="numeric" autocomplete="cc-number" placeholder="1234 5678 9012 3456" maxlength="19"></div>
+          <input id="tlpy_cc_number" name="cardnumber" inputmode="numeric" autocomplete="cc-number" placeholder="1234 5678 9012 3456"></div>
         <div class="row" style="gap:10px">
-          <div class="field g"><label for="tlpy_cc_expiration_date">Vence</label><input id="tlpy_cc_expiration_date" name="exp-date" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/AA" maxlength="5"></div>
+          <div class="field g"><label for="tlpy_cc_expiration_date">Vence</label><input id="tlpy_cc_expiration_date" name="exp-date" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/AA"></div>
           <div class="field g"><label for="tlpy_cvv">Código (CVV)</label><input id="tlpy_cvv" name="cvc" inputmode="numeric" autocomplete="cc-csc" placeholder="123" maxlength="4"></div>
         </div>
       </div>
@@ -105,18 +105,17 @@ export async function pagarAqui({ datos, respaldo, monto, a, concepto, alCancela
     modo = b.dataset.tpm; $$('[data-tpm]').forEach(x => x.classList.toggle('on', x === b));
     $('#tp-card').hidden = modo !== 'card'; $('#tp-yappy').hidden = modo !== 'yappy'; sel.value = (modo === 'yappy' ? yappy : tarjeta).id;
   });
-  num.oninput = () => { num.value = num.value.replace(/\D/g, '').slice(0, 19); };
+  /* El SDK de Tilopay da formato a la tarjeta (4012 0000 …) y a la fecha (12 / 29): no tocamos esos campos, solo validamos los dígitos. */
   num.onchange = async () => { try { const t = await T.getCardType(); const k = String(t?.message || t?.type || t || '').toLowerCase(); $('#tp-marca').textContent = MARCA[k] || ''; } catch (e) {} };
-  exp.oninput = e => { let v = exp.value.replace(/\D/g, '').slice(0, 4); if (v.length === 1 && +v > 1) v = '0' + v; exp.value = v.length > 2 || (v.length === 2 && e.inputType !== 'deleteContentBackward') ? v.slice(0, 2) + '/' + v.slice(2) : v; };
   cvv.oninput = () => { cvv.value = cvv.value.replace(/\D/g, '').slice(0, 4); };
   setTimeout(() => num.focus(), 250);
 
   $('#tp-form').onsubmit = async ev => {
     ev.preventDefault(); if (btn.disabled) return;
     if (modo === 'card') {
-      const [mm, aa] = exp.value.split('/'); const hoy = new Date(); const vence = new Date(2000 + +aa, +mm, 1);
-      if (!luhn(num.value)) { num.focus(); return toast('Revisa el número de la tarjeta', 'x'); }
-      if (!(+mm >= 1 && +mm <= 12) || !/^\d\d$/.test(aa || '') || vence <= hoy) { exp.focus(); return toast('Revisa la fecha de vencimiento (MM/AA)', 'x'); }
+      const nd = num.value.replace(/\D/g, ''), ed = exp.value.replace(/\D/g, ''); const mm = ed.slice(0, 2), aa = ed.slice(-2); const vence = new Date(2000 + +aa, +mm, 1);
+      if (!luhn(nd)) { num.focus(); return toast('Revisa el número de la tarjeta', 'x'); }
+      if (!(+mm >= 1 && +mm <= 12) || !/^\d\d$/.test(aa || '') || ed.length !== 4 && ed.length !== 6 || vence <= new Date()) { exp.focus(); return toast('Revisa la fecha de vencimiento (MM/AA)', 'x'); }
       if (!/^\d{3,4}$/.test(cvv.value)) { cvv.focus(); return toast('Revisa el código de seguridad', 'x'); }
     } else {
       const tel = $('#tp-tel').value.replace(/\D/g, '').slice(-8);
