@@ -92,26 +92,43 @@ async function registrar(tid) {
 function nuevo(el) {
   const publico = !location.hash.startsWith('#/glow');
   const d = { nombre: '', tipo: 'barberia', zona: '', tel: '', equipo: [{ nombre: '', sids: null, comision: 40 }], mismoServ: true, comDistinta: false, comision: 40, color: PALETAS[0][0], color2: PALETAS[0][1], plan: 'Pro', inst: 'propia', logo: '', portada: '', servicios: null, clientes: '', estilo: '' }; let paso = 0;
+  if (publico) try { const b = JSON.parse(localStorage.getItem('glow.borrador') || 'null'); if (b && Date.now() - b.t < 14 * 864e5 && b.d?.nombre) { Object.assign(d, b.d); paso = Math.min(4, b.paso || 0); setTimeout(() => toast('Seguimos donde te quedaste ✨', 'check'), 400); } } catch (e) {}
   const pasos = ['Tu negocio', 'Tu estilo', 'Servicios y precios', 'Equipo y plan', 'Tus clientes'];
   const pinta = () => {
     setBrand({ color: d.color, color2: d.color2 });
     if (!d.servicios || d._tipo !== d.tipo) { d.servicios = S.plantilla(d.tipo); d._tipo = d.tipo; }
     el.innerHTML = `<header class="top"><div class="wrap in-top">${paso ? `<button class="ico" data-a="atras">${ic('back')}</button>` : `<a class="ico" href="#/">${ic('x')}</a>`}<div class="g"><div class="b">Crea tu app · ${pasos[paso]}</div><div class="steps" style="margin-top:6px">${pasos.map((_, i) => `<i class="${i <= paso ? 'on' : ''}"></i>`).join('')}</div></div></div></header>
     <main class="wrap" style="padding-bottom:120px">${[p0, p1, p2, p3, p4][paso]()}</main>
-    <div class="dock"><div style="max-width:560px;margin:0 auto"><button class="btn w" data-a="sig">${paso === 4 ? ic('bolt', 18) + ' Crear mi app' : 'Continuar ' + ic('next', 16)}</button></div></div>`;
-    tilt(el); enlazar();
+    <div class="dock"><div style="max-width:560px;margin:0 auto"><button class="btn w" data-a="sig">${paso === 4 ? ic('bolt', 18) + ' Crear mi app' : 'Continuar ' + ic('next', 16)}</button>${paso === 1 ? '<button class="btn ghost w sm" data-a="sig" style="margin-top:6px;border:0">Saltar, lo hago después</button>' : ''}</div></div>`;
+    tilt(el); enlazar(); guardarBorrador();
+    if (paso === 0 && !d.nombre) setTimeout(() => $('#d-n')?.focus(), 300);
   };
-  const p0 = () => `<h1 class="in" style="font-size:32px;margin:22px 0 6px">¿Cómo se llama tu negocio?</h1><p class="mut in">En pocos minutos tienes tu app lista para compartir.</p>
-    <div class="in2" style="margin-top:18px"><div class="field"><label>Nombre</label><input id="d-n" value="${esc(d.nombre)}" placeholder="Ej.: Barbería Los Reyes"></div>
-    <label>Tipo de negocio</label><div class="grid g2" style="margin-bottom:14px">${Object.entries(S.TIPOS).map(([k, v]) => `<button class="chip ${d.tipo === k ? 'on' : ''}" data-tipo="${k}" style="justify-content:center;padding:12px">${v}</button>`).join('')}</div>
-    <div class="field"><label>Zona / dirección</label><input id="d-z" value="${esc(d.zona)}" placeholder="Ej.: San Francisco, Panamá"></div><div class="field"><label>WhatsApp del negocio</label><input id="d-t" type="tel" value="${esc(d.tel)}" placeholder="6000-0000"></div></div>`;
-  const p1 = () => `<h1 class="in" style="font-size:32px;margin:22px 0 6px">Tu estilo</h1><p class="mut in">Tus colores, tu logo y tu foto de portada. Todo se puede cambiar después.</p>
-    <h3 style="margin:18px 0 8px">Estilo de tu app</h3><p class="xs mut" style="margin:-4px 0 10px">Cómo la ven tus clientes. Puedes cambiarlo cuando quieras.</p>${pickerEstilos(d.estilo || S.estiloDe(d.tipo), d.nombre || 'Tu negocio')}<h3 style="margin:20px 0 0">Colores</h3><div class="grid in2" style="margin:18px 0;grid-template-columns:repeat(4,1fr)">${PALETAS.map(([a, b], i) => `<button class="card tilt" data-pal="${i}" style="aspect-ratio:1;padding:0;cursor:pointer;background:linear-gradient(135deg,${b},${a});border:${d.color === a ? '3px solid #0F1420' : '1px solid var(--line)'}"></button>`).join('')}</div>
-    <div class="grid g2 in3"><div class="field"><label>Color principal</label><input id="d-c" type="color" value="${d.color}" style="height:50px;padding:6px"></div><div class="field"><label>Secundario</label><input id="d-c2" type="color" value="${d.color2}" style="height:50px;padding:6px"></div></div>
-    <div class="grid g2 in3"><label style="cursor:pointer;margin:0"><div style="height:110px;border-radius:18px;border:1.5px dashed var(--line2);display:grid;place-items:center;${d.logo ? `background:#fff url(${d.logo}) center/contain no-repeat` : ''}">${d.logo ? '' : `<span class="sm mut">${ic('plus')} Logo</span>`}</div><input type="file" accept="image/*" id="d-lf" hidden></label>
-      <label style="cursor:pointer;margin:0"><div style="height:110px;border-radius:18px;border:1.5px dashed var(--line2);display:grid;place-items:center;${d.portada ? `background:url(${d.portada}) center/cover` : ''}">${d.portada ? '' : `<span class="sm mut">${ic('plus')} Portada</span>`}</div><input type="file" accept="image/*" id="d-pf" hidden></label></div>
-    <div class="cover in4" style="margin-top:14px;padding:18px;${d.portada ? `background:linear-gradient(180deg,rgba(10,12,18,.1),rgba(10,12,18,.7)),url(${d.portada}) center/cover` : ''}"><div class="row" style="position:relative;z-index:1">${d.logo ? `<div class="av" style="background:#fff url(${d.logo}) center/contain no-repeat"></div>` : `<div class="av" style="--c:#fff;color:var(--brand)">${esc(ini(d.nombre || 'Tu negocio'))}</div>`}<div class="g"><div class="b">${esc(d.nombre || 'Tu negocio')}</div><div class="xs" style="opacity:.85">${esc(S.TIPOS[d.tipo])}</div></div><span class="btn sm" style="background:#fff;color:#0F1420">Reservar</span></div></div>`;
-  const p2 = () => `<h1 class="in" style="font-size:30px;margin:22px 0 6px">Tus servicios y precios</h1><p class="mut in">Te pusimos una lista típica de ${esc(S.TIPOS[d.tipo].toLowerCase())}. Cambia nombres, minutos y precios a los tuyos (sin ITBMS), borra o agrega.</p>
+  const ICT = { barberia: '💈', unas: '💅', salon: '💇‍♀️', spa: '🧖‍♀️', estetica: '✨' };
+  const ZONAS = ['San Francisco', 'Obarrio', 'Bella Vista', 'El Cangrejo', 'Costa del Este', 'Punta Pacífica', 'Albrook', 'Condado del Rey', 'Clayton', 'Vía España', 'Vía Argentina', 'Los Pueblos', 'Brisas del Golf', 'San Miguelito', 'Villa Lucre', 'Juan Díaz', 'Tocumen', 'Pedregal', 'Arraiján', 'Vista Alegre', 'La Chorrera', 'Coronado', 'Chame', 'David', 'Santiago', 'Colón', 'Penonomé', 'Las Tablas', 'Chitré', 'Boquete'];
+  const sub = n => `<p class="xs mut in" style="margin:2px 0 0">Paso ${n} de 5 · ${['toma menos de 5 minutos', 'todo se puede cambiar después', 'lo puedes ajustar después', 'casi listo', 'último paso'][n - 1]}</p>`;
+  const p0 = () => `<h1 class="in" style="font-size:32px;margin:18px 0 0">Empecemos por lo básico</h1>${sub(1)}
+    <div class="in2" style="margin-top:18px"><div class="field"><label>Nombre de tu negocio</label><input id="d-n" value="${esc(d.nombre)}" placeholder="Ej.: Barbería Los Reyes" autocomplete="organization" enterkeyhint="next"></div>
+    <label>¿Qué tipo de negocio es?</label><div class="grid g2" style="margin-bottom:14px">${Object.entries(S.TIPOS).map(([k, v]) => `<button class="chip ${d.tipo === k ? 'on' : ''}" data-tipo="${k}" style="justify-content:flex-start;padding:12px 14px;gap:8px"><span style="font-size:20px">${ICT[k] || '✨'}</span>${v}</button>`).join('')}</div>
+    <div class="field"><label>¿Dónde queda?</label><input id="d-z" list="d-zl" value="${esc(d.zona)}" placeholder="Ej.: San Francisco" autocomplete="address-level2" enterkeyhint="next"><datalist id="d-zl">${ZONAS.map(z => `<option value="${z}, Panamá">`).join('')}</datalist></div>
+    <div class="field"><label>WhatsApp del negocio</label><input id="d-t" type="tel" inputmode="tel" value="${esc(d.tel)}" placeholder="6000-0000" autocomplete="tel-national" maxlength="9" enterkeyhint="done"><div class="xs mut" style="margin-top:4px">Aquí te avisamos de cada cita nueva.</div></div></div>`;
+  const vista = () => `<div class="cover in" style="margin-top:14px;padding:18px;${d.portada ? `background:linear-gradient(180deg,rgba(10,12,18,.1),rgba(10,12,18,.7)),url(${d.portada}) center/cover` : ''}"><div class="row" style="position:relative;z-index:1">${d.logo ? `<div class="av" style="background:#fff url(${d.logo}) center/contain no-repeat"></div>` : `<div class="av" style="--c:#fff;color:var(--brand)">${esc(ini(d.nombre || 'Tu negocio'))}</div>`}<div class="g"><div class="b">${esc(d.nombre || 'Tu negocio')}</div><div class="xs" style="opacity:.85">${esc(S.TIPOS[d.tipo])}</div></div><span class="btn sm" style="background:#fff;color:#0F1420">Reservar</span></div></div>
+    <p class="xs mut c" style="margin:6px 0 0">Así te ven tus clientes</p>`;
+  const p1 = () => `<h1 class="in" style="font-size:32px;margin:18px 0 0">Tu marca</h1>${sub(2)}${vista()}
+    <label class="card in2" style="margin-top:16px;display:flex;align-items:center;gap:12px;cursor:pointer;${d.logo ? '' : 'border:2px dashed var(--brand)'}"><span style="flex:none;width:56px;height:56px;border-radius:16px;display:grid;place-items:center;${d.logo ? `background:#fff url(${d.logo}) center/contain no-repeat;border:1px solid var(--line)` : 'background:var(--grad);color:var(--ink)'}">${d.logo ? '' : ic('camera', 24)}</span><span class="g"><b>${d.logo ? 'Cambiar logo' : 'Sube tu logo'}</b><span class="xs mut" style="display:block">${d.logo ? 'Tomamos tus colores de tu logo ✓' : 'Tomamos tus colores de ahí, automático'}</span></span><input type="file" accept="image/*" id="d-lf" hidden></label>
+    <h3 style="margin:18px 0 8px">Colores</h3><div class="row in2" style="gap:8px;flex-wrap:wrap">${PALETAS.map(([a, b], i) => `<button data-pal="${i}" aria-label="Colores ${i + 1}" style="width:40px;height:40px;border-radius:50%;cursor:pointer;padding:0;background:linear-gradient(135deg,${b},${a});border:${d.color === a ? '3px solid #0F1420' : '1px solid var(--line)'}"></button>`).join('')}</div>
+    <details class="in2" style="margin-top:8px"><summary class="xs mut" style="cursor:pointer">Escoger mis colores exactos</summary><div class="grid g2" style="margin-top:8px"><div class="field"><label>Principal</label><input id="d-c" type="color" value="${d.color}" style="height:46px;padding:6px"></div><div class="field"><label>Secundario</label><input id="d-c2" type="color" value="${d.color2}" style="height:46px;padding:6px"></div></div></details>
+    <h3 style="margin:18px 0 8px">Estilo de tu app</h3>${pickerEstilos(d.estilo || S.estiloDe(d.tipo), d.nombre || 'Tu negocio')}
+    <label class="card flat in3" style="margin-top:14px;display:flex;align-items:center;gap:12px;cursor:pointer"><span class="ico" style="flex:none">${ic('plus', 18)}</span><span class="g"><b>${d.portada ? 'Cambiar foto de portada' : 'Foto de portada'}</b> <span class="xs mut">(opcional) · tu local o tu mejor trabajo</span></span><input type="file" accept="image/*" id="d-pf" hidden></label>`;
+  /* Saca 2 colores de marca del logo: los más frecuentes que no sean blanco, negro ni gris */
+  const coloresDeLogo = src => new Promise(ok => { const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 48, 48); const px = x.getImageData(0, 0, 48, 48).data; const cubos = {};
+    for (let i = 0; i < px.length; i += 4) { const [r, g, b, a] = [px[i], px[i + 1], px[i + 2], px[i + 3]]; if (a < 200) continue; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx - mn < 40 || mx < 40 || mn > 225) continue; const k = [r, g, b].map(v => v >> 5).join(','); (cubos[k] ||= { n: 0, r: 0, g: 0, b: 0 }); const q = cubos[k]; q.n++; q.r += r; q.g += g; q.b += b; }
+    const hex = q => '#' + [q.r, q.g, q.b].map(v => Math.round(v / q.n).toString(16).padStart(2, '0')).join(''); const top = Object.values(cubos).sort((a, b) => b.n - a.n);
+    if (!top.length) return ok(null); const p1 = top[0]; const p2 = top.find(q => Math.abs(q.r / q.n - p1.r / p1.n) + Math.abs(q.g / q.n - p1.g / p1.n) + Math.abs(q.b / q.n - p1.b / p1.n) > 90) || null;
+    ok([hex(p1), p2 ? hex(p2) : null]); } catch (e) { ok(null); } }; im.onerror = () => ok(null); im.src = src; });
+  /* Borrador: si el dueño se sale a mitad, al volver sigue donde iba */
+  const BOR = 'glow.borrador';
+  const guardarBorrador = () => { if (!publico) return; try { localStorage.setItem(BOR, JSON.stringify({ d, paso, t: Date.now() })); } catch (e) { try { localStorage.setItem(BOR, JSON.stringify({ d: { ...d, logo: '', portada: '' }, paso, t: Date.now() })); } catch (x) {} } };
+  const p2 = () => `<h1 class="in" style="font-size:30px;margin:18px 0 0">Tus servicios y precios</h1>${sub(3)}<p class="mut in" style="margin-top:8px">Te pusimos una lista típica de ${esc(S.TIPOS[d.tipo].toLowerCase())}. Cambia nombres, minutos y precios a los tuyos (sin ITBMS), borra o agrega.</p>
     <label class="card in2" style="margin-top:14px;display:flex;align-items:center;gap:12px;cursor:pointer;border:2px dashed var(--brand)"><span class="ico" style="flex:none;width:46px;height:46px;background:var(--grad);color:var(--ink);border:0">${ic('camera', 22)}</span><span class="g"><b>Toma o sube fotos de tu lista de precios</b><span class="xs mut" style="display:block">Si tiene varias páginas, escógelas todas (hasta 6). La leemos y llenamos tus servicios solos.</span></span><input type="file" id="d-foto" accept="image/*" multiple hidden></label>
     <p class="xs mut c in2" style="margin:8px 0 0">o escríbelos tú abajo</p>
     <div class="col in2" style="margin-top:10px;gap:8px">${d.servicios.map((x, i) => `<div class="card flat" style="padding:10px"><div class="row"><input data-sv="${i}|nombre" value="${esc(x.nombre)}" placeholder="Servicio" style="padding:10px"><button class="ico" data-del="${i}" style="width:36px;height:36px">${ic('trash', 16)}</button></div>
@@ -151,14 +168,14 @@ function nuevo(el) {
     $('.sheet').onchange = e => { const k = e.target.dataset.hk; if (k != null) { e.target.checked ? sel.add(+k) : sel.delete(+k); $('#hs-n').textContent = `${sel.size} de ${totalSv()}`; } };
     $('#hs-ok').onclick = () => { if (!sel.size) return toast('Escoge al menos un servicio', 'x'); m.sids = sel.size === totalSv() ? null : [...sel].sort((a, b) => a - b); closeSheet(); pinta(); };
   };
-  const p3 = () => `<h1 class="in" style="font-size:30px;margin:22px 0 6px">¿Quién atiende?</h1><p class="mut in">Cuántos trabajan, cómo se llaman y qué hace cada uno. Así tus clientes escogen con quién y solo ven los servicios que esa persona hace.</p>
+  const p3 = () => `<h1 class="in" style="font-size:30px;margin:18px 0 0">¿Quién atiende?</h1>${sub(4)}<p class="mut in" style="margin-top:8px">Cuántos trabajan, cómo se llaman y qué hace cada uno. Así tus clientes escogen con quién y solo ven los servicios que esa persona hace.</p>
     ${equipoHTML()}
     <label class="in3">Plan de Glow</label><div class="col in3">${S.PLANES.map(P => `<button class="card ${d.plan === P.k ? 'glass' : 'flat'}" data-plan="${P.k}" style="cursor:pointer;text-align:left;${d.plan === P.k ? 'border:2px solid var(--brand)' : ''}"><div class="row sp"><div class="b">${P.k}</div><div style="font-size:22px;font-weight:800">$${P.p}<span class="xs mut">/mes</span></div></div><div class="xs mut">${P.d} · ${P.pros ? 'hasta ' + P.pros + ' profesional' + (P.pros > 1 ? 'es' : '') : 'profesionales ilimitados'}</div></button>`).join('')}</div>
     <div class="card flat in3 sm" style="margin-top:14px"><b>15 días gratis, sin instalación.</b> Lo configuras tú con la guía en 10 minutos y te ayudamos gratis por WhatsApp.</div>`;
   const lineasCl = () => d.clientes.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const hayContactos = () => 'contacts' in navigator && 'ContactsManager' in window;
   const p4 = () => { const n = lineasCl().length; const op = (k, icono, t, sub, extra = '') => `<label class="card flat" data-cl="${k}" style="cursor:pointer;display:flex;gap:12px;align-items:center;padding:14px;margin:0">${extra}<span class="ico" style="flex:none;width:42px;height:42px">${icono}</span><span class="g"><b>${t}</b><span class="xs mut" style="display:block">${sub}</span></span></label>`;
-    return `<h1 class="in" style="font-size:30px;margin:22px 0 6px">Trae a tus clientes</h1><p class="mut in">Opcional. Con tu lista desde el día 1 les mandas recordatorios y promociones. Escoge la forma más fácil:</p>
+    return `<h1 class="in" style="font-size:30px;margin:18px 0 0">Trae a tus clientes</h1>${sub(5)}<p class="mut in" style="margin-top:8px">Opcional. Con tu lista desde el día 1 les mandas recordatorios y promociones. Escoge la forma más fácil:</p>
     ${n ? `<div class="pill ok in2" style="margin-top:12px">${ic('check', 14)} ${n} cliente${n === 1 ? '' : 's'} listo${n === 1 ? '' : 's'} para importar</div>` : ''}
     <div class="col in2" style="margin-top:14px;gap:8px">
       ${hayContactos() ? op('contactos', '📇', 'Escoger de mis contactos', 'Marca a tus clientes en tu celular') : ''}
@@ -190,7 +207,7 @@ function nuevo(el) {
     if (paso === 4 && $('#d-cl')) d.clientes = v('#d-cl') || ''; };
   const enlazar = () => {
     const lf = $('#d-lf'), pf = $('#d-pf'), cf = $('#d-cf');
-    if (lf) lf.onchange = async e => { leer(); d.logo = await leerImagen(e.target.files[0], 400, .85); pinta(); };
+    if (lf) lf.onchange = async e => { leer(); d.logo = await leerImagen(e.target.files[0], 400, .85); const c = await coloresDeLogo(d.logo); if (c) { d.color = c[0]; if (c[1]) d.color2 = c[1]; toast('Tomamos los colores de tu logo 🎨', 'check'); } pinta(); };
     if (pf) pf.onchange = async e => { leer(); d.portada = await leerImagen(e.target.files[0], 1400, .75); pinta(); };
   };
   el.onclick = async e => {
@@ -234,11 +251,14 @@ function nuevo(el) {
             await N.abrirNegocio(t.id).catch(() => {});
           }
         }
+        try { localStorage.removeItem('glow.borrador'); } catch (e) {}
         listo(S.tenant(t.id), n);
       } catch (err) { toast('No se pudo guardar (fotos muy pesadas para la demo)', 'x'); }
     }
   };
-  el.oninput = e => { if (e.target.id === 'd-com') { d.comision = +e.target.value; d.equipo.forEach(m => m.comision = d.comision); $('#d-comv').textContent = d.comision + '%'; return; }
+  el.onkeydown = e => { if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return; e.preventDefault(); const ins = $$('main input:not([type=file]):not([type=color]):not([type=range]):not([type=checkbox])'); const i = ins.indexOf(e.target); if (i >= 0 && i < ins.length - 1) ins[i + 1].focus(); else e.target.blur(); };
+  el.oninput = e => { if (e.target.id === 'd-t') { const v = e.target.value.replace(/\D/g, '').slice(0, 8); e.target.value = v.length > 4 ? v.slice(0, 4) + '-' + v.slice(4) : v; return; }
+    if (e.target.id === 'd-com') { d.comision = +e.target.value; d.equipo.forEach(m => m.comision = d.comision); $('#d-comv').textContent = d.comision + '%'; return; }
     if (e.target.dataset.eq?.endsWith('|nombre')) { const av = e.target.closest('.row')?.querySelector('.av'); if (av) av.textContent = (e.target.value.trim()[0] || String(+e.target.dataset.eq.split('|')[0] + 1)).toUpperCase(); }
     if (e.target.id === 'd-c' || e.target.id === 'd-c2') { leer(); setBrand({ color: d.color, color2: d.color2 }); } };
   /* Foto de la lista de precios: la IA la lee en el servidor y llena los servicios; el dueño revisa y corrige */
@@ -267,7 +287,7 @@ function nuevo(el) {
     } catch (err) { lbl.innerHTML = antes; lbl.style.pointerEvents = ''; toast(err.message, 'x'); }
   };
   pinta();
-  return () => { el.onclick = null; el.oninput = null; el.onchange = null; };
+  return () => { el.onclick = null; el.oninput = null; el.onchange = null; el.onkeydown = null; };
 }
 
 /* ===== Panel de anuncios de Glow: 2 cupos por semana para cada tipo de negocio ===== */
