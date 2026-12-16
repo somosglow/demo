@@ -38,6 +38,10 @@ export async function probarYappy(datos) {
   try { const r = await fetch(servidor() + '/pagos/yappy/probar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(datos) }); return await r.json(); }
   catch (e) { return { ok: false, error: 'Sin conexión con el servidor' }; }
 }
+/** ¿Google Wallet está activado en el servidor? (se pregunta una vez) */
+let walletP = null;
+export const walletDisponible = () => walletP ||= fetch(servidor() + '/pagos/wallet?estado').then(r => r.json()).catch(() => ({ google: false, apple: false }));
+export const walletUrl = ({ tid, bid, cid }) => `${servidor()}/pagos/wallet?tid=${encodeURIComponent(tid)}&${bid ? 'bid=' + encodeURIComponent(bid) : 'cid=' + encodeURIComponent(cid)}`;
 /** Reporta al servidor un error de la app (solo queda en su registro) para saber qué falla en cada celular. */
 export function reportar(donde, e) {
   try { if (!servidor()) return; fetch(servidor() + '/diag', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ donde, codigo: e?.code || e?.name || '', detalle: String(e?.message || e || '').slice(0, 300) }) }).catch(() => {}); } catch (x) {}

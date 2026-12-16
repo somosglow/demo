@@ -292,16 +292,33 @@ export function render(el, [slug]) {
   /* ================= LISTO + PASE QR ================= */
   function qrSvg(txt, px = 180) { const qq = qrcode(0, 'M'); qq.addData(txt); qq.make(); return qq.createSvgTag({ cellSize: 5, margin: 1, scalable: true }).replace('<svg ', `<svg style="width:${px}px;height:${px}px" `); }
   function listo(b) {
-    st.paso = 5; const t = T(); const c = S.client(b.cid); const meta = t.fidelidad?.meta || 12;
+    st.paso = 5; const t = T(); const c = S.client(b.cid); const pend = b.estado === 'pendiente';
+    const dir = suc()?.dir || t.zona || ''; const mapa = t.geo?.lat ? `https://www.google.com/maps/search/?api=1&query=${t.geo.lat},${t.geo.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.nombre + ' ' + dir)}`;
+    const accion = (k, icono, txt, extra = '') => `<button class="btn ghost sm" data-a="${k}" ${extra} style="flex-direction:column;gap:4px;padding:12px 4px;height:auto;border-radius:16px;white-space:nowrap">${ic(icono, 18)}<span class="xs">${txt}</span></button>`;
     shell(`<section class="c" style="padding-top:22px">
       <div class="ico in" style="margin:0 auto;width:72px;height:72px;border-radius:24px;background:var(--grad);color:var(--ink);border:0;box-shadow:0 20px 50px -16px var(--brand)">${ic('check', 36)}</div>
-      <h1 class="in2" style="font-size:32px;margin-top:14px">¡Listo, ${esc(c.nombre.split(' ')[0])}!</h1><p class="mut in2">Tu cita quedó confirmada. Te llegará un recordatorio.</p>${b.pago?.pagado ? `<div class="pill ok in2" style="margin-top:6px">${ic('lock', 14)} Abonaste ${S.money(b.pago.pagado)} con ${esc(b.pago.metodo)} · se descuenta de tu total</div>` : ''}</section>
-      ${b.bienvenida ? `<div class="in3" style="margin-top:16px"><div class="reg-banner" style="margin-bottom:10px"><span style="font-size:30px">🎁</span><div><div class="b">¡Bienvenido! Te regalamos ${b.bienvenida} sellos</div><div class="xs mut">Por ser tu primera reserva en ${esc(t.nombre)} con Glow. Ya vas avanzando hacia ${esc(t.fidelidad?.premio || 'tu premio')}.</div></div></div>${tarjetaFid(t, { nombre: c.nombre, n: c.sellos || 0, regalo: Math.min(c.sellos || 0, b.bienvenida) })}</div>` : ''}
+      <h1 class="in2" style="font-size:32px;margin-top:14px">¡Listo, ${esc(c.nombre.split(' ')[0])}!</h1>
+      <p class="mut in2" style="margin:4px auto 0;max-width:340px">${pend ? 'Tu hora quedó apartada. Paga el abono para confirmarla.' : 'Tu cita quedó confirmada. Te recordamos por WhatsApp antes de tu cita.'}</p>
+      ${b.pago?.pagado ? `<div class="pill ok in2" style="margin-top:10px">${ic('lock', 14)} Abonaste ${S.money(b.pago.pagado)} con ${esc(b.pago.metodo)} · se descuenta de tu total</div>` : ''}
+      ${b.bienvenida ? `<div class="in3" style="margin-top:16px"><div class="reg-banner" style="margin-bottom:10px"><span style="font-size:30px">🎁</span><div><div class="b">¡Bienvenido! Te regalamos ${b.bienvenida} sellos</div><div class="xs mut">Por ser tu primera reserva en ${esc(t.nombre)} con Glow.</div></div></div></div>` : ''}
       ${pase(b)}
-      <div class="grid g2 in4" style="margin-top:12px"><button class="btn ghost sm" data-a="ics" data-b="${b.id}">${ic('cal', 16)} A mi calendario</button><a class="btn ghost sm" target="_blank" href="${wa('', `Reservé en ${t.nombre} ✨ ${location.href.split('#')[0]}#/s/${t.slug}`)}">${ic('wa', 16)} Compartir</a></div>
-      ${b.bienvenida ? '' : `<div class="in4" style="margin-top:14px">${tarjetaFid(t, { nombre: c.nombre, n: c.sellos || 0 })}</div>`}
+      <div id="ls-wallet"></div>
+      <div class="grid in4" style="grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px">
+        ${accion('ics', 'cal', 'Calendario', `data-b="${b.id}"`)}
+        <a class="btn ghost sm" target="_blank" rel="noopener" href="${mapa}" style="flex-direction:column;gap:4px;padding:12px 4px;height:auto;border-radius:16px;white-space:nowrap">${ic('pin', 18)}<span class="xs">Ubicación</span></a>
+        <a class="btn ghost sm" target="_blank" rel="noopener" href="${wa('', `Reservé en ${t.nombre} ✨ ${location.href.split('#')[0]}#/s/${t.slug}`)}" style="flex-direction:column;gap:4px;padding:12px 4px;height:auto;border-radius:16px;white-space:nowrap">${ic('wa', 18)}<span class="xs">Compartir</span></a>
+        ${accion('mis', 'edit', 'Cambiar')}
+      </div>
+      ${b.bienvenida ? '' : `<div class="in4" style="margin-top:18px">${tarjetaFid(t, { nombre: c.nombre, n: c.sellos || 0 })}<div id="ls-fid"></div></div>`}
       <button class="btn w in4" style="margin-top:16px" data-a="inicio">Volver al inicio</button>`, '', false);
-    confetti([t.color2, t.color, '#0F1420']);
+    scrollTo(0, 0); confetti([t.color2, t.color, '#0F1420']);
+    /* Guardar en Google Wallet: el pase de la cita y la tarjeta de fidelidad (solo si Glow lo tiene activado) */
+    if (PG.real(t)) PG.walletDisponible().then(w => {
+      if (!w.google) return;
+      const boton = (url, txt) => `<a class="btn w" href="${url}" target="_blank" rel="noopener" style="margin-top:12px;background:#000;color:#fff;border-color:#000">${ic('wallet', 17)} ${txt}</a>`;
+      $('#ls-wallet') && ($('#ls-wallet').innerHTML = boton(PG.walletUrl({ tid, bid: b.id }), 'Guardar cita en Google Wallet'));
+      $('#ls-fid') && ($('#ls-fid').innerHTML = boton(PG.walletUrl({ tid, cid: c.id }), 'Guardar tarjeta en Google Wallet'));
+    });
   }
   function pase(b) {
     const t = T(); const m = S.member(b.staffId); const f = S.parse(b.inicio); const hoy = b.inicio.slice(0, 10) === S.ymd(new Date());
@@ -461,9 +478,10 @@ export function render(el, [slug]) {
         <div class="ws" style="grid-template-columns:repeat(${meta > 10 ? 6 : 5},1fr);background:rgba(0,0,0,.12)">${Array.from({ length: meta }, (_, i) => `<div class="fs ${i < n ? 'on' : ''}" style="color:#fff;--sc:${t.color}">${i < n ? selloHtml(t) : ''}</div>`).join('')}</div>
         <div class="wf"><div><small>Cliente</small>${esc(c ? c.nombre : 'Tu nombre')}</div><div style="text-align:right"><small>Premio</small>${esc(t.fidelidad?.premio || 'Servicio gratis')}</div></div>
         <div class="c" style="background:#fff;padding:12px"><div style="display:inline-block">${qrSvg('GLOW-FID-' + (c?.id || 'demo'), 92)}</div></div></div>
-      <div class="card flat sm"><b>Para activarla de verdad</b> Glow necesita su cuenta de Apple Developer ($99 al año) para firmar las tarjetas, y un pequeño servidor que mande los sellos nuevos a cada celular. Google Wallet no cuesta. En esta demo todavía no se descarga.</div>
-      <button class="btn w" style="margin-top:12px" data-cl>Entendido</button>`);
+      <div id="w-acc"><div class="card flat sm"><b>Muy pronto</b> podrás guardar tu tarjeta en la Wallet de tu celular.</div></div>
+      <button class="btn ghost w" style="margin-top:10px" data-cl>Cerrar</button>`);
     tilt(document.querySelector('.sheet')); $('.sheet [data-cl]').onclick = closeSheet;
+    if (c && PG.real(t)) PG.walletDisponible().then(w => { if (w.google && $('#w-acc')) $('#w-acc').innerHTML = `<a class="btn w" href="${PG.walletUrl({ tid, cid: c.id })}" target="_blank" rel="noopener" style="background:#000;color:#fff;border-color:#000">Guardar en Google Wallet</a>`; });
   }
 
 

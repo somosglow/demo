@@ -35,6 +35,7 @@ export default {
       if (url.pathname === '/pagos/yappy/regalo' && req.method === 'POST') return PAG.regaloYappy(req, env).catch(falla);
       if (url.pathname.startsWith('/pagos/yappy/ipn-regalo/')) return PAG.regaloIpn(req, env).catch(e => { console.error('yappy ipn regalo', e); return new Response('{"success":false}', { status: 500 }); });
       if (url.pathname === '/pagos/yappy/probar' && req.method === 'POST') return PAG.yappyProbar(req).catch(falla);
+      if (url.pathname === '/pagos/wallet') return PAG.wallet(req, env).catch(falla);
       if (url.pathname === '/pagos/estado') return PAG.estado(req, env).catch(falla);
       if (url.pathname === '/pagos/sdk' && req.method === 'POST') return PAG.sdk(req, env, { montoMensual: COB.montoMensual, cuotaInstalacion: COB.cuotaInstalacion }).catch(falla);
       if (url.pathname === '/pagos/probar' && req.method === 'POST') return PAG.probar(req).catch(falla);

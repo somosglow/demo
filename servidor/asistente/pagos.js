@@ -10,6 +10,7 @@ import * as DB from './db.js';
 import * as TP from './tilopay.js';
 import * as CO from './correo.js';
 import * as YP from './yappy.js';
+import * as WL from './wallet.js';
 export const { dinero, montoCuadra } = TP;
 
 /* ---------- Rutas del servidor ---------- */
@@ -191,6 +192,26 @@ export async function regaloIpn(req, env) {
   await DB.escribir(env, `negocios/${tid}/outbox/s${ref}`, { tid, canal: 'Panel', para: 'dueno', tipo: 'Tarjeta de regalo pagada', estado: 'entregado', fecha: DB.ahoraPA(), texto: `🎁 ${g.de || 'Un cliente'} pagó por Yappy una tarjeta de regalo de $${dinero(monto)} para ${g.para || 'alguien'} (${g.codigo}). Ya está activa.` });
   return res({ success: true, confirmation: q.orderId });
 }
+/** GET /pagos/wallet?tid&bid (pase de la cita) o ?tid&cid (tarjeta de fidelidad) → redirige a "Guardar en Google Wallet". */
+export async function wallet(req, env) {
+  const q = new URL(req.url).searchParams; const tid = q.get('tid') || '', bid = q.get('bid') || '', cid = q.get('cid') || '';
+  if (q.get('estado') != null) return json({ google: WL.disponible(env), apple: false }, 200, { 'cache-control': 'max-age=300' });
+  if (!WL.disponible(env)) return new Response('Google Wallet todavía no está activado en Glow.', { status: 503 });
+  if (!/^[\w-]{3,40}$/.test(tid) || !(/^[\w-]{3,40}$/.test(bid) || /^[\w-]{3,40}$/.test(cid))) return new Response('faltan datos', { status: 400 });
+  const n = await DB.leer(env, `negocios/${tid}`); if (!n) return new Response('no existe', { status: 404 });
+  const app = (env.APP_URL || 'https://somosglow.github.io/demo/plataforma/') + '#/s/' + n.slug;
+  let pase;
+  if (bid) {
+    const b = await DB.leer(env, `negocios/${tid}/bookings/${bid}`); if (!b) return new Response('no existe', { status: 404 });
+    const [svs, m] = await Promise.all([DB.lista(env, `negocios/${tid}/services`), b.staffId ? DB.leer(env, `negocios/${tid}/staff/${b.staffId}`) : null]);
+    pase = WL.paseCita(env.GOOGLE_WALLET_ISSUER, { n, b, servicios: (b.items || []).map(i => svs.find(s => s.id === i)?.nombre).filter(Boolean).join(' + '), profesional: m?.nombre, url: app + '?cita=' + encodeURIComponent(b.codigo || '') });
+  } else {
+    const c = await DB.leer(env, `negocios/${tid}/clients/${cid}`); if (!c) return new Response('no existe', { status: 404 });
+    pase = WL.paseFidelidad(env.GOOGLE_WALLET_ISSUER, { n, c, url: app });
+  }
+  return new Response(null, { status: 302, headers: { location: 'https://pay.google.com/gp/v/save/' + await WL.firmar(env, pase) } });
+}
+
 /** GET /pagos/estado?tid&bid → { pagado, estado }: la app pregunta mientras el cliente aprueba en Yappy. */
 export async function estado(req, env) {
   const q = new URL(req.url).searchParams; const tid = q.get('tid') || '', bid = q.get('bid') || '', gid = q.get('gid') || '';
