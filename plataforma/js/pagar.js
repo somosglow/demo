@@ -26,14 +26,14 @@ export function render(el, [slug]) {
   if (vuelta === 'ok') { confetti(); return caja(`<div class="card glass c in" style="margin-top:20px"><div class="ico" style="margin:0 auto;width:64px;height:64px;border-radius:22px;background:var(--grad);color:var(--ink);border:0">${ic('check', 30)}</div><h2 style="margin:14px 0 6px">¡Pago recibido!</h2><p class="mut sm">Gracias, ${esc(t.nombre)}. Te llega el comprobante por WhatsApp.</p>${S.tenant(slug).capacitacion ? '' : `<div class="card flat" style="margin-top:14px;text-align:left">${CAP.html(t.id)}</div>`}</div>`), el.querySelector('#cap') && CAP.bind(el, t.id); }
   if (vuelta === 'no') setTimeout(() => import('./ui.js').then(u => u.toast('El pago no se completó. Puedes intentarlo de nuevo.', 'x')), 300);
   const pinta = () => {
-    const tt = t.cobro ? S.tenant(slug) : { ...t, cobro: { inst: 'completa' } };
+    const tt = t.cobro ? S.tenant(slug) : { ...t, cobro: { inst: 'propia' } };
     const pp = S.porPagarGlow(tt, c === 'instalacion' || c === 'mensualidad' ? c : '');
     const pagada = pp.concepto === 'instalacion' && tt.cobro?.instPagada;
     const P = S.PLANES.find(p => p.k === tt.plan);
     const lista = pp.concepto === 'instalacion' ? INCLUYE[tt.cobro?.inst || 'completa'] : [`Tu app en línea con el plan ${tt.plan}${P ? ` (${P.d.toLowerCase()})` : ''}`, 'Recordatorios por WhatsApp, fidelidad y reportes', 'Soporte y mejoras sin costo extra'];
     caja(`<div class="card glass in" style="margin-top:20px"><div class="xs mut">Pago a GLOW APP</div><h2 style="margin:4px 0 2px">${esc(pp.txt)}</h2><div class="sm mut">${esc(tt.nombre)}</div>
       <div style="font-size:44px;font-weight:800;letter-spacing:-.03em;margin:12px 0 4px">${S.money(pp.monto)}</div>
-      ${pp.concepto === 'mensualidad' && !tt.cobro?.pagos && pp.monto < (S.PRECIOS[tt.plan] || 0) ? '<div class="pill br">Incluye 25% de descuento de lanzamiento</div>' : ''}
+      ${pp.concepto === 'mensualidad' && !tt.cobro?.pagos && pp.monto < (S.PRECIOS[tt.plan] || 0) ? '<div class="pill br">Primer mes a mitad de precio</div>' : ''}
       <hr><div class="xs mut" style="margin-bottom:6px">Qué incluye</div>${lista.map(x => `<div class="row sm" style="gap:8px;align-items:flex-start;margin:6px 0"><span style="color:var(--ok)">${ic('check', 16)}</span>${esc(x)}</div>`).join('')}
       ${pagada ? `<div class="pill ok" style="margin-top:14px">${ic('check', 14)} Ya está pagada. ¡Gracias!</div>` : `<button class="btn w" data-a="pagar" style="margin-top:16px">${ic('lock', 17)} Pagar ${S.money(pp.monto)}</button>`}
       <div class="row xs mut" style="gap:6px;justify-content:center;margin-top:12px">${ic('lock', 14)} Pago protegido · Glow no ve ni guarda los datos de tu tarjeta</div></div>
@@ -45,7 +45,7 @@ export function render(el, [slug]) {
       confetti();
       caja(`<div class="card glass c in" style="margin-top:20px"><div class="ico" style="margin:0 auto;width:64px;height:64px;border-radius:22px;background:var(--grad);color:var(--ink);border:0">${ic('check', 30)}</div>
         <h2 style="margin:14px 0 6px">${m === 'ACH' ? '¡Gracias! Te confirmamos al ver la transferencia' : '¡Pago recibido!'}</h2><p class="mut sm">${esc(pp.txt)} · ${S.money(pp.monto)}. Te llega el comprobante por WhatsApp.</p>
-        ${pp.concepto === 'instalacion' ? '<p class="sm" style="margin-top:10px">Tu app queda en línea en 7 días y tus 14 días gratis empiezan ese día.</p>' : ''}${S.tenant(slug).capacitacion ? `<div class="card flat" style="margin-top:14px;text-align:left">${CAP.resumen(S.tenant(slug).capacitacion)}</div>` : CAP.html(t.id)}</div><p class="xs dim c" style="margin-top:12px">Prototipo: no se cobró dinero real.</p>`);
+        ${pp.concepto === 'instalacion' ? '<p class="sm" style="margin-top:10px">Tu app queda en línea en 7 días y tus 15 días gratis empiezan ese día.</p>' : ''}${S.tenant(slug).capacitacion ? `<div class="card flat" style="margin-top:14px;text-align:left">${CAP.resumen(S.tenant(slug).capacitacion)}</div>` : CAP.html(t.id)}</div><p class="xs dim c" style="margin-top:12px">Prototipo: no se cobró dinero real.</p>`);
       if (el.querySelector('#cap')) CAP.bind(el, t.id);
     } });
   };

@@ -13,20 +13,19 @@ import * as CO from './correo.js';
 
 /* ---------- Lógica pura (probada en cobros.test.mjs) ---------- */
 export const PRECIOS = { Personal: 25, 'Básico': 49, Pro: 79, Business: 119 };
-export const PROMO = { pct: 25, planes: ['Pro', 'Business'], hasta: '2027-02-28' };
 export const INSTALACION = { propia: 0, express: 99, completa: 249 };
 /** Instalación que le falta pagar a un negocio (0 si ya la pagó o si no pidió instalación). */
-export const cuotaInstalacion = n => n.cobro?.instPagada ? 0 : (INSTALACION[n.cobro?.inst || 'completa'] ?? INSTALACION.completa);
+export const cuotaInstalacion = n => n.cobro?.instPagada ? 0 : (INSTALACION[n.cobro?.inst || 'propia'] ?? 0); // Glow ya no cobra instalación: solo la de salones antiguos que la pidieron
 /** Lo que se espera cobrar por concepto (para verificar el monto que aprobó Tilopay). */
 export const esperado = (n, concepto) => concepto === 'instalacion' ? cuotaInstalacion(n) : montoMensual(n);
 export const DIAS_REINTENTO = [3, 2]; // primer reintento a los 3 días, segundo 2 días después (día 5)
 
 export const sumarDias = (ymd, n) => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
-/** Mensualidad que toca: el primer mes pagado de Pro y Business lleva el descuento de lanzamiento. */
+/** Mensualidad que toca: precio del plan; el primer mes va a mitad de precio si Glow le dio esa oferta de cierre. */
 export function montoMensual(n) {
   const c = n.cobro || {}; const base = PRECIOS[n.plan] ?? 49;
-  if (!c.pagos && PROMO.planes.includes(n.plan) && String(n.creado || '').slice(0, 10) <= PROMO.hasta) return Math.round(base * (100 - PROMO.pct) / 100);
+  if (!c.pagos && c.mitad) return Math.round(base * 50) / 100; // oferta de cierre: primer mes a mitad de precio
   return base;
 }
 /** ¿Hoy toca cobrarle a este negocio? */
@@ -101,9 +100,36 @@ export async function aviso(req, env) {
   return new Response(JSON.stringify({ ok: true, pago: p.id }), { headers: { 'content-type': 'application/json' } });
 }
 
+/** Días entre dos fechas AAAA-MM-DD. */
+export const diasEntre = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 864e5);
+/** Mensajes de la prueba gratis de 15 días: día 3 (¿compartiste tu link?), día 12 (tus números) y día 14 (termina mañana). */
+export function mensajePrueba(n, faltan, numeros = {}) {
+  const link = `https://somosglow.github.io/demo/plataforma/#/s/${n.slug}`; const P = PRECIOS[n.plan] ?? 49;
+  if (faltan === 12) return { clave: 'p3', texto: `Hola 👋 ¿Ya compartiste tu link de citas? Ponlo en tu Instagram, en tu estado de WhatsApp y mándaselo a tus clientes: ${link}
+Entre más lo compartas, más citas te llegan solas. Si necesitas ayuda, responde aquí.` };
+  if (faltan === 3) return { clave: 'p12', texto: `📊 Tu prueba de Glow en números:
+• ${numeros.citas || 0} citas reservadas solas
+• ${numeros.app || 0} desde tu link, sin que tuvieras que contestar
+• ${numeros.abonos ? '$' + numeros.abonos.toFixed(2) + ' en abonos cobrados' : 'Recordatorios enviados antes de cada cita'}
+Tu prueba termina en 3 días. Para seguir sin interrupción, deja tu tarjeta en tu panel → Mi plan Glow ($${P}/mes, sin contrato).` };
+  if (faltan === 1) return { clave: 'p14', texto: `⏰ Tu prueba gratis de Glow termina mañana. ${n.cobro?.auto ? `Mañana se cobra tu primer mes ($${montoMensual(n)}) a tu tarjeta guardada; no tienes que hacer nada.` : `Deja tu tarjeta en tu panel → Mi plan Glow para que tus clientes sigan reservando sin parar.`}` };
+  return null;
+}
+async function avisosPrueba(env, negocios, hoy) {
+  for (const n of negocios.filter(x => !x.demo && x.cobro?.prueba && !x.cobro?.pagos && x.estado !== 'pausado')) {
+    const faltan = diasEntre(hoy, n.cobro.prueba); if (![12, 3, 1].includes(faltan)) continue;
+    let numeros = {};
+    if (faltan === 3) { const bs = await DB.lista(env, `negocios/${n.id}/bookings`).catch(() => []); numeros = { citas: bs.length, app: bs.filter(b => b.origen === 'app').length, abonos: bs.reduce((a, b) => a + (b.pago?.enLinea ? Number(b.pago?.pagado || 0) : 0), 0) }; }
+    const m = mensajePrueba(n, faltan, numeros); if (!m || n.cobro?.avisosPrueba?.[m.clave] || !n.tel) continue;
+    await outbox(env, `negocios/${n.id}/outbox`, { tid: n.id, canal: 'WhatsApp', para: 'dueno', tipo: 'Prueba Glow', tel: n.tel, texto: m.texto, estado: 'pendiente', fecha: DB.ahoraPA() });
+    await DB.escribir(env, `negocios/${n.id}`, { cobro: { ...n.cobro, avisosPrueba: { ...(n.cobro.avisosPrueba || {}), [m.clave]: hoy } } });
+  }
+}
+
 /** Corre cada día a las 8 a. m. de Panamá. */
 export async function cobrosDelDia(env) {
   const hoy = DB.hoyPA(); const real = env.COBRO_REAL === '1'; const negocios = await DB.lista(env, 'negocios');
+  await avisosPrueba(env, negocios, hoy).catch(e => console.error('prueba', e.message));
   for (const n of negocios.filter(x => tocaCobrar(x, hoy))) {
     const monto = montoMensual(n);
     if (!real) { console.log(`[ensayo cobro] ${n.nombre}: cobraría ${monto} a su tarjeta guardada`); continue; }

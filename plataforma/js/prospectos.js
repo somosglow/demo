@@ -3,13 +3,13 @@
 import * as S from './store.js';
 import { $, $$, esc, ic, toast } from './ui.js';
 
-export const ESTADOS = ['Nuevo', 'Contactado', 'Respondió', 'Propuesta enviada', 'Demo agendada', 'Demo hecha', 'Pagó instalación', 'Instalando', 'Activo', 'Sin respuesta', 'No interesado'];
+export const ESTADOS = ['Nuevo', 'Contactado', 'Respondió', 'Propuesta enviada', 'Demo agendada', 'Demo hecha', 'En prueba gratis', 'Configurando', 'Activo', 'Sin respuesta', 'No interesado'];
 const CERRADOS = ['Activo', 'No interesado'];
 const DIAS = [0, 2, 5, 9, 14]; // toques 1 a 5
 const PASO = { // qué toca después de cada estado y en cuántos días
   'Respondió': ['Mandarle su propuesta y ofrecer la demo', 0], 'Propuesta enviada': ['Preguntar si quiere agendar la demo', 2],
-  'Demo agendada': ['Dar la demo', 0], 'Demo hecha': ['Seguimiento para cerrar el plan', 2], 'Pagó instalación': ['Mandar formulario y fecha de instalación', 0],
-  'Instalando': ['Revisar en qué paso va la instalación', 2], 'Sin respuesta': ['Último intento, una sola vez', 60],
+  'Demo agendada': ['Dar la demo', 0], 'Demo hecha': ['Seguimiento para cerrar el plan', 2], 'En prueba gratis': ['Ayudarle a compartir su link (día 1 y día 3)', 1],
+  'Configurando': ['Revisar si ya terminó su guía de 10 minutos', 1], 'Sin respuesta': ['Último intento, una sola vez', 60],
 };
 const WANDER = '50761305139';
 const hoy = () => S.ymd(new Date());
@@ -35,8 +35,8 @@ export function mensajeEtapa(p) {
     'Respondió': `¡Qué bueno saber de ustedes! 🙌 Aquí está la app de ${neg} con sus precios y lo que incluye: ${l} ¿Les parece si se las enseño en 20 minutos? Pueden escoger el día ahí mismo.`,
     'Propuesta enviada': `¿Pudieron ver la propuesta de ${neg}? ${l} Si quieren, les agendo 20 minutos esta semana para enseñarles cómo funcionaría con su equipo.`,
     'Demo agendada': `¡Listo! Nos vemos en la demo de ${neg}. Les enseño la app con su nombre, cómo reservan sus clientes y cómo llegan los recordatorios. Si necesitan cambiar la hora, me avisan por aquí.`,
-    'Demo hecha': `Gracias por su tiempo hoy 🧡 Resumen para ${neg}:\n• Planes: Personal $25 (1 profesional), Básico $49, Pro $79 (asistente que agenda solo por WhatsApp, Instagram y Facebook) o Business $119 (varias sucursales).\n• 14 días gratis, sin contrato de permanencia.\n• Instalación opcional: por su cuenta gratis, Express $99 por videollamada o Completa $249 en su local (vinil, póster NFC, stickers, reel y capacitación).\n• Si se registran antes del 28 de febrero, el primer mes de Pro o Business tiene 25% de descuento.\nMe confirman plan e instalación y arrancamos: ${l}`,
-    'Pagó instalación': `¡Bienvenidos a Glow! 🎉 Recibimos el pago de ${neg}. En 7 días su app queda en línea y desde ahí tienen 14 días gratis. Primer paso: llenen este formulario con servicios, precios, equipo y horarios: https://somosglow.github.io/demo/onboarding/`,
+    'Demo hecha': `Gracias por su tiempo hoy 🧡 Resumen para ${neg}:\n• Planes: Personal $25 (1 profesional), Básico $49, Pro $79 (asistente que agenda solo por WhatsApp, Instagram y Facebook) o Business $119 (varias sucursales).\n• 15 días gratis, sin instalación y sin contrato de permanencia.\n• La crean ustedes en 10 minutos con la guía, y los acompaño por WhatsApp.\nMe confirman el plan y arrancamos hoy: ${l}`,
+    'En prueba gratis': `¡Bienvenidos a Glow! 🎉 ${neg} ya tiene sus 15 días gratis. Sigan la guía de su panel (10 minutos) y compartan su link en Instagram y WhatsApp: entre más lo compartan, más citas les llegan solas. Cualquier duda, escríbanme aquí.`,
     'Sin respuesta': `Hola de nuevo, ${neg} 👋 Hace un tiempo les escribí sobre su app de citas. Si ahora es buen momento, aquí la pueden ver: ${l}`,
   }[p.estado] || '';
 }
@@ -88,7 +88,7 @@ export function render(el, NAV) {
     const sinPaso = ps.filter(p => !CERRADOS.includes(p.estado) && !p.proximo);
     const conv = ps.filter(p => ['Respondió', 'Propuesta enviada'].includes(p.estado)).length;
     const demos = ps.filter(p => ['Demo agendada', 'Demo hecha'].includes(p.estado)).length;
-    const ganados = ps.filter(p => ['Pagó instalación', 'Instalando', 'Activo'].includes(p.estado)).length;
+    const ganados = ps.filter(p => ['En prueba gratis', 'Configurando', 'Activo'].includes(p.estado)).length;
     const ver = filtro === 'hoy' ? toques : filtro === 'todos' ? ps : ps.filter(p => p.estado === filtro);
     const fila = p => {
       const paso = proximoPaso(p), frio = ['Nuevo', 'Contactado'].includes(p.estado) && (p.toque || 0) < 5, msg = frio ? mensaje(p) : '', etapa = frio ? '' : mensajeEtapa(p);
@@ -132,7 +132,7 @@ export function render(el, NAV) {
     $$('[data-env]', el).forEach(b => b.onclick = () => { enviado(P(b.dataset.env)); toast('Toque anotado'); pintar(); });
     $$('[data-resp]', el).forEach(b => b.onclick = () => { cambiar(P(b.dataset.resp), 'Respondió'); toast('Pasa a conversación'); pintar(); });
     $$('[data-no]', el).forEach(b => b.onclick = () => { cambiar(P(b.dataset.no), 'No interesado'); toast('No se le vuelve a escribir'); pintar(); });
-    $$('[data-hecho]', el).forEach(b => b.onclick = () => { const p = P(b.dataset.hecho); const i = ESTADOS.indexOf(p.estado); const sig = ['Respondió', 'Propuesta enviada', 'Demo agendada', 'Demo hecha', 'Pagó instalación', 'Instalando'].includes(p.estado) ? ESTADOS[i + 1] : p.estado; cambiar(p, sig); toast(sig); pintar(); });
+    $$('[data-hecho]', el).forEach(b => b.onclick = () => { const p = P(b.dataset.hecho); const i = ESTADOS.indexOf(p.estado); const sig = ['Respondió', 'Propuesta enviada', 'Demo agendada', 'Demo hecha', 'En prueba gratis', 'Configurando'].includes(p.estado) ? ESTADOS[i + 1] : p.estado; cambiar(p, sig); toast(sig); pintar(); });
     $$('[data-fecha]', el).forEach(i => i.onchange = () => { S.guardar('prospectos', { id: i.dataset.fecha, proximo: i.value }); pintar(); });
     $$('[data-copiar]', el).forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(mensaje(P(b.dataset.copiar))); toast('Mensaje copiado'); } catch (e) { toast('No se pudo copiar'); } });
     $$('[data-copetapa]', el).forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(mensajeEtapa(P(b.dataset.copetapa))); toast('Mensaje copiado'); } catch (e) { toast('No se pudo copiar'); } });

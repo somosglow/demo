@@ -618,7 +618,7 @@ const PRODUCTOS = {
   spa: [['Aceite de masaje', 18, 10], ['Vela aromática', 15, 8], ['Crema corporal', 20, 12]],
   estetica: [['Sérum de pestañas', 28, 7], ['Gel de cejas', 12, 10], ['Desmaquillante', 14, 9]] };
 export const estiloDe = tipo => ({ barberia: 'elegante', spa: 'natural', unas: 'vibrante', salon: 'clasico', estetica: 'natural' }[tipo] || 'claro');
-export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#FF7A59', color2 = '#FFB547', tel = '', equipo = ['Ana', 'Luis'], plan = 'Básico', demo = false, inst = 'completa', servicios = null, estilo = '', ref = '' }) {
+export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#FF7A59', color2 = '#FFB547', tel = '', equipo = ['Ana', 'Luis'], plan = 'Básico', demo = false, inst = 'propia', servicios = null, estilo = '', ref = '' }) {
   const tid = uid('t'); const invitacion = Math.random().toString(36).slice(2, 8).toUpperCase();
   let slug = nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'negocio';
   while (tenant(slug)) slug += '-' + Math.floor(Math.random() * 9);
@@ -809,16 +809,17 @@ export const limiteSucursales = t => t?.plan === 'Business' ? 3 : 1;
 export const INSTALACION = { propia: 0, express: 99, completa: 249 };
 export const INST_NOMBRE = { propia: 'Por tu cuenta', express: 'Express', completa: 'Completa' };
 export const PRECIOS = { instalacion: INSTALACION.completa, express: INSTALACION.express, Personal: 25, 'Básico': 49, Pro: 79, Business: 119 };
-export const PRUEBA_DIAS = 14;
-/* Lanzamiento: 25% de descuento en el primer mes pagado de Pro y Business para quien se registre hasta el 28 de febrero de 2027. */
+export const PRUEBA_DIAS = 15;
 export const PROMO = { pct: 25, planes: ['Pro', 'Business'], hasta: '2027-02-28' };
-export const COMISION_PCT = 30; // aliados y vendedores: 30% de la instalación pagada + 30% del primer mes pagado
+export const COMISION_PCT = 100; // vendedores y aliados: 100% del primer mes que pague el salón…
+export const COMISION_REC = 10, COMISION_MESES = 12; // …y 10% de cada mes siguiente, durante 12 meses, mientras siga pagando
 export const anual = plan => (PRECIOS[plan] || 49) * 10;
 export const instIncluida = plan => ['Pro', 'Business'].includes(plan) ? 'completa' : 'express';
 /** Precio del primer mes pagado, con la promo de lanzamiento si aplica. */
-export const primerMes = t => { const base = PRECIOS[t?.plan] || 49; return PROMO.planes.includes(t?.plan) && String(t?.creado || '').slice(0, 10) <= PROMO.hasta ? Math.round(base * (100 - PROMO.pct) / 100) : base; };
+/** Primer mes pagado: precio normal, o mitad de precio si Glow se lo dio como oferta de cierre (cobro.mitad). */
+export const primerMes = t => { const base = PRECIOS[t?.plan] || 49; return t?.cobro?.mitad ? Math.round(base * 50) / 100 : base; };
 /** Lo que el negocio le debe pagar ahora a Glow (o el concepto pedido): { concepto, monto, txt }. */
-export function porPagarGlow(t, concepto = '') { const c = t?.cobro || { inst: 'completa' };
+export function porPagarGlow(t, concepto = '') { const c = t?.cobro || { inst: 'propia' };
   const inst = concepto ? concepto === 'instalacion' : (!c.instPagada && cuotaInst(t) > 0);
   return inst ? { concepto: 'instalacion', monto: cuotaInst(t), txt: 'Instalación ' + INST_NOMBRE[c.inst || 'completa'] } : { concepto: 'mensualidad', monto: c.pagos ? (PRECIOS[t.plan] || 49) : primerMes(t), txt: 'Mensualidad plan ' + t.plan }; }
 /* Capacitación: se agenda al terminar el pago. Express y "por tu cuenta" = videollamada; Completa = visita al local (instalación + capacitación).
@@ -841,7 +842,7 @@ export function agendarCapacitacion(tid, { fecha, hora }) {
 }
 /** Link de pago que Glow le manda al negocio por WhatsApp (en la versión real lo genera Tilopay). */
 export const linkPagoGlow = (t, concepto) => (typeof location !== 'undefined' ? location.href.split('#')[0] : 'https://somosglow.github.io/demo/plataforma/') + '#/pagar/' + t.slug + (concepto ? '?c=' + concepto : '');
-export const cuotaInst = t => INSTALACION[t?.cobro?.inst || 'completa'] ?? INSTALACION.completa;
+export const cuotaInst = t => INSTALACION[t?.cobro?.inst || 'propia'] ?? 0;
 export const aliados = () => db.aliados.filter(a => !a.borrado);
 export const aliado = cod => db.aliados.find(a => a.codigo.toUpperCase() === String(cod || '').toUpperCase());
 export const chats = tid => of('chats', tid);
@@ -898,7 +899,7 @@ export function registrarPago(tid, { concepto = 'mensualidad', monto, metodo = '
   const t = tenant(tid); const c = { ...(t.cobro || {}) }; const hoy = new Date();
   monto = Number(monto ?? (concepto === 'instalacion' ? cuotaInst(t) : c.pagos ? (PRECIOS[t.plan] || 49) : primerMes(t)));
   const al = t.ref ? aliado(t.ref) : null; const pct = al ? (al.pct ?? COMISION_PCT) : 0;
-  const comision = (concepto2, base) => { if (!al || !(base > 0)) return; const m = Math.round(base * pct) / 100; put('comisiones', { id: uid('cm'), aliado: al.codigo, tid, concepto: concepto2 + ': ' + t.nombre, monto: m, estado: 'pendiente', fecha: iso(hoy) }); msg('aliado:' + al.codigo, { canal: 'WhatsApp', para: 'aliado', tipo: 'Comisión', tel: al.tel || '', texto: `🎉 ${t.nombre} pagó su ${concepto2.toLowerCase()}. Ganaste ${money(m)} (${pct}%).` }); msgGlow('glow', { tipo: 'Comisión por pagar', texto: `${al.nombre}: ${money(m)} por ${concepto2.toLowerCase()} de ${t.nombre}.` }); };
+  const comision = (concepto2, base, p = pct) => { if (!al || !(base > 0)) return; const m = Math.round(base * p) / 100; put('comisiones', { id: uid('cm'), aliado: al.codigo, tid, concepto: concepto2 + ': ' + t.nombre, monto: m, estado: 'pendiente', fecha: iso(hoy) }); msg('aliado:' + al.codigo, { canal: 'WhatsApp', para: 'aliado', tipo: 'Comisión', tel: al.tel || '', texto: `🎉 ${t.nombre} pagó su ${concepto2.toLowerCase()}. Ganaste ${money(m)} (${pct}%).` }); msgGlow('glow', { tipo: 'Comisión por pagar', texto: `${al.nombre}: ${money(m)} por ${concepto2.toLowerCase()} de ${t.nombre}.` }); };
   put('pagos', { id: uid('pg'), tid, concepto, monto, metodo, nota, fecha: iso(hoy) });
   if (concepto === 'instalacion' && !c.instPagada) {
     c.instPagada = iso(hoy);
@@ -907,7 +908,12 @@ export function registrarPago(tid, { concepto = 'mensualidad', monto, metodo = '
     if (al) { const n = referidos(al.codigo).filter(x => x.id === tid || x.cobro?.instPagada || x.cobro?.pagos).length;
       (al.bonos || BONOS_DEF).forEach(([meta, bono]) => { if (n === meta) put('comisiones', { id: uid('cm'), aliado: al.codigo, tid: null, concepto: `Bono por ${meta} salones`, monto: bono, estado: 'pendiente', fecha: iso(hoy) }); }); }
   } else if (concepto === 'mensualidad') {
-    if (!c.pagos) comision('Primer mes', monto); c.pagos = (c.pagos || 0) + 1;
+    if (!c.pagos) {
+      comision('Primer mes', monto);
+      if (al) { const n = referidos(al.codigo).filter(x => x.id === tid || x.cobro?.pagos).length; // bonos por salones que ya pagan
+        (al.bonos || BONOS_DEF).forEach(([meta, bono]) => { if (n === meta) put('comisiones', { id: uid('cm'), aliado: al.codigo, tid: null, concepto: `Bono por ${meta} salones`, monto: bono, estado: 'pendiente', fecha: iso(hoy) }); }); }
+    } else if (c.pagos <= COMISION_MESES) comision(`Mes ${c.pagos + 1}`, monto, al?.pctRec ?? COMISION_REC);
+    c.pagos = (c.pagos || 0) + 1;
     const base = c.proximo && parse(c.proximo + 'T00:00') > hoy ? parse(c.proximo + 'T00:00') : hoy; c.proximo = ymd(addDays(base, 30));
     if (t.estado === 'pausado') put('tenants', { id: tid, estado: 'activo' });
   }

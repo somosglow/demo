@@ -32,7 +32,7 @@ export function login(el, { titulo = 'Entra a tu panel', listo }) {
 /** El usuario ya inició sesión pero aún no es miembro de este negocio: pone el código de invitación. */
 export function unirse(el, { tid, nombre, listo, unir = c => N.unirse(tid, c), verificar = () => N.esMiembro(tid) }) {
   caja(el, `<h1 class="in" style="font-size:26px;margin:24px 0 6px">Conecta tu cuenta con ${esc(nombre || 'tu negocio')}</h1>
-    <p class="mut sm" style="margin-bottom:18px">Escribe el código de 6 letras que te dio Glow en la instalación.</p>
+    <p class="mut sm" style="margin-bottom:18px">Escribe el código de 6 letras que te dio Glow al crear tu negocio.</p>
     <form id="uf" class="card flat" style="text-align:left"><div class="field"><label for="uc">Código de invitación</label><input id="uc" maxlength="6" autocomplete="off" style="text-transform:uppercase;letter-spacing:.2em;font-size:20px" required></div>
     <p class="xs" id="ue" style="color:var(--bad);min-height:16px"></p><button class="btn w" id="ub">Conectar</button></form>
     <p class="sm" style="margin-top:14px"><a href="#" id="us">Usar otra cuenta</a> · ${esc(N.user()?.email || '')}</p>`);

@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { montoMensual, tocaCobrar, trasPago, trasFallo, sumarDias, textoComprobante } from './cobros.js';
 
-test('primer mes de Pro con descuento si se registró antes del 28 feb', () => {
-  assert.equal(montoMensual({ plan: 'Pro', creado: '2027-01-10T10:00', cobro: {} }), 59);
-  assert.equal(montoMensual({ plan: 'Business', creado: '2027-02-28T10:00', cobro: {} }), 89);
-  assert.equal(montoMensual({ plan: 'Pro', creado: '2027-03-01T10:00', cobro: {} }), 79);
-  assert.equal(montoMensual({ plan: 'Pro', creado: '2027-01-10T10:00', cobro: { pagos: 1 } }), 79);
-  assert.equal(montoMensual({ plan: 'Básico', creado: '2027-01-10T10:00', cobro: {} }), 49);
+test('mensualidad: precio normal; primer mes a mitad solo con la oferta de cierre', () => {
+  assert.equal(montoMensual({ plan: 'Pro', cobro: {} }), 79);
+  assert.equal(montoMensual({ plan: 'Pro', cobro: { mitad: true } }), 39.5);
+  assert.equal(montoMensual({ plan: 'Básico', cobro: { mitad: true } }), 24.5);
+  assert.equal(montoMensual({ plan: 'Pro', cobro: { mitad: true, pagos: 1 } }), 79);
+  assert.equal(montoMensual({ plan: 'Business', cobro: {} }), 119);
 });
 test('solo cobra si tiene cobro automático, tarjeta guardada y ya llegó la fecha', () => {
   const n = { plan: 'Pro', cobro: { auto: true, token: 'tilopay', proximo: '2027-02-01' } };
@@ -32,4 +32,14 @@ test('fechas y comprobante', () => {
   assert.equal(sumarDias('2027-12-20', 30), '2028-01-19');
   const t = textoComprobante({ nombre: 'Salón A', plan: 'Pro', cobro: { proximo: '2027-03-03' } }, { id: 'pgabc', concepto: 'mensualidad', monto: 79, metodo: 'Tarjeta (automático)', fecha: '2027-02-01T08:00' });
   assert.match(t, /Mensualidad plan Pro/); assert.match(t, /\$79/); assert.match(t, /no es una factura fiscal/);
+});
+
+test('prueba de 15 días: mensajes de los días 3, 12 y 14', async () => {
+  const { mensajePrueba, diasEntre } = await import('./cobros.js');
+  const n = { slug: 'mi-salon', plan: 'Básico', cobro: {} };
+  assert.equal(diasEntre('2027-01-01', '2027-01-16'), 15);
+  assert.match(mensajePrueba(n, 12).texto, /compartiste tu link/);
+  assert.match(mensajePrueba(n, 3, { citas: 23, app: 18, abonos: 40 }).texto, /23 citas/);
+  assert.match(mensajePrueba({ ...n, cobro: { auto: true } }, 1).texto, /se cobra tu primer mes \(\$49\)/);
+  assert.equal(mensajePrueba(n, 5), null);
 });
