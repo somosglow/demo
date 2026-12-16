@@ -18,3 +18,5 @@ jobs:
           TILOPAY_KEY: ${{ secrets.TILOPAY_KEY }}
           TILOPAY_USER: ${{ secrets.TILOPAY_USER }}
           TILOPAY_PASS: ${{ secrets.TILOPAY_PASS }}
+          PRUEBA_YAPPY_ID: ${{ secrets.PRUEBA_YAPPY_ID }}
+          PRUEBA_YAPPY_CLAVE: ${{ secrets.PRUEBA_YAPPY_CLAVE }}

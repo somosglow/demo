@@ -625,7 +625,7 @@ export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#F
   const anio = new Date().getFullYear();
   const t = { id: tid, slug, invitacion, nombre, tipo, zona, color, color2, tel, plan, estilo: estilo || estiloDe(tipo), estado: 'activo', creado: iso(new Date()), demo, ref: ref ? String(ref).toUpperCase() : '',
     cobro: demo ? null : (() => { const mg = !!(ref && aliado(ref)); const f = inst === 'propia' ? ymd(addDays(new Date(), PRUEBA_DIAS + (mg ? 30 : 0))) : ''; return { alta: ymd(new Date()), inst, instPagada: '', proximo: f, prueba: f, mesGratis: mg, avisos: {} }; })(),
-    horario: HOR(), deposito: { activo: true, modo: 'opcional', tipo: 'fijo', monto: 5, pct: 20, a: 'todos', metodos: ['Yappy', 'Tarjeta'] }, politica: 'Puedes cancelar o cambiar gratis hasta 4 horas antes.',
+    horario: HOR(), deposito: { activo: !!demo, modo: 'opcional', tipo: 'fijo', monto: 5, pct: 20, a: 'todos', metodos: ['Yappy', 'Tarjeta'] }, politica: 'Puedes cancelar o cambiar gratis hasta 4 horas antes.',
     fidelidad: { meta: 12, premio: 'Servicio gratis', regalo: 2, sello: 'logo', fondo: 'marca' }, referidos: { activo: true, pct: 10, sellos: 1 }, avisos: { h24: true, antes: 120, gracias: true, tetoca: 21 },
     sucursales: [{ id: 'principal', nombre: zona ? zona.split(',')[0] : 'Principal', dir: zona }], fila: true, idiomas: ['es', 'en'],
     cierres: [{ fecha: `${anio}-12-25`, motivo: 'Navidad' }, { fecha: `${anio + 1}-01-01`, motivo: 'Año Nuevo' }],

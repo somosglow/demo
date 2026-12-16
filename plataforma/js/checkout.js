@@ -135,3 +135,74 @@ export async function pagarAqui({ datos, respaldo, monto, a, concepto, alCancela
     }
   };
 }
+
+/* ---------- Yappy directo al Yappy Comercial del salón (Botón de Pago Yappy V2) ----------
+   El cliente escribe su número, toca el botón oficial de Yappy y aprueba en su app. Yappy avisa al servidor de Glow
+   (firma verificada con la clave del salón) y la app pregunta el estado hasta verlo pagado. */
+let cargandoY = null;
+function cargarYappy(cdn) {
+  if (customElements.get('btn-yappy')) return Promise.resolve();
+  return cargandoY ||= new Promise((ok, no) => {
+    const s = document.createElement('script'); s.type = 'module'; s.src = cdn;
+    const t = setTimeout(() => { cargandoY = null; no(new Error('Yappy tardó en cargar')); }, 15000);
+    s.onload = () => customElements.whenDefined('btn-yappy').then(() => { clearTimeout(t); ok(); });
+    s.onerror = () => { clearTimeout(t); cargandoY = null; s.remove(); no(new Error('No cargó Yappy')); };
+    document.head.appendChild(s);
+  });
+}
+export const CDN_YAPPY = 'https://bt-cdn.yappy.cloud/v1/cdn/web-component-btn-yappy.js';
+export const precargarYappy = () => { cargarYappy(CDN_YAPPY).catch(() => {}); };
+
+/**
+ * @param {object} o { tid, bid, cita, monto, a, concepto, tel, alCancelar, alPagar }
+ */
+export function pagarYappy({ tid, bid, cita, monto, a, concepto, tel = '', alCancelar, alPagar }) {
+  const m = '$' + Number(monto).toFixed(2).replace(/\.00$/, '');
+  let cerrado = false, sondeo = null;
+  const fin = () => { cerrado = true; clearInterval(sondeo); };
+  sheet(`<div class="c"><div class="xs mut">${esc(concepto)}</div><div style="font-size:40px;font-weight:800;letter-spacing:-.03em;margin:4px 0 2px">${m}</div><div class="xs mut">Para ${esc(a)}</div></div>
+    <div id="yp-zona" style="margin-top:16px">
+      <div class="field"><label for="yp-tel">Tu número de Yappy</label><input id="yp-tel" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="6000-0000" value="${esc(String(tel || '').replace(/^\+?507\s?/, ''))}"></div>
+      <div id="yp-btn" style="min-height:48px;display:flex;justify-content:center;align-items:center"><div class="cargando"></div></div>
+      <div class="xs mut c" id="yp-ayuda" style="margin-top:10px">Te llega la solicitud a tu app de Yappy. Apruébala y listo.</div>
+    </div>`, { onClose: () => { fin(); alCancelar && alCancelar(); } });
+
+  const exito = () => {
+    fin(); PG.reportar('yappy-ok', { message: bid });
+    $('#yp-zona') && ($('#yp-zona').innerHTML = `<div class="card flat c"><div class="ico" style="margin:0 auto;width:56px;height:56px;border-radius:18px;background:linear-gradient(135deg,#2F8CFF,#0A5BD3);color:#fff;border:0">${ic('check', 26)}</div><h3 style="margin:12px 0 4px">¡Abono recibido!</h3><p class="sm mut" style="margin:0">Tu cita quedó apartada.</p></div>`);
+    setTimeout(() => alPagar && alPagar(), 1400);
+  };
+  const preguntar = () => { // el aviso de Yappy llega al servidor; la app pregunta hasta verlo
+    const t0 = Date.now(); clearInterval(sondeo);
+    sondeo = setInterval(async () => {
+      if (cerrado) return clearInterval(sondeo);
+      if (Date.now() - t0 > 7 * 60e3) { clearInterval(sondeo); $('#yp-ayuda') && ($('#yp-ayuda').textContent = 'No vimos la aprobación. Si ya pagaste, el salón lo verá en su Yappy. Puedes intentar de nuevo.'); return; }
+      try {
+        const r = await fetch(`${PG.servidor()}/pagos/estado?tid=${encodeURIComponent(tid)}&bid=${encodeURIComponent(bid)}`, { cache: 'no-store' }); const j = await r.json();
+        if (j.pagado) exito();
+        else if (['cancelado', 'rechazado', 'vencido'].includes(j.estado)) { clearInterval(sondeo); $('#yp-ayuda') && ($('#yp-ayuda').textContent = j.estado === 'cancelado' ? 'Cancelaste el pago en Yappy. Puedes intentarlo de nuevo.' : 'La solicitud venció sin aprobarse. Puedes intentarlo de nuevo.'); }
+      } catch (e) {}
+    }, 2500);
+  };
+
+  cargarYappy(CDN_YAPPY).then(() => {
+    if (cerrado || !$('#yp-btn')) return;
+    $('#yp-btn').innerHTML = '<btn-yappy theme="blue" rounded="true"></btn-yappy>';
+    const btn = $('#yp-btn btn-yappy');
+    btn.addEventListener('eventClick', async () => {
+      const t = $('#yp-tel').value.replace(/\D/g, '').slice(-8);
+      if (!/^6\d{7}$/.test(t)) { btn.isButtonLoading = false; return toast('Revisa tu número de Yappy (8 dígitos, empieza con 6)', 'x'); }
+      try {
+        btn.isButtonLoading = true;
+        const r = await fetch(PG.servidor() + '/pagos/yappy', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tid, bid, cita, tel: t }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.transactionId) throw new Error(j.error || 'No pudimos crear la solicitud de Yappy');
+        btn.eventPayment({ transactionId: j.transactionId, token: j.token, documentName: j.documentName });
+        $('#yp-ayuda').textContent = 'Abre tu app de Yappy y aprueba la solicitud de ' + m + '.';
+        preguntar();
+      } catch (e) { btn.isButtonLoading = false; PG.reportar('yappy', e); toast(e.message, 'x'); }
+    });
+    btn.addEventListener('eventSuccess', () => preguntar());
+    btn.addEventListener('eventError', e => { PG.reportar('yappy-evento', { message: JSON.stringify(e.detail || {}).slice(0, 200) }); });
+  }).catch(e => { PG.reportar('yappy-cdn', e); $('#yp-btn') && ($('#yp-btn').innerHTML = '<div class="xs mut c">No pudimos cargar Yappy. Revisa tu conexión e intenta de nuevo.</div>'); });
+}

@@ -7,6 +7,10 @@ export const real = t => !!(servidor() && t && !t.demo);
 /** ¿El negocio ya conectó su pasarela para recibir abonos? */
 export const PROVEEDOR = 'tilopay';
 export const abonoEnLinea = t => !!PROVEEDOR && real(t) && !!t?.pagos?.enLinea;
+/** ¿El negocio conectó su Yappy Comercial (Botón de Pago) para recibir abonos directo? */
+export const yappyEnLinea = t => real(t) && !!t?.pagos?.yappy;
+/** ¿Cobra abonos en línea por algún medio (tarjeta con Tilopay o Yappy directo)? */
+export const abonoReal = t => abonoEnLinea(t) || yappyEnLinea(t);
 /** Pide al servidor el enlace de pago y lleva al cliente a la página segura de pago. Reintenta si la cita todavía no llegó a la nube. */
 export async function irAPagar(ruta, datos, intentos = 6) {
   let ultimo = 'No pudimos abrir la página de pago';
@@ -29,6 +33,11 @@ export async function probar(datos) {
   return r.json().catch(() => ({ ok: false, error: 'Sin respuesta del servidor' }));
 }
 
+/** El dueño prueba su Botón de Pago Yappy (ID de comercio + clave) antes de guardarlo. */
+export async function probarYappy(datos) {
+  try { const r = await fetch(servidor() + '/pagos/yappy/probar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(datos) }); return await r.json(); }
+  catch (e) { return { ok: false, error: 'Sin conexión con el servidor' }; }
+}
 /** Reporta al servidor un error de la app (solo queda en su registro) para saber qué falla en cada celular. */
 export function reportar(donde, e) {
   try { if (!servidor()) return; fetch(servidor() + '/diag', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ donde, codigo: e?.code || e?.name || '', detalle: String(e?.message || e || '').slice(0, 300) }) }).catch(() => {}); } catch (x) {}

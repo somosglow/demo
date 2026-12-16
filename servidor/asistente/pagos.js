@@ -9,6 +9,7 @@
 import * as DB from './db.js';
 import * as TP from './tilopay.js';
 import * as CO from './correo.js';
+import * as YP from './yappy.js';
 export const { dinero, montoCuadra } = TP;
 
 /* ---------- Rutas del servidor ---------- */
@@ -71,20 +72,21 @@ export async function diag(req) {
 
 /** Prepara el abono de una cita: lee todo a la vez, guarda la cita si el celular aún no la subió y deja la orden guardada antes de cobrar.
     Devuelve { error, status } o { cred, n, b, c, falta, orden, retorno, cita }. El monto lo pone el servidor, no el cliente. */
-async function prepararAbono(req, env, { tid, bid, cita }) {
+const credYappy = async (env, tid) => { const p = await DB.leer(env, `negocios/${tid}/privado/yappy`); return YP.credValida(p) ? { merchantId: p.merchantId, clave: p.clave, dominio: p.dominio || YP.DOMINIO } : null; };
+async function prepararAbono(req, env, { tid, bid, cita }, via = 'tilopay') {
   if (!/^[\w-]{3,40}$/.test(tid || '') || !/^[\w-]{3,40}$/.test(bid || '')) return { error: 'faltan datos', status: 400 };
   const cid = cita?.cid && /^[\w-]{3,40}$/.test(cita.cid) ? cita.cid : '';
-  let [n, b, cred, svs, c] = await Promise.all([DB.leer(env, `negocios/${tid}`), DB.leer(env, `negocios/${tid}/bookings/${bid}`), credNegocio(env, tid),
+  let [n, b, cred, svs, c] = await Promise.all([DB.leer(env, `negocios/${tid}`), DB.leer(env, `negocios/${tid}/bookings/${bid}`), via === 'yappy' ? credYappy(env, tid) : credNegocio(env, tid),
     cita ? DB.lista(env, `negocios/${tid}/services`) : null, cid ? DB.leer(env, `negocios/${tid}/clients/${cid}`) : null]);
   if (!n) return { error: 'no existe', status: 404 };
-  if (!cred || !n.pagos?.enLinea) return { error: 'Este negocio todavía no recibe pagos en línea', status: 409 };
-  const orden = TP.nuevaOrden('ab', bid);
+  if (!cred || !(via === 'yappy' ? n.pagos?.yappy : n.pagos?.enLinea)) return { error: via === 'yappy' ? 'Este negocio todavía no recibe Yappy en línea' : 'Este negocio todavía no recibe pagos en línea', status: 409 };
+  const orden = via === 'yappy' ? YP.nuevaOrden() : TP.nuevaOrden('ab', bid);
   if (!b && cita) b = await citaDesdeApp(env, n, bid, cita, { servicios: svs, orden }).catch(e => { console.error('cita', e.message); return null; }); // el celular todavía no la subió: la guarda el servidor
   if (!b) return { error: 'no existe', status: 404 };
   const falta = Math.min(Number(b.pago?.deposito || 0), Number(b.total || 0)) - Number(b.pago?.pagado || 0);
   if (!(falta >= 1)) return { error: 'Esta cita no tiene abono pendiente', status: 409 };
   if (!c && b.cid && b.cid !== cid) c = await DB.leer(env, `negocios/${tid}/clients/${b.cid}`);
-  if (b.pago?.orden !== orden) await DB.escribir(env, `negocios/${tid}/bookings/${bid}`, { pago: { ...(b.pago || {}), orden, ordenEn: DB.ahoraPA() } }); // la orden queda guardada antes de cobrar
+  await DB.escribir(env, `negocios/${tid}/bookings/${bid}`, { pago: { ...(b.pago || {}), orden, ordenEn: DB.ahoraPA(), via, ordenMonto: falta, estadoEnLinea: 'esperando' } }); // la orden queda guardada antes de cobrar
   const retorno = `${new URL(req.url).origin}/pagos/retorno?t=abono&tid=${tid}&bid=${bid}`;
   return { cred, n, b, c, falta, orden, retorno, cliente: { nombre: c?.nombre || cita?.nombreCliente || '', tel: c?.tel || '', email: c?.email } };
 }
@@ -112,6 +114,57 @@ export async function sdk(req, env, { montoMensual, cuotaInstalacion }) {
   const p = await prepararAbono(req, env, d); if (p.error) return json({ error: p.error }, p.status);
   const token = (await tok) || await TP.tokenSdk(p.cred);
   return json({ token, ...TP.datosSdk({ monto: p.falta, orden: p.orden, retorno: p.retorno, cliente: p.cliente, emailRespaldo: `cita-${p.b.id}@clientes.somosglow.app` }) });
+}
+
+/** POST /pagos/yappy { tid, bid, cita, tel } → { transactionId, token, documentName, cdn } para el botón de Yappy del navegador.
+    La solicitud le llega al Yappy del cliente; el dinero va directo al Yappy Comercial del salón. */
+export async function yappy(req, env) {
+  const d = await req.json().catch(() => ({}));
+  if (!YP.telValido(d.tel)) return json({ error: 'Revisa tu número de Yappy (8 dígitos, empieza con 6)' }, 400);
+  const p = await prepararAbono(req, env, d, 'yappy'); if (p.error) return json({ error: p.error }, p.status);
+  const ipnUrl = `${new URL(req.url).origin}/pagos/yappy/ipn/${d.tid}/${d.bid}`;
+  try {
+    const o = await YP.crearOrden(p.cred, { monto: p.falta, orden: p.orden, tel: d.tel, ipnUrl });
+    return json({ ...o, orden: p.orden, monto: TP.dinero(p.falta), cdn: YP.CDN.prod });
+  } catch (e) { console.warn('yappy', e.codigo || '', e.message); return json({ error: e.message, codigo: e.codigo || '' }, 422); }
+}
+/** GET /pagos/yappy/ipn/{tid}/{bid}?orderId&status&domain&hash: Yappy avisa el resultado. Verificamos la firma con la clave del salón. */
+export async function yappyIpn(req, env) {
+  const u = new URL(req.url); const [, , , , tid, bid] = u.pathname.split('/'); const q = Object.fromEntries(u.searchParams);
+  const no = (m, s = 400) => { console.warn('yappy ipn', m, tid, bid, q.orderId, q.status); return new Response(JSON.stringify({ success: false }), { status: s, headers: { 'content-type': 'application/json' } }); };
+  if (!/^[\w-]{3,40}$/.test(tid || '') || !/^[\w-]{3,40}$/.test(bid || '')) return no('ruta');
+  const [n, b, cred] = await Promise.all([DB.leer(env, `negocios/${tid}`), DB.leer(env, `negocios/${tid}/bookings/${bid}`), credYappy(env, tid)]);
+  if (!n || !b || !cred) return no('no existe', 404);
+  if (!(await YP.ipnValido(cred, q))) return no('firma');
+  if (String(q.orderId) !== String(b.pago?.orden || '')) return no('orden');
+  const ok = json => new Response(JSON.stringify(json), { headers: { 'content-type': 'application/json' } });
+  if (q.status !== 'E') { await DB.escribir(env, `negocios/${tid}/bookings/${bid}`, { pago: { ...(b.pago || {}), estadoEnLinea: YP.ESTADOS[q.status] || 'fallido' } }); return ok({ success: true }); }
+  if (await DB.yaProcesado(env, 'ya_' + tid + '_' + q.orderId)) return ok({ success: true, confirmation: q.orderId });
+  const monto = Number(b.pago?.ordenMonto || 0);
+  const pago = { ...(b.pago || {}), pagado: Number(b.pago?.pagado || 0) + monto, metodo: 'Yappy', idYappy: String(q.confirmationNumber || q.orderId).slice(0, 40), pagadoEn: DB.ahoraPA(), enLinea: true, estadoEnLinea: 'pagado', pendiente: false };
+  await DB.escribir(env, `negocios/${tid}/bookings/${bid}`, { pago, ...(b.estado === 'pendiente' ? { estado: 'confirmada' } : {}) });
+  const c = b.cid ? await DB.leer(env, `negocios/${tid}/clients/${b.cid}`) : null; const ref = q.orderId.slice(-12);
+  if (c?.tel) await DB.escribir(env, `negocios/${tid}/outbox/y${ref}`, { tid, cid: c.id, bid, canal: 'WhatsApp', para: 'cliente', tipo: 'Abono recibido', tel: c.tel, estado: 'pendiente', fecha: DB.ahoraPA(),
+    texto: `✅ ${n.nombre} recibió tu abono de $${dinero(monto)} por Yappy. Tu cita quedó apartada (código ${b.codigo}). Se descuenta del total.` });
+  await DB.escribir(env, `negocios/${tid}/outbox/q${ref}`, { tid, bid, canal: 'Panel', para: 'dueno', tipo: 'Abono por Yappy', estado: 'entregado', fecha: DB.ahoraPA(), texto: `💙 ${c?.nombre || 'Un cliente'} abonó $${dinero(monto)} por Yappy para su cita ${b.codigo}. Ya está en tu Yappy Comercial.` });
+  await Promise.all([c?.email ? CO.enviar(env, { para: c.email, ...CO.abonoCliente(n, b, monto, q.orderId) }) : null, n.email ? CO.enviar(env, { para: n.email, ...CO.abonoNegocio(n, b, monto, q.orderId, c?.nombre) }) : null].filter(Boolean)).catch(e => console.error('correo', e.message));
+  return ok({ success: true, confirmation: q.orderId });
+}
+/** GET /pagos/estado?tid&bid → { pagado, estado }: la app pregunta mientras el cliente aprueba en Yappy. */
+export async function estado(req, env) {
+  const q = new URL(req.url).searchParams; const tid = q.get('tid') || '', bid = q.get('bid') || '';
+  if (!/^[\w-]{3,40}$/.test(tid) || !/^[\w-]{3,40}$/.test(bid)) return json({ error: 'faltan datos' }, 400);
+  const b = await DB.leer(env, `negocios/${tid}/bookings/${bid}`); if (!b) return json({ error: 'no existe' }, 404);
+  return json({ pagado: Number(b.pago?.pagado || 0) >= 1 && b.pago?.estadoEnLinea === 'pagado', estado: b.pago?.estadoEnLinea || '' }, 200, { 'cache-control': 'no-store' });
+}
+/** POST /pagos/yappy/probar { merchantId, clave }: el dueño prueba su botón de Yappy antes de guardarlo (no cobra nada). */
+export async function yappyProbar(req) {
+  const { merchantId, clave } = await req.json().catch(() => ({}));
+  const cred = { merchantId: String(merchantId || '').trim(), clave: String(clave || '').trim(), dominio: YP.DOMINIO };
+  if (!/^[\w-]{4,80}$/.test(cred.merchantId)) return json({ ok: false, error: 'Revisa el ID del comercio' });
+  if (!YP.llaveHmac(cred.clave)) return json({ ok: false, error: 'La clave secreta no se ve completa: cópiala de nuevo desde Yappy Comercial' });
+  try { await YP.validar(cred); return json({ ok: true, dominio: YP.DOMINIO }); }
+  catch (e) { return json({ ok: false, error: e.message + ` (en Yappy Comercial, el sitio web del botón debe ser exactamente ${YP.DOMINIO})` }); }
 }
 
 /** GET /pagos/calentar?tid=: la app lo llama al llegar a confirmar la cita; deja lista la sesión con Tilopay y la base. */

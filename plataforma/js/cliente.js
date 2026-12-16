@@ -216,9 +216,9 @@ export function render(el, [slug]) {
   /* ================= CONFIRMAR ================= */
   function confirmar() {
     st.paso = 3; const y = yo(); const t = T(); const c = q(); const m = S.member(st.asignado);
-    const ab = abonoDe(t, c.total, y.tel); const dep = ab?.obligatorio ? ab.monto : 0; const confia = (t.demo || PG.abonoEnLinea(t)) && !!S.abonoConf(t) && !ab; const paga = ab && (ab.obligatorio || st.abonar);
+    const ab = abonoDe(t, c.total, y.tel); const dep = ab?.obligatorio ? ab.monto : 0; const confia = (t.demo || PG.abonoReal(t)) && !!S.abonoConf(t) && !ab; const paga = ab && (ab.obligatorio || st.abonar);
     const pais = y.pais || '507';
-    PG.calentar(t); if (PG.abonoEnLinea(t)) CK.precargar();
+    PG.calentar(t); if (PG.abonoEnLinea(t)) CK.precargar(); if (PG.yappyEnLinea(t)) CK.precargarYappy();
     shell(`<h2 class="in" style="margin:18px 0 14px">${L('Confirma tu cita')}</h2>
       <div class="card glass tilt in2"><div class="row pop"><div class="av r" style="--c:${m.color}">${esc(ini(m.nombre))}</div><div class="g"><div class="b">${fechaL(S.parse(st.fecha + 'T00:00'))}</div><div class="mut sm">${h12(st.hora)} · ${durL(c.dur)} · con ${esc(m.nombre)}</div><div class="xs mut">${esc(suc()?.nombre || '')}</div></div></div>
         <hr>${c.lineas.map(l => `<div class="row sp sm" style="margin:6px 0"><span>${esc(l.nombre)}${l.oferta ? ` <span class="pill br" style="font-size:10px">${esc(l.oferta)}</span>` : ''}</span><span>${S.money(l.base)}</span></div>`).join('')}
@@ -274,18 +274,18 @@ export function render(el, [slug]) {
       } catch (e) { toast(e.message, 'x'); st.hora = null; hora(); }
     };
     if (!dep) return hacer('');
-    /* Negocio con pasarela conectada: la cita se crea sin pagar y llevamos al cliente a la página segura */
-    if (PG.abonoEnLinea(t)) return pagoSheet({ monto: dep, a: t.nombre, concepto: 'Abono para separar tu cita', metodos: ['Tarjeta'], tel, onPagado: () => {}, enLinea: async () => {
+    /* Negocio que cobra en línea (Yappy directo o tarjeta): la cita se crea sin pagar y el cliente paga aquí mismo */
+    if (PG.abonoReal(t)) {
       let b; try {
         if (st.reag) S.estado(st.reag, 'cancelada', { nota: 'Reagendada por el cliente' }, { silencio: true });
-        b = S.crearCita(tid, { items: st.items, extras: st.extras, staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, cliente: { nombre, tel, promos, consentimiento: S.iso(new Date()) }, nota, deposito: dep, metodo: 'Tarjeta', origen: 'app', cupon: st.cupon, sucursal: st.suc, diseno: S.pideDiseno(T(), st.items) ? st.diseno : '', referencia: S.pideDiseno(T(), st.items) ? st.ref : null, pagoEnLinea: { obligatorio: !!ab?.obligatorio } });
+        b = S.crearCita(tid, { items: st.items, extras: st.extras, staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, cliente: { nombre, tel, promos, consentimiento: S.iso(new Date()) }, nota, deposito: dep, metodo: PG.yappyEnLinea(t) ? 'Yappy' : 'Tarjeta', origen: 'app', cupon: st.cupon, sucursal: st.suc, diseno: S.pideDiseno(T(), st.items) ? st.diseno : '', referencia: S.pideDiseno(T(), st.items) ? st.ref : null, pagoEnLinea: { obligatorio: !!ab?.obligatorio } });
         st.reag = null; st.diseno = ''; st.ref = {}; st.abonar = false;
-      } catch (e) { closeSheet(); toast(e.message, 'x'); st.hora = null; hora(); return; }
-      const cuerpo = { tid, bid: b.id, cita: b };
-      try { await CK.pagarAqui({ datos: { tipo: 'abono', ...cuerpo }, respaldo: { ruta: '/pagos/abono', datos: cuerpo }, monto: dep, a: t.nombre, concepto: 'Abono para separar tu cita',
-        alCancelar: () => { if (ab?.obligatorio) toast('Tu hora queda apartada 30 minutos. Paga el abono desde Mis citas.'); listo(b); } }); }
+      } catch (e) { toast(e.message, 'x'); st.hora = null; hora(); return; }
+      PG.respaldarCita(t, b, S.client(b.cid));
+      try { await pagarAbono(b, dep, 'Abono para separar tu cita', { alPagar: nb => listo(nb), alCancelar: () => { if (ab?.obligatorio) toast('Tu hora queda apartada 30 minutos. Paga el abono desde Mis citas.'); listo(b); } }); }
       catch (e) { closeSheet(); toast((ab?.obligatorio ? 'No pudimos abrir el pago. Tu hora queda apartada 30 minutos: intenta de nuevo desde Mis citas.' : 'No pudimos abrir el pago, pero tu cita quedó confirmada sin abono.') + (e?.message ? ' (' + e.message + ')' : ''), 'x'); listo(b); }
-    } });
+      return;
+    }
     pagoSheet({ monto: dep, a: t.nombre, concepto: 'Abono para separar tu cita', metodos: S.abonoConf(t)?.metodos || ['Yappy', 'Tarjeta'], tel, onPagado: hacer });
   }
 
@@ -325,7 +325,7 @@ export function render(el, [slug]) {
         ${t.referidos?.activo !== false ? `<button class="btn w sm" style="margin-top:12px" id="m-inv">${ic('gift', 15)} Invita a un amigo · los dos ganan un sello</button>` : ''}${c.membresia ? `<div class="xs" style="margin-top:6px">💎 Membresía ${esc(c.membresia)}</div>` : ''}${paqs.map(k => `<div class="xs" style="margin-top:6px">🎟️ ${esc(k.nombre)}: te quedan <b>${k.restantes}</b></div>`).join('')}</div>` : ''}
       <h3 style="margin:18px 0 8px">Próximas</h3>
       ${fut.length ? fut.map(b => `<div class="card flat" style="margin-bottom:10px"><div class="b">${fechaL(S.parse(b.inicio))} · ${h12(b.inicio.slice(11))}</div><div class="sm mut">${b.items.map(i => esc(S.service(i)?.nombre)).join(' + ')} · ${esc(S.member(b.staffId)?.nombre)}</div>
-        ${b.pago?.pendiente && !(b.pago?.pagado > 0) && PG.abonoEnLinea(t) ? `<button class="btn w sm" style="margin-top:10px" data-pagab="${b.id}">${ic('lock', 15)} Pagar abono de ${S.money(b.pago.deposito)}${b.estado === 'pendiente' ? ' (aparta tu hora)' : ''}</button>` : ''}
+        ${b.pago?.pendiente && !(b.pago?.pagado > 0) && PG.abonoReal(t) ? `<button class="btn w sm" style="margin-top:10px" data-pagab="${b.id}">${ic('lock', 15)} Pagar abono de ${S.money(b.pago.deposito)}${b.estado === 'pendiente' ? ' (aparta tu hora)' : ''}</button>` : ''}
         <div class="row" style="margin-top:10px"><button class="btn sm g" data-pase="${b.id}">${ic('qr', 15)} Pase</button><button class="btn ghost sm g" data-reag="${b.id}">Cambiar</button><button class="btn danger sm" data-can="${b.id}">Cancelar</button></div></div>`).join('') : '<p class="mut sm">No tienes citas próximas.</p>'}
       <h3 style="margin:18px 0 8px">Historial</h3>
       ${pas.length ? pas.map(b => `<div class="li"><div class="g"><div class="sm b">${b.items.map(i => esc(S.service(i)?.nombre)).join(' + ')}</div><div class="xs mut">${S.parse(b.inicio).toLocaleDateString('es-PA')} · ${b.estado}</div></div>
@@ -336,12 +336,28 @@ export function render(el, [slug]) {
     $$('[data-reag]').forEach(x => x.onclick = () => { const b = S.booking(x.dataset.reag); Object.assign(st, { items: b.items, extras: b.extras || [], staffId: b.staffId, fecha: null, hora: null, reag: b.id }); closeSheet(); hora(); toast('Elige la nueva hora', 'cal'); });
     $$('[data-rep]').forEach(x => x.onclick = () => { const b = S.booking(x.dataset.rep); Object.assign(st, { items: b.items.filter(S.service), extras: [], staffId: b.staffId, fecha: null, hora: null }); closeSheet(); hora(); });
     $$('[data-pase]').forEach(x => x.onclick = () => { closeSheet(); verPase(x.dataset.pase); });
-    $$('[data-pagab]').forEach(x => x.onclick = async () => { x.textContent = 'Abriendo el pago seguro…'; const bb = S.bookings(tid).find(z => z.id === x.dataset.pagab) || null; const cuerpo = { tid, bid: x.dataset.pagab, cita: bb };
-      try { await CK.pagarAqui({ datos: { tipo: 'abono', ...cuerpo }, respaldo: { ruta: '/pagos/abono', datos: cuerpo }, monto: Number(bb?.pago?.deposito || 0) - Number(bb?.pago?.pagado || 0), a: T().nombre, concepto: 'Abono de tu cita', alCancelar: mis }); } catch (e) { toast(e.message, 'x'); mis(); } });
+    $$('[data-pagab]').forEach(x => x.onclick = async () => { const bb = S.bookings(tid).find(z => z.id === x.dataset.pagab); if (!bb) return;
+      try { await pagarAbono(bb, Number(bb.pago?.deposito || 0) - Number(bb.pago?.pagado || 0), 'Abono de tu cita', { alCancelar: mis, alPagar: mis }); } catch (e) { toast(e.message, 'x'); mis(); } });
     $$('[data-res]').forEach(x => x.onclick = () => resena(x.dataset.res, c));
   }
   /* el abono solo se pide si se puede cobrar de verdad (pasarela conectada) o en los negocios de ejemplo */
-  const abonoDe = (t, total, tel) => (t?.demo || PG.abonoEnLinea(t)) ? S.abonoPara(t, total, tel) : null;
+  const abonoDe = (t, total, tel) => (t?.demo || PG.abonoReal(t)) ? S.abonoPara(t, total, tel) : null;
+  /** Cobra el abono de una cita: Yappy directo al salón y/o tarjeta (Tilopay), sin salir de Glow. */
+  function pagarAbono(b, monto, concepto, { alCancelar, alPagar } = {}) {
+    const t = T(); const cuerpo = { tid, bid: b.id, cita: b };
+    const tarjeta = () => CK.pagarAqui({ datos: { tipo: 'abono', ...cuerpo }, respaldo: { ruta: '/pagos/abono', datos: cuerpo }, monto, a: t.nombre, concepto, alCancelar });
+    const yap = () => CK.pagarYappy({ ...cuerpo, monto, a: t.nombre, concepto, tel: S.client(b.cid)?.tel || '', alCancelar, alPagar: () => {
+      S._remoto('bookings', [{ id: b.id, estado: b.estado === 'pendiente' ? 'confirmada' : b.estado, pago: { ...(b.pago || {}), pagado: Number(b.pago?.pagado || 0) + Number(monto), pendiente: false, metodo: 'Yappy', enLinea: true } }]);
+      closeSheet(); confetti(); toast('¡Abono recibido! Tu cita quedó apartada ✦', 'check'); alPagar && alPagar(S.bookings(tid).find(x => x.id === b.id) || b); } });
+    if (PG.yappyEnLinea(t) && PG.abonoEnLinea(t)) {
+      const m = S.money(monto);
+      sheet(`<div class="c"><div class="xs mut">${esc(concepto)}</div><div style="font-size:40px;font-weight:800;letter-spacing:-.03em;margin:4px 0 2px">${m}</div><div class="xs mut">Para ${esc(t.nombre)}</div></div>
+        <div class="col" style="margin-top:16px;gap:10px"><button class="btn w" data-mp="y" style="background:linear-gradient(135deg,#2F8CFF,#0A5BD3);color:#fff">${ic('bolt', 16)} Pagar con Yappy</button><button class="btn ghost w" data-mp="t">${ic('cash', 16)} Tarjeta de crédito o débito</button></div>`, { onClose: alCancelar });
+      return new Promise((ok, no) => { $$('.sheet [data-mp]').forEach(x => x.onclick = () => { if (x.dataset.mp === 'y') { yap(); ok(); } else tarjeta().then(ok, no); }); });
+    }
+    if (PG.yappyEnLinea(t)) { yap(); return Promise.resolve(); }
+    return tarjeta();
+  }
   const refCode = c => (c.nombre.split(' ')[0].normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().slice(0, 5) + c.id.slice(-3).toUpperCase());
   function verPase(bid) { sheet(pase(S.booking(bid))); tilt(document.querySelector('.sheet')); const ll = $('.sheet [data-a=llegue]'); if (ll) ll.onclick = () => llegue(bid); }
   function llegue(bid) { const b = S.booking(bid); S.estado(bid, 'llegó'); S.msg(tid, { cid: b.cid, bid, tipo: 'Llegada', canal: 'Panel', texto: `${S.client(b.cid)?.nombre} llegó a su cita (${b.inicio.slice(11)}).` }); closeSheet(); confetti(); toast('¡Bienvenido! Ya le avisamos a tu profesional'); inicio(); }
@@ -534,7 +550,7 @@ export function render(el, [slug]) {
   const promoQ = qs.get('promo'); if (promoQ && S.promo(promoQ)?.tid === tid) setTimeout(() => comprar(promoQ), 500);
   /* regreso de la pasarela: si el pago no pasó, lo decimos claro y se puede reintentar ahí mismo */
   const cita = qs.get('cita'); const bq = cita ? S.bookings(tid).find(x => x.codigo === cita) : null;
-  if (qs.get('pago') === 'no' && bq && PG.abonoEnLinea(T())) {
+  if (qs.get('pago') === 'no' && bq && PG.abonoReal(T())) {
     const falta = Number(bq.pago?.deposito || 0) - Number(bq.pago?.pagado || 0); const motivo = (qs.get('motivo') || '').slice(0, 140);
     sheet(`<div class="c"><div class="ico" style="margin:0 auto;width:56px;height:56px;border-radius:18px;background:rgba(229,72,77,.12);color:#C2363B;border:0">${ic('x', 26)}</div>
       <h3 style="margin:12px 0 4px">Tu abono no se completó</h3><p class="sm mut" style="margin:0">${motivo ? esc(motivo) : 'El banco no aprobó el pago.'} No se te cobró nada.</p>
@@ -542,10 +558,10 @@ export function render(el, [slug]) {
       <button class="btn w" id="ab-re" style="margin-top:16px">${ic('lock', 16)} Intentar de nuevo · ${S.money(falta)}</button><button class="btn ghost w" id="ab-ver" style="margin-top:8px">Ver mi cita</button>`);
     $('#ab-ver').onclick = () => { closeSheet(); verPase(bq.id); };
     $('#ab-re').onclick = async () => { const cuerpo = { tid, bid: bq.id, cita: bq };
-      try { await CK.pagarAqui({ datos: { tipo: 'abono', ...cuerpo }, respaldo: { ruta: '/pagos/abono', datos: cuerpo }, monto: falta, a: T().nombre, concepto: 'Abono de tu cita', alCancelar: () => verPase(bq.id) }); } catch (e) { toast(e.message, 'x'); } };
+      try { await pagarAbono(bq, falta, 'Abono de tu cita', { alCancelar: () => verPase(bq.id), alPagar: nb => verPase(nb.id) }); } catch (e) { toast(e.message, 'x'); } };
   } else if (bq) verPase(bq.id);
   if (qs.get('pago') === 'ok') { confetti(); toast('¡Abono recibido! Tu cita quedó apartada ✦', 'check'); }
-  if (qs.get('pago') === 'no' && !(bq && PG.abonoEnLinea(T()))) toast('El pago no se completó. Puedes intentarlo de nuevo desde Mis citas.', 'x');
+  if (qs.get('pago') === 'no' && !(bq && PG.abonoReal(T()))) toast('El pago no se completó. Puedes intentarlo de nuevo desde Mis citas.', 'x');
   const conf = qs.get('confirmar'); if (conf) { const b = S.bookings(tid).find(x => x.codigo === conf); if (b && b.estado === 'confirmada') { S.confirmarCita(b.id); verPase(b.id); toast('¡Gracias! Tu cita quedó confirmada ✦'); } }
   const res = qs.get('resena'); if (res) { const b = S.bookings(tid).find(x => x.codigo === res); if (b && b.estado === 'completada' && !S.reviews(tid).some(r => r.bid === b.id)) setTimeout(() => resena(b.id, S.client(b.cid)), 400); }
   return () => { off(); el.onclick = null; };

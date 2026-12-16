@@ -405,8 +405,35 @@ export function render(el, [slug, sec = 'inicio']) {
       if (!N.activa()) { b.innerHTML = `${ic('check', 17)} Probar y guardar`; return toast('Primero activa la nube de tu negocio: los datos de pago solo se guardan ahí, cifrados.', 'x'); }
       try { await N.guardarPrivado(tid, 'pagos', { ...d, proveedor: 'tilopay', actualizado: S.iso(new Date()) }); }
       catch (e) { b.innerHTML = `${ic('check', 17)} Probar y guardar`; return toast('No pudimos guardar: ' + e.message, 'x'); }
-      S.saveTenant({ id: tid, pagos: { enLinea: true, proveedor: 'tilopay', desde: S.iso(new Date()) } });
+      S.saveTenant({ id: tid, pagos: { ...(T().pagos || {}), enLinea: true, proveedor: 'tilopay', desde: S.iso(new Date()) } });
       closeSheet(); toast('Listo: tus clientes ya pueden abonar con tarjeta o Yappy', 'check'); ajustes(); };
+  }
+  /* Conectar el Yappy Comercial del negocio (Botón de Pago Yappy): ID de comercio y clave secreta en privado; solo el negocio y el servidor los leen */
+  function conectarYappy() {
+    const t = T(); const dom = 'https://somosglow.github.io';
+    sheet(`<h2>Conectar Yappy</h2><p class="mut sm">Tus clientes pagan el abono con Yappy y el dinero cae directo en tu Yappy Comercial. Glow no lo toca.</p>
+      <div class="card flat sm" style="margin:12px 0"><b>En tu Yappy Comercial (una sola vez):</b><ol style="margin:8px 0 0;padding-left:18px">
+        <li>Entra a <b>comercial.yappy.com.pa</b> → <b>Métodos de cobro</b> → <b>Botón de Pago Yappy</b>.</li>
+        <li>En "dirección del sitio web (URL) de tu comercio" escribe exactamente:<div class="row" style="gap:6px;margin:6px 0"><code style="padding:4px 8px;border-radius:8px;background:var(--soft,rgba(0,0,0,.05))">${dom}</code><button class="btn sm ghost" id="yp-cp" type="button">Copiar</button></div></li>
+        <li>Toca <b>Generar clave secreta</b>. Copia el <b>ID del comercio</b> y la <b>clave secreta</b> aquí abajo.</li></ol>
+        <div class="xs mut" style="margin-top:8px">Si ya usas el Botón de Pago en otra página web, no generes una clave nueva sin consultarnos: la anterior dejaría de funcionar.</div></div>
+      <div class="field"><label>ID del comercio</label><input id="yp-id" autocomplete="off" spellcheck="false"></div>
+      <div class="field"><label>Clave secreta</label><input id="yp-k" type="password" autocomplete="new-password" spellcheck="false"></div>
+      <button class="btn w" id="yp-ok">${ic('check', 17)} Probar y guardar</button>
+      ${t.pagos?.yappy ? '<button class="btn ghost w" id="yp-off" style="margin-top:8px">Desconectar Yappy</button>' : ''}`);
+    $('#yp-cp').onclick = () => { navigator.clipboard?.writeText(dom).then(() => toast('Copiado', 'check')).catch(() => {}); };
+    const off = $('#yp-off'); if (off) off.onclick = () => { S.saveTenant({ id: tid, pagos: { ...(T().pagos || {}), yappy: false } }); closeSheet(); toast('Yappy desconectado'); ajustes(); };
+    $('#yp-ok').onclick = async () => {
+      const d = { merchantId: $('#yp-id').value.trim(), clave: $('#yp-k').value.trim() }; const b = $('#yp-ok');
+      if (d.merchantId.length < 4 || d.clave.length < 12) return toast('Pega el ID del comercio y la clave secreta completos', 'x');
+      if (!N.activa()) return toast('Primero activa la nube de tu negocio: los datos de cobro solo se guardan ahí.', 'x');
+      b.textContent = 'Probando con Yappy…';
+      const r = await PG.probarYappy(d);
+      if (!r.ok) { b.innerHTML = `${ic('check', 17)} Probar y guardar`; return toast('Yappy no aceptó esos datos: ' + (r.error || 'revísalos'), 'x'); }
+      try { await N.guardarPrivado(tid, 'yappy', { ...d, dominio: r.dominio || dom, actualizado: S.iso(new Date()) }); }
+      catch (e) { b.innerHTML = `${ic('check', 17)} Probar y guardar`; return toast('No pudimos guardar: ' + e.message, 'x'); }
+      S.saveTenant({ id: tid, pagos: { ...(T().pagos || {}), yappy: true, yappyDesde: S.iso(new Date()) }, ...(T().deposito?.activo ? {} : { deposito: { ...(T().deposito || {}), activo: true, modo: 'opcional' } }) });
+      closeSheet(); toast('Listo: tus clientes ya pueden abonar con Yappy', 'check'); ajustes(); };
   }
   function ficha(cid) {
     const c = S.client(cid); const t = T(); const bs = S.bookings(tid).filter(b => b.cid === cid).sort((a, b) => b.inicio.localeCompare(a.inicio));
@@ -831,7 +858,9 @@ export function render(el, [slug, sec = 'inicio']) {
       <div class="card flat in2"><h3>Horario</h3><div style="margin-top:10px">${[1, 2, 3, 4, 5, 6, 0].map(d => { const h = t.horario[d] || []; return `<div class="row" style="margin-bottom:8px"><div class="switch ${h.length ? 'on' : ''}" data-hd="${d}"></div><span style="width:40px" class="sm">${DIAS[d]}</span><input type="time" data-ha="${d}" value="${h[0]?.[0] || '09:00'}" ${h.length ? '' : 'disabled'} style="padding:9px"><input type="time" data-hb="${d}" value="${h[0]?.[1] || '18:00'}" ${h.length ? '' : 'disabled'} style="padding:9px"></div>`; }).join('')}</div>
         <h3 style="margin-top:14px">Feriados y cierres</h3><div id="a-cz" style="margin-top:8px">${(t.cierres || []).map((c, i) => `<div class="stat-line"><span>${c.fecha} · ${esc(c.motivo)}</span><button class="ico" data-rcz="${i}" style="width:28px;height:28px">${ic('x', 14)}</button></div>`).join('')}</div><div class="row" style="margin-top:8px"><input type="date" id="a-czf"><input id="a-czm" placeholder="Motivo"><button class="btn ghost sm" data-a="addcz">${ic('plus', 15)}</button></div></div>
       <div class="card flat in2"><h3>Sucursales</h3><div style="margin-top:8px">${(t.sucursales || []).map((s, i) => `<div class="row" style="margin-bottom:8px"><input data-sn="${i}" value="${esc(s.nombre)}" placeholder="Nombre"><input data-sd="${i}" value="${esc(s.dir || '')}" placeholder="Dirección"></div>`).join('')}</div><button class="btn ghost sm" data-a="addsuc">${ic('plus', 15)} Agregar sucursal</button>
-        ${t.plan !== 'Personal' ? `<div class="card flat" style="margin-top:16px"><div class="row sp"><div><div class="b">💳 Pagos en línea · tarjeta y Yappy</div><div class="xs mut">${t.pagos?.enLinea ? 'Conectado con Tilopay: tus clientes abonan con tarjeta o Yappy y el dinero va directo a tu cuenta.' : 'Con Tilopay tus clientes abonan con tarjeta o Yappy y el dinero va directo a tu cuenta.'}</div></div><button class="btn sm ${t.pagos?.enLinea ? 'ghost' : ''}" data-a="pf" style="flex:none;margin-left:10px">${t.pagos?.enLinea ? 'Ajustar' : 'Conectar'}</button></div></div>` : ''}
+        ${t.plan !== 'Personal' ? `<div class="card flat" style="margin-top:16px"><div class="b">Abonos en línea</div><div class="xs mut">Opcional. El dinero va directo a tu cuenta; Glow no lo toca.</div>
+          <div class="row sp" style="margin-top:12px"><div><div class="b sm">💙 Yappy</div><div class="xs mut">${t.pagos?.yappy ? 'Conectado: tus clientes abonan con Yappy y te llega a tu Yappy Comercial.' : 'Tus clientes abonan con Yappy y te llega a tu Yappy Comercial. Toma 5 minutos.'}</div></div><button class="btn sm ${t.pagos?.yappy ? 'ghost' : ''}" data-a="yp" style="flex:none;margin-left:10px">${t.pagos?.yappy ? 'Ajustar' : 'Conectar'}</button></div>
+          <div class="row sp" style="margin-top:12px"><div><div class="b sm">💳 Tarjeta (Tilopay)</div><div class="xs mut">${t.pagos?.enLinea ? 'Conectado: abonan con Visa, Mastercard o Amex.' : 'Necesitas una cuenta de Tilopay.'}</div></div><button class="btn sm ghost" data-a="pf" style="flex:none;margin-left:10px">${t.pagos?.enLinea ? 'Ajustar' : 'Conectar'}</button></div></div>` : ''}
         <h3 style="margin-top:16px">Reglas de reserva</h3>${t.plan === 'Personal' ? `<div class="card flat" style="margin:12px 0"><div class="sm b">Abono para separar citas</div><div class="xs mut">Está en los planes Básico, Pro y Business: tus clientes abonan al reservar y faltan menos.</div></div>` : `<div class="row sp" style="margin:12px 0"><div><div class="sm b">Abono para separar la cita</div><div class="xs mut">Se descuenta del total y el dinero va directo a tu cuenta</div></div><div class="switch ${t.deposito?.activo ? 'on' : ''}" id="a-dep"></div></div>
         <div class="grid g2"><div class="field"><label>¿Cómo lo pides?</label><select id="a-dm"><option value="opcional" ${t.deposito?.modo !== 'obligatorio' ? 'selected' : ''}>Opcional: el cliente escoge</option><option value="obligatorio" ${t.deposito?.modo === 'obligatorio' ? 'selected' : ''}>Obligatorio para reservar</option></select></div>
         ${S.abonoAvanzado(t) ? `<div class="field"><label>Tipo de abono</label><select id="a-dt"><option value="fijo" ${t.deposito?.tipo !== 'pct' ? 'selected' : ''}>Monto fijo</option><option value="pct" ${t.deposito?.tipo === 'pct' ? 'selected' : ''}>Porcentaje del total</option></select></div>` : '<div class="field"><label>Tipo de abono</label><input value="Monto fijo" disabled></div>'}</div>
@@ -964,6 +993,7 @@ export function render(el, [slug, sec = 'inicio']) {
     if (a === 'vregalo') { sheet(`<h2>Vender tarjeta de regalo</h2><div class="grid g2"><div class="field"><label>Monto</label><input id="vg-m" type="number" value="25"></div><div class="field"><label>Método</label><select id="vg-k">${METODOS.map(k => `<option>${k}</option>`).join('')}</select></div></div><div class="field"><label>Para</label><input id="vg-p"></div><div class="field"><label>De</label><input id="vg-d"></div><button class="btn w" id="vg-ok">Vender</button>`);
       $('#vg-ok').onclick = () => { const g = S.venderRegalo(tid, { monto: +$('#vg-m').value || 0, para: $('#vg-p').value, de: $('#vg-d').value, metodo: $('#vg-k').value }); closeSheet(); toast('Tarjeta ' + g.codigo + ' creada'); }; }
     if (a === 'pf') return conectarPF();
+    if (a === 'yp') return conectarYappy();
     if (a === 'refsw') { x.classList.toggle('on'); S.saveTenant({ id: tid, referidos: { ...T().referidos, activo: x.classList.contains('on') } }); toast(x.classList.contains('on') ? 'Invita a un amigo activado' : 'Invita a un amigo pausado'); }
     if (a === 'quitarfotos') { S.saveTenant({ id: tid, portada: '', logo: '' }); ajustes(); }
     if (a === 'addcz') { const f = $('#a-czf').value; if (!f) return toast('Elige la fecha', 'cal'); S.saveTenant({ id: tid, cierres: [...(T().cierres || []), { fecha: f, motivo: $('#a-czm').value || 'Cerrado' }] }); ajustes(); }
