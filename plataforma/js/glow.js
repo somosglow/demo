@@ -91,7 +91,7 @@ async function registrar(tid) {
 
 function nuevo(el) {
   const publico = !location.hash.startsWith('#/glow');
-  const d = { nombre: '', tipo: 'barberia', zona: '', tel: '', equipo: [{ nombre: '', cats: null, comision: 40 }], color: PALETAS[0][0], color2: PALETAS[0][1], plan: 'Pro', inst: 'propia', logo: '', portada: '', servicios: null, clientes: '', estilo: '' }; let paso = 0;
+  const d = { nombre: '', tipo: 'barberia', zona: '', tel: '', equipo: [{ nombre: '', sids: null, comision: 40 }], mismoServ: true, comDistinta: false, comision: 40, color: PALETAS[0][0], color2: PALETAS[0][1], plan: 'Pro', inst: 'propia', logo: '', portada: '', servicios: null, clientes: '', estilo: '' }; let paso = 0;
   const pasos = ['Tu negocio', 'Tu estilo', 'Servicios y precios', 'Equipo y plan', 'Tus clientes'];
   const pinta = () => {
     setBrand({ color: d.color, color2: d.color2 });
@@ -118,16 +118,39 @@ function nuevo(el) {
       <div class="grid" style="margin-top:8px;gap:8px;grid-template-columns:1.3fr 1fr 1fr"><input data-sv="${i}|cat" value="${esc(x.cat)}" placeholder="Categoría" style="padding:9px;font-size:13px"><div class="row" style="gap:4px"><input data-sv="${i}|dur" type="number" step="5" value="${x.dur}" style="padding:9px;font-size:13px"><span class="xs mut">min</span></div><div class="row" style="gap:4px"><span class="xs mut">$</span><input data-sv="${i}|precio" type="number" step="0.5" value="${x.precio}" style="padding:9px;font-size:13px"></div></div></div>`).join('')}</div>
     <button class="btn ghost w" data-a="addsv" style="margin-top:10px">${ic('plus', 16)} Agregar servicio</button>`;
   const plMin = n => n <= 1 ? 'Personal' : n <= 5 ? 'Básico' : n <= 12 ? 'Pro' : 'Business';
-  const catsDe = () => [...new Set((d.servicios || []).map(x => (x.cat || 'Servicios').trim()))].filter(Boolean);
-  const equipoHTML = () => { const cats = catsDe(); const n = d.equipo.length;
+  const COLS = ['#FF7A59', '#7C5CFF', '#2EC5FF', '#3DDC97', '#FFB547', '#FF5C8A'];
+  const totalSv = () => (d.servicios || []).length;
+  const cuantos = m => m.sids ? m.sids.filter(i => i < totalSv()).length : totalSv();
+  const seg = (k, opciones, val) => `<div class="seg" style="display:flex;gap:4px;margin-top:10px">${opciones.map(([v, t]) => `<button type="button" class="chip ${val === v ? 'on' : ''}" data-${k}="${v}" style="flex:1;justify-content:center">${t}</button>`).join('')}</div>`;
+  const equipoHTML = () => { const n = d.equipo.length; const varios = n > 1;
     return `<div class="card flat in2" style="margin-top:16px;display:flex;align-items:center;justify-content:space-between;gap:10px"><div><b>¿Cuántas personas atienden?</b><div class="xs mut">Contándote a ti si también atiendes</div></div>
-      <div class="row" style="gap:8px;flex:none"><button class="ico" data-a="eq-" style="width:40px;height:40px" aria-label="Uno menos">−</button><b style="font-size:24px;min-width:28px;text-align:center">${n}</b><button class="ico" data-a="eq+" style="width:40px;height:40px" aria-label="Uno más">+</button></div></div>
-      <div class="col in2" style="margin-top:10px;gap:10px">${d.equipo.map((m, i) => `<div class="card flat" style="padding:12px">
-        <div class="field" style="margin:0"><label>${i === 0 ? 'Persona 1 (puede ser tú)' : 'Persona ' + (i + 1)}</label><input data-eq="${i}|nombre" value="${esc(m.nombre)}" placeholder="${['Ej.: Carlos', 'Ej.: Andrés', 'Ej.: María', 'Ej.: José', 'Ej.: Ana'][i % 5]}"></div>
-        ${cats.length > 1 ? `<div class="xs mut" style="margin:10px 0 6px">¿Qué hace? <span class="dim">(toca para quitar o poner)</span></div><div class="row" style="flex-wrap:wrap;gap:6px">${cats.map(c => { const on = !m.cats || m.cats.includes(c); return `<button type="button" class="chip ${on ? 'on' : ''}" data-eqc="${i}|${esc(c)}">${on ? '✓ ' : ''}${esc(c)}</button>`; }).join('')}</div>` : ''}
-        <div class="row" style="gap:8px;margin-top:10px;align-items:center"><span class="xs mut g">Le toca de cada servicio que hace</span><input data-eq="${i}|comision" type="number" min="0" max="100" step="5" value="${m.comision}" style="width:76px;padding:8px;text-align:center"><span class="xs mut">%</span></div>
-      </div>`).join('')}</div>
-      <p class="xs dim in2" style="margin-top:6px">El % es lo que le corresponde a cada uno de lo que cobra; el panel te saca la cuenta de cuánto pagarle. Si eres dueño y no cobras comisión, pon 100.</p>`; };
+      <div class="row" style="gap:8px;flex:none"><button class="ico" data-a="eq-" style="width:40px;height:40px;font-size:20px" aria-label="Uno menos">−</button><b style="font-size:24px;min-width:28px;text-align:center">${n}</b><button class="ico" data-a="eq+" style="width:40px;height:40px;font-size:20px" aria-label="Uno más">+</button></div></div>
+      <div class="card flat in2" style="margin-top:10px;padding:6px 12px">${d.equipo.map((m, i) => `<div class="row" style="gap:10px;padding:8px 0;${i ? 'border-top:1px solid var(--line)' : ''};align-items:center">
+          <span class="av" style="flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:${COLS[i % COLS.length]}">${esc((m.nombre.trim()[0] || String(i + 1)).toUpperCase())}</span>
+          <div class="g" style="min-width:0"><input data-eq="${i}|nombre" value="${esc(m.nombre)}" placeholder="${i === 0 ? 'Tu nombre o el de la persona 1' : ['Ej.: Andrés', 'Ej.: María', 'Ej.: José', 'Ej.: Ana', 'Ej.: Luis'][(i - 1) % 5]}" style="padding:10px;width:100%">
+            ${!d.mismoServ && varios ? `<button type="button" class="xs" data-sv-p="${i}" style="all:unset;cursor:pointer;margin-top:6px;display:inline-flex;gap:6px;align-items:center;color:var(--brand);font-weight:700">${ic('scissors', 13)} ${cuantos(m) === totalSv() ? 'Hace todos los servicios' : `Hace ${cuantos(m)} de ${totalSv()} servicios`} ›</button>` : ''}</div>
+          ${d.comDistinta && varios ? `<div class="row" style="gap:2px;flex:none"><input data-eq="${i}|comision" type="number" min="0" max="100" step="5" value="${m.comision}" style="width:58px;padding:9px 4px;text-align:center"><span class="xs mut">%</span></div>` : ''}
+        </div>`).join('')}</div>
+      ${varios ? `<div class="card flat in2" style="margin-top:10px"><b>¿Qué servicios hace cada uno?</b>${seg('ms', [['1', 'Todos hacen todo'], ['0', 'Cada uno lo suyo']], d.mismoServ ? '1' : '0')}
+        ${d.mismoServ ? '' : '<div class="xs mut" style="margin-top:8px">Toca “Hace todos los servicios” debajo de cada nombre para escoger. Tus clientes solo verán con esa persona lo que hace.</div>'}</div>
+      <div class="card flat in2" style="margin-top:10px"><b>Comisión del equipo</b><div class="xs mut">Lo que le toca a cada uno de lo que cobra. El panel te saca la cuenta de cuánto pagarle.</div>${seg('cd', [['0', 'Igual para todos'], ['1', 'Distinta por persona']], d.comDistinta ? '1' : '0')}
+        ${d.comDistinta ? '' : `<div class="row" style="gap:8px;margin-top:10px;align-items:center"><input type="range" id="d-com" min="0" max="100" step="5" value="${d.comision}" class="g"><b id="d-comv" style="min-width:44px;text-align:right">${d.comision}%</b></div>`}</div>` : ''}`; };
+  /* Hoja para escoger servicio por servicio lo que hace una persona */
+  const hojaServicios = i => { const m = d.equipo[i]; let sel = new Set(m.sids ? m.sids.filter(k => k < totalSv()) : (d.servicios || []).map((_, k) => k));
+    const cats = [...new Set((d.servicios || []).map(x => (x.cat || 'Servicios').trim()))];
+    const pintaH = () => { $('#hs-l').innerHTML = cats.map(c => { const idx = d.servicios.map((x, k) => [x, k]).filter(([x]) => (x.cat || 'Servicios').trim() === c); const todos = idx.every(([, k]) => sel.has(k));
+      return `<div style="margin-top:12px"><div class="row sp" style="align-items:center"><b class="sm">${esc(c)}</b><button type="button" class="chip ${todos ? 'on' : ''}" data-hc="${esc(c)}" style="padding:4px 10px">${todos ? '✓ Todos' : 'Todos'}</button></div>
+        ${idx.map(([x, k]) => `<label class="row" style="gap:10px;padding:10px 2px;border-bottom:1px solid var(--line);cursor:pointer;align-items:center"><input type="checkbox" data-hk="${k}" ${sel.has(k) ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--brand);flex:none"><span class="g" style="text-align:left">${esc(x.nombre)}</span><span class="xs mut">${x.dur} min · $${x.precio}</span></label>`).join('')}</div>`; }).join('');
+      $('#hs-n').textContent = `${sel.size} de ${totalSv()}`; };
+    sheet(`<h2 style="margin:0">¿Qué hace ${esc(m.nombre.trim() || 'esta persona')}?</h2><div class="row sp" style="margin-top:6px;align-items:center"><span class="xs mut">Marcados: <b id="hs-n"></b></span><span class="row" style="gap:6px"><button class="chip" data-ht="1">Todos</button><button class="chip" data-ht="0">Ninguno</button></span></div>
+      <div id="hs-l" style="max-height:52vh;overflow:auto;margin-top:4px"></div><button class="btn w" id="hs-ok" style="margin-top:14px">${ic('check', 17)} Listo</button>`);
+    pintaH();
+    $('.sheet').onclick = e => { const c = e.target.closest('[data-hc]'), t = e.target.closest('[data-ht]');
+      if (c) { const ks = d.servicios.map((x, k) => [x, k]).filter(([x]) => (x.cat || 'Servicios').trim() === c.dataset.hc).map(([, k]) => k); const todos = ks.every(k => sel.has(k)); ks.forEach(k => todos ? sel.delete(k) : sel.add(k)); pintaH(); }
+      if (t) { sel = new Set(t.dataset.ht === '1' ? d.servicios.map((_, k) => k) : []); pintaH(); } };
+    $('.sheet').onchange = e => { const k = e.target.dataset.hk; if (k != null) { e.target.checked ? sel.add(+k) : sel.delete(+k); $('#hs-n').textContent = `${sel.size} de ${totalSv()}`; } };
+    $('#hs-ok').onclick = () => { if (!sel.size) return toast('Escoge al menos un servicio', 'x'); m.sids = sel.size === totalSv() ? null : [...sel].sort((a, b) => a - b); closeSheet(); pinta(); };
+  };
   const p3 = () => `<h1 class="in" style="font-size:30px;margin:22px 0 6px">¿Quién atiende?</h1><p class="mut in">Cuántos trabajan, cómo se llaman y qué hace cada uno. Así tus clientes escogen con quién y solo ven los servicios que esa persona hace.</p>
     ${equipoHTML()}
     <label class="in3">Plan de Glow</label><div class="col in3">${S.PLANES.map(P => `<button class="card ${d.plan === P.k ? 'glass' : 'flat'}" data-plan="${P.k}" style="cursor:pointer;text-align:left;${d.plan === P.k ? 'border:2px solid var(--brand)' : ''}"><div class="row sp"><div class="b">${P.k}</div><div style="font-size:22px;font-weight:800">$${P.p}<span class="xs mut">/mes</span></div></div><div class="xs mut">${P.d} · ${P.pros ? 'hasta ' + P.pros + ' profesional' + (P.pros > 1 ? 'es' : '') : 'profesionales ilimitados'}</div></button>`).join('')}</div>
@@ -171,18 +194,20 @@ function nuevo(el) {
     if (pf) pf.onchange = async e => { leer(); d.portada = await leerImagen(e.target.files[0], 1400, .75); pinta(); };
   };
   el.onclick = async e => {
-    const x = e.target.closest('[data-a],[data-tipo],[data-pal],[data-plan],[data-inst],[data-del],[data-est],[data-eqc],[data-cl]'); if (!x) return; vibrar(8); leer();
+    const x = e.target.closest('[data-a],[data-tipo],[data-pal],[data-plan],[data-inst],[data-del],[data-est],[data-sv-p],[data-ms],[data-cd],[data-cl]'); if (!x) return; vibrar(8); leer();
     if (x.dataset.est) { d.estilo = x.dataset.est; return pinta(); }
     if (x.dataset.tipo) { d.tipo = x.dataset.tipo; return pinta(); }
     if (x.dataset.pal) { [d.color, d.color2] = PALETAS[+x.dataset.pal]; return pinta(); }
     if (x.dataset.plan) { d.plan = x.dataset.plan; return pinta(); }
-    if (x.dataset.a === 'eq+') { if (d.equipo.length >= 30) return; d.equipo.push({ nombre: '', cats: null, comision: 40 }); d.plan = S.PLANES.find(P => P.k === d.plan && (P.pros || 99) >= d.equipo.length) ? d.plan : plMin(d.equipo.length); pinta(); $$('[data-eq$="|nombre"]').pop()?.focus(); return; }
+    if (x.dataset.a === 'eq+') { if (d.equipo.length >= 30) return; d.equipo.push({ nombre: '', sids: null, comision: d.comision }); d.plan = S.PLANES.find(P => P.k === d.plan && (P.pros || 99) >= d.equipo.length) ? d.plan : plMin(d.equipo.length); pinta(); $$('[data-eq$="|nombre"]').pop()?.focus(); return; }
     if (x.dataset.a === 'eq-') { if (d.equipo.length > 1) d.equipo.pop(); return pinta(); }
     if (x.dataset.cl === 'escribir') { d.verCl = true; pinta(); $('#d-cl')?.focus(); return; }
     if (x.dataset.cl === 'contactos') { e.preventDefault(); try { const cs = await navigator.contacts.select(['name', 'tel'], { multiple: true }); agregarCl(cs.map(c => [c.name?.[0] || '', c.tel?.[0] || ''])); } catch (err) {} return; }
-    if (x.dataset.eqc) { const [n, c] = x.dataset.eqc.split('|'); const m = d.equipo[+n]; const todas = catsDe(); const act = m.cats || todas.slice(); m.cats = act.includes(c) ? act.filter(z => z !== c) : [...act, c]; if (m.cats.length === todas.length) m.cats = null; if (m.cats && !m.cats.length) { m.cats = [c]; toast('Cada persona tiene que hacer al menos un tipo de servicio', 'x'); } return pinta(); }
+    if (x.dataset.svP != null) return hojaServicios(+x.dataset.svP);
+    if (x.dataset.ms) { d.mismoServ = x.dataset.ms === '1'; return pinta(); }
+    if (x.dataset.cd) { d.comDistinta = x.dataset.cd === '1'; if (!d.comDistinta) d.equipo.forEach(m => m.comision = d.comision); return pinta(); }
     if (x.dataset.inst) { d.inst = x.dataset.inst; return pinta(); }
-    if (x.dataset.del) { d.servicios.splice(+x.dataset.del, 1); return pinta(); }
+    if (x.dataset.del) { d.servicios.splice(+x.dataset.del, 1); d.equipo.forEach(m => m.sids = null); return pinta(); }
     if (x.dataset.a === 'addsv') { d.servicios.push({ cat: d.servicios[0]?.cat || 'Servicios', nombre: '', dur: 30, precio: 10 }); pinta(); $$('[data-sv$="|nombre"]').pop()?.focus(); return; }
     if (x.dataset.a === 'atras') { paso--; return pinta(); }
     if (x.dataset.a === 'sig') {
@@ -197,7 +222,7 @@ function nuevo(el) {
         try { localStorage.removeItem('glow.ref'); } catch (e) {}
         S.saveTenant({ id: t.id, logo: d.logo, portada: d.portada, modoInicio: true });
         const svs = S.services(t.id); S.staff(t.id).forEach((m, i) => { const q = d.equipo[i]; if (!q) return; // qué hace cada uno y su comisión
-          S.guardar('staff', { ...m, comision: q.comision, servicios: q.cats ? svs.filter(x => q.cats.includes((x.cat || 'Servicios').trim())).map(x => x.id) : null }); });
+          S.guardar('staff', { ...m, comision: d.comDistinta ? q.comision : d.comision, servicios: !d.mismoServ && q.sids ? q.sids.map(k => svs[k]?.id).filter(Boolean) : null }); });
         let n = 0; d.clientes.split(/\r?\n/).map(l => l.split(/[,;\t]/).map(z => z.trim())).filter(l => l[0]).forEach(([nombre, tel = '']) => { S.guardar('clients', { tid: t.id, nombre, tel, email: '', cumple: '', notas: '', etiquetas: 'importado', creado: S.iso(new Date()), sellos: 0, premios: 0 }); n++; });
         if (N.activa()) {
           if (!publico && await N.esAdmin()) N.subirTodo(t.id).catch(e => console.warn('nube', e)); // el equipo de Glow lo sube directo
@@ -213,7 +238,9 @@ function nuevo(el) {
       } catch (err) { toast('No se pudo guardar (fotos muy pesadas para la demo)', 'x'); }
     }
   };
-  el.oninput = e => { if (e.target.id === 'd-c' || e.target.id === 'd-c2') { leer(); setBrand({ color: d.color, color2: d.color2 }); } };
+  el.oninput = e => { if (e.target.id === 'd-com') { d.comision = +e.target.value; d.equipo.forEach(m => m.comision = d.comision); $('#d-comv').textContent = d.comision + '%'; return; }
+    if (e.target.dataset.eq?.endsWith('|nombre')) { const av = e.target.closest('.row')?.querySelector('.av'); if (av) av.textContent = (e.target.value.trim()[0] || String(+e.target.dataset.eq.split('|')[0] + 1)).toUpperCase(); }
+    if (e.target.id === 'd-c' || e.target.id === 'd-c2') { leer(); setBrand({ color: d.color, color2: d.color2 }); } };
   /* Foto de la lista de precios: la IA la lee en el servidor y llena los servicios; el dueño revisa y corrige */
   el.onchange = async e => {
     if (e.target.id === 'd-cf' && e.target.files?.[0]) { const txt = await e.target.files[0].text(); return agregarCl(/BEGIN:VCARD/i.test(txt) ? desdeVcf(txt) : desdeCsv(txt)); }
