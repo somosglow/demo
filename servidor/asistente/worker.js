@@ -24,13 +24,14 @@ export default {
       if (PAG.demasiados(req, 6)) return new Response(JSON.stringify({ error: 'Demasiados intentos. Espera un minuto.' }), { status: 429, headers: { 'content-type': 'application/json', ...PAG.cors() } });
       return WA.conectar(req, env, PAG.cors()).catch(e => { console.error('whatsapp', e); return new Response(JSON.stringify({ error: 'Error conectando WhatsApp' }), { status: 500, headers: { 'content-type': 'application/json', ...PAG.cors() } }); });
     }
-    if (url.pathname.startsWith('/pagos/') || ['/cobros/enlace', '/citas/guardar', '/diag', '/negocios/crear', '/negocios/leer-precios'].includes(url.pathname)) {
+    if (url.pathname.startsWith('/pagos/') || ['/cobros/enlace', '/citas/guardar', '/diag', '/negocios/crear', '/negocios/leer-precios', '/negocios/leer-clientes'].includes(url.pathname)) {
       const origenOk = PAG.fijarOrigen(req, env);
       if (req.method === 'OPTIONS') return new Response(null, { status: origenOk ? 204 : 403, headers: PAG.cors() });
       if (req.method === 'POST' && !origenOk) return new Response('origen no permitido', { status: 403 });
       if (PAG.demasiados(req, /probar$/.test(url.pathname) || url.pathname.startsWith('/negocios/') ? 5 : url.pathname === '/pagos/estado' || url.pathname.startsWith('/pagos/yappy/ipn') ? 120 : 20)) return new Response(JSON.stringify({ error: 'Demasiados intentos. Espera un minuto.' }), { status: 429, headers: { 'content-type': 'application/json', ...PAG.cors() } });
       const falla = e => { console.error('pagos', e); return new Response(JSON.stringify({ error: e.message || 'error' }), { status: 500, headers: { 'content-type': 'application/json', ...PAG.cors() } }); };
       if (url.pathname === '/pagos/abono' && req.method === 'POST') return PAG.abono(req, env).catch(falla);
+      if (url.pathname === '/negocios/leer-clientes' && req.method === 'POST') { const r = await REG.leerClientes(req, env).catch(falla); Object.entries(PAG.cors()).forEach(([k, v]) => r.headers.set(k, v)); return r; }
       if (url.pathname === '/negocios/leer-precios' && req.method === 'POST') { const r = await REG.leerPrecios(req, env).catch(falla); Object.entries(PAG.cors()).forEach(([k, v]) => r.headers.set(k, v)); return r; }
       if (url.pathname === '/negocios/crear' && req.method === 'POST') { const r = await REG.crear(req, env).catch(falla); Object.entries(PAG.cors()).forEach(([k, v]) => r.headers.set(k, v)); return r; }
       if (url.pathname === '/pagos/yappy' && req.method === 'POST') return PAG.yappy(req, env).catch(falla);

@@ -43,3 +43,9 @@ test('foto de la lista de precios: limpia lo que devuelve la IA', async () => {
   await leerPrecios(req({ imagenes: [img, img, img] }), { ANTHROPIC_API_KEY: 'k' }, g); assert.equal(fotos, 3);
   assert.equal(limpiarServicios({ servicios: [{ nombre: 'Corte', precio: 10 }, { nombre: 'corte', precio: 10 }] }).length, 1);
 });
+
+test('foto de la libreta de clientes: nombres y teléfonos de Panamá', async () => {
+  const { limpiarClientes } = await import('./registro.js');
+  assert.deepEqual(limpiarClientes({ clientes: [{ nombre: 'María Pérez', tel: '+507 6123 4567' }, { nombre: 'José', tel: '' }, { nombre: 'María Pérez', tel: '61234567' }, { nombre: 'x', tel: '6' }] }),
+    [{ nombre: 'María Pérez', tel: '6123-4567' }, { nombre: 'José', tel: '' }]);
+});

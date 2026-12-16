@@ -91,7 +91,7 @@ async function registrar(tid) {
 
 function nuevo(el) {
   const publico = !location.hash.startsWith('#/glow');
-  const d = { nombre: '', tipo: 'barberia', zona: '', tel: '', equipo: '', color: PALETAS[0][0], color2: PALETAS[0][1], plan: 'Pro', inst: 'propia', logo: '', portada: '', servicios: null, clientes: '', estilo: '' }; let paso = 0;
+  const d = { nombre: '', tipo: 'barberia', zona: '', tel: '', equipo: [{ nombre: '', cats: null, comision: 40 }], color: PALETAS[0][0], color2: PALETAS[0][1], plan: 'Pro', inst: 'propia', logo: '', portada: '', servicios: null, clientes: '', estilo: '' }; let paso = 0;
   const pasos = ['Tu negocio', 'Tu estilo', 'Servicios y precios', 'Equipo y plan', 'Tus clientes'];
   const pinta = () => {
     setBrand({ color: d.color, color2: d.color2 });
@@ -117,13 +117,41 @@ function nuevo(el) {
     <div class="col in2" style="margin-top:10px;gap:8px">${d.servicios.map((x, i) => `<div class="card flat" style="padding:10px"><div class="row"><input data-sv="${i}|nombre" value="${esc(x.nombre)}" placeholder="Servicio" style="padding:10px"><button class="ico" data-del="${i}" style="width:36px;height:36px">${ic('trash', 16)}</button></div>
       <div class="grid" style="margin-top:8px;gap:8px;grid-template-columns:1.3fr 1fr 1fr"><input data-sv="${i}|cat" value="${esc(x.cat)}" placeholder="Categoría" style="padding:9px;font-size:13px"><div class="row" style="gap:4px"><input data-sv="${i}|dur" type="number" step="5" value="${x.dur}" style="padding:9px;font-size:13px"><span class="xs mut">min</span></div><div class="row" style="gap:4px"><span class="xs mut">$</span><input data-sv="${i}|precio" type="number" step="0.5" value="${x.precio}" style="padding:9px;font-size:13px"></div></div></div>`).join('')}</div>
     <button class="btn ghost w" data-a="addsv" style="margin-top:10px">${ic('plus', 16)} Agregar servicio</button>`;
-  const p3 = () => `<h1 class="in" style="font-size:30px;margin:22px 0 6px">¿Quién atiende?</h1><p class="mut in">Nombres separados por coma. Cada uno tendrá su acceso con PIN y su propio precio si quieres.</p>
-    <div class="field in2" style="margin-top:18px"><label>Equipo</label><input id="d-e" value="${esc(d.equipo)}" placeholder="Ej.: Carlos, Andrés, María"></div>
+  const plMin = n => n <= 1 ? 'Personal' : n <= 5 ? 'Básico' : n <= 12 ? 'Pro' : 'Business';
+  const catsDe = () => [...new Set((d.servicios || []).map(x => (x.cat || 'Servicios').trim()))].filter(Boolean);
+  const equipoHTML = () => { const cats = catsDe(); const n = d.equipo.length;
+    return `<div class="card flat in2" style="margin-top:16px;display:flex;align-items:center;justify-content:space-between;gap:10px"><div><b>¿Cuántas personas atienden?</b><div class="xs mut">Contándote a ti si también atiendes</div></div>
+      <div class="row" style="gap:8px;flex:none"><button class="ico" data-a="eq-" style="width:40px;height:40px" aria-label="Uno menos">−</button><b style="font-size:24px;min-width:28px;text-align:center">${n}</b><button class="ico" data-a="eq+" style="width:40px;height:40px" aria-label="Uno más">+</button></div></div>
+      <div class="col in2" style="margin-top:10px;gap:10px">${d.equipo.map((m, i) => `<div class="card flat" style="padding:12px">
+        <div class="field" style="margin:0"><label>${i === 0 ? 'Persona 1 (puede ser tú)' : 'Persona ' + (i + 1)}</label><input data-eq="${i}|nombre" value="${esc(m.nombre)}" placeholder="${['Ej.: Carlos', 'Ej.: Andrés', 'Ej.: María', 'Ej.: José', 'Ej.: Ana'][i % 5]}"></div>
+        ${cats.length > 1 ? `<div class="xs mut" style="margin:10px 0 6px">¿Qué hace? <span class="dim">(toca para quitar o poner)</span></div><div class="row" style="flex-wrap:wrap;gap:6px">${cats.map(c => { const on = !m.cats || m.cats.includes(c); return `<button type="button" class="chip ${on ? 'on' : ''}" data-eqc="${i}|${esc(c)}">${on ? '✓ ' : ''}${esc(c)}</button>`; }).join('')}</div>` : ''}
+        <div class="row" style="gap:8px;margin-top:10px;align-items:center"><span class="xs mut g">Le toca de cada servicio que hace</span><input data-eq="${i}|comision" type="number" min="0" max="100" step="5" value="${m.comision}" style="width:76px;padding:8px;text-align:center"><span class="xs mut">%</span></div>
+      </div>`).join('')}</div>
+      <p class="xs dim in2" style="margin-top:6px">El % es lo que le corresponde a cada uno de lo que cobra; el panel te saca la cuenta de cuánto pagarle. Si eres dueño y no cobras comisión, pon 100.</p>`; };
+  const p3 = () => `<h1 class="in" style="font-size:30px;margin:22px 0 6px">¿Quién atiende?</h1><p class="mut in">Cuántos trabajan, cómo se llaman y qué hace cada uno. Así tus clientes escogen con quién y solo ven los servicios que esa persona hace.</p>
+    ${equipoHTML()}
     <label class="in3">Plan de Glow</label><div class="col in3">${S.PLANES.map(P => `<button class="card ${d.plan === P.k ? 'glass' : 'flat'}" data-plan="${P.k}" style="cursor:pointer;text-align:left;${d.plan === P.k ? 'border:2px solid var(--brand)' : ''}"><div class="row sp"><div class="b">${P.k}</div><div style="font-size:22px;font-weight:800">$${P.p}<span class="xs mut">/mes</span></div></div><div class="xs mut">${P.d} · ${P.pros ? 'hasta ' + P.pros + ' profesional' + (P.pros > 1 ? 'es' : '') : 'profesionales ilimitados'}</div></button>`).join('')}</div>
     <div class="card flat in3 sm" style="margin-top:14px"><b>15 días gratis, sin instalación.</b> Lo configuras tú con la guía en 10 minutos y te ayudamos gratis por WhatsApp.</div>`;
-  const p4 = () => `<h1 class="in" style="font-size:30px;margin:22px 0 6px">Trae a tus clientes</h1><p class="mut in">Opcional: pega tu lista (de tu libreta, Excel o WhatsApp). Una persona por línea: <b>nombre, teléfono</b>. Así desde el día 1 tienes tu base para campañas.</p>
-    <textarea id="d-cl" rows="8" class="in2" style="margin-top:14px" placeholder="María Pérez, 6123-4567&#10;José Ríos, 6987-6543">${esc(d.clientes)}</textarea><input type="file" id="d-cf" accept=".csv,.txt" style="margin-top:10px">
-    <p class="xs dim">Puedes saltarte este paso y hacerlo luego en Clientes → Importar lista.</p>`;
+  const lineasCl = () => d.clientes.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const hayContactos = () => 'contacts' in navigator && 'ContactsManager' in window;
+  const p4 = () => { const n = lineasCl().length; const op = (k, icono, t, sub, extra = '') => `<label class="card flat" data-cl="${k}" style="cursor:pointer;display:flex;gap:12px;align-items:center;padding:14px;margin:0">${extra}<span class="ico" style="flex:none;width:42px;height:42px">${icono}</span><span class="g"><b>${t}</b><span class="xs mut" style="display:block">${sub}</span></span></label>`;
+    return `<h1 class="in" style="font-size:30px;margin:22px 0 6px">Trae a tus clientes</h1><p class="mut in">Opcional. Con tu lista desde el día 1 les mandas recordatorios y promociones. Escoge la forma más fácil:</p>
+    ${n ? `<div class="pill ok in2" style="margin-top:12px">${ic('check', 14)} ${n} cliente${n === 1 ? '' : 's'} listo${n === 1 ? '' : 's'} para importar</div>` : ''}
+    <div class="col in2" style="margin-top:14px;gap:8px">
+      ${hayContactos() ? op('contactos', '📇', 'Escoger de mis contactos', 'Marca a tus clientes en tu celular') : ''}
+      ${op('foto', '📷', 'Foto de mi libreta o lista', 'La leemos y sacamos nombres y teléfonos', '<input type="file" id="d-clfoto" accept="image/*" multiple hidden>')}
+      ${op('archivo', '📄', 'Subir archivo', 'Excel guardado como CSV, o contactos exportados (.vcf)', '<input type="file" id="d-cf" accept=".csv,.txt,.vcf,text/csv,text/vcard" hidden>')}
+      ${op('escribir', '✍️', 'Escribir o pegar', 'Una persona por línea: nombre, teléfono')}
+    </div>
+    <textarea id="d-cl" rows="7" class="in2" style="margin-top:12px;${n || d.verCl ? '' : 'display:none'}" placeholder="María Pérez, 6123-4567&#10;José Ríos, 6987-6543">${esc(d.clientes)}</textarea>
+    <p class="xs dim in3" style="margin-top:10px">¿Sin tiempo ahora? Toca <b>Crear mi app</b> y lo haces luego en Clientes → Importar.</p>`; };
+  /* Agrega personas a la lista sin repetir (por teléfono o nombre) */
+  const agregarCl = filas => { const ya = new Set(lineasCl().map(l => l.toLowerCase().replace(/\D/g, '') || l.toLowerCase())); let k = 0;
+    const nuevas = filas.filter(([nm]) => nm && nm.trim().length > 1).map(([nm, tel = '']) => `${nm.trim()}, ${tel.trim()}`.replace(/, $/, '')).filter(l => { const key = l.toLowerCase().replace(/\D/g, '') || l.toLowerCase(); if (ya.has(key)) return false; ya.add(key); k++; return true; });
+    d.clientes = [...lineasCl(), ...nuevas].join('\n'); d.verCl = true; pinta(); toast(k ? `Agregamos ${k} cliente${k === 1 ? '' : 's'} ✨` : 'Esos clientes ya estaban en la lista', k ? 'check' : 'x'); };
+  const desdeVcf = txt => txt.split(/END:VCARD/i).map(c => [(/^FN[^:]*:(.+)$/im.exec(c) || [])[1] || '', (/^TEL[^:]*:(.+)$/im.exec(c) || [])[1] || '']).filter(([nm]) => nm);
+  const desdeCsv = txt => txt.split(/\r?\n/).map(l => l.split(/[,;\t]/).map(z => z.replace(/^"|"$/g, '').trim())).filter(l => l[0] && !/^nombre$/i.test(l[0]))
+    .map(l => { const tel = l.find(z => /\d{3,}[\s-]?\d{3,}/.test(z)) || ''; const nm = l.filter(z => z && z !== tel && !/@/.test(z)).slice(0, 2).join(' '); return [nm, tel]; });
   const listo = (t, n) => {
     el.innerHTML = `<main class="wrap c" style="padding-top:50px"><div class="orb tilt in" style="width:200px"><div class="ring"></div><div class="core"></div><div class="glyph" style="font-size:44px">${esc(ini(t.nombre))}</div></div>
       <h1 class="in2" style="font-size:34px">¡${esc(t.nombre)} ya tiene su app!</h1><p class="mut in2">${S.services(t.id).length} servicios, ${S.staff(t.id).length} en el equipo${n ? ` y ${n} clientes importados` : ''}. PIN del dueño: <b>${S.staff(t.id)[0]?.pin}</b>${t.invitacion ? `<br>Código para conectar la cuenta del dueño: <b style="letter-spacing:.15em">${esc(t.invitacion)}</b>` : ''}</p>
@@ -135,20 +163,24 @@ function nuevo(el) {
     if (paso === 0) { d.nombre = (v('#d-n') || '').trim(); d.zona = v('#d-z') || ''; d.tel = v('#d-t') || ''; }
     if (paso === 1) { d.color = v('#d-c') || d.color; d.color2 = v('#d-c2') || d.color2; }
     if (paso === 2) $$('[data-sv]').forEach(i => { const [n, k] = i.dataset.sv.split('|'); d.servicios[+n][k] = ['dur', 'precio'].includes(k) ? +i.value || 0 : i.value; });
-    if (paso === 3) d.equipo = v('#d-e') || '';
-    if (paso === 4) d.clientes = v('#d-cl') || ''; };
+    if (paso === 3) $$('[data-eq]').forEach(i => { const [n, k] = i.dataset.eq.split('|'); d.equipo[+n][k] = k === 'comision' ? Math.min(100, Math.max(0, +i.value || 0)) : i.value; });
+    if (paso === 4 && $('#d-cl')) d.clientes = v('#d-cl') || ''; };
   const enlazar = () => {
     const lf = $('#d-lf'), pf = $('#d-pf'), cf = $('#d-cf');
     if (lf) lf.onchange = async e => { leer(); d.logo = await leerImagen(e.target.files[0], 400, .85); pinta(); };
     if (pf) pf.onchange = async e => { leer(); d.portada = await leerImagen(e.target.files[0], 1400, .75); pinta(); };
-    if (cf) cf.onchange = async e => { const f = e.target.files[0]; if (f) $('#d-cl').value = await f.text(); };
   };
   el.onclick = async e => {
-    const x = e.target.closest('[data-a],[data-tipo],[data-pal],[data-plan],[data-inst],[data-del],[data-est]'); if (!x) return; vibrar(8); leer();
+    const x = e.target.closest('[data-a],[data-tipo],[data-pal],[data-plan],[data-inst],[data-del],[data-est],[data-eqc],[data-cl]'); if (!x) return; vibrar(8); leer();
     if (x.dataset.est) { d.estilo = x.dataset.est; return pinta(); }
     if (x.dataset.tipo) { d.tipo = x.dataset.tipo; return pinta(); }
     if (x.dataset.pal) { [d.color, d.color2] = PALETAS[+x.dataset.pal]; return pinta(); }
     if (x.dataset.plan) { d.plan = x.dataset.plan; return pinta(); }
+    if (x.dataset.a === 'eq+') { if (d.equipo.length >= 30) return; d.equipo.push({ nombre: '', cats: null, comision: 40 }); d.plan = S.PLANES.find(P => P.k === d.plan && (P.pros || 99) >= d.equipo.length) ? d.plan : plMin(d.equipo.length); pinta(); $$('[data-eq$="|nombre"]').pop()?.focus(); return; }
+    if (x.dataset.a === 'eq-') { if (d.equipo.length > 1) d.equipo.pop(); return pinta(); }
+    if (x.dataset.cl === 'escribir') { d.verCl = true; pinta(); $('#d-cl')?.focus(); return; }
+    if (x.dataset.cl === 'contactos') { e.preventDefault(); try { const cs = await navigator.contacts.select(['name', 'tel'], { multiple: true }); agregarCl(cs.map(c => [c.name?.[0] || '', c.tel?.[0] || ''])); } catch (err) {} return; }
+    if (x.dataset.eqc) { const [n, c] = x.dataset.eqc.split('|'); const m = d.equipo[+n]; const todas = catsDe(); const act = m.cats || todas.slice(); m.cats = act.includes(c) ? act.filter(z => z !== c) : [...act, c]; if (m.cats.length === todas.length) m.cats = null; if (m.cats && !m.cats.length) { m.cats = [c]; toast('Cada persona tiene que hacer al menos un tipo de servicio', 'x'); } return pinta(); }
     if (x.dataset.inst) { d.inst = x.dataset.inst; return pinta(); }
     if (x.dataset.del) { d.servicios.splice(+x.dataset.del, 1); return pinta(); }
     if (x.dataset.a === 'addsv') { d.servicios.push({ cat: d.servicios[0]?.cat || 'Servicios', nombre: '', dur: 30, precio: 10 }); pinta(); $$('[data-sv$="|nombre"]').pop()?.focus(); return; }
@@ -156,13 +188,16 @@ function nuevo(el) {
     if (x.dataset.a === 'sig') {
       if (paso === 0 && d.nombre.length < 2) return toast('Escribe el nombre del negocio', 'store');
       if (paso === 2) { d.servicios = d.servicios.filter(z => z.nombre.trim()); if (!d.servicios.length) return toast('Agrega al menos un servicio', 'scissors'); }
+      if (paso === 3) { d.equipo.forEach((m, i) => { m.nombre = m.nombre.trim() || (i === 0 ? 'Dueño' : 'Persona ' + (i + 1)); }); const P = S.PLANES.find(z => z.k === d.plan); if (P?.pros && d.equipo.length > P.pros) { d.plan = plMin(d.equipo.length); toast(`Con ${d.equipo.length} personas te toca el plan ${d.plan}`, 'check'); return pinta(); } }
       if (paso < 4) { paso++; return pinta(); }
-      const eq = d.equipo.split(',').map(z => z.trim()).filter(Boolean);
+      const eq = d.equipo.map(m => m.nombre.trim()).filter(Boolean);
       try {
         let ref = ''; try { ref = localStorage.getItem('glow.ref') || ''; } catch (e) {}
         const t = S.crearNegocio({ ...d, equipo: eq.length ? eq : ['Dueño'], servicios: d.servicios, ref });
         try { localStorage.removeItem('glow.ref'); } catch (e) {}
         S.saveTenant({ id: t.id, logo: d.logo, portada: d.portada, modoInicio: true });
+        const svs = S.services(t.id); S.staff(t.id).forEach((m, i) => { const q = d.equipo[i]; if (!q) return; // qué hace cada uno y su comisión
+          S.guardar('staff', { ...m, comision: q.comision, servicios: q.cats ? svs.filter(x => q.cats.includes((x.cat || 'Servicios').trim())).map(x => x.id) : null }); });
         let n = 0; d.clientes.split(/\r?\n/).map(l => l.split(/[,;\t]/).map(z => z.trim())).filter(l => l[0]).forEach(([nombre, tel = '']) => { S.guardar('clients', { tid: t.id, nombre, tel, email: '', cumple: '', notas: '', etiquetas: 'importado', creado: S.iso(new Date()), sellos: 0, premios: 0 }); n++; });
         if (N.activa()) {
           if (!publico && await N.esAdmin()) N.subirTodo(t.id).catch(e => console.warn('nube', e)); // el equipo de Glow lo sube directo
@@ -181,6 +216,15 @@ function nuevo(el) {
   el.oninput = e => { if (e.target.id === 'd-c' || e.target.id === 'd-c2') { leer(); setBrand({ color: d.color, color2: d.color2 }); } };
   /* Foto de la lista de precios: la IA la lee en el servidor y llena los servicios; el dueño revisa y corrige */
   el.onchange = async e => {
+    if (e.target.id === 'd-cf' && e.target.files?.[0]) { const txt = await e.target.files[0].text(); return agregarCl(/BEGIN:VCARD/i.test(txt) ? desdeVcf(txt) : desdeCsv(txt)); }
+    if (e.target.id === 'd-clfoto' && e.target.files?.length) {
+      const lbl = e.target.closest('label'); const g = lbl.querySelector('.g'); const antes = g.innerHTML; g.innerHTML = '<b>Leyendo tu lista…</b><span class="xs mut" style="display:block">Toma unos segundos</span>';
+      try { const fs = [...e.target.files].slice(0, 6); const imagenes = await Promise.all(fs.map(f => leerImagen(f, fs.length > 3 ? 1300 : 1600, 0.8))); const PG = await import('./pagos.js');
+        const r = await fetch(PG.servidor() + '/negocios/leer-clientes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ imagenes }) }); const j = await r.json().catch(() => ({}));
+        if (j.error === 'sin-ia') throw new Error('La lectura de fotos se activa muy pronto. Por ahora usa otra opción.');
+        if (!r.ok || !j.clientes?.length) throw new Error(j.error || 'No pudimos leer la foto.');
+        agregarCl(j.clientes.map(c => [c.nombre, c.tel])); } catch (err) { g.innerHTML = antes; toast(err.message, 'x'); }
+      return; }
     if (e.target.id !== 'd-foto' || !e.target.files?.length) return;
     const archivos = [...e.target.files].slice(0, 6); if (e.target.files.length > 6) toast('Usaremos las primeras 6 fotos', 'x');
     const lbl = e.target.closest('label'); const antes = lbl.innerHTML;

@@ -87,7 +87,16 @@ export function limpiarServicios(j) {
   return arr.map(x => ({ cat: String(x.cat || 'Servicios').trim().slice(0, 40) || 'Servicios', nombre: String(x.nombre || '').trim().slice(0, 60), dur: Math.min(480, Math.max(5, Math.round((+x.dur || 30) / 5) * 5)), precio: Math.round(Math.max(0, +x.precio || 0) * 100) / 100 }))
     .filter(x => x.nombre.length >= 2 && x.precio > 0 && !vistos.has(x.nombre.toLowerCase() + '|' + x.precio) && vistos.add(x.nombre.toLowerCase() + '|' + x.precio)).slice(0, 80);
 }
-export async function leerPrecios(req, env, fetcher = fetch) {
+export const PROMPT_CLIENTES = `Esta es la foto de una libreta o lista de clientes de un salón en Panamá. Extrae cada persona con su teléfono.
+Responde SOLO con JSON válido: {"clientes":[{"nombre":"María Pérez","tel":"6123-4567"}]}
+Reglas: nombre con mayúscula inicial; teléfono tal como aparece (8 dígitos en celulares de Panamá). Si una persona no tiene teléfono, igual inclúyela con "tel":"". No inventes datos. Máximo 500 personas.`;
+export function limpiarClientes(j) {
+  const vistos = new Set();
+  return (Array.isArray(j?.clientes) ? j.clientes : []).map(x => { const d = String(x.tel || '').replace(/\D/g, '').replace(/^507/, '').slice(-8); return { nombre: String(x.nombre || '').trim().slice(0, 60), tel: d.length === 8 ? d.slice(0, 4) + '-' + d.slice(4) : d.length === 7 ? d.slice(0, 3) + '-' + d.slice(3) : '' }; })
+    .filter(x => x.nombre.length >= 2 && !vistos.has(x.nombre.toLowerCase() + x.tel) && vistos.add(x.nombre.toLowerCase() + x.tel)).slice(0, 500);
+}
+export const leerClientes = (req, env, fetcher = fetch) => leerPrecios(req, env, fetcher, 'clientes');
+export async function leerPrecios(req, env, fetcher = fetch, modo = 'precios') {
   const d = await req.json().catch(() => ({}));
   const fotos = (Array.isArray(d.imagenes) ? d.imagenes : [d.imagen]).filter(Boolean).slice(0, 6) // varias páginas de la misma lista
     .map(x => /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(x)));
@@ -95,12 +104,13 @@ export async function leerPrecios(req, env, fetcher = fetch) {
   if (fotos.reduce((a, m) => a + m[2].length, 0) > 12_000_000) return res({ error: 'Las fotos son muy pesadas' }, 413);
   if (!env.ANTHROPIC_API_KEY) return res({ error: 'sin-ia' }, 503);
   const r = await fetcher('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: env.MODELO_VISION || env.MODELO || 'claude-sonnet-5-5', max_tokens: 4000, messages: [{ role: 'user', content: [
+    body: JSON.stringify({ model: env.MODELO_VISION || env.MODELO || 'claude-sonnet-5-5', max_tokens: modo === 'clientes' ? 8000 : 4000, messages: [{ role: 'user', content: [
       ...fotos.map(m => ({ type: 'image', source: { type: 'base64', media_type: m[1], data: m[2] } })),
-      { type: 'text', text: (fotos.length > 1 ? `Son ${fotos.length} fotos de páginas de la MISMA lista: junta todo en una sola lista y no repitas servicios.\n` : '') + PROMPT_PRECIOS(String(d.tipo || '').slice(0, 20)) }] }] }) });
+      { type: 'text', text: (fotos.length > 1 ? `Son ${fotos.length} fotos de páginas de la MISMA lista: junta todo en una sola lista y no repitas.\n` : '') + (modo === 'clientes' ? PROMPT_CLIENTES : PROMPT_PRECIOS(String(d.tipo || '').slice(0, 20))) }] }] }) });
   if (!r.ok) { console.error('leer precios', r.status, (await r.text()).slice(0, 300)); return res({ error: 'No pudimos leer la foto. Intenta con otra o escríbelos a mano.' }, 502); }
   const txt = ((await r.json()).content || []).filter(c => c.type === 'text').map(c => c.text).join('');
   let j = null; try { j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); } catch (e) {}
+  if (modo === 'clientes') { const clientes = limpiarClientes(j); return clientes.length ? res({ clientes }) : res({ error: 'No encontramos nombres en la foto. Prueba con una foto más cerca y con buena luz.' }, 422); }
   const servicios = limpiarServicios(j);
   if (!servicios.length) return res({ error: 'No encontramos precios en la foto. Prueba con una foto más cerca y con buena luz.' }, 422);
   return res({ servicios });
