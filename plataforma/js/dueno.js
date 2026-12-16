@@ -411,7 +411,7 @@ export function render(el, [slug, sec = 'inicio']) {
   }
   /* Conectar el Yappy Comercial del negocio (Botón de Pago Yappy) en 3 pasos guiados. El ID y la clave van a privado: solo el negocio y el servidor los leen. */
   function conectarYappy() {
-    const t = T(); const dom = 'https://somosglow.github.io'; const nombreBtn = `Citas ${t.nombre} · Glow`.slice(0, 40);
+    const t = T(); const dom = 'https://somosglow.github.io'; const nombreBtn = (/glow/i.test(t.nombre) ? `Citas ${t.nombre}` : `Citas ${t.nombre} · Glow`).slice(0, 40);
     const esId = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim());
     const esClave = v => { const x = v.trim(); if (x.length < 24 || !/^[A-Za-z0-9+/=]+$/.test(x)) return false; try { return atob(x).includes('.'); } catch (e) { return false; } };
     const copiar = (txt, b) => navigator.clipboard?.writeText(txt).then(() => { b.textContent = '✓ Copiado'; setTimeout(() => b.textContent = 'Copiar', 1500); }).catch(() => toast('Mantén presionado para copiar', 'x'));
