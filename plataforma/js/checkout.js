@@ -55,7 +55,7 @@ export async function pagarAqui({ datos, respaldo, monto, a, concepto, alCancela
       <select id="tlpy_saved_cards" name="tlpy_saved_cards" hidden aria-hidden="true"><option value=""></option></select>
       <div id="tp-card">
         <div class="field"><label for="tlpy_cc_number" style="display:flex;align-items:center;justify-content:space-between;gap:8px">Número de tarjeta
-            <span id="tp-marcas" style="display:flex;gap:4px">${['Visa', 'Mastercard', 'Amex'].map(k => `<span data-marca="${k}" style="font-size:10px;font-weight:700;letter-spacing:.02em;padding:2px 6px;border-radius:6px;border:1px solid var(--line);transition:opacity .2s">${k}</span>`).join('')}</span></label>
+            <span id="tp-marcas" style="display:flex;gap:4px">${[['Visa', 'visa'], ['Mastercard', 'mastercard'], ['Amex', 'amex']].map(([k, f]) => `<img data-marca="${k}" src="img/tarjetas/${f}.svg" alt="${k}" width="34" height="22" style="display:block;border-radius:4px;transition:opacity .2s">`).join('')}</span></label>
           <input id="tlpy_cc_number" name="cardnumber" inputmode="numeric" autocomplete="cc-number" placeholder="1234 5678 9012 3456"></div>
         <div class="row" style="gap:10px">
           <div class="field g"><label for="tlpy_cc_expiration_date">Vence</label><input id="tlpy_cc_expiration_date" name="exp-date" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/AA"></div>

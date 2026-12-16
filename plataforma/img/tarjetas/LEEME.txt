@@ -1,0 +1,1 @@
+Logos de tarjetas: paquete payment-icons 1.2.1 (github.com/muffinresearch/payment-icons), licencia MPL-2.0. Las marcas son de sus dueños; se muestran como marcas de aceptación.
