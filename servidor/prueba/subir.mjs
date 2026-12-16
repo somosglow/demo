@@ -1,3 +1,4 @@
+// Actualizado: Yappy piloto con King (dic 2026).
 // Sube el "Salón de prueba Glow" a Firestore (lo corre GitHub Actions con las claves guardadas allí).
 // Su cuenta de Tilopay es la de Glow (modo prueba), así el abono de prueba cae en la misma cuenta.
 import { readFileSync } from 'node:fs';
