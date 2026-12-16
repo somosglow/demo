@@ -54,7 +54,8 @@ export async function pagarAqui({ datos, respaldo, monto, a, concepto, alCancela
       <select id="tlpy_payment_method" name="tlpy_payment_method" hidden aria-hidden="true"></select>
       <select id="tlpy_saved_cards" name="tlpy_saved_cards" hidden aria-hidden="true"><option value=""></option></select>
       <div id="tp-card">
-        <div class="field"><label for="tlpy_cc_number">Número de tarjeta <span class="xs mut" id="tp-marca"></span></label>
+        <div class="field"><label for="tlpy_cc_number" style="display:flex;align-items:center;justify-content:space-between;gap:8px">Número de tarjeta
+            <span id="tp-marcas" style="display:flex;gap:4px">${['Visa', 'Mastercard', 'Amex'].map(k => `<span data-marca="${k}" style="font-size:10px;font-weight:700;letter-spacing:.02em;padding:2px 6px;border-radius:6px;border:1px solid var(--line);transition:opacity .2s">${k}</span>`).join('')}</span></label>
           <input id="tlpy_cc_number" name="cardnumber" inputmode="numeric" autocomplete="cc-number" placeholder="1234 5678 9012 3456"></div>
         <div class="row" style="gap:10px">
           <div class="field g"><label for="tlpy_cc_expiration_date">Vence</label><input id="tlpy_cc_expiration_date" name="exp-date" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/AA"></div>
@@ -66,7 +67,7 @@ export async function pagarAqui({ datos, respaldo, monto, a, concepto, alCancela
       <button class="btn w" id="tp-pagar" type="submit" style="margin-top:6px" disabled>Preparando el pago seguro…</button>
     </form>
     <div id="responseTilopay" style="margin-top:12px"></div>
-    <div class="row xs mut" style="gap:6px;justify-content:center;margin-top:12px">${ic('lock', 14)} Pago cifrado por Tilopay · Glow no ve ni guarda tu tarjeta</div></div>`,
+    </div>`,
     { onClose: () => { cancelado = true; alCancelar && alCancelar(); } });
 
   let cfg, T, init;
@@ -106,7 +107,7 @@ export async function pagarAqui({ datos, respaldo, monto, a, concepto, alCancela
     $('#tp-card').hidden = modo !== 'card'; $('#tp-yappy').hidden = modo !== 'yappy'; sel.value = (modo === 'yappy' ? yappy : tarjeta).id;
   });
   /* El SDK de Tilopay da formato a la tarjeta (4012 0000 …) y a la fecha (12 / 29): no tocamos esos campos, solo validamos los dígitos. */
-  num.onchange = async () => { try { const t = await T.getCardType(); const k = String(t?.message || t?.type || t || '').toLowerCase(); $('#tp-marca').textContent = MARCA[k] || ''; } catch (e) {} };
+  num.onchange = async () => { try { const t = await T.getCardType(); const k = MARCA[String(t?.message || t?.type || t || '').toLowerCase()] || ''; $$('[data-marca]').forEach(x => x.style.opacity = !k || x.dataset.marca === k ? '1' : '.3'); } catch (e) {} };
   cvv.oninput = () => { cvv.value = cvv.value.replace(/\D/g, '').slice(0, 4); };
   setTimeout(() => num.focus(), 250);
 
