@@ -28,3 +28,15 @@ test('registro: el servidor fija prueba de 15 días, sin instalación, y no deja
   assert.throws(() => prepararNegocio({ id: 'x', slug: 'mi', nombre: 'A' }, { uid: 'u', hoy: '2027-01-01' }));
   assert.equal(prepararNegocio({ id: 'tabc123', slug: 'ok-1', nombre: 'Ok', plan: 'Gratis' }, { uid: 'u', hoy: '2027-01-01' }).plan, 'Básico');
 });
+
+test('foto de la lista de precios: limpia lo que devuelve la IA', async () => {
+  const { leerPrecios, limpiarServicios } = await import('./registro.js');
+  assert.deepEqual(limpiarServicios({ servicios: [{ cat: 'Cortes', nombre: 'Corte clásico', dur: 32, precio: '12' }, { nombre: 'x', precio: 5 }, { nombre: 'Barba', precio: 0 }] }), [{ cat: 'Cortes', nombre: 'Corte clásico', dur: 30, precio: 12 }]);
+  const req = cuerpo => ({ json: async () => cuerpo });
+  const img = 'data:image/jpeg;base64,' + Buffer.from('foto').toString('base64');
+  assert.equal((await leerPrecios(req({ imagen: img }), {})).status, 503);
+  assert.equal((await leerPrecios(req({ imagen: 'hola' }), { ANTHROPIC_API_KEY: 'k' })).status, 400);
+  const f = async (u, o) => ({ ok: true, json: async () => ({ content: [{ type: 'text', text: 'Aquí va:\n{"servicios":[{"cat":"Uñas","nombre":"Acrílicas","dur":90,"precio":35}]}' }] }) });
+  const r = await leerPrecios(req({ imagen: img, tipo: 'unas' }), { ANTHROPIC_API_KEY: 'k' }, f);
+  assert.deepEqual(await r.json(), { servicios: [{ cat: 'Uñas', nombre: 'Acrílicas', dur: 90, precio: 35 }] });
+});

@@ -112,7 +112,9 @@ function nuevo(el) {
       <label style="cursor:pointer;margin:0"><div style="height:110px;border-radius:18px;border:1.5px dashed var(--line2);display:grid;place-items:center;${d.portada ? `background:url(${d.portada}) center/cover` : ''}">${d.portada ? '' : `<span class="sm mut">${ic('plus')} Portada</span>`}</div><input type="file" accept="image/*" id="d-pf" hidden></label></div>
     <div class="cover in4" style="margin-top:14px;padding:18px;${d.portada ? `background:linear-gradient(180deg,rgba(10,12,18,.1),rgba(10,12,18,.7)),url(${d.portada}) center/cover` : ''}"><div class="row" style="position:relative;z-index:1">${d.logo ? `<div class="av" style="background:#fff url(${d.logo}) center/contain no-repeat"></div>` : `<div class="av" style="--c:#fff;color:var(--brand)">${esc(ini(d.nombre || 'Tu negocio'))}</div>`}<div class="g"><div class="b">${esc(d.nombre || 'Tu negocio')}</div><div class="xs" style="opacity:.85">${esc(S.TIPOS[d.tipo])}</div></div><span class="btn sm" style="background:#fff;color:#0F1420">Reservar</span></div></div>`;
   const p2 = () => `<h1 class="in" style="font-size:30px;margin:22px 0 6px">Tus servicios y precios</h1><p class="mut in">Te pusimos una lista típica de ${esc(S.TIPOS[d.tipo].toLowerCase())}. Cambia nombres, minutos y precios a los tuyos (sin ITBMS), borra o agrega.</p>
-    <div class="col in2" style="margin-top:14px;gap:8px">${d.servicios.map((x, i) => `<div class="card flat" style="padding:10px"><div class="row"><input data-sv="${i}|nombre" value="${esc(x.nombre)}" placeholder="Servicio" style="padding:10px"><button class="ico" data-del="${i}" style="width:36px;height:36px">${ic('trash', 16)}</button></div>
+    <label class="card in2" style="margin-top:14px;display:flex;align-items:center;gap:12px;cursor:pointer;border:2px dashed var(--brand)"><span class="ico" style="flex:none;width:46px;height:46px;background:var(--grad);color:var(--ink);border:0">${ic('camera', 22)}</span><span class="g"><b>Toma o sube una foto de tu lista de precios</b><span class="xs mut" style="display:block">La leemos y llenamos tus servicios solos. Luego los revisas.</span></span><input type="file" id="d-foto" accept="image/*" hidden></label>
+    <p class="xs mut c in2" style="margin:8px 0 0">o escríbelos tú abajo</p>
+    <div class="col in2" style="margin-top:10px;gap:8px">${d.servicios.map((x, i) => `<div class="card flat" style="padding:10px"><div class="row"><input data-sv="${i}|nombre" value="${esc(x.nombre)}" placeholder="Servicio" style="padding:10px"><button class="ico" data-del="${i}" style="width:36px;height:36px">${ic('trash', 16)}</button></div>
       <div class="grid" style="margin-top:8px;gap:8px;grid-template-columns:1.3fr 1fr 1fr"><input data-sv="${i}|cat" value="${esc(x.cat)}" placeholder="Categoría" style="padding:9px;font-size:13px"><div class="row" style="gap:4px"><input data-sv="${i}|dur" type="number" step="5" value="${x.dur}" style="padding:9px;font-size:13px"><span class="xs mut">min</span></div><div class="row" style="gap:4px"><span class="xs mut">$</span><input data-sv="${i}|precio" type="number" step="0.5" value="${x.precio}" style="padding:9px;font-size:13px"></div></div></div>`).join('')}</div>
     <button class="btn ghost w" data-a="addsv" style="margin-top:10px">${ic('plus', 16)} Agregar servicio</button>`;
   const p3 = () => `<h1 class="in" style="font-size:30px;margin:22px 0 6px">¿Quién atiende?</h1><p class="mut in">Nombres separados por coma. Cada uno tendrá su acceso con PIN y su propio precio si quieres.</p>
@@ -177,8 +179,23 @@ function nuevo(el) {
     }
   };
   el.oninput = e => { if (e.target.id === 'd-c' || e.target.id === 'd-c2') { leer(); setBrand({ color: d.color, color2: d.color2 }); } };
+  /* Foto de la lista de precios: la IA la lee en el servidor y llena los servicios; el dueño revisa y corrige */
+  el.onchange = async e => {
+    if (e.target.id !== 'd-foto' || !e.target.files?.[0]) return;
+    const lbl = e.target.closest('label'); const antes = lbl.innerHTML;
+    lbl.style.pointerEvents = 'none'; lbl.querySelector('.g').innerHTML = '<b>Leyendo tu lista…</b><span class="xs mut" style="display:block">Toma unos segundos</span>';
+    try {
+      const imagen = await leerImagen(e.target.files[0], 1600, 0.82);
+      const PG = await import('./pagos.js');
+      const r = await fetch(PG.servidor() + '/negocios/leer-precios', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ imagen, tipo: d.tipo }) });
+      const j = await r.json().catch(() => ({}));
+      if (j.error === 'sin-ia') throw new Error('La lectura de fotos se activa muy pronto. Por ahora escríbelos abajo.');
+      if (!r.ok || !j.servicios?.length) throw new Error(j.error || 'No pudimos leer la foto. Intenta con otra o escríbelos abajo.');
+      d.servicios = j.servicios; pinta(); toast(`Encontramos ${j.servicios.length} servicios. Revisa precios y minutos ✨`, 'check');
+    } catch (err) { lbl.innerHTML = antes; lbl.style.pointerEvents = ''; toast(err.message, 'x'); }
+  };
   pinta();
-  return () => { el.onclick = null; el.oninput = null; };
+  return () => { el.onclick = null; el.oninput = null; el.onchange = null; };
 }
 
 /* ===== Panel de anuncios de Glow: 2 cupos por semana para cada tipo de negocio ===== */

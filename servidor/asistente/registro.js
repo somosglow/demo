@@ -72,3 +72,33 @@ export async function crear(req, env, deps = {}) {
   return res({ tid: t.id, slug, invitacion });
 }
 const res = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json' } });
+
+/* ---------- Leer la lista de precios de una foto (IA con visión) ----------
+   POST /negocios/leer-precios { imagen: dataURL jpeg, tipo } → { servicios: [{ cat, nombre, dur, precio }] }
+   La foto no se guarda: solo se lee y se devuelve la lista para que el dueño la revise. */
+export const PROMPT_PRECIOS = tipo => `Esta es la foto de la lista de precios de un negocio de belleza en Panamá (tipo: ${tipo || 'salón'}).
+Extrae TODOS los servicios con su precio. Responde SOLO con JSON válido, sin texto extra, con esta forma:
+{"servicios":[{"cat":"Categoría","nombre":"Servicio","dur":30,"precio":12}]}
+Reglas: precio en dólares como número (si dice "desde $20" usa 20; si no tiene precio, omítelo). "cat" es la sección de la lista (Cortes, Barba, Uñas, Color, Tratamientos…); si no hay secciones, inventa una corta y lógica.
+"dur" son minutos: si la lista no los dice, estima lo normal en un salón (corte 30, fade 40, barba 20, uñas acrílicas 90, tinte 120, manicure 45, pedicure 60). Nombres con mayúscula inicial, sin precios ni símbolos. Máximo 80 servicios.`;
+export function limpiarServicios(j) {
+  const arr = Array.isArray(j?.servicios) ? j.servicios : [];
+  return arr.map(x => ({ cat: String(x.cat || 'Servicios').trim().slice(0, 40) || 'Servicios', nombre: String(x.nombre || '').trim().slice(0, 60), dur: Math.min(480, Math.max(5, Math.round((+x.dur || 30) / 5) * 5)), precio: Math.round(Math.max(0, +x.precio || 0) * 100) / 100 }))
+    .filter(x => x.nombre.length >= 2 && x.precio > 0).slice(0, 80);
+}
+export async function leerPrecios(req, env, fetcher = fetch) {
+  const d = await req.json().catch(() => ({}));
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(d.imagen || ''));
+  if (!m) return res({ error: 'Foto inválida' }, 400);
+  if (m[2].length > 5_000_000) return res({ error: 'La foto es muy pesada' }, 413);
+  if (!env.ANTHROPIC_API_KEY) return res({ error: 'sin-ia' }, 503);
+  const r = await fetcher('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({ model: env.MODELO_VISION || env.MODELO || 'claude-sonnet-5-5', max_tokens: 4000, messages: [{ role: 'user', content: [
+      { type: 'image', source: { type: 'base64', media_type: m[1], data: m[2] } }, { type: 'text', text: PROMPT_PRECIOS(String(d.tipo || '').slice(0, 20)) }] }] }) });
+  if (!r.ok) { console.error('leer precios', r.status, (await r.text()).slice(0, 300)); return res({ error: 'No pudimos leer la foto. Intenta con otra o escríbelos a mano.' }, 502); }
+  const txt = ((await r.json()).content || []).filter(c => c.type === 'text').map(c => c.text).join('');
+  let j = null; try { j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); } catch (e) {}
+  const servicios = limpiarServicios(j);
+  if (!servicios.length) return res({ error: 'No encontramos precios en la foto. Prueba con una foto más cerca y con buena luz.' }, 422);
+  return res({ servicios });
+}

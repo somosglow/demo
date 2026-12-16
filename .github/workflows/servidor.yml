@@ -35,7 +35,8 @@ jobs:
           TILOPAY_PASS: ${{ secrets.TILOPAY_PASS }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           GOOGLE_WALLET_ISSUER: ${{ secrets.GOOGLE_WALLET_ISSUER }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          for k in FIREBASE_SERVICE_ACCOUNT TILOPAY_KEY TILOPAY_USER TILOPAY_PASS RESEND_API_KEY GOOGLE_WALLET_ISSUER; do
+          for k in FIREBASE_SERVICE_ACCOUNT TILOPAY_KEY TILOPAY_USER TILOPAY_PASS RESEND_API_KEY GOOGLE_WALLET_ISSUER ANTHROPIC_API_KEY; do
             if [ -n "${!k}" ]; then printf '%s' "${!k}" | npx -y wrangler@4 secret put "$k" >/dev/null && echo "$k cargada"; else echo "$k falta"; fi
           done

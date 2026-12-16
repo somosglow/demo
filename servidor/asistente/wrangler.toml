@@ -14,6 +14,7 @@ workers_dev = true
 #   GLOW_WA_TOKEN       -> token del número de WhatsApp de Glow (para los negocios Esencial, que envían desde el número de Glow)
 [vars]
 MODELO = "claude-haiku-5-5"
+MODELO_VISION = "claude-sonnet-5-5"   # para leer fotos de listas de precios en el registro
 FIREBASE_PROJECT = "glow-plataforma"
 # Envío de avisos (envios.js). ENVIO_REAL = "1" solo cuando Wander lo apruebe; mientras tanto es un ensayo que no envía nada.
 ENVIO_REAL = "0"
