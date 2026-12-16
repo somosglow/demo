@@ -532,10 +532,20 @@ export function render(el, [slug]) {
   /* enlace directo desde el Asistente Glow: servicio + día + hora + profesional ya elegidos */
   const svcQ = qs.get('svc'); if (svcQ && S.service(svcQ)?.tid === tid) { st.items = [svcQ]; if (qs.get('dia') && qs.get('hora')) { st.fecha = qs.get('dia'); st.hora = qs.get('hora'); st.asignado = qs.get('pro') || null; st.staffId = null; if (st.asignado && S.libre(tid, st.asignado, st.fecha + 'T' + st.hora, S.service(svcQ).dur)) confirmar(); else hora(); } else profesional(); }
   const promoQ = qs.get('promo'); if (promoQ && S.promo(promoQ)?.tid === tid) setTimeout(() => comprar(promoQ), 500);
-  const cita = qs.get('cita'); if (cita) { const b = S.bookings(tid).find(x => x.codigo === cita); b && verPase(b.id); }
-  /* regreso de la pasarela */
+  /* regreso de la pasarela: si el pago no pasó, lo decimos claro y se puede reintentar ahí mismo */
+  const cita = qs.get('cita'); const bq = cita ? S.bookings(tid).find(x => x.codigo === cita) : null;
+  if (qs.get('pago') === 'no' && bq && PG.abonoEnLinea(T())) {
+    const falta = Number(bq.pago?.deposito || 0) - Number(bq.pago?.pagado || 0); const motivo = (qs.get('motivo') || '').slice(0, 140);
+    sheet(`<div class="c"><div class="ico" style="margin:0 auto;width:56px;height:56px;border-radius:18px;background:rgba(229,72,77,.12);color:#C2363B;border:0">${ic('x', 26)}</div>
+      <h3 style="margin:12px 0 4px">Tu abono no se completó</h3><p class="sm mut" style="margin:0">${motivo ? esc(motivo) : 'El banco no aprobó el pago.'} No se te cobró nada.</p>
+      ${bq.estado === 'pendiente' ? '<p class="xs mut" style="margin-top:8px">Tu hora queda apartada unos minutos mientras pagas.</p>' : ''}</div>
+      <button class="btn w" id="ab-re" style="margin-top:16px">${ic('lock', 16)} Intentar de nuevo · ${S.money(falta)}</button><button class="btn ghost w" id="ab-ver" style="margin-top:8px">Ver mi cita</button>`);
+    $('#ab-ver').onclick = () => { closeSheet(); verPase(bq.id); };
+    $('#ab-re').onclick = async () => { const cuerpo = { tid, bid: bq.id, cita: bq };
+      try { await CK.pagarAqui({ datos: { tipo: 'abono', ...cuerpo }, respaldo: { ruta: '/pagos/abono', datos: cuerpo }, monto: falta, a: T().nombre, concepto: 'Abono de tu cita', alCancelar: () => verPase(bq.id) }); } catch (e) { toast(e.message, 'x'); } };
+  } else if (bq) verPase(bq.id);
   if (qs.get('pago') === 'ok') { confetti(); toast('¡Abono recibido! Tu cita quedó apartada ✦', 'check'); }
-  if (qs.get('pago') === 'no') toast('El pago no se completó. Puedes intentarlo de nuevo desde Mis citas.', 'x');
+  if (qs.get('pago') === 'no' && !(bq && PG.abonoEnLinea(T()))) toast('El pago no se completó. Puedes intentarlo de nuevo desde Mis citas.', 'x');
   const conf = qs.get('confirmar'); if (conf) { const b = S.bookings(tid).find(x => x.codigo === conf); if (b && b.estado === 'confirmada') { S.confirmarCita(b.id); verPase(b.id); toast('¡Gracias! Tu cita quedó confirmada ✦'); } }
   const res = qs.get('resena'); if (res) { const b = S.bookings(tid).find(x => x.codigo === res); if (b && b.estado === 'completada' && !S.reviews(tid).some(r => r.bid === b.id)) setTimeout(() => resena(b.id, S.client(b.cid)), 400); }
   return () => { off(); el.onclick = null; };
