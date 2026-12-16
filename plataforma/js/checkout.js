@@ -47,12 +47,32 @@ export async function pagarAqui({ datos, respaldo, monto, a, concepto, alCancela
   const m = '$' + Number(monto).toFixed(2).replace(/\.00$/, '');
   const cab = `<div class="c"><div class="xs mut">${esc(concepto)}</div><div style="font-size:40px;font-weight:800;letter-spacing:-.03em;margin:4px 0 2px">${m}</div><div class="xs mut">Para ${esc(a)}</div></div>`;
   let cancelado = false;
-  sheet(`${cab}<div id="tp-zona" style="margin-top:16px"><div class="card flat c"><div class="b sm">Preparando el pago seguro…</div><div class="cargando" style="margin:12px auto 0"></div></div></div>`, { onClose: () => { cancelado = true; alCancelar && alCancelar(); } });
+  /* El SDK busca los campos al iniciar (Init): el formulario tiene que estar en pantalla ANTES de llamar a Init. */
+  sheet(`${cab}<div id="tp-zona" style="margin-top:16px">
+    <div id="tp-aviso"></div><div id="tp-modos"></div>
+    <form class="payFormTilopay" id="tp-form" autocomplete="on" novalidate>
+      <select id="tlpy_payment_method" name="tlpy_payment_method" hidden aria-hidden="true"></select>
+      <select id="tlpy_saved_cards" name="tlpy_saved_cards" hidden aria-hidden="true"><option value=""></option></select>
+      <div id="tp-card">
+        <div class="field"><label for="tlpy_cc_number">Número de tarjeta <span class="xs mut" id="tp-marca"></span></label>
+          <input id="tlpy_cc_number" name="cardnumber" inputmode="numeric" autocomplete="cc-number" placeholder="1234 5678 9012 3456" maxlength="19"></div>
+        <div class="row" style="gap:10px">
+          <div class="field g"><label for="tlpy_cc_expiration_date">Vence</label><input id="tlpy_cc_expiration_date" name="exp-date" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/AA" maxlength="5"></div>
+          <div class="field g"><label for="tlpy_cvv">Código (CVV)</label><input id="tlpy_cvv" name="cvc" inputmode="numeric" autocomplete="cc-csc" placeholder="123" maxlength="4"></div>
+        </div>
+      </div>
+      <div id="tp-yappy" hidden><div class="field"><label for="tp-tel">Tu número de Yappy</label><input id="tp-tel" type="tel" inputmode="tel" placeholder="6000-0000"></div>
+        <div class="xs mut" style="margin:-4px 0 8px">Se abre Yappy para que apruebes el pago y vuelves aquí.</div></div>
+      <button class="btn w" id="tp-pagar" type="submit" style="margin-top:6px" disabled>Preparando el pago seguro…</button>
+    </form>
+    <div id="responseTilopay" style="margin-top:12px"></div>
+    <div class="row xs mut" style="gap:6px;justify-content:center;margin-top:12px">${ic('lock', 14)} Pago cifrado por Tilopay · Glow no ve ni guarda tu tarjeta</div></div>`,
+    { onClose: () => { cancelado = true; alCancelar && alCancelar(); } });
 
   let cfg, T, init;
   try {
     [cfg, T] = await Promise.all([pedir(datos), cargarSDK()]);
-    if (cancelado) return;
+    if (cancelado || !$('#tlpy_cc_number')) return;
     init = await T.Init({
       token: cfg.token, currency: 'USD', language: 'es', amount: cfg.monto, orderNumber: cfg.orden, capture: 1, redirect: cfg.redirect, subscription: 0, hashVersion: 'V2',
       billToEmail: cfg.email, billToFirstName: cfg.nombre, billToLastName: cfg.apellido, billToAddress: 'Ciudad de Panamá', billToAddress2: 'N/A', billToCity: 'Panamá', billToState: 'PA-8',
@@ -73,27 +93,11 @@ export async function pagarAqui({ datos, respaldo, monto, a, concepto, alCancela
   const tarjeta = init.methods.find(x => x.type === 'card') || init.methods[0];
   const yappy = init.methods.find(x => x.type === 'yappy');
   const prueba = String(init.environment || '').toUpperCase() !== 'PROD';
-  const opt = x => `<option value="${esc(x.id)}">${esc(x.name || x.type)}</option>`;
-  $('#tp-zona').innerHTML = `
-    ${prueba ? `<div class="xs c" style="margin:-4px 0 12px;padding:6px 10px;border-radius:10px;background:rgba(245,166,35,.14);color:#9A6200">Modo prueba: no se cobra dinero real</div>` : ''}
-    ${yappy ? `<div class="seg" style="display:flex;gap:6px;margin-bottom:12px"><button type="button" class="chip on" data-tpm="card" style="flex:1">${ic('cash', 15)} Tarjeta</button><button type="button" class="chip" data-tpm="yappy" style="flex:1">${ic('bolt', 15)} Yappy</button></div>` : ''}
-    <form class="payFormTilopay" id="tp-form" autocomplete="on" novalidate>
-      <select id="tlpy_payment_method" name="tlpy_payment_method" hidden aria-hidden="true">${init.methods.map(opt).join('')}</select>
-      <select id="tlpy_saved_cards" name="tlpy_saved_cards" hidden aria-hidden="true"><option value=""></option></select>
-      <div id="tp-card">
-        <div class="field"><label for="tlpy_cc_number">Número de tarjeta <span class="xs mut" id="tp-marca"></span></label>
-          <input id="tlpy_cc_number" name="cardnumber" inputmode="numeric" autocomplete="cc-number" placeholder="1234 5678 9012 3456" maxlength="19"></div>
-        <div class="row" style="gap:10px">
-          <div class="field g"><label for="tlpy_cc_expiration_date">Vence</label><input id="tlpy_cc_expiration_date" name="exp-date" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/AA" maxlength="5"></div>
-          <div class="field g"><label for="tlpy_cvv">Código (CVV)</label><input id="tlpy_cvv" name="cvc" inputmode="numeric" autocomplete="cc-csc" placeholder="123" maxlength="4"></div>
-        </div>
-      </div>
-      <div id="tp-yappy" hidden><div class="field"><label for="tp-tel">Tu número de Yappy</label><input id="tp-tel" type="tel" inputmode="tel" placeholder="6000-0000" value="${esc(String(cfg.tel || '').replace(/^507/, ''))}"></div>
-        <div class="xs mut" style="margin:-4px 0 8px">Se abre Yappy para que apruebes el pago y vuelves aquí.</div></div>
-      <button class="btn w" id="tp-pagar" type="submit" style="margin-top:6px">${ic('lock', 16)} Pagar ${m}</button>
-    </form>
-    <div id="responseTilopay" style="margin-top:12px"></div>
-    <div class="row xs mut" style="gap:6px;justify-content:center;margin-top:12px">${ic('lock', 14)} Pago cifrado por Tilopay · Glow no ve ni guarda tu tarjeta</div>`;
+  $('#tlpy_payment_method').innerHTML = init.methods.map(x => `<option value="${esc(x.id)}">${esc(x.name || x.type)}</option>`).join('');
+  if (prueba) $('#tp-aviso').innerHTML = `<div class="xs c" style="margin:-4px 0 12px;padding:6px 10px;border-radius:10px;background:rgba(245,166,35,.14);color:#9A6200">Modo prueba: no se cobra dinero real</div>`;
+  if (yappy) $('#tp-modos').innerHTML = `<div class="seg" style="display:flex;gap:6px;margin-bottom:12px"><button type="button" class="chip on" data-tpm="card" style="flex:1">${ic('cash', 15)} Tarjeta</button><button type="button" class="chip" data-tpm="yappy" style="flex:1">${ic('bolt', 15)} Yappy</button></div>`;
+  $('#tp-tel').value = String(cfg.tel || '').replace(/^507/, '');
+  $('#tp-pagar').disabled = false; $('#tp-pagar').innerHTML = `${ic('lock', 16)} Pagar ${m}`;
 
   const sel = $('#tlpy_payment_method'); let modo = 'card'; sel.value = tarjeta.id;
   const num = $('#tlpy_cc_number'), exp = $('#tlpy_cc_expiration_date'), cvv = $('#tlpy_cvv'), btn = $('#tp-pagar');
