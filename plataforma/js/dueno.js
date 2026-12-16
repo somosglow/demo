@@ -109,12 +109,13 @@ export function render(el, [slug, sec = 'inicio']) {
       ['Revisa tus servicios y precios', S.services(tid).some(x => x.editado) || !t.modoInicio, 'catalogo'],
       ['Agrega a tu equipo con su foto', S.staff(tid).some(m => m.foto), 'equipo'],
       ['Comparte tu link en Instagram y WhatsApp', !!t.compartido, 'compartir'],
+      ...(t.plan !== 'Personal' && !t.demo ? [['Conecta tu Yappy para cobrar abonos', !!t.pagos?.yappy, 'yappy']] : []),
       ['Recibe tu primera reserva', S.bookings(tid).some(b => b.origen === 'app'), ''],
     ];
     const hechos = P.filter(x => x[1]).length; if (hechos === P.length && !t.modoInicio) return '';
     return `<div class="card glass in" style="margin-bottom:14px"><div class="row sp wrapx"><div><div class="xs mut">Primeros pasos · ${hechos} de ${P.length}</div><h3 style="margin-top:2px">${hechos === P.length ? '¡Tu negocio está listo! 🎉' : 'Deja tu negocio listo en 10 minutos'}</h3></div>${t.modoInicio ? `<button class="btn ghost sm" data-a="modo">Ver todo el sistema</button>` : ''}</div>
       <div class="bar-c"><i style="width:${hechos / P.length * 100}%"></i></div>
-      <div class="grid g3 rsp" style="margin-top:12px;gap:8px">${P.map(([l, ok, k]) => `<${k ? `a href="${k === 'compartir' ? '#' : `#/s/${t.slug}/panel/${k}`}" ${k === 'compartir' ? 'data-a="compartir"' : ''}` : 'div'} class="row sm" style="gap:8px;text-decoration:none;padding:8px 10px;border-radius:12px;background:var(--surf);border:1px solid var(--line);${ok ? 'opacity:.6' : ''}"><span class="av r" style="width:24px;height:24px;font-size:11px;${ok ? '--c:var(--ok);color:#fff' : '--c:var(--card2)'}">${ok ? ic('check', 13) : ''}</span><span class="g" style="${ok ? 'text-decoration:line-through' : 'font-weight:600'}">${l}</span></${k ? 'a' : 'div'}>`).join('')}</div></div>`;
+      <div class="grid g3 rsp" style="margin-top:12px;gap:8px">${P.map(([l, ok, k]) => `<${k ? `a href="${k === 'compartir' || k === 'yappy' ? '#' : `#/s/${t.slug}/panel/${k}`}" ${k === 'compartir' ? 'data-a="compartir"' : k === 'yappy' ? 'data-a="yp"' : ''}` : 'div'} class="row sm" style="gap:8px;text-decoration:none;padding:8px 10px;border-radius:12px;background:var(--surf);border:1px solid var(--line);${ok ? 'opacity:.6' : ''}"><span class="av r" style="width:24px;height:24px;font-size:11px;${ok ? '--c:var(--ok);color:#fff' : '--c:var(--card2)'}">${ok ? ic('check', 13) : ''}</span><span class="g" style="${ok ? 'text-decoration:line-through' : 'font-weight:600'}">${l}</span></${k ? 'a' : 'div'}>`).join('')}</div></div>`;
   }
   /* tu mes contra el mes pasado: ventas acumuladas día a día, proyección y comparación */
   function valorGlow() {
@@ -408,32 +409,41 @@ export function render(el, [slug, sec = 'inicio']) {
       S.saveTenant({ id: tid, pagos: { ...(T().pagos || {}), enLinea: true, proveedor: 'tilopay', desde: S.iso(new Date()) } });
       closeSheet(); toast('Listo: tus clientes ya pueden abonar con tarjeta o Yappy', 'check'); ajustes(); };
   }
-  /* Conectar el Yappy Comercial del negocio (Botón de Pago Yappy): ID de comercio y clave secreta en privado; solo el negocio y el servidor los leen */
+  /* Conectar el Yappy Comercial del negocio (Botón de Pago Yappy) en 3 pasos guiados. El ID y la clave van a privado: solo el negocio y el servidor los leen. */
   function conectarYappy() {
-    const t = T(); const dom = 'https://somosglow.github.io';
-    sheet(`<h2>Conectar Yappy</h2><p class="mut sm">Tus clientes pagan el abono con Yappy y el dinero cae directo en tu Yappy Comercial. Glow no lo toca.</p>
-      <div class="card flat sm" style="margin:12px 0"><b>En tu Yappy Comercial (una sola vez):</b><ol style="margin:8px 0 0;padding-left:18px">
-        <li>Entra a <b>comercial.yappy.com.pa</b> → <b>Métodos de cobro</b> → <b>Botón de Pago Yappy</b>.</li>
-        <li>En "dirección del sitio web (URL) de tu comercio" escribe exactamente:<div class="row" style="gap:6px;margin:6px 0"><code style="padding:4px 8px;border-radius:8px;background:var(--soft,rgba(0,0,0,.05))">${dom}</code><button class="btn sm ghost" id="yp-cp" type="button">Copiar</button></div></li>
-        <li>Toca <b>Generar clave secreta</b>. Copia el <b>ID del comercio</b> y la <b>clave secreta</b> aquí abajo.</li></ol>
-        <div class="xs mut" style="margin-top:8px">Si ya usas el Botón de Pago en otra página web, no generes una clave nueva sin consultarnos: la anterior dejaría de funcionar.</div></div>
-      <div class="field"><label>ID del comercio</label><input id="yp-id" autocomplete="off" spellcheck="false"></div>
-      <div class="field"><label>Clave secreta</label><input id="yp-k" type="password" autocomplete="new-password" spellcheck="false"></div>
-      <button class="btn w" id="yp-ok">${ic('check', 17)} Probar y guardar</button>
-      ${t.pagos?.yappy ? '<button class="btn ghost w" id="yp-off" style="margin-top:8px">Desconectar Yappy</button>' : ''}`);
-    $('#yp-cp').onclick = () => { navigator.clipboard?.writeText(dom).then(() => toast('Copiado', 'check')).catch(() => {}); };
+    const t = T(); const dom = 'https://somosglow.github.io'; const nombreBtn = `Citas ${t.nombre} · Glow`.slice(0, 40);
+    const esId = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim());
+    const esClave = v => { const x = v.trim(); if (x.length < 24 || !/^[A-Za-z0-9+/=]+$/.test(x)) return false; try { return atob(x).includes('.'); } catch (e) { return false; } };
+    const copiar = (txt, b) => navigator.clipboard?.writeText(txt).then(() => { b.textContent = '✓ Copiado'; setTimeout(() => b.textContent = 'Copiar', 1500); }).catch(() => toast('Mantén presionado para copiar', 'x'));
+    const fila = (txt, id) => `<div class="row" style="gap:6px;margin:6px 0 2px"><code style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:8px 10px;border-radius:10px;background:var(--surf);border:1px solid var(--line)">${esc(txt)}</code><button class="btn sm ghost" type="button" data-cp="${id}" style="flex:none">Copiar</button></div>`;
+    const paso = (n, titulo, cuerpo) => `<div class="card flat" style="margin-top:10px;padding:14px"><div class="row" style="gap:10px;align-items:flex-start"><span class="av r" style="width:26px;height:26px;flex:none;font-size:13px;background:linear-gradient(135deg,#2F8CFF,#0A5BD3);color:#fff">${n}</span><div class="g sm"><b>${titulo}</b><div style="margin-top:6px">${cuerpo}</div></div></div></div>`;
+    sheet(`<h2>Conectar Yappy</h2><p class="mut sm" style="margin:4px 0 0">Tus clientes pagan el abono con Yappy y el dinero cae directo en tu Yappy Comercial. Toma 5 minutos y se hace una sola vez.</p>
+      ${paso(1, 'Abre tu Yappy Comercial en el navegador', `<span class="mut">Desde la computadora o el navegador del celular (en la app de Yappy no aparece esta opción).</span><a class="btn sm w" href="https://comercial.yappy.com.pa" target="_blank" rel="noopener" style="margin-top:8px;background:linear-gradient(135deg,#2F8CFF,#0A5BD3);color:#fff">Abrir Yappy Comercial</a><div class="mut" style="margin-top:8px">Ve a <b>Productos → Botón de Pago → Crear botón de pago</b>.</div>`)}
+      ${paso(2, 'Llena el formulario así', `Nombre del botón:${fila(nombreBtn, 'n')}Dirección del sitio web (URL):${fila(dom, 'u')}<div class="mut" style="margin-top:6px">Cuenta: elige la cuenta donde quieres recibir el dinero. Correo: el de tu negocio. Luego toca <b>Generar clave secreta</b>.</div>`)}
+      ${paso(3, 'Pega aquí el ID y la clave', `<div class="mut" style="margin-bottom:8px">Cópialos con el iconito azul de Yappy. La clave se muestra una sola vez: no cierres Yappy hasta terminar.</div>
+        <div class="field" style="margin:0 0 8px"><label>ID del comercio</label><div class="row" style="gap:6px"><input id="yp-id" class="g" autocomplete="off" spellcheck="false" placeholder="8cca6818-…"><button class="btn sm ghost" type="button" data-pg="yp-id" style="flex:none">Pegar</button></div></div>
+        <div class="field" style="margin:0"><label>Clave secreta</label><div class="row" style="gap:6px"><input id="yp-k" class="g" type="password" autocomplete="new-password" spellcheck="false"><button class="btn sm ghost" type="button" data-pg="yp-k" style="flex:none">Pegar</button></div></div>`)}
+      <button class="btn w" id="yp-ok" style="margin-top:14px">${ic('check', 17)} Probar y conectar</button>
+      ${t.pagos?.yappy ? '<button class="btn ghost w" id="yp-off" style="margin-top:8px">Desconectar Yappy</button>' : ''}
+      <p class="xs dim c" style="margin-top:10px">Glow no ve ni toca tu dinero: solo recibe el aviso de Yappy para confirmar la cita.</p>`);
+    $$('.sheet [data-cp]').forEach(b => b.onclick = () => copiar(b.dataset.cp === 'u' ? dom : nombreBtn, b));
+    /* Pegado inteligente: si pegan la clave en el campo del ID (o al revés), la ponemos donde va */
+    const ubicar = (v, donde) => { v = v.trim(); if (esId(v)) $('#yp-id').value = v; else if (esClave(v)) $('#yp-k').value = v; else $('#' + donde).value = v; };
+    $$('.sheet [data-pg]').forEach(b => b.onclick = async () => { try { ubicar(await navigator.clipboard.readText(), b.dataset.pg); toast('Pegado', 'check'); } catch (e) { $('#' + b.dataset.pg).focus(); toast('Mantén presionado el campo y toca Pegar', 'x'); } });
+    ['yp-id', 'yp-k'].forEach(id => $('#' + id).addEventListener('paste', e => { const v = (e.clipboardData || window.clipboardData)?.getData('text') || ''; if (v) { e.preventDefault(); ubicar(v, id); } }));
     const off = $('#yp-off'); if (off) off.onclick = () => { S.saveTenant({ id: tid, pagos: { ...(T().pagos || {}), yappy: false } }); closeSheet(); toast('Yappy desconectado'); ajustes(); };
     $('#yp-ok').onclick = async () => {
       const d = { merchantId: $('#yp-id').value.trim(), clave: $('#yp-k').value.trim() }; const b = $('#yp-ok');
-      if (d.merchantId.length < 4 || d.clave.length < 12) return toast('Pega el ID del comercio y la clave secreta completos', 'x');
+      if (!esId(d.merchantId)) return toast('Revisa el ID del comercio: cópialo con el iconito azul de Yappy', 'x');
+      if (!esClave(d.clave)) return toast('La clave secreta no se ve completa: cópiala de nuevo con el iconito azul', 'x');
       if (!N.activa()) return toast('Primero activa la nube de tu negocio: los datos de cobro solo se guardan ahí.', 'x');
-      b.textContent = 'Probando con Yappy…';
+      b.disabled = true; b.textContent = 'Probando con Yappy…';
       const r = await PG.probarYappy(d);
-      if (!r.ok) { b.innerHTML = `${ic('check', 17)} Probar y guardar`; return toast('Yappy no aceptó esos datos: ' + (r.error || 'revísalos'), 'x'); }
+      if (!r.ok) { b.disabled = false; b.innerHTML = `${ic('check', 17)} Probar y conectar`; return toast('Yappy no aceptó esos datos. Revisa que la dirección del botón sea exactamente ' + dom, 'x'); }
       try { await N.guardarPrivado(tid, 'yappy', { ...d, dominio: r.dominio || dom, actualizado: S.iso(new Date()) }); }
-      catch (e) { b.innerHTML = `${ic('check', 17)} Probar y guardar`; return toast('No pudimos guardar: ' + e.message, 'x'); }
+      catch (e) { b.disabled = false; b.innerHTML = `${ic('check', 17)} Probar y conectar`; return toast('No pudimos guardar: ' + e.message, 'x'); }
       S.saveTenant({ id: tid, pagos: { ...(T().pagos || {}), yappy: true, yappyDesde: S.iso(new Date()) }, ...(T().deposito?.activo ? {} : { deposito: { ...(T().deposito || {}), activo: true, modo: 'opcional' } }) });
-      closeSheet(); toast('Listo: tus clientes ya pueden abonar con Yappy', 'check'); ajustes(); };
+      closeSheet(); confetti(); toast('¡Yappy conectado! Tus clientes ya pueden abonar con Yappy 💙', 'check'); ajustes(); };
   }
   function ficha(cid) {
     const c = S.client(cid); const t = T(); const bs = S.bookings(tid).filter(b => b.cid === cid).sort((a, b) => b.inicio.localeCompare(a.inicio));
