@@ -13,7 +13,7 @@ const { TILOPAY_KEY: key, TILOPAY_USER: apiuser, TILOPAY_PASS: password } = proc
 if (key && apiuser && password) await DB.escribir(env, `negocios/${tid}/privado/pagos`, { key, apiuser, password, proveedor: 'tilopay', actualizado: new Date().toISOString() });
 // Yappy de prueba (piloto con el Yappy Comercial de King): solo si existen los secretos PRUEBA_YAPPY_ID y PRUEBA_YAPPY_CLAVE.
 const { PRUEBA_YAPPY_ID: merchantId, PRUEBA_YAPPY_CLAVE: clave } = process.env;
-if (merchantId && clave) {
+if (merchantId && clave && !(await DB.leer(env, `negocios/${tid}/privado/yappy`))) { // solo la primera vez: después manda lo que el dueño conecte en su panel
   await DB.escribir(env, `negocios/${tid}/privado/yappy`, { merchantId: merchantId.trim(), clave: clave.trim(), dominio: 'https://somosglow.github.io', actualizado: new Date().toISOString() });
   await DB.escribir(env, `negocios/${tid}`, { pagos: { ...(t.pagos || {}), yappy: true } });
   console.log('Yappy conectado al salón de prueba');
