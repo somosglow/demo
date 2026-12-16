@@ -27,11 +27,13 @@ export default {
       const origenOk = PAG.fijarOrigen(req, env);
       if (req.method === 'OPTIONS') return new Response(null, { status: origenOk ? 204 : 403, headers: PAG.cors() });
       if (req.method === 'POST' && !origenOk) return new Response('origen no permitido', { status: 403 });
-      if (PAG.demasiados(req, /probar$/.test(url.pathname) ? 5 : url.pathname === '/pagos/estado' || url.pathname.startsWith('/pagos/yappy/ipn/') ? 120 : 20)) return new Response(JSON.stringify({ error: 'Demasiados intentos. Espera un minuto.' }), { status: 429, headers: { 'content-type': 'application/json', ...PAG.cors() } });
+      if (PAG.demasiados(req, /probar$/.test(url.pathname) ? 5 : url.pathname === '/pagos/estado' || url.pathname.startsWith('/pagos/yappy/ipn') ? 120 : 20)) return new Response(JSON.stringify({ error: 'Demasiados intentos. Espera un minuto.' }), { status: 429, headers: { 'content-type': 'application/json', ...PAG.cors() } });
       const falla = e => { console.error('pagos', e); return new Response(JSON.stringify({ error: e.message || 'error' }), { status: 500, headers: { 'content-type': 'application/json', ...PAG.cors() } }); };
       if (url.pathname === '/pagos/abono' && req.method === 'POST') return PAG.abono(req, env).catch(falla);
       if (url.pathname === '/pagos/yappy' && req.method === 'POST') return PAG.yappy(req, env).catch(falla);
       if (url.pathname.startsWith('/pagos/yappy/ipn/')) return PAG.yappyIpn(req, env).catch(e => { console.error('yappy ipn', e); return new Response('{"success":false}', { status: 500 }); });
+      if (url.pathname === '/pagos/yappy/regalo' && req.method === 'POST') return PAG.regaloYappy(req, env).catch(falla);
+      if (url.pathname.startsWith('/pagos/yappy/ipn-regalo/')) return PAG.regaloIpn(req, env).catch(e => { console.error('yappy ipn regalo', e); return new Response('{"success":false}', { status: 500 }); });
       if (url.pathname === '/pagos/yappy/probar' && req.method === 'POST') return PAG.yappyProbar(req).catch(falla);
       if (url.pathname === '/pagos/estado') return PAG.estado(req, env).catch(falla);
       if (url.pathname === '/pagos/sdk' && req.method === 'POST') return PAG.sdk(req, env, { montoMensual: COB.montoMensual, cuotaInstalacion: COB.cuotaInstalacion }).catch(falla);

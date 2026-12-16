@@ -150,9 +150,51 @@ export async function yappyIpn(req, env) {
   await Promise.all([c?.email ? CO.enviar(env, { para: c.email, ...CO.abonoCliente(n, b, monto, q.orderId) }) : null, n.email ? CO.enviar(env, { para: n.email, ...CO.abonoNegocio(n, b, monto, q.orderId, c?.nombre) }) : null].filter(Boolean)).catch(e => console.error('correo', e.message));
   return ok({ success: true, confirmation: q.orderId });
 }
+/** POST /pagos/yappy/regalo { tid, gid, regalo, tel }: tarjeta de regalo pagada con Yappy, directo al salón.
+    Si la tarjeta aún no llegó a la base (celular lento), la crea el servidor con un monto permitido. Al pagar se activa sola. */
+const MONTOS_REGALO = [10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200];
+export async function regaloYappy(req, env) {
+  const d = await req.json().catch(() => ({})); const { tid, gid } = d;
+  if (!/^[\w-]{3,40}$/.test(tid || '') || !/^[\w-]{3,40}$/.test(gid || '')) return json({ error: 'faltan datos' }, 400);
+  if (!YP.telValido(d.tel)) return json({ error: 'Revisa tu número de Yappy (8 dígitos, empieza con 6)' }, 400);
+  let [n, g, cred] = await Promise.all([DB.leer(env, `negocios/${tid}`), DB.leer(env, `negocios/${tid}/giftcards/${gid}`), credYappy(env, tid)]);
+  if (!n || !cred || !n.pagos?.yappy) return json({ error: 'Este negocio todavía no recibe Yappy en línea' }, 409);
+  if (!g) {
+    const r = d.regalo || {}; const monto = Number(r.monto);
+    if (!MONTOS_REGALO.includes(monto) || !/^REGALO-[A-Z0-9]{4,8}$/.test(r.codigo || '')) return json({ error: 'Tarjeta inválida' }, 422);
+    g = { id: gid, tid, codigo: r.codigo, monto, saldo: 0, estado: 'pendiente', de: String(r.de || '').slice(0, 60), para: String(r.para || '').slice(0, 60), tel: String(r.tel || '').slice(0, 30), creado: DB.ahoraPA(), origenServidor: true };
+    await DB.escribir(env, `negocios/${tid}/giftcards/${gid}`, g, { soloSiNuevo: true }).catch(() => {});
+  }
+  if (g.estado !== 'pendiente') return json({ error: 'Esta tarjeta ya está pagada' }, 409);
+  const orden = YP.nuevaOrden();
+  await DB.escribir(env, `negocios/${tid}/giftcards/${gid}`, { orden, ordenMonto: Number(g.monto), estadoEnLinea: 'esperando' });
+  try {
+    const o = await YP.crearOrden(cred, { monto: g.monto, orden, tel: d.tel, ipnUrl: `${new URL(req.url).origin}/pagos/yappy/ipn-regalo/${tid}/${gid}` });
+    return json({ ...o, orden, monto: TP.dinero(g.monto) });
+  } catch (e) { console.warn('yappy regalo', e.codigo || '', e.message); return json({ error: e.message, codigo: e.codigo || '' }, 422); }
+}
+/** GET /pagos/yappy/ipn-regalo/{tid}/{gid}: Yappy confirma la tarjeta de regalo; se activa con su saldo y se avisa a quien la recibe. */
+export async function regaloIpn(req, env) {
+  const u = new URL(req.url); const [, , , , tid, gid] = u.pathname.split('/'); const q = Object.fromEntries(u.searchParams);
+  const res = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json' } });
+  if (!/^[\w-]{3,40}$/.test(tid || '') || !/^[\w-]{3,40}$/.test(gid || '')) return res({ success: false }, 400);
+  const [n, g, cred] = await Promise.all([DB.leer(env, `negocios/${tid}`), DB.leer(env, `negocios/${tid}/giftcards/${gid}`), credYappy(env, tid)]);
+  if (!n || !g || !cred || !(await YP.ipnValido(cred, q)) || String(q.orderId) !== String(g.orden || '')) { console.warn('yappy ipn regalo rechazado', tid, gid, q.orderId); return res({ success: false }, 400); }
+  if (q.status !== 'E') { await DB.escribir(env, `negocios/${tid}/giftcards/${gid}`, { estadoEnLinea: YP.ESTADOS[q.status] || 'fallido' }); return res({ success: true }); }
+  if (await DB.yaProcesado(env, 'yr_' + tid + '_' + q.orderId)) return res({ success: true, confirmation: q.orderId });
+  const monto = Number(g.ordenMonto || g.monto);
+  await DB.escribir(env, `negocios/${tid}/giftcards/${gid}`, { estado: 'activa', saldo: monto, activada: DB.ahoraPA(), metodo: 'Yappy', estadoEnLinea: 'pagado', idYappy: String(q.confirmationNumber || q.orderId).slice(0, 40) });
+  await DB.escribir(env, `negocios/${tid}/sales/vy${q.orderId}`, { id: 'vy' + q.orderId, tid, bid: null, fecha: DB.ahoraPA(), sub: monto, servicios: 0, productos: [], itbms: 0, propina: 0, total: monto, cobrado: monto, metodo: 'Yappy', concepto: 'Tarjeta de regalo ' + g.codigo });
+  const ref = q.orderId.slice(-12);
+  if (g.tel) await DB.escribir(env, `negocios/${tid}/outbox/r${ref}`, { tid, canal: 'WhatsApp', para: 'cliente', tipo: 'Tarjeta de regalo', tel: g.tel, estado: 'pendiente', fecha: DB.ahoraPA(),
+    texto: `🎁 ${g.de || 'Alguien'} te regaló $${dinero(monto)} para usar en ${n.nombre}. Tu código: ${g.codigo}. Muéstralo al pagar.` });
+  await DB.escribir(env, `negocios/${tid}/outbox/s${ref}`, { tid, canal: 'Panel', para: 'dueno', tipo: 'Tarjeta de regalo pagada', estado: 'entregado', fecha: DB.ahoraPA(), texto: `🎁 ${g.de || 'Un cliente'} pagó por Yappy una tarjeta de regalo de $${dinero(monto)} para ${g.para || 'alguien'} (${g.codigo}). Ya está activa.` });
+  return res({ success: true, confirmation: q.orderId });
+}
 /** GET /pagos/estado?tid&bid → { pagado, estado }: la app pregunta mientras el cliente aprueba en Yappy. */
 export async function estado(req, env) {
-  const q = new URL(req.url).searchParams; const tid = q.get('tid') || '', bid = q.get('bid') || '';
+  const q = new URL(req.url).searchParams; const tid = q.get('tid') || '', bid = q.get('bid') || '', gid = q.get('gid') || '';
+  if (gid && /^[\w-]{3,40}$/.test(tid) && /^[\w-]{3,40}$/.test(gid)) { const g = await DB.leer(env, `negocios/${tid}/giftcards/${gid}`); return json({ pagado: g?.estado === 'activa', estado: g?.estadoEnLinea || '' }, 200, { 'cache-control': 'no-store' }); }
   if (!/^[\w-]{3,40}$/.test(tid) || !/^[\w-]{3,40}$/.test(bid)) return json({ error: 'faltan datos' }, 400);
   const b = await DB.leer(env, `negocios/${tid}/bookings/${bid}`); if (!b) return json({ error: 'no existe' }, 404);
   return json({ pagado: Number(b.pago?.pagado || 0) >= 1 && b.pago?.estadoEnLinea === 'pagado', estado: b.pago?.estadoEnLinea || '' }, 200, { 'cache-control': 'no-store' });

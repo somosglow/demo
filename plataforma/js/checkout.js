@@ -156,7 +156,8 @@ export const precargarYappy = () => { cargarYappy(CDN_YAPPY).catch(() => {}); };
 /**
  * @param {object} o { tid, bid, cita, monto, a, concepto, tel, alCancelar, alPagar }
  */
-export function pagarYappy({ tid, bid, cita, monto, a, concepto, tel = '', alCancelar, alPagar }) {
+export function pagarYappy({ tid, bid, cita, gid, regalo, monto, a, concepto, tel = '', listo = ['¡Abono recibido!', 'Tu cita quedó apartada.'], alCancelar, alPagar }) {
+  const ruta = gid ? '/pagos/yappy/regalo' : '/pagos/yappy'; const consulta = gid ? `gid=${encodeURIComponent(gid)}` : `bid=${encodeURIComponent(bid)}`;
   const m = '$' + Number(monto).toFixed(2).replace(/\.00$/, '');
   let cerrado = false, sondeo = null;
   const fin = () => { cerrado = true; clearInterval(sondeo); };
@@ -168,8 +169,8 @@ export function pagarYappy({ tid, bid, cita, monto, a, concepto, tel = '', alCan
     </div>`, { onClose: () => { fin(); alCancelar && alCancelar(); } });
 
   const exito = () => {
-    fin(); PG.reportar('yappy-ok', { message: bid });
-    $('#yp-zona') && ($('#yp-zona').innerHTML = `<div class="card flat c"><div class="ico" style="margin:0 auto;width:56px;height:56px;border-radius:18px;background:linear-gradient(135deg,#2F8CFF,#0A5BD3);color:#fff;border:0">${ic('check', 26)}</div><h3 style="margin:12px 0 4px">¡Abono recibido!</h3><p class="sm mut" style="margin:0">Tu cita quedó apartada.</p></div>`);
+    fin(); PG.reportar('yappy-ok', { message: bid || gid });
+    $('#yp-zona') && ($('#yp-zona').innerHTML = `<div class="card flat c"><div class="ico" style="margin:0 auto;width:56px;height:56px;border-radius:18px;background:linear-gradient(135deg,#2F8CFF,#0A5BD3);color:#fff;border:0">${ic('check', 26)}</div><h3 style="margin:12px 0 4px">${esc(listo[0])}</h3><p class="sm mut" style="margin:0">${esc(listo[1])}</p></div>`);
     setTimeout(() => alPagar && alPagar(), 1400);
   };
   const preguntar = () => { // el aviso de Yappy llega al servidor; la app pregunta hasta verlo
@@ -178,7 +179,7 @@ export function pagarYappy({ tid, bid, cita, monto, a, concepto, tel = '', alCan
       if (cerrado) return clearInterval(sondeo);
       if (Date.now() - t0 > 7 * 60e3) { clearInterval(sondeo); $('#yp-ayuda') && ($('#yp-ayuda').textContent = 'No vimos la aprobación. Si ya pagaste, el salón lo verá en su Yappy. Puedes intentar de nuevo.'); return; }
       try {
-        const r = await fetch(`${PG.servidor()}/pagos/estado?tid=${encodeURIComponent(tid)}&bid=${encodeURIComponent(bid)}`, { cache: 'no-store' }); const j = await r.json();
+        const r = await fetch(`${PG.servidor()}/pagos/estado?tid=${encodeURIComponent(tid)}&${consulta}`, { cache: 'no-store' }); const j = await r.json();
         if (j.pagado) exito();
         else if (['cancelado', 'rechazado', 'vencido'].includes(j.estado)) { clearInterval(sondeo); $('#yp-ayuda') && ($('#yp-ayuda').textContent = j.estado === 'cancelado' ? 'Cancelaste el pago en Yappy. Puedes intentarlo de nuevo.' : 'La solicitud venció sin aprobarse. Puedes intentarlo de nuevo.'); }
       } catch (e) {}
@@ -194,7 +195,7 @@ export function pagarYappy({ tid, bid, cita, monto, a, concepto, tel = '', alCan
       if (!/^6\d{7}$/.test(t)) { btn.isButtonLoading = false; return toast('Revisa tu número de Yappy (8 dígitos, empieza con 6)', 'x'); }
       try {
         btn.isButtonLoading = true;
-        const r = await fetch(PG.servidor() + '/pagos/yappy', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tid, bid, cita, tel: t }) });
+        const r = await fetch(PG.servidor() + ruta, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(gid ? { tid, gid, regalo, tel: t } : { tid, bid, cita, tel: t }) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok || !j.transactionId) throw new Error(j.error || 'No pudimos crear la solicitud de Yappy');
         btn.eventPayment({ transactionId: j.transactionId, token: j.token, documentName: j.documentName });
