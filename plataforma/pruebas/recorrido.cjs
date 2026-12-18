@@ -104,7 +104,7 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
     { const p = await nueva(br); await p.goto(B + '#/aliado/DIVAS'); await esperar(p, 900); await pin(p, '4444');
       prueba('panel de aliado abre con el PIN de demo', /Tu link de venta/.test(await texto(p)));
       await p.goto(B + '?nube=0#/unete/DIVAS'); await esperar(p, 900);
-      prueba('demo: "Crear la app" lleva al alta', (await p.locator('a:visible', { hasText: 'Crear la app' }).getAttribute('href')) === '#/glow/nuevo');
+      prueba('demo: "Crear la app" lleva al alta', (await p.locator('a:visible', { hasText: 'Crear la app' }).getAttribute('href')) === '#/crear'); // desde el 16 dic el salón se registra solo en #/crear
       await p.goto(B + '?nube=1#/unete/DIVAS'); await esperar(p, 3500);
       const h = await p.locator('a:visible', { hasText: /Quiero la app/ }).getAttribute('href').catch(() => '');
       prueba('versión real: el salón escribe a Glow con el código del aliado', /^https:\/\/wa\.me\/50761305139\?text=.*DIVAS/.test(h), h);
@@ -225,13 +225,14 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
     { const p = await nueva(br, true); await p.goto(B + '#/glow/nuevo'); await esperar(p, 1200);
       if (/PIN|Clave/i.test(await texto(p)) && !(await p.locator('#d-n').count())) await pin(p, '9999');
       await p.goto(B + '#/glow/nuevo'); await esperar(p, 1000);
-      if (await p.locator('#d-n').count()) {
+      if (await p.locator('#d-n').count()) { /* registro nuevo (16 dic): 5 pasos, equipo con contador, sin instalación */
         await p.fill('#d-n', 'Barbería Alta Prueba (ejemplo)'); await tocar(p, '[data-a=sig]'); await tocar(p, '[data-a=sig]'); await tocar(p, '[data-a=sig]');
-        await p.fill('#d-e', 'Uno, Dos, Tres'); await tocar(p, '[data-plan="Personal"]'); await tocar(p, '[data-inst="express"]'); await tocar(p, '[data-a=sig]');
-        prueba('alta: Personal con 3 profesionales avisa y no sigue', (await p.locator('#d-e').count()) === 1 && /incluye hasta 1 profesional/.test(await texto(p)));
-        await tocar(p, '[data-plan="Básico"]'); await tocar(p, '[data-a=sig]'); await tocar(p, '[data-a=sig]'); await esperar(p, 800);
-        const t = await S(p, S => { const t = S.tenants().find(x => /Alta Prueba/.test(x.nombre)); return t && { plan: t.plan, inst: t.cobro?.inst, pros: S.staff(t.id).length, cuota: S.cuotaInst(t) }; });
-        prueba('alta: Básico + Express queda creado con 3 profesionales y $99 de instalación', t && t.plan === 'Básico' && t.inst === 'express' && t.pros === 3 && t.cuota === 99, JSON.stringify(t));
+        await tocar(p, '[data-a="eq+"]'); await tocar(p, '[data-a="eq+"]'); await tocar(p, '[data-plan="Personal"]'); await tocar(p, '[data-a=sig]');
+        prueba('alta: Personal con 3 personas sube solo a Básico y no sigue', (await p.locator('[data-plan="Básico"].on, [data-plan="Básico"][aria-pressed=true]').count()) >= 1 || /te toca el plan Básico/.test(await texto(p)), (await texto(p)).slice(0, 200));
+        await tocar(p, '[data-a=sig]'); await tocar(p, '[data-a=sig]'); await esperar(p, 800);
+        const t = await S(p, S => { const t = S.tenants().find(x => /Alta Prueba/.test(x.nombre)); return t && { plan: t.plan, pros: S.staff(t.id).length }; });
+        prueba('alta: queda creado en Básico con 3 profesionales', t && t.plan === 'Básico' && t.pros === 3, JSON.stringify(t));
+        prueba('alta: la fecha del primer cobro se lee como fecha, no 2027-01-02', !/\d{4}-\d{2}-\d{2}/.test(await texto(p)), (await texto(p)).slice(0, 300));
       } else console.log('  (no se pudo abrir el alta: se omite)', (await texto(p)).slice(0, 120));
       prueba('sin errores', !p.errs.length, p.errs.join(' · ')); }
 
