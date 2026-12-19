@@ -34,8 +34,9 @@ const limpio = o => JSON.parse(JSON.stringify(o, (k, v) => typeof v === 'string'
 export function prepararNegocio(t, { uid, email, hoy, invitacion }) {
   if (!t || !ID.test(t.id || '') || !SLUG.test(t.slug || '') || !(String(t.nombre || '').trim().length >= 2)) throw new Error('Faltan datos del negocio');
   const prueba = masDias(hoy, 15);
-  return limpio({ ...t, nombre: String(t.nombre).trim().slice(0, 60), plan: PLANES.includes(t.plan) ? t.plan : 'Básico', tipo: TIPOS.includes(t.tipo) ? t.tipo : 'salon',
-    demo: false, prueba: false, publico: true, estado: 'activo', creado: new Date().toISOString(), invitacion, duenoUid: uid, duenoCorreo: email, origen: 'registro',
+  const { invitacion: _i, duenoCorreo: _c, ...resto } = t;
+  return limpio({ ...resto, nombre: String(t.nombre).trim().slice(0, 60), plan: PLANES.includes(t.plan) ? t.plan : 'Básico', tipo: TIPOS.includes(t.tipo) ? t.tipo : 'salon',
+    demo: false, prueba: false, publico: true, estado: 'activo', creado: new Date().toISOString(), duenoUid: uid, origen: 'registro',
     ref: String(t.ref || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20),
     cobro: { alta: hoy, inst: 'propia', instPagada: '', proximo: prueba, prueba, mesGratis: false, pagos: 0, auto: false },
     pagos: {} });
@@ -44,11 +45,13 @@ export function prepararNegocio(t, { uid, email, hoy, invitacion }) {
 /** POST /negocios/crear { token, tenant, docs: { services: [...], staff: [...], ... } } → { tid, slug, invitacion } */
 export async function crear(req, env, deps = {}) {
   const d = await req.json().catch(() => null); if (!d) return res({ error: 'faltan datos' }, 400);
+  if (!d.acepto?.version) return res({ error: 'Acepta los Términos del servicio para crear tu app' }, 400);
   let u; try { u = await (deps.verificar || verificarToken)(env, d.token); } catch (e) { return res({ error: e.message }, 401); }
   const reg = await DB.leer(env, `registros/${u.uid}`);
   if ((reg?.negocios || []).length >= 3) return res({ error: 'Ya registraste 3 negocios con esta cuenta. Escríbenos para agregar más.' }, 429);
   const hoy = DB.hoyPA(); const invitacion = Math.random().toString(36).slice(2, 8).toUpperCase();
   let t; try { t = prepararNegocio(d.tenant, { uid: u.uid, email: u.email, hoy, invitacion }); } catch (e) { return res({ error: e.message }, 400); }
+  t.terminos = { version: String(d.acepto.version).slice(0, 20), fecha: new Date().toISOString() };
   if (await DB.leer(env, `negocios/${t.id}`)) return res({ error: 'Ese negocio ya existe' }, 409);
   // el enlace (slug) tiene que ser único: si está tomado le agregamos números
   let slug = t.slug;
@@ -59,6 +62,8 @@ export async function crear(req, env, deps = {}) {
   }
   t.slug = slug;
   await DB.escribir(env, `negocios/${t.id}`, t, { soloSiNuevo: true });
+  // código de invitación y datos del dueño: fuera de la ficha pública
+  await DB.escribir(env, `negocios/${t.id}/privado/acceso`, { invitacion, duenoCorreo: u.email || '', terminos: { ...t.terminos, correo: u.email || '' } });
   await DB.escribir(env, `negocios/${t.id}/miembros/${u.uid}`, { codigo: invitacion, correo: u.email, rol: 'dueno', desde: new Date().toISOString() });
   const docs = d.docs || {}; const escrituras = [];
   for (const [col, max] of Object.entries(SUBCOLS)) for (const x of (Array.isArray(docs[col]) ? docs[col] : []).slice(0, max)) {

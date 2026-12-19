@@ -146,4 +146,6 @@ export async function ventana24h(env, tid) {
 }
 
 /* Para cobros.js */
+/** Borra campos de un documento (sin tocar los demás). */
+export const borrarCampos = (env, ruta, campos) => api(env, `${base(env)}/${ruta}?${campos.map(k => 'updateMask.fieldPaths=' + encodeURIComponent('`' + k + '`')).join('&')}`, { method: 'PATCH', body: JSON.stringify({ fields: {} }) });
 export { leer, escribir, lista, consulta };

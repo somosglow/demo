@@ -1,5 +1,6 @@
 import * as S from './store.js';
 import * as N from './nube.js';
+import { VERSION as TERMINOS } from './terminos.js';
 import { $, $$, esc, ic, ini, toast, tilt, setBrand, contar, confetti, vibrar, sheet, closeSheet, leerImagen , pickerEstilos, wa } from './ui.js';
 
 const PRECIO = S.PRECIOS;
@@ -33,7 +34,7 @@ export function render(el, [sub]) {
       </div>
       <div class="card flat in2" style="margin-top:12px"><div class="row sp"><div class="sm">Camino a $20,000/mes</div><div class="b sm">${Math.round(mrr / 200)}%</div></div><div style="height:10px;border-radius:9px;background:var(--line);margin-top:10px;overflow:hidden"><div style="height:100%;width:${Math.min(100, mrr / 200)}%;background:var(--grad);border-radius:9px;animation:grow 1.2s both"></div></div><div class="xs mut" style="margin-top:8px">≈ ${Math.ceil((20000 - mrr) / 79)} negocios más en plan Pro para llegar.</div></div>
       <div class="card flat pad0 in3" style="margin-top:12px"><table class="t"><thead><tr><th>Negocio</th><th class="hide-m">Plan</th><th>Instalación</th><th>Citas</th><th>Estado</th><th></th></tr></thead><tbody>
-        ${ts.map(t => `<tr><td><div class="row"><div class="av" style="--c:linear-gradient(135deg,${t.color2},${t.color});width:36px;height:36px;font-size:12px">${esc(ini(t.nombre))}</div><div><div class="b">${esc(t.nombre)} ${t.demo ? '<span class="pill warn">ejemplo</span>' : ''}</div><div class="xs mut">${esc(S.TIPOS[t.tipo] || '')} · ${esc(t.zona)}${t.invitacion && !t.demo ? ` · código <b style="letter-spacing:.1em">${esc(t.invitacion)}</b>` : ''}</div></div></div></td>
+        ${ts.map(t => `<tr><td><div class="row"><div class="av" style="--c:linear-gradient(135deg,${t.color2},${t.color});width:36px;height:36px;font-size:12px">${esc(ini(t.nombre))}</div><div><div class="b">${esc(t.nombre)} ${t.demo ? '<span class="pill warn">ejemplo</span>' : ''}</div><div class="xs mut">${esc(S.TIPOS[t.tipo] || '')} · ${esc(t.zona)}${!t.demo ? ` · código <b style="letter-spacing:.1em" data-inv="${t.id}">${esc(t.invitacion || '…')}</b>` : ''}</div></div></div></td>
           <td class="hide-m"><span class="pill ${t.plan === 'Pro' ? 'br' : ''}">${t.plan} · $${PRECIO[t.plan]}</span></td><td>${(() => { if (t.demo) return '<span class="xs mut">—</span>'; const v = S.avanceInst(t); return `<button class="pill ${v.hechos === v.total ? 'ok' : v.parado >= 2 ? 'bad' : ''}" data-inst="${t.id}" style="cursor:pointer" title="${esc(v.sig)}">${v.hechos === v.total ? 'En línea' : v.hechos + '/' + v.total + (v.parado >= 2 ? ' · parada ' + v.parado + ' d' : '')}</button>`; })()}</td><td>${S.bookings(t.id).filter(b => b.inicio.startsWith(mes)).length}</td>
           <td><button class="pill ${t.estado === 'activo' ? 'ok' : 'bad'}" data-est="${t.id}" style="cursor:pointer">${t.estado}</button></td>
           <td><div class="row"><a class="ico" title="App del cliente" href="#/s/${t.slug}">${ic('user', 17)}</a><a class="ico" title="Panel del dueño" href="#/s/${t.slug}/panel">${ic('chart', 17)}</a></div></td></tr>`).join('')}
@@ -41,6 +42,8 @@ export function render(el, [sub]) {
       <div class="row" style="margin-top:16px;justify-content:space-between;flex-wrap:wrap"><p class="xs dim">Versión demo: los negocios viven en este navegador. En la versión real, cada uno queda en la base de datos de Glow con seguridad por negocio.</p><button class="btn ghost sm" data-a="reset">Reiniciar datos de ejemplo</button></div>
     </main>`;
     tilt(el); contar(el);
+    // el código de invitación vive en privado/acceso: el equipo de Glow lo trae aparte
+    if (N.activa()) el.querySelectorAll('[data-inv]').forEach(async b => { if (b.textContent !== '…') return; const a = await N.leerPrivado(b.dataset.inv, 'acceso'); b.textContent = a?.invitacion || '—'; });
   };
   el.onclick = e => {
     const ins = e.target.closest('[data-inst]'); if (ins) return hojaInst(ins.dataset.inst);
@@ -85,13 +88,15 @@ async function registrar(tid) {
   const token = await N.idToken(); if (!token) throw new Error('Inicia sesión con tu correo para crear tu app');
   const docs = Object.fromEntries(['services', 'staff', 'products', 'coupons', 'packages', 'clients'].map(c => [c, S._col(c).filter(x => x.tid === tid)]));
   const PG = await import('./pagos.js');
-  const r = await fetch(PG.servidor() + '/negocios/crear', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, tenant: S.tenant(tid), docs }) });
+  const r = await fetch(PG.servidor() + '/negocios/crear', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, tenant: S.tenant(tid), docs, acepto: { version: TERMINOS } }) });
   const j = await r.json().catch(() => ({})); if (!r.ok || !j.tid) throw new Error(j.error || 'No pudimos crear tu app. Intenta de nuevo.'); return j;
 }
 
 function nuevo(el) {
   const publico = !location.hash.startsWith('#/glow');
   const d = { nombre: '', tipo: 'barberia', zona: '', tel: '', equipo: [{ nombre: '', sids: null, comision: 40 }], mismoServ: true, comDistinta: false, comision: 40, color: PALETAS[0][0], color2: PALETAS[0][1], plan: 'Pro', inst: 'propia', logo: '', portada: '', servicios: null, clientes: '', estilo: '' }; let paso = 0;
+  // leer fotos con IA solo se ofrece si el servidor tiene la clave (si no, el botón no aparece)
+  let ia = false; import('./pagos.js').then(PG => fetch(PG.servidor() + '/negocios/funciones')).then(r => r.json()).then(j => { if (j.ia) { ia = true; if (paso === 2 || paso === 4) pinta(); } }).catch(() => {});
   if (publico) try { const b = JSON.parse(localStorage.getItem('glow.borrador') || 'null'); if (b && Date.now() - b.t < 14 * 864e5 && b.d?.nombre) { Object.assign(d, b.d); paso = Math.min(4, b.paso || 0); setTimeout(() => toast('Seguimos donde te quedaste ✨', 'check'), 400); } } catch (e) {}
   const pasos = ['Tu negocio', 'Tu estilo', 'Servicios y precios', 'Equipo y plan', 'Tus clientes'];
   const pinta = () => {
@@ -129,8 +134,8 @@ function nuevo(el) {
   const BOR = 'glow.borrador';
   const guardarBorrador = () => { if (!publico) return; try { localStorage.setItem(BOR, JSON.stringify({ d, paso, t: Date.now() })); } catch (e) { try { localStorage.setItem(BOR, JSON.stringify({ d: { ...d, logo: '', portada: '' }, paso, t: Date.now() })); } catch (x) {} } };
   const p2 = () => `<h1 class="in" style="font-size:30px;margin:18px 0 0">Tus servicios y precios</h1>${sub(3)}<p class="mut in" style="margin-top:8px">Te pusimos una lista típica de ${esc(S.TIPOS[d.tipo].toLowerCase())}. Cambia nombres, minutos y precios a los tuyos (sin ITBMS), borra o agrega.</p>
-    <label class="card in2" style="margin-top:14px;display:flex;align-items:center;gap:12px;cursor:pointer;border:2px dashed var(--brand)"><span class="ico" style="flex:none;width:46px;height:46px;background:var(--grad);color:var(--ink);border:0">${ic('camera', 22)}</span><span class="g"><b>Toma o sube fotos de tu lista de precios</b><span class="xs mut" style="display:block">Si tiene varias páginas, escógelas todas (hasta 6). La leemos y llenamos tus servicios solos.</span></span><input type="file" id="d-foto" accept="image/*" multiple hidden></label>
-    <p class="xs mut c in2" style="margin:8px 0 0">o escríbelos tú abajo</p>
+    ${ia ? `<label class="card in2" style="margin-top:14px;display:flex;align-items:center;gap:12px;cursor:pointer;border:2px dashed var(--brand)"><span class="ico" style="flex:none;width:46px;height:46px;background:var(--grad);color:var(--ink);border:0">${ic('camera', 22)}</span><span class="g"><b>Toma o sube fotos de tu lista de precios</b><span class="xs mut" style="display:block">Si tiene varias páginas, escógelas todas (hasta 6). La leemos y llenamos tus servicios solos.</span></span><input type="file" id="d-foto" accept="image/*" multiple hidden></label>
+    <p class="xs mut c in2" style="margin:8px 0 0">o escríbelos tú abajo</p>` : ''}
     <div class="col in2" style="margin-top:10px;gap:8px">${d.servicios.map((x, i) => `<div class="card flat" style="padding:10px"><div class="row"><input data-sv="${i}|nombre" value="${esc(x.nombre)}" placeholder="Servicio" style="padding:10px"><button class="ico" data-del="${i}" style="width:36px;height:36px">${ic('trash', 16)}</button></div>
       <div class="grid" style="margin-top:8px;gap:8px;grid-template-columns:1.3fr 1fr 1fr"><input data-sv="${i}|cat" value="${esc(x.cat)}" placeholder="Categoría" style="padding:9px;font-size:13px"><div class="row" style="gap:4px"><input data-sv="${i}|dur" type="number" step="5" value="${x.dur}" style="padding:9px;font-size:13px"><span class="xs mut">min</span></div><div class="row" style="gap:4px"><span class="xs mut">$</span><input data-sv="${i}|precio" type="number" step="0.5" value="${x.precio}" style="padding:9px;font-size:13px"></div></div></div>`).join('')}</div>
     <button class="btn ghost w" data-a="addsv" style="margin-top:10px">${ic('plus', 16)} Agregar servicio</button>`;
@@ -179,12 +184,13 @@ function nuevo(el) {
     ${n ? `<div class="pill ok in2" style="margin-top:12px">${ic('check', 14)} ${n} cliente${n === 1 ? '' : 's'} listo${n === 1 ? '' : 's'} para importar</div>` : ''}
     <div class="col in2" style="margin-top:14px;gap:8px">
       ${hayContactos() ? op('contactos', '📇', 'Escoger de mis contactos', 'Marca a tus clientes en tu celular') : ''}
-      ${op('foto', '📷', 'Foto de mi libreta o lista', 'La leemos y sacamos nombres y teléfonos', '<input type="file" id="d-clfoto" accept="image/*" multiple hidden>')}
+      ${ia ? op('foto', '📷', 'Foto de mi libreta o lista', 'La leemos y sacamos nombres y teléfonos', '<input type="file" id="d-clfoto" accept="image/*" multiple hidden>') : ''}
       ${op('archivo', '📄', 'Subir archivo', 'Excel guardado como CSV, o contactos exportados (.vcf)', '<input type="file" id="d-cf" accept=".csv,.txt,.vcf,text/csv,text/vcard" hidden>')}
       ${op('escribir', '✍️', 'Escribir o pegar', 'Una persona por línea: nombre, teléfono')}
     </div>
     <textarea id="d-cl" rows="7" class="in2" style="margin-top:12px;${n || d.verCl ? '' : 'display:none'}" placeholder="María Pérez, 6123-4567&#10;José Ríos, 6987-6543">${esc(d.clientes)}</textarea>
-    <p class="xs dim in3" style="margin-top:10px">¿Sin tiempo ahora? Toca <b>Crear mi app</b> y lo haces luego en Clientes → Importar.</p>`; };
+    <p class="xs dim in3" style="margin-top:10px">¿Sin tiempo ahora? Toca <b>Crear mi app</b> y lo haces luego en Clientes → Importar.</p>
+    ${publico ? `<label class="in3" style="display:flex;gap:10px;align-items:flex-start;margin-top:18px;cursor:pointer"><input type="checkbox" id="d-acepto" ${d.acepto ? 'checked' : ''} style="margin-top:3px;width:18px;height:18px;flex:none"><span class="sm">Acepto los <a href="#/terminos" target="_blank" rel="noopener">Términos del servicio</a> de Glow y cómo se cuidan los datos de mis clientes.</span></label>` : ''}`; };
   /* Agrega personas a la lista sin repetir (por teléfono o nombre) */
   const agregarCl = filas => { const ya = new Set(lineasCl().map(l => l.toLowerCase().replace(/\D/g, '') || l.toLowerCase())); let k = 0;
     const nuevas = filas.filter(([nm]) => nm && nm.trim().length > 1).map(([nm, tel = '']) => `${nm.trim()}, ${tel.trim()}`.replace(/, $/, '')).filter(l => { const key = l.toLowerCase().replace(/\D/g, '') || l.toLowerCase(); if (ya.has(key)) return false; ya.add(key); k++; return true; });
@@ -232,6 +238,7 @@ function nuevo(el) {
       if (paso === 2) { d.servicios = d.servicios.filter(z => z.nombre.trim()); if (!d.servicios.length) return toast('Agrega al menos un servicio', 'scissors'); }
       if (paso === 3) { d.equipo.forEach((m, i) => { m.nombre = m.nombre.trim() || (i === 0 ? 'Dueño' : 'Persona ' + (i + 1)); }); const P = S.PLANES.find(z => z.k === d.plan); if (P?.pros && d.equipo.length > P.pros) { d.plan = plMin(d.equipo.length); toast(`Con ${d.equipo.length} personas te toca el plan ${d.plan}`, 'check'); return pinta(); } }
       if (paso < 4) { paso++; return pinta(); }
+      if (publico && !$('#d-acepto')?.checked) { $('#d-acepto')?.focus(); return toast('Acepta los Términos del servicio para crear tu app', 'x'); }
       const eq = d.equipo.map(m => m.nombre.trim()).filter(Boolean);
       try {
         let ref = ''; try { ref = localStorage.getItem('glow.ref') || ''; } catch (e) {}
@@ -257,7 +264,7 @@ function nuevo(el) {
     }
   };
   el.onkeydown = e => { if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return; e.preventDefault(); const ins = $$('main input:not([type=file]):not([type=color]):not([type=range]):not([type=checkbox])'); const i = ins.indexOf(e.target); if (i >= 0 && i < ins.length - 1) ins[i + 1].focus(); else e.target.blur(); };
-  el.oninput = e => { if (e.target.id === 'd-t') { const v = e.target.value.replace(/\D/g, '').slice(0, 8); e.target.value = v.length > 4 ? v.slice(0, 4) + '-' + v.slice(4) : v; return; }
+  el.oninput = e => { if (e.target.id === 'd-acepto') { d.acepto = e.target.checked; return; } if (e.target.id === 'd-t') { const v = e.target.value.replace(/\D/g, '').slice(0, 8); e.target.value = v.length > 4 ? v.slice(0, 4) + '-' + v.slice(4) : v; return; }
     if (e.target.id === 'd-com') { d.comision = +e.target.value; d.equipo.forEach(m => m.comision = d.comision); $('#d-comv').textContent = d.comision + '%'; return; }
     if (e.target.dataset.eq?.endsWith('|nombre')) { const av = e.target.closest('.row')?.querySelector('.av'); if (av) av.textContent = (e.target.value.trim()[0] || String(+e.target.dataset.eq.split('|')[0] + 1)).toUpperCase(); }
     if (e.target.id === 'd-c' || e.target.id === 'd-c2') { leer(); setBrand({ color: d.color, color2: d.color2 }); } };

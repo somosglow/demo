@@ -1,6 +1,6 @@
 # Seguridad y privacidad de Glow
 
-Última revisión: 2 dic 2026. Cualquier cambio en la app debe respetar estas reglas (Max: revísalas antes de cada PR).
+Última revisión: 18 dic 2026. Cualquier cambio en la app debe respetar estas reglas (Max: revísalas antes de cada PR).
 
 ## Capas que ya están puestas
 
@@ -22,6 +22,8 @@
 | Privacidad (Ley 81 de 2019) | Página de privacidad, consentimiento para promociones desmarcado por defecto, botón para darse de baja | `js/privacidad.js`, `js/cliente.js` |
 
 Prueba en vivo del 2 dic 2026 (cliente anónimo contra la base real): 15 de 15 ataques bloqueados y el flujo normal (reservar, cancelar, fila, reseña, sellos de bienvenida, cupón de referido) funciona.
+
+Revisión del 18 dic 2026: el código de invitación de cada negocio estaba en la ficha pública. Ahora vive en `privado/acceso`, igual que el correo del dueño, y el dueño no puede cambiar su cobro, su estado ni sus datos de alta. Las reglas se prueban contra 14 casos y se publican con `.github/workflows/seguridad.yml`; si una prueba falla, no se publican.
 
 ## Reglas para todo código nuevo
 

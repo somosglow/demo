@@ -32,14 +32,23 @@ service cloud.firestore {
     match /negocios/{tid} {
       allow read: if true;                       // nombre, logo, horario y dirección del negocio son públicos
       allow create: if admin();
-      allow update: if miembro(tid) && request.resource.data.get('invitacion', '') == resource.data.get('invitacion', '') || admin();
+      // El dueño cambia su app (nombre, colores, horario, plan...), pero no su cobro, su estado ni los datos de alta.
+      allow update: if admin() || (miembro(tid) && !cambiaNegocio().hasAny(['invitacion', 'duenoUid', 'duenoCorreo', 'origen', 'terminos', 'estado']) && cobroIntacto());
       allow delete: if false;
 
-      // Ser miembro: el dueño entra con el código de invitación que le dio Glow.
+      function cambiaNegocio() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function cobroIntacto() {
+        return !('cobro' in resource.data) || (
+          ['alta', 'proximo', 'prueba', 'pagos', 'mitad', 'mesGratis', 'instPagada'].toSet().intersection(
+            request.resource.data.get('cobro', {}).diff(resource.data.get('cobro', {})).affectedKeys()).size() == 0);
+      }
+
+      // Ser miembro: el dueño entra con el código de invitación, que se guarda en privado/acceso (nunca en la ficha pública).
       match /miembros/{uid} {
         allow read: if miembro(tid) || (autenticado() && request.auth.uid == uid);
         allow create: if autenticado() && !anonimo() && request.auth.uid == uid
-          && request.resource.data.codigo == get(/databases/$(database)/documents/negocios/$(tid)).data.invitacion;
+          && exists(/databases/$(database)/documents/negocios/$(tid)/privado/acceso)
+          && request.resource.data.codigo == get(/databases/$(database)/documents/negocios/$(tid)/privado/acceso).data.invitacion;
         allow update, delete: if admin() || (miembro(tid) && get(/databases/$(database)/documents/negocios/$(tid)/miembros/$(request.auth.uid)).data.rol == 'dueno');
       }
       match /privado/{doc} { allow read, write: if miembro(tid); }

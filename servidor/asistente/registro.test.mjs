@@ -23,7 +23,7 @@ test('registro: acepta el token válido de Firebase y rechaza los malos', async 
 
 test('registro: el servidor fija prueba de 15 días, sin instalación, y no deja tocar el cobro', () => {
   const t = prepararNegocio({ id: 'tabc123', slug: 'mi-salon', nombre: ' Mi Salón ', plan: 'Pro', tipo: 'salon', cobro: { pagos: 9, instPagada: 'x' }, demo: true, invitacion: 'HACK' }, { uid: 'u1', email: 'a@b.co', hoy: '2027-01-01', invitacion: 'ABC123' });
-  assert.equal(t.nombre, 'Mi Salón'); assert.equal(t.demo, false); assert.equal(t.invitacion, 'ABC123'); assert.equal(t.duenoUid, 'u1');
+  assert.equal(t.nombre, 'Mi Salón'); assert.equal(t.demo, false); assert.equal(t.invitacion, undefined); assert.equal(t.duenoCorreo, undefined); assert.equal(t.duenoUid, 'u1');
   assert.deepEqual(t.cobro, { alta: '2027-01-01', inst: 'propia', instPagada: '', proximo: '2027-01-16', prueba: '2027-01-16', mesGratis: false, pagos: 0, auto: false });
   assert.throws(() => prepararNegocio({ id: 'x', slug: 'mi', nombre: 'A' }, { uid: 'u', hoy: '2027-01-01' }));
   assert.equal(prepararNegocio({ id: 'tabc123', slug: 'ok-1', nombre: 'Ok', plan: 'Gratis' }, { uid: 'u', hoy: '2027-01-01' }).plan, 'Básico');
@@ -48,4 +48,12 @@ test('foto de la libreta de clientes: nombres y teléfonos de Panamá', async ()
   const { limpiarClientes } = await import('./registro.js');
   assert.deepEqual(limpiarClientes({ clientes: [{ nombre: 'María Pérez', tel: '+507 6123 4567' }, { nombre: 'José', tel: '' }, { nombre: 'María Pérez', tel: '61234567' }, { nombre: 'x', tel: '6' }] }),
     [{ nombre: 'María Pérez', tel: '6123-4567' }, { nombre: 'José', tel: '' }]);
+});
+
+test('crear: sin aceptar los términos no se crea el negocio', async () => {
+  const { crear } = await import('./registro.js');
+  const req = new Request('https://x/negocios/crear', { method: 'POST', body: JSON.stringify({ token: 't', tenant: { id: 'abc123', slug: 'mi-salon', nombre: 'Mi Salón' } }) });
+  const r = await crear(req, {}, { verificar: async () => { throw new Error('no debería verificar'); } });
+  assert.equal(r.status, 400);
+  assert.match((await r.json()).error, /Términos/);
 });

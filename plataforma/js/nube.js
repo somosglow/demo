@@ -45,6 +45,8 @@ export async function esAdmin() { if (!usuario || usuario.isAnonymous) return fa
 export async function esMiembro(tid) { if (!usuario || usuario.isAnonymous) return false; if (await esAdmin()) return true; try { return (await fb.getDoc(fb.doc(fs, 'negocios', tid, 'miembros', usuario.uid))).exists(); } catch (e) { return false; } }
 /** El dueño se une a su negocio con el código de invitación que le da Glow. */
 /** Guarda datos privados del negocio (p. ej. datos de API de Tilopay) en negocios/{tid}/privado/{doc}: solo los miembros y el servidor los leen. */
+/** Lee un documento privado del negocio (solo miembros y el equipo de Glow). */
+export async function leerPrivado(tid, doc) { await iniciar(); try { const x = await fb.getDoc(fb.doc(fs, 'negocios', tid, 'privado', doc)); return x.exists() ? x.data() : null; } catch (e) { return null; } }
 export async function guardarPrivado(tid, doc, datos) { await iniciar(); await fb.setDoc(fb.doc(fs, 'negocios', tid, 'privado', doc), datos, { merge: true }); }
 export async function unirse(tid, codigo) { await fb.setDoc(fb.doc(fs, 'negocios', tid, 'miembros', usuario.uid), { codigo: String(codigo).trim().toUpperCase(), correo: usuario.email || '', rol: 'dueno', desde: new Date().toISOString() }); }
 
@@ -133,7 +135,10 @@ export async function vaciar() {
 function escribir(b, col, o) {
   const d = empacar(JSON.parse(JSON.stringify(o))); if (usuario?.isAnonymous) d._autor = usuario.uid;
   if (col === 'staff') { const pin = d.pin; delete d.pin; if (pin != null) b.set(fb.doc(fs, 'negocios', o.tid, 'privado', 'pins'), { [o.id]: String(pin) }, { merge: true }); }
-  if (col === 'tenants') { d.publico = d.demo ? false : d.publico !== false; }
+  if (col === 'tenants') { d.publico = d.demo ? false : d.publico !== false;
+    // la ficha del negocio es pública: el código de invitación y el correo del dueño van aparte, en privado/acceso
+    const inv = d.invitacion; ['invitacion', 'duenoCorreo'].forEach(k => delete d[k]);
+    if (inv && !usuario?.isAnonymous) b.set(fb.doc(fs, 'negocios', o.id, 'privado', 'acceso'), { invitacion: String(inv) }, { merge: true }); }
   b.set(fb.doc(fs, ...ruta(col, o)), d, { merge: true });
   if (col === 'bookings') b.set(fb.doc(fs, 'negocios', o.tid, 'ocupado', o.id), { staffId: o.staffId || null, inicio: o.inicio, dur: o.dur || 30, estado: o.estado || 'confirmada', sucursal: o.sucursal || '', ...(usuario?.isAnonymous ? { _autor: usuario.uid } : {}) }, { merge: true });
 }

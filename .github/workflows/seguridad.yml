@@ -1,0 +1,17 @@
+# Prueba y publica las reglas de seguridad de Firestore (y saca los códigos de invitación de las fichas públicas).
+name: Seguridad de la base
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['plataforma/firestore.rules', 'servidor/seguridad/**', '.github/workflows/seguridad.yml']
+jobs:
+  reglas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node servidor/seguridad/aplicar.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
