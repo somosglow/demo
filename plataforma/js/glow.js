@@ -353,16 +353,51 @@ function cobros(el) {
     top(el, 'cobros', `<h1 class="in" style="font-size:32px">Cobros a los salones</h1><p class="mut in">Mensualidades (15 días gratis, sin instalación). Glow les recuerda solo a los dueños 3 días antes, el día del cobro y si se atrasan.</p>
       <div class="grid g3 stagger" style="margin-top:16px"><div class="kpi"><div class="l">Cobrado este mes</div><div class="v grad-t" data-n="${cobrado}" data-pre="$">0</div></div><div class="kpi"><div class="l">Por cobrar</div><div class="v" data-n="${porCobrar}" data-pre="$">0</div></div><div class="kpi"><div class="l">Atrasados</div><div class="v" data-n="${est.filter(([, e]) => e.k === 'atrasado').length}">0</div></div></div>
       <div class="card flat pad0 in2" style="margin-top:12px">${ts.length ? `<table class="t"><thead><tr><th>Salón</th><th class="hide-m">Plan</th><th>Estado</th><th class="hide-m">Próximo cobro</th><th></th></tr></thead><tbody>${est.map(([t, e]) => `<tr><td><div class="b">${esc(t.nombre)}</div><div class="xs mut">${t.ref ? 'Vendido por ' + esc(S.aliado(t.ref)?.nombre || t.ref) : 'Venta directa'}${t.cobro.mesGratis ? ' · 1er mes gratis' : ''}</div></td><td class="hide-m">${t.plan} · $${PRECIO[t.plan]}</td><td><span class="pill ${ESTC[e.k]}">${e.l}</span></td><td class="hide-m">${t.cobro.proximo ? S.fechaTxt(t.cobro.proximo) : '—'}</td><td><div class="row" style="gap:6px;justify-content:flex-end">${!t.cobro.pagos ? `<button class="btn sm ${t.cobro.mitad ? '' : 'ghost'}" data-mitad="${t.id}" title="Oferta de cierre: primer mes a mitad de precio">${t.cobro.mitad ? '½ aplicada' : '½ 1er mes'}</button>` : ''}<button class="btn sm" data-pago="${t.id}" aria-label="Registrar pago">${ic('cash', 15)}<span class="hide-m"> Registrar pago</span></button></div></td></tr>`).join('')}</tbody></table>` : '<div class="empty" style="padding:24px">Cuando un salón cree su app (no los de ejemplo), aparece aquí para cobrarle.</div>'}</div>
+      ${facturasHtml()}
       <div class="card flat in3" style="margin-top:12px"><h3 style="margin:0 0 6px">${ic('bell', 18)} Avisos de Glow</h3>${avisos.length ? avisos.map(m => `<div class="li"><div class="g"><div class="xs b">${esc(m.tipo)}</div><div class="xs mut">${esc(m.texto)}</div></div><span class="xs dim">${m.fecha.slice(5, 16).replace('T', ' ')}</span></div>`).join('') : '<p class="mut sm">Aquí ves salones nuevos, comisiones por pagar y atrasos.</p>'}</div>`);
     el.onclick = e => {
+      const fm = e.target.closest('[data-fmes]'); if (fm) { const [y, m] = fMes.split('-').map(Number); const d = new Date(y, m - 1 + (+fm.dataset.fmes), 1); fMes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; return pintar(); }
+      const fc = e.target.closest('[data-fcopia]'); if (fc) return copiarFactura(fc.dataset.fcopia);
+      const fh = e.target.closest('[data-fhecha]'); if (fh) return marcarFactura(fh.dataset.fhecha);
+      if (e.target.closest('[data-fcsv]')) return csvFacturas();
       const m = e.target.closest('[data-mitad]'); if (m) { const t = S.tenant(m.dataset.mitad); S.saveTenant({ id: t.id, cobro: { ...t.cobro, mitad: !t.cobro.mitad } }); toast(t.cobro.mitad ? 'Quitamos la mitad de precio' : `Primer mes a mitad de precio para ${t.nombre}: ${S.money(S.primerMes(S.tenant(t.id)))}`, 'check'); return render(el, ['cobros']); }
       const b = e.target.closest('[data-pago]'); if (!b) return; pago(b.dataset.pago); };
   };
-  const pago = tid => { const t = S.tenant(tid); const inst = !t.cobro.instPagada; let met = 'Tarjeta';
+  /* Facturas: cada pago del mes con los datos de factura del salón, para emitirla en el Facturador Gratuito de la DGI */
+  let fMes = S.ymd(new Date()).slice(0, 7); const fDatos = {};
+  const MESN = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const mesTxt = ym => MESN[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4);
+  const delMes = () => S.pagos().filter(p => p.fecha.startsWith(fMes) && !/demo|prueba/i.test(p.nota || '')).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const conceptoF = (p, t) => p.concepto === 'instalacion' ? 'Instalación Glow' : `Mensualidad Glow plan ${t?.plan || ''} · ${mesTxt(p.fecha.slice(0, 7))}`;
+  const datosF = async tid => { if (!(tid in fDatos)) fDatos[tid] = N.activa() ? await N.leerPrivado(tid, 'facturacion') : null; return fDatos[tid]; };
+  function facturasHtml() {
+    const ps = delMes(); const falta = ps.filter(p => !p.factura).length;
+    return `<div class="card flat in3" style="margin-top:12px"><div class="row sp wrapx"><div><h3 style="margin:0">${ic('copy', 18)} Facturas de ${mesTxt(fMes)}</h3><div class="xs mut">${ps.length ? `${ps.length} pago${ps.length > 1 ? 's' : ''} · ${falta ? falta + ' por facturar' : 'todas facturadas ✦'}` : 'Sin pagos este mes'}</div></div>
+      <div class="row"><button class="ico" data-fmes="-1" aria-label="Mes anterior">‹</button><button class="ico" data-fmes="1" aria-label="Mes siguiente">›</button>${ps.length ? `<button class="btn ghost sm" data-fcsv>Descargar para la contadora</button>` : ''}</div></div>
+      ${ps.map(p => { const t = S.tenant(p.tid); return `<div class="li"><div class="g"><div class="sm b">${esc(t?.nombre || p.tid)}</div><div class="xs mut">${esc(p.fecha.slice(0, 10))} · ${esc(conceptoF(p, t))} · ${esc(p.metodo)}</div></div><b>${S.money(p.monto)}</b>
+        <button class="btn ghost sm" data-fcopia="${p.id}">Copiar datos</button>${p.factura ? `<span class="pill ok" title="Factura ${esc(p.factura)}">Facturada</span>` : `<button class="btn sm" data-fhecha="${p.id}">Ya la emití</button>`}</div>`; }).join('')}
+      <p class="xs mut" style="margin:10px 0 0">Copia los datos, emite la factura en el Facturador Gratuito de la DGI y márcala aquí. Si un salón no llenó sus datos, pídeselos: los pone en Mi plan Glow.</p></div>`;
+  }
+  async function copiarFactura(id) {
+    const p = S.pagos().find(x => x.id === id); const t = S.tenant(p.tid); const f = await datosF(p.tid);
+    const txt = [`Cliente: ${f?.nombre || t?.nombre || ''}`, `RUC/cédula: ${f?.ruc ? f.ruc + (f.dv ? ' DV ' + f.dv : '') : '⚠️ falta (pídeselo al salón)'}`, `Correo: ${f?.correo || '—'}`, `Concepto: ${conceptoF(p, t)}`, `Monto: ${S.money(p.monto)}`, `Pagado: ${p.fecha.slice(0, 10)} por ${p.metodo}`].join('\n');
+    navigator.clipboard?.writeText(txt).then(() => toast(f?.ruc ? 'Datos copiados ✦' : 'Copiado, pero falta el RUC del salón', f?.ruc ? 'check' : 'x'), () => sheet(`<h2>Datos de la factura</h2><pre style="white-space:pre-wrap">${esc(txt)}</pre>`));
+  }
+  function marcarFactura(id) {
+    sheet(`<h2>Factura emitida</h2><p class="mut sm">Escribe el número de la factura que te dio el Facturador de la DGI.</p><div class="field"><label>N.º de factura</label><input id="fx-num" inputmode="numeric" autofocus></div><button class="btn w" id="fx-ok">${ic('check', 16)} Guardar</button>`);
+    $('#fx-ok').onclick = () => { const n = $('#fx-num').value.trim(); if (!n) return toast('Escribe el número', 'x'); S.guardar('pagos', { id, factura: n, facturadaEn: new Date().toISOString() }); closeSheet(); toast('Marcada como facturada ✦', 'check'); };
+  }
+  async function csvFacturas() {
+    const ps = delMes(); const filas = [['Fecha', 'Salón', 'Razón social', 'RUC/cédula', 'DV', 'Correo', 'Concepto', 'Monto', 'Método', 'N.º factura']];
+    for (const p of ps) { const t = S.tenant(p.tid); const f = await datosF(p.tid); filas.push([p.fecha.slice(0, 10), t?.nombre || '', f?.nombre || '', f?.ruc || '', f?.dv || '', f?.correo || '', conceptoF(p, t), p.monto, p.metodo, p.factura || '']); }
+    const blob = new Blob(['\ufeff' + filas.map(r => r.map(x => `"${String(x ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `glow-facturas-${fMes}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  const pago = tid => { const t = S.tenant(tid); const inst = S.cuotaInst(t) > 0 && !t.cobro.instPagada; let met = 'Yappy';
     sheet(`<h2>Registrar pago</h2><p class="mut sm" style="margin:4px 0 12px">${esc(t.nombre)} · plan ${t.plan}</p>
       <div class="field"><label>Concepto</label><select id="pg-c"><option value="instalacion" ${inst ? 'selected' : ''}>Instalación</option><option value="mensualidad" ${inst ? '' : 'selected'}>Mensualidad</option></select></div>
       <div class="field"><label>Monto</label><input id="pg-m" type="number" inputmode="decimal" value="${inst ? S.cuotaInst(t) : t.cobro?.pagos ? PRECIO[t.plan] : S.primerMes(t)}"></div>
-      <div class="row wrapx" style="margin:10px 0">${['Tarjeta', 'Link de pago', 'Transferencia', 'Efectivo'].map(k => `<button class="chip g ${k === met ? 'on' : ''}" data-met="${k}">${k}</button>`).join('')}</div>
+      <div class="row wrapx" style="margin:10px 0">${['Yappy', 'Tarjeta', 'Link de pago', 'Transferencia', 'Efectivo'].map(k => `<button class="chip g ${k === met ? 'on' : ''}" data-met="${k}">${k}</button>`).join('')}</div>
       ${t.ref ? `<p class="xs mut">Al registrar la mensualidad se crea la comisión de ${esc(S.aliado(t.ref)?.nombre || t.ref)}: ${S.aliado(t.ref)?.pct ?? S.COMISION_PCT}% del primer mes pagado y ${S.COMISION_REC}% de los siguientes ${S.COMISION_MESES} meses.</p>` : ''}
       <button class="btn w" id="pg-ok" style="margin-top:10px">${ic('check', 16)} Guardar pago</button>
       <a class="btn ghost w" id="pg-link" target="_blank" rel="noopener" style="margin-top:8px">${ic('wa', 16)} Mandarle el link de pago por WhatsApp</a><p class="xs mut c" style="margin-top:6px">El negocio abre el link y paga con tarjeta desde su celular. Cuando pague, el pago se registra solo.</p>`);
