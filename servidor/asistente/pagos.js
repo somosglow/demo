@@ -103,11 +103,11 @@ export async function abono(req, env) {
 }
 
 /** POST /pagos/sdk { tipo: abono|glow, ... } → datos para pagar DENTRO de Glow con el SDK de Tilopay (la tarjeta va directo a Tilopay).
-    abono: { tid, bid, cita }. glow: { tid, c } (sin guardar tarjeta; para guardarla se usa la página de Tilopay). */
+    abono: { tid, bid, cita }. glow: { tid, c, suscribir } (suscribir: la tarjeta queda guardada para la mensualidad, como Netflix). */
 export async function sdk(req, env, { montoMensual, cuotaInstalacion }) {
   const d = await req.json().catch(() => ({}));
   if (d.tipo === 'glow') {
-    const g = await prepararGlow(req, env, { ...d, guardar: false }, { montoMensual, cuotaInstalacion }); if (g.error) return json({ error: g.error }, g.status);
+    const g = await prepararGlow(req, env, { ...d, guardar: !!d.suscribir && d.c !== 'instalacion' }, { montoMensual, cuotaInstalacion }); // suscripción: Tilopay guarda la tarjeta (subscription=1) para cobrar cada mes if (g.error) return json({ error: g.error }, g.status);
     const token = await TP.tokenSdk(g.cred);
     return json({ token, ...TP.datosSdk({ monto: g.monto, orden: g.orden, retorno: g.retorno, webhook: g.webhook, cliente: g.cliente, emailRespaldo: `negocio-${g.n.id}@somosglow.app` }) });
   }
@@ -291,6 +291,9 @@ export async function retorno(req, env, { registrarGlow, esperadoGlow }) {
     if (await DB.yaProcesado(env, 'tp_' + pend.orden)) return volver('pago=ok');
     const crd = q.get('crd') || '';
     if (pend.guardar && TP.tokenValido(crd)) await DB.escribir(env, `negocios/${tid}/privado/cobro`, { token: crd, ultimos: v.ultimos || '', desde: DB.ahoraPA() }); // tarjeta para la mensualidad: solo la lee el servidor
+    if (pend.guardar && !TP.tokenValido(crd)) { // se suscribió pero Tilopay no devolvió la tarjeta: avisar a Glow para revisarlo (el cobro de cada mes no correría solo)
+      console.warn('suscripcion sin crd', tid, [...q.keys()].join(','));
+      await DB.escribir(env, `negocios/glow/outbox/o${Date.now().toString(36)}`, { id: `o${Date.now().toString(36)}`, canal: 'Panel', estado: 'entregado', tipo: 'Revisar suscripción', texto: `${n.nombre} pagó su suscripción, pero Tilopay no devolvió la tarjeta guardada. Su próximo mes no se cobraría solo: revisar.`, fecha: DB.ahoraPA() }); }
     await registrarGlow(env, n, { concepto: pend.concepto, monto: v.monto, metodo: 'Tilopay', codOper: v.id || pend.orden, guardar: !!pend.guardar && TP.tokenValido(crd), ultimos: v.ultimos || '' });
     return volver('pago=ok');
   }

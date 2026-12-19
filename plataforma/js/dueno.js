@@ -814,18 +814,40 @@ export function render(el, [slug, sec = 'inicio']) {
   function cobroDe(t) { return t.cobro || (t.demo ? { alta: S.ymd(new Date()), inst: 'completa', instPagada: S.iso(new Date()), proximo: S.ymd(S.addDays(new Date(), 9)), avisos: {}, ejemplo: true } : { inst: 'completa', avisos: {} }); }
   function porPagar(t) { const c = cobroDe(t), tt = { ...t, cobro: c };
     return !c.instPagada && S.cuotaInst(tt) > 0 ? { concepto: 'instalacion', monto: S.cuotaInst(tt), txt: 'Instalación ' + S.INST_NOMBRE[c.inst || 'completa'] } : { concepto: 'mensualidad', monto: c.pagos ? (S.PRECIOS[t.plan] || 49) : S.primerMes(tt), txt: 'Mensualidad ' + t.plan }; }
+  /* Suscripción como Netflix o Spotify: al pagar con tarjeta queda suscrito y se cobra solo cada mes; la cancela cuando quiera. */
+  const suscrito = c => !!(c.auto && c.tarjeta && !c.cancelada);
+  const textoSuscripcion = (t, pp) => `Al suscribirte aceptas que Glow cobre ${S.money(S.PRECIOS[t.plan] || 49)} al mes a esta tarjeta${pp.monto < (S.PRECIOS[t.plan] || 49) ? ` (el primer mes, ${S.money(pp.monto)})` : ''}, cada 30 días, hasta que canceles. Cancelas cuando quieras desde Mi plan Glow y sigues usando Glow hasta el final del mes pagado.`;
+  function suscripcionHtml(t, c, tt) {
+    const precio = S.money(c.pagos ? (S.PRECIOS[t.plan] || 49) : S.primerMes(tt)); const fin = c.proximo ? S.fechaTxt(c.proximo) : '';
+    if (c.cancelada) return `<div class="card flat" style="margin-top:10px;padding:12px"><div class="sm b">Suscripción cancelada</div><div class="xs mut">No se te cobrará más.${fin ? ` Sigues usando Glow hasta el ${esc(fin)}.` : ''} Si cambias de idea, te suscribes de nuevo con un toque.</div></div>`;
+    if (suscrito(c)) return `<div class="card flat" style="margin-top:10px;padding:12px"><div class="row sp"><div><div class="sm b">Suscripción activa ✦</div><div class="xs mut">${esc(c.tarjeta)}${fin ? ` · se renueva el ${esc(fin)} por ${precio}` : ''}. Te llega el comprobante por WhatsApp.</div></div></div>
+      <div class="row wrapx" style="gap:8px;margin-top:10px"><a class="btn ghost sm" href="${AYUDA(t.nombre)}" target="_blank" rel="noopener">Cambiar tarjeta</a><button class="btn ghost sm" data-a="cancelarsub">Cancelar suscripción</button></div></div>`;
+    return '';
+  }
+  function cancelarSuscripcion() {
+    const t = T(); const c = cobroDe(t); const fin = c.proximo ? S.fechaTxt(c.proximo) : 'el final del mes pagado';
+    sheet(`<h2>¿Cancelar tu suscripción?</h2><p class="mut sm" style="margin:6px 0 14px">No se te cobrará más. Tu app sigue funcionando hasta el <b>${esc(fin)}</b>; después se pausa la reserva en línea y tus datos se guardan 90 días por si vuelves.</p>
+      <button class="btn w" id="cs-no">Seguir con Glow</button><button class="btn ghost w" id="cs-si" style="margin-top:8px;color:var(--bad)">Sí, cancelar mi suscripción</button>`);
+    $('#cs-no').onclick = closeSheet;
+    $('#cs-si').onclick = async () => {
+      S.guardar('tenants', { id: tid, cobro: { ...cobroDe(T()), auto: false, cancelada: S.ymd(new Date()) } });
+      if (N.activa()) await N.guardarPrivado(tid, 'cobro', { token: '', canceladaEn: new Date().toISOString() }).catch(() => {});
+      closeSheet(); toast('Suscripción cancelada. No se te cobrará más.', 'check'); miPlan(); };
+  }
   function miPlan() {
     const t = T(), c = cobroDe(t), tt = { ...t, cobro: c }; const e = t.cobro ? S.estadoCobro(t) : { l: c.ejemplo ? 'Ejemplo de la demo' : 'Sin activar' };
+    const pausa = t.estado === 'pausado' ? `<div class="card in" style="margin-bottom:12px;border:2px solid var(--bad)"><div class="b">Tu app está en pausa</div><div class="sm mut" style="margin-top:4px">${c.cancelada ? 'Tu suscripción terminó.' : 'No pudimos cobrar tu mensualidad.'} Tus clientes no pueden reservar en línea hasta que te suscribas de nuevo. Tus datos siguen guardados.</div></div>` : '';
     const P = S.PLANES.find(p => p.k === t.plan) || S.PLANES[1]; const pp = porPagar(t); const pagos = S.pagos(tid).slice().reverse();
-    layout(`${head('Mi plan Glow', 'Tu plan, tus pagos y tus recibos')}
+    layout(`${head('Mi plan Glow', 'Tu plan, tus pagos y tus recibos')}${pausa}
       <div class="card glass in2"><div class="row sp" style="align-items:flex-start"><div><div class="xs mut">Tu plan</div><h2 style="margin:2px 0">${esc(t.plan)}</h2><div class="sm mut">${esc(P.d)}</div></div><div style="text-align:right"><div style="font-size:30px;font-weight:800">${S.money(P.p)}</div><div class="xs mut">al mes</div></div></div>
         <hr><div class="stat-line"><span>Estado</span><b>${esc(e.l)}</b></div>
         <div class="stat-line"><span>Próximo cobro</span><b>${c.proximo ? fechaL(S.parse(c.proximo + 'T00:00')) : 'Cuando tu app quede en línea + ' + S.PRUEBA_DIAS + ' días'}</b></div>
         ${!c.pagos && S.primerMes(tt) < P.p ? `<div class="stat-line"><span>Tu primer mes, a mitad de precio</span><b>${S.money(S.primerMes(tt))}</b></div>` : ''}
         <div class="stat-line"><span>Instalación</span><b>${S.INST_NOMBRE[c.inst || 'completa']}${S.cuotaInst(tt) ? ' · ' + (c.instPagada ? 'pagada' : 'pendiente') : ''}</b></div>
-        <div class="row sp" style="margin-top:8px"><div><div class="sm">Cobro automático con tarjeta</div><div class="xs mut">${c.auto && c.tarjeta ? `Activo con ${esc(c.tarjeta)} · el ${c.proximo ? esc(S.fechaTxt(c.proximo)) : 'próximo mes'} se cobran ${S.money(c.pagos ? (S.PRECIOS[t.plan] || 49) : S.primerMes(tt))} solos` : 'Se cobra solo cada mes y te llega el comprobante por WhatsApp'}</div></div><div class="switch ${c.auto && c.tarjeta ? 'on' : ''}" data-a="autocobro"></div></div>${c.auto && c.tarjeta ? '<button class="btn ghost sm" data-a="cambiatarjeta" style="margin-top:8px">Cambiar tarjeta</button>' : ''}
+        ${suscripcionHtml(t, c, tt)}
         <div style="margin-top:12px">${t.capacitacion ? CAP.resumen(t.capacitacion) : '<button class="btn ghost w" data-a="capglow">📅 Agendar mi capacitación</button>'}</div>
-        <button class="btn w" data-a="pagarglow" style="margin-top:14px">${ic('lock', 17)} Pagar ${S.money(pp.monto)} · ${esc(pp.txt)}</button>
+        ${suscrito(c) && pp.concepto === 'mensualidad' && !['atrasado'].includes(e.k) ? '' : `<button class="btn w" data-a="pagarglow" style="margin-top:14px">${ic('lock', 17)} ${pp.concepto === 'mensualidad' && !suscrito(c) ? `Suscribirme · ${S.money(pp.monto)}${pp.monto < P.p ? ' el primer mes' : ' al mes'}` : `Pagar ${S.money(pp.monto)} · ${esc(pp.txt)}`}</button>
+        ${pp.concepto === 'mensualidad' && !suscrito(c) ? `<p class="xs mut c" style="margin:8px 0 0">${esc(textoSuscripcion(t, pp))}</p>` : ''}`}
         ${c.ejemplo ? '<p class="xs mut c" style="margin:8px 0 0">Negocio de ejemplo: los pagos son de prueba.</p>' : ''}</div>
       ${N.activa() ? `<h3 style="margin:22px 0 8px">Datos para tu factura</h3><div class="card flat" id="fx"><p class="xs mut" style="margin:0 0 10px">Con estos datos te emitimos la factura electrónica de cada mensualidad. Solo los ve el equipo de Glow.</p>
         <div class="field"><label>Nombre o razón social</label><input id="fx-n" placeholder="${esc(t.nombre)}"></div>
@@ -847,20 +869,15 @@ export function render(el, [slug, sec = 'inicio']) {
   }
   function pagarGlow() {
     const t = T(); const pp = porPagar(t);
-    pagoSheet({ monto: pp.monto, a: 'GLOW APP', concepto: pp.txt, metodos: ['Tarjeta', 'ACH'], tel: t.tel || '', guardar: true, enLinea: PG.real(t) ? (ex) => ex.guardar ? PG.irAPagar('/cobros/enlace', { tid, c: pp.concepto, guardar: true }) : CK.pagarAqui({ datos: { tipo: 'glow', tid, c: pp.concepto }, respaldo: { ruta: '/cobros/enlace', datos: { tid, c: pp.concepto, guardar: false } }, monto: pp.monto, a: 'GLOW APP', concepto: pp.txt }) : null, onPagado: (m, ex = {}) => {
+    const sub = pp.concepto === 'mensualidad';
+    pagoSheet({ monto: pp.monto, a: 'GLOW APP', concepto: pp.txt, metodos: ['Tarjeta', 'ACH'], tel: t.tel || '', guardar: false, enLinea: PG.real(t) ? () => CK.pagarAqui({ datos: { tipo: 'glow', tid, c: pp.concepto, suscribir: sub }, respaldo: { ruta: '/cobros/enlace', datos: { tid, c: pp.concepto, guardar: sub } }, monto: pp.monto, a: 'GLOW APP', concepto: sub ? 'Suscripción Glow · plan ' + t.plan : pp.txt, suscripcion: sub, nota: sub ? textoSuscripcion(t, pp) : '' }) : null, onPagado: (m, ex = {}) => {
       if (!t.cobro) S.guardar('tenants', { id: tid, cobro: cobroDe(t) });
       S.registrarPago(tid, { concepto: pp.concepto, monto: pp.monto, metodo: m, nota: cobroDe(T()).ejemplo ? 'Pago de prueba (demo)' : '' });
-      if (ex.guardar) S.guardar('tenants', { id: tid, cobro: { ...T().cobro, auto: true, tarjeta: 'Visa •••• 4242 (ejemplo)' } });
+      if (sub && m !== 'ACH') S.guardar('tenants', { id: tid, cobro: { ...T().cobro, auto: true, cancelada: null, tarjeta: 'Visa •••• 4242 (ejemplo)' } });
       if (m === 'ACH') toast('Gracias. Te confirmamos el pago al verlo en la cuenta', 'check'); else { confetti(); toast('Pago recibido ✦ Te enviamos el recibo', 'check'); }
       miPlan(); if (!T().capacitacion) setTimeout(capGlow, 900); } });
   }
   function capGlow() { sheet(`<h2>¡Gracias por tu pago!</h2><p class="mut sm">Escoge el día de tu capacitación.</p>${CAP.html(tid)}`); CAP.bind(document.querySelector('.sheet'), tid, () => setTimeout(() => { closeSheet(); miPlan(); }, 1200)); }
-  /* Guardar o cambiar la tarjeta sin cobrar ahora: la página segura del procesador valida la tarjeta y queda para los cobros de cada mes. */
-  function guardarTarjeta() {
-    sheet(`<h2>Cobro automático</h2><p class="mut sm">Guardamos tu tarjeta en la página segura del procesador (Glow no ve el número) y cada mes se cobra sola tu mensualidad. Te avisamos 3 días antes y te llega el comprobante por WhatsApp. Lo apagas cuando quieras.</p>
-      <button class="btn w" id="gt-ok" style="margin-top:12px">${ic('lock', 16)} Guardar mi tarjeta</button><p class="xs dim c" style="margin-top:10px">Prototipo: no se guarda ninguna tarjeta real.</p>`);
-    $('#gt-ok').onclick = () => { $('#gt-ok').textContent = 'Abriendo la página segura…'; setTimeout(() => { const c = cobroDe(T()); S.guardar('tenants', { id: tid, cobro: { ...c, auto: true, tarjeta: 'Visa •••• 4242 (ejemplo)' } }); closeSheet(); toast('Listo: tu mensualidad se cobra sola cada mes ✦', 'check'); miPlan(); }, 1000); };
-  }
   function recibo(id) {
     const p = S.pagos(tid).find(x => x.id === id); if (!p) return; const t = T();
     sheet(`<div class="c"><img src="img/glow-logo-dark.png" alt="Glow" style="height:26px"><h2 style="margin:12px 0 2px">Comprobante de pago</h2><div class="xs mut">N.º ${esc(p.id.toUpperCase())}</div></div>
@@ -1006,8 +1023,7 @@ export function render(el, [slug, sec = 'inicio']) {
     if (a === 'guardarfx') return guardarFactura();
     if (a === 'pagarglow') return pagarGlow();
     if (a === 'capglow') return capGlow();
-    if (a === 'autocobro') { const t = T(); const c = cobroDe(t); if (c.auto && c.tarjeta) { S.guardar('tenants', { id: tid, cobro: { ...c, auto: false } }); toast('Cobro automático apagado. Te avisamos antes de cada vencimiento.', 'check'); return miPlan(); } return guardarTarjeta(); }
-    if (a === 'cambiatarjeta') return guardarTarjeta();
+    if (a === 'cancelarsub') return cancelarSuscripcion();
     if (a === 'compartir') { e.preventDefault(); S.guardar('tenants', { id: tid, compartido: true }); compartir(); } if (a === 'copiar') copiar(); if (a === 'nueva') nueva(); if (a === 'svc') editSvc(); if (a === 'unasonoff') { S.guardar('tenants', { id: tid, unas: { ...(T().unas || {}), activo: !S.unasActivo(T()) } }); toast(S.unasActivo(T()) ? 'Diseños activos en tu app ✦' : 'Diseños ocultos en tu app'); catalogo(); } if (a === 'subirplan') { S.msg('glow', { canal: 'Panel', estado: 'entregado', tipo: 'Solicitud de cambio de plan', texto: `${T().nombre} quiere pasar del plan Personal al Básico para usar los diseños de uñas.` }); toast('¡Listo! Glow te contacta para activarlo ✦'); } if (a === 'prod') editProd(); if (a === 'mem') editMem2(); if (a === 'guardar') guardarAjustes();
     if (a === 'modo') { e.preventDefault(); S.guardar('tenants', { id: tid, modoInicio: !T().modoInicio }); toast(T().modoInicio ? 'Modo inicio: solo lo esencial' : 'Ahora ves todo el sistema', 'spark'); return pintar(); }
     if (a === 'verpremio') { const tt = T(); celebrarPremio({ ...tt, fidelidad: { ...(tt.fidelidad || {}), frase: $('#a-fx')?.value.trim() || '' } }, { nombre: 'María', demo: true }); }

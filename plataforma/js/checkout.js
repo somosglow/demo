@@ -43,7 +43,7 @@ const MARCA = { visa: 'Visa', mastercard: 'Mastercard', amex: 'Amex', 'american 
  * Abre el pago dentro de Glow.
  * @param {object} o  { datos: cuerpo para /pagos/sdk, respaldo: { ruta, datos } para la página de Tilopay, monto, a, concepto, alCancelar }
  */
-export async function pagarAqui({ datos, respaldo, monto, a, concepto, alCancelar }) {
+export async function pagarAqui({ datos, respaldo, monto, a, concepto, alCancelar, suscripcion = false, nota = '' }) {
   const m = '$' + Number(monto).toFixed(2).replace(/\.00$/, '');
   const cab = `<div class="c"><div class="xs mut">${esc(concepto)}</div><div style="font-size:40px;font-weight:800;letter-spacing:-.03em;margin:4px 0 2px">${m}</div><div class="xs mut">Para ${esc(a)}</div></div>`;
   let cancelado = false;
@@ -66,7 +66,7 @@ export async function pagarAqui({ datos, respaldo, monto, a, concepto, alCancela
         <div class="xs mut" style="margin:-4px 0 8px">Se abre Yappy para que apruebes el pago y vuelves aquí.</div></div>
       <button class="btn w" id="tp-pagar" type="submit" style="margin-top:6px" disabled>Preparando el pago seguro…</button>
     </form>
-    <div id="responseTilopay" style="margin-top:12px"></div>
+    ${nota ? `<p class="xs mut c" style="margin:10px 4px 0;line-height:1.5">${esc(nota)}</p>` : ''}<div id="responseTilopay" style="margin-top:12px"></div>
     </div>`,
     { onClose: () => { cancelado = true; alCancelar && alCancelar(); } });
 
@@ -75,7 +75,7 @@ export async function pagarAqui({ datos, respaldo, monto, a, concepto, alCancela
     [cfg, T] = await Promise.all([pedir(datos), cargarSDK()]);
     if (cancelado || !$('#tlpy_cc_number')) return;
     init = await T.Init({
-      token: cfg.token, currency: 'USD', language: 'es', amount: cfg.monto, orderNumber: cfg.orden, capture: 1, redirect: cfg.redirect, subscription: 0, hashVersion: 'V2',
+      token: cfg.token, currency: 'USD', language: 'es', amount: cfg.monto, orderNumber: cfg.orden, capture: 1, redirect: cfg.redirect, subscription: suscripcion ? 1 : 0, hashVersion: 'V2',
       billToEmail: cfg.email, billToFirstName: cfg.nombre, billToLastName: cfg.apellido, billToAddress: 'Ciudad de Panamá', billToAddress2: 'N/A', billToCity: 'Panamá', billToState: 'PA-8',
       billToZipPostCode: '0000', billToCountry: 'PA', billToTelephone: cfg.tel,
       shipToFirstName: cfg.nombre, shipToLastName: cfg.apellido, shipToAddress: 'Ciudad de Panamá', shipToAddress2: 'N/A', shipToCity: 'Panamá', shipToState: 'PA-8',
@@ -98,7 +98,7 @@ export async function pagarAqui({ datos, respaldo, monto, a, concepto, alCancela
   if (prueba) $('#tp-aviso').innerHTML = `<div class="xs c" style="margin:-4px 0 12px;padding:6px 10px;border-radius:10px;background:rgba(245,166,35,.14);color:#9A6200">Modo prueba: no se cobra dinero real</div>`;
   if (yappy) $('#tp-modos').innerHTML = `<div class="seg" style="display:flex;gap:6px;margin-bottom:12px"><button type="button" class="chip on" data-tpm="card" style="flex:1">${ic('cash', 15)} Tarjeta</button><button type="button" class="chip" data-tpm="yappy" style="flex:1">${ic('bolt', 15)} Yappy</button></div>`;
   $('#tp-tel').value = String(cfg.tel || '').replace(/^507/, '');
-  $('#tp-pagar').disabled = false; $('#tp-pagar').innerHTML = `${ic('lock', 16)} Pagar ${m}`;
+  $('#tp-pagar').disabled = false; $('#tp-pagar').innerHTML = suscripcion ? `${ic('lock', 16)} Suscribirme · ${m} al mes` : `${ic('lock', 16)} Pagar ${m}`;
 
   const sel = $('#tlpy_payment_method'); let modo = 'card'; sel.value = tarjeta.id;
   const num = $('#tlpy_cc_number'), exp = $('#tlpy_cc_expiration_date'), cvv = $('#tlpy_cvv'), btn = $('#tp-pagar');

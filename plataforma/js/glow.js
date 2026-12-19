@@ -336,7 +336,7 @@ function anuncios(el) {
 }
 
 /* ================= COBROS A LOS SALONES ================= */
-const ESTC = { ok: 'ok', pronto: 'warn', atrasado: 'bad', instalar: 'warn', demo: '' };
+const ESTC = { ok: 'ok', pronto: 'warn', atrasado: 'bad', instalar: 'warn', cancelada: 'bad', prueba: '', demo: '' };
 function top(el, act, cuerpo) {
   el.innerHTML = `<header class="top"><div class="wide in-top"><a class="logo" href="#/"><img src="img/glow-logo-dark.png" style="height:26px" alt="Glow"></a><span class="pill br">Panel maestro</span><div class="g"></div><a class="btn sm" href="#/glow/nuevo">${ic('plus', 16)} Nuevo negocio</a></div></header>
     <main class="wide" style="padding:22px 20px 80px">${NAV(act)}${cuerpo}</main>`;

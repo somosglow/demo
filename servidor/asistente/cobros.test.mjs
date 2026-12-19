@@ -43,3 +43,13 @@ test('prueba de 15 días: mensajes de los días 3, 12 y 14', async () => {
   assert.match(mensajePrueba({ ...n, cobro: { auto: true } }, 1).texto, /se cobra tu primer mes \(\$49\)/);
   assert.equal(mensajePrueba(n, 5), null);
 });
+
+test('suscripción cancelada: no se cobra y se pausa al terminar el mes pagado', async () => {
+  const C = await import('./cobros.js');
+  const n = { id: 'a', plan: 'Pro', estado: 'activo', cobro: { auto: false, token: '', tarjeta: 'Tarjeta •••• 1234', cancelada: '2027-01-05', proximo: '2027-01-20', pagos: 1 } };
+  assert.equal(C.tocaCobrar(n, '2027-01-20'), false);
+  assert.equal(C.terminaSuscripcion(n, '2027-01-19'), false);
+  assert.equal(C.terminaSuscripcion(n, '2027-01-20'), true);
+  assert.equal(C.terminaSuscripcion({ ...n, cobro: { ...n.cobro, terminada: '2027-01-20' } }, '2027-01-21'), false);
+  assert.equal(C.terminaSuscripcion({ ...n, cobro: { ...n.cobro, auto: true, cancelada: null } }, '2027-01-20'), false);
+});

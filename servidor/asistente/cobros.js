@@ -36,6 +36,11 @@ export function tocaCobrar(n, hoy) {
   if (c.reintento) return c.reintento <= hoy;
   return c.proximo <= hoy;
 }
+/** ¿Hoy termina el mes pagado de un negocio que canceló su suscripción? */
+export function terminaSuscripcion(n, hoy) {
+  const c = n.cobro || {};
+  return !!(c.cancelada && !c.terminada && !c.auto && c.proximo && c.proximo <= hoy && !n.demo && n.estado !== 'pausado');
+}
 /** Cambios al cobro después de un pago aprobado. La fecha sigue desde la fecha que tocaba, no desde hoy. */
 export function trasPago(c, hoy) {
   const base = c.proximo && c.proximo > hoy ? c.proximo : (c.proximo || hoy);
@@ -79,7 +84,7 @@ export async function registrar(env, n, { concepto, monto, metodo, codOper, guar
   let c = n.cobro || {};
   if (concepto === 'instalacion') c = { ...c, instPagada: c.instPagada || fecha };
   else c = trasPago(c, hoy);
-  if (guardar) c = { ...c, auto: true, token: 'tilopay', tarjeta: ultimos ? 'Tarjeta •••• ' + String(ultimos).slice(-4) : 'Tarjeta guardada' }; // token: solo indica que hay tarjeta; la real está en privado/cobro
+  if (guardar) c = { ...c, auto: true, cancelada: null, token: 'tilopay', tarjeta: ultimos ? 'Tarjeta •••• ' + String(ultimos).slice(-4) : 'Tarjeta guardada' }; // token: solo indica que hay tarjeta; la real está en privado/cobro
   await DB.escribir(env, `negocios/glow/pagos/${p.id}`, p);
   await DB.escribir(env, `negocios/${n.id}`, { cobro: c, ...(n.estado === 'pausado' && concepto === 'mensualidad' ? { estado: 'activo' } : {}) });
   await CO.enviar(env, { para: [n.email, env.CORREO_GLOW].filter(Boolean), ...CO.pagoGlow({ ...n, cobro: c }, p) }).catch(e => console.error('correo', e.message));
@@ -130,6 +135,13 @@ async function avisosPrueba(env, negocios, hoy) {
 export async function cobrosDelDia(env) {
   const hoy = DB.hoyPA(); const real = env.COBRO_REAL === '1'; const negocios = await DB.lista(env, 'negocios');
   await avisosPrueba(env, negocios, hoy).catch(e => console.error('prueba', e.message));
+  // Suscripción cancelada: al terminar el mes pagado se pausa la reserva en línea (sin cobrar) y se le avisa al dueño una vez.
+  for (const n of negocios.filter(x => terminaSuscripcion(x, hoy))) {
+    if (!real) { console.log(`[ensayo] ${n.nombre}: terminaría su suscripción cancelada`); continue; }
+    await DB.escribir(env, `negocios/${n.id}`, { estado: 'pausado', cobro: { ...n.cobro, terminada: hoy } });
+    if (n.tel) await outbox(env, `negocios/${n.id}/outbox`, { tid: n.id, canal: 'WhatsApp', para: 'dueno', tipo: 'Suscripción terminada', tel: n.tel, texto: `Hola, ${n.nombre}. Tu suscripción a Glow terminó hoy y pausamos tu reserva en línea. Tus clientes, citas y ventas quedan guardados 90 días: para volver, entra a Mi plan Glow y suscríbete de nuevo. ¡Gracias por usar Glow! 🧡`, estado: 'pendiente', fecha: DB.ahoraPA() });
+    await outbox(env, 'negocios/glow/outbox', { canal: 'Panel', estado: 'entregado', tipo: 'Suscripción terminada', texto: `${n.nombre} canceló y su mes pagado terminó hoy: app en pausa.`, fecha: DB.ahoraPA() });
+  }
   for (const n of negocios.filter(x => tocaCobrar(x, hoy))) {
     const monto = montoMensual(n);
     if (!real) { console.log(`[ensayo cobro] ${n.nombre}: cobraría ${monto} a su tarjeta guardada`); continue; }

@@ -860,6 +860,7 @@ export function estadoCobro(t) {
   const c = t.cobro; if (!c) return { k: 'demo', l: 'Ejemplo', dias: null };
   if (!c.instPagada && cuotaInst(t) > 0) return { k: 'instalar', l: 'Instalación pendiente', dias: null };
   if (!c.proximo) return { k: 'ok', l: 'En instalación', dias: null };
+  if (c.cancelada) return { k: 'cancelada', l: c.proximo >= ymd(new Date()) ? 'Cancelada · activa hasta ' + c.proximo.slice(8, 10) + '/' + c.proximo.slice(5, 7) : 'Suscripción terminada', dias: null };
   if (c.prueba && !c.pagos && ymd(new Date()) <= c.prueba) return { k: 'prueba', l: 'Prueba gratis hasta ' + c.prueba.slice(8, 10) + '/' + c.prueba.slice(5, 7), dias: null };
   const dias = Math.round((parse(c.proximo + 'T00:00') - parse(ymd(new Date()) + 'T00:00')) / 864e5);
   if (dias < 0) return { k: 'atrasado', l: `Atrasado ${-dias} día${dias === -1 ? '' : 's'}`, dias };
