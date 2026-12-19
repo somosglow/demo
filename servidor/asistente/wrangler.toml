@@ -20,8 +20,8 @@ FIREBASE_PROJECT = "glow-plataforma"
 ENVIO_REAL = "0"
 GLOW_WA_PHONE_ID = ""   # phone_number_id del número de Glow en WhatsApp Cloud API (no es secreto)
 WA_PLANTILLA = ""       # nombre de la plantilla aprobada en Meta, cuerpo sugerido: "Aviso de {{1}}: {{2}}"
-# Cobro automático (cobros.js). COBRO_REAL = "1" solo cuando Wander lo apruebe; mientras tanto es un ensayo que no cobra.
-COBRO_REAL = "0"
+# Cobro automático (cobros.js): encendido con aprobación de Wander el 19 dic 2026 (suscripciones tipo Netflix). "0" lo vuelve ensayo.
+COBRO_REAL = "1"
 APP_URL = "https://somosglow.github.io/demo/plataforma/"   # a dónde vuelve el cliente después de pagar
 APP_ORIGENES = "https://somosglow.github.io"   # quién puede llamar a /pagos y /whatsapp desde el navegador
 FIREBASE_API_KEY = "AIzaSyCl2o3JH7IY__3DtsHfe4mUfzniBODYdJk"   # clave pública web de Firebase (para verificar sesiones)
