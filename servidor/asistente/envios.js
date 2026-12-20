@@ -8,6 +8,7 @@
    - WhatsApp solo deja mandar texto libre si el cliente escribió en las últimas 24 h (ventana de servicio).
      Fuera de esa ventana se usa la plantilla aprobada en Meta (privado/canales.whatsapp.plantilla, o la variable WA_PLANTILLA)
      con 2 variables: {{1}} = nombre del negocio, {{2}} = el texto del aviso. Si no hay plantilla, queda en "falta_plantilla".
+   - ENVIO_NEGOCIOS: lista separada por comas de los negocios (id o slug) que ya pueden enviar de verdad. Vacía = ninguno.
    - Número que envía: el del negocio si tiene WhatsApp conectado (Pro); si no, el número de Glow (GLOW_WA_PHONE_ID + secreto GLOW_WA_TOKEN). */
 import * as DB from './db.js';
 
@@ -43,6 +44,7 @@ export function cuerpoWA(accion, para, texto, { plantilla, negocio, idioma = 'es
 /** Lo que llama el Cron Trigger. Devuelve un resumen por negocio (también sale en los logs del Worker). */
 export async function enviarPendientes(env) {
   const real = env.ENVIO_REAL === '1'; const resumen = [];
+  const permitidos = new Set(String(env.ENVIO_NEGOCIOS || '').split(',').map(x => x.trim()).filter(Boolean));
   for (const n of await DB.negociosReales(env)) {
     const pend = await DB.outboxPendiente(env, n.id); if (!pend.length) continue;
     const hoy = DB.hoyPA(); const topes = await DB.topesDelDia(env, n.id, hoy);
@@ -53,7 +55,8 @@ export async function enviarPendientes(env) {
     const plan = planear(pend, { enviadosHoy: topes, ventana, plantilla });
     const r = { negocio: n.id, total: plan.length, por: {} }; plan.forEach(p => { r.por[p.accion] = (r.por[p.accion] || 0) + 1; });
     resumen.push(r);
-    if (!real || !phoneId || !token) continue; // ensayo, o sin número configurado: no se toca nada
+    r.real = real && (permitidos.has(n.id) || permitidos.has(n.slug));
+    if (!r.real || !phoneId || !token) continue; // ensayo, o sin número configurado: no se toca nada
     for (const { m, accion } of plan) {
       if (accion === 'texto' || accion === 'plantilla') {
         const para = paraWA(m.tel);
