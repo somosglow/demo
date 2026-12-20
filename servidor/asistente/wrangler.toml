@@ -15,6 +15,7 @@ workers_dev = true
 [vars]
 MODELO = "claude-haiku-5-5"
 MODELO_VISION = "claude-sonnet-5-5"   # para leer fotos de listas de precios en el registro
+GOOGLE_WALLET_ISSUER = "3388000000023271502"   # ID de emisor de Google Wallet de Glow (no es secreto)
 FIREBASE_PROJECT = "glow-plataforma"
 # Envío de avisos (envios.js). ENVIO_REAL = "1" solo cuando Wander lo apruebe; mientras tanto es un ensayo que no envía nada.
 ENVIO_REAL = "0"
