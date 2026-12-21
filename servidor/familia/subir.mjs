@@ -10,11 +10,12 @@ const env = { FIREBASE_SERVICE_ACCOUNT: process.env.FIREBASE_SERVICE_ACCOUNT, FI
 const negocios = JSON.parse(readFileSync(new URL('./negocios.json', import.meta.url)));
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const codigo = () => Array.from({ length: 6 }, () => LETRAS[randomInt(LETRAS.length)]).join('');
-for (const { tenant: t, services, staff, rehacer: rehacerEste } of negocios) {
+for (const { tenant: t, services, staff, rehacer: rehacerEste, renombrar } of negocios) {
   const tid = t.id;
   const antes = await DB.leer(env, `negocios/${tid}`);
   // rehacer: corrección de un alta que todavía no tiene citas (p. ej. King se separó en dos negocios). Se aplica una sola vez por versión.
   const rehacer = antes && rehacerEste && antes.version !== t.version;
+  if (antes && !rehacer && renombrar && antes.slug !== t.slug) { await DB.escribir(env, `negocios/${tid}`, { slug: t.slug }); console.log(`${t.nombre}: link corto ahora es /${t.slug}`); continue; }
   if (antes && !rehacer) { console.log(`${t.nombre}: ya existe en Glow, no se toca`); continue; }
   if (rehacer) {
     const quedan = new Set([...services, ...staff].map(x => x.id));

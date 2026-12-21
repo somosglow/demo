@@ -2,7 +2,7 @@
 {
 "tenant": {
 "id": "kingbarbershop",
-"slug": "king-barbershop-coronado",
+"slug": "king-coronado",
 "nombre": "King Barber Shop & Salon · Coronado",
 "tipo": "barberia",
 "zona": "Coronado, Panamá",
@@ -1379,12 +1379,12 @@
 }
 }
 ],
-"rehacer": true
+"renombrar": true
 },
 {
 "tenant": {
 "id": "kingviaespana",
-"slug": "king-barbershop-via-espana",
+"slug": "king-via",
 "nombre": "King Barber Shop & Salon · Vía España",
 "tipo": "barberia",
 "zona": "Vía España, Panamá",
@@ -2154,12 +2154,13 @@
 ]
 }
 }
-]
+],
+"renombrar": true
 },
 {
 "tenant": {
 "id": "wandacoronado",
-"slug": "wanda-fashion-coronado",
+"slug": "wanda-coronado",
 "nombre": "Wanda Fashion Salon · Coronado",
 "tipo": "salon",
 "zona": "Coronado, Panamá",
@@ -3732,12 +3733,13 @@
 ]
 }
 }
-]
+],
+"renombrar": true
 },
 {
 "tenant": {
 "id": "wandavistaalegre",
-"slug": "wanda-fashion-vista-alegre",
+"slug": "wanda-vistaalegre",
 "nombre": "Wanda Fashion Salon · Vista Alegre",
 "tipo": "salon",
 "zona": "Vista Alegre, Panamá Oeste",
@@ -5031,6 +5033,7 @@
 ]
 }
 }
-]
+],
+"renombrar": true
 }
 ]
