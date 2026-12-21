@@ -1,0 +1,18 @@
+# Solo lectura: cuenta lo que hay en las apps viejas de King y Wanda (sin imprimir datos personales).
+name: Explorar King y Wanda
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['servidor/familia/explorar.mjs', '.github/workflows/familia-explorar.yml']
+jobs:
+  explorar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node servidor/familia/explorar.mjs
+        env:
+          KING_FIREBASE_SA: ${{ secrets.KING_FIREBASE_SA }}
+          WANDA_FIREBASE_SA: ${{ secrets.WANDA_FIREBASE_SA }}
