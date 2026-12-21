@@ -1,0 +1,20 @@
+# Páginas reales para los links cortos (somosglowapp.com/<negocio>/) y el sitemap. Corre cada día y al cambiar el generador.
+name: Links cortos de negocios
+on:
+  schedule: [{ cron: '23 9 * * *' }]
+  workflow_dispatch:
+  push: { branches: [main], paths: ['servidor/links/generar.mjs', '.github/workflows/links.yml'] }
+permissions: { contents: write }
+concurrency: links
+jobs:
+  generar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node servidor/links/generar.mjs
+        env: { FIREBASE_SERVICE_ACCOUNT: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' }
+      - run: |
+          git config user.name "Glow"; git config user.email "somosglowapp@gmail.com"
+          git add -A; git diff --cached --quiet && echo "Sin cambios" || { git commit -m "Links cortos de negocios"; git pull --rebase -q; git push; }
