@@ -180,6 +180,7 @@ function evento(b) {
       toques: 0, notas: 'tid:' + corto(b.tid, 40), reunion: '', enviados: '{}', actualizado: ahora };
     hoja().appendRow(fila(f)); f._fila = hoja().getLastRow();
   } else if (b.tid && String(f.notas || '').indexOf('tid:' + b.tid) < 0) set(f, 'notas', corto((f.notas ? f.notas + '\n' : '') + 'tid:' + b.tid, 3000));
+  if (mail && !f.email) set(f, 'email', mail);
   const nota = t => set(f, 'notas', corto((f.notas ? f.notas + '\n' : '') + marca + ' ' + t, 3000));
   const n = String(b.nombre || f.nombre || '').split(' ')[0] || 'hola';
   if (b.tipo === 'registro') {
@@ -199,7 +200,8 @@ function evento(b) {
     const lugar = String(b.modo || '').indexOf('local') >= 0 ? 'Vamos a tu local.' : `Entras aquí: ${f.reunion}`;
     const m = { corto: 'capacitación agendada', asunto: `✅ Tu capacitación de Glow quedó para el ${fechaLarga(b.fecha)}`,
       texto: `Hola ${n} 👋\n\nTu capacitación de Glow para ${f.negocio} quedó para el ${fechaLarga(b.fecha)} a las ${h12(b.hora)}.\n${lugar}\n\nAhí te dejamos todo configurado y te enseñamos a usarlo. Si quieres, también te contamos la instalación Express o Completa.\n\nSi necesitas cambiar la hora, responde este correo.\n\nEquipo Glow ✨` };
-    if (f.email) try { GmailApp.sendEmail(f.email, m.asunto, m.texto + PIE_TXT, { name: 'Glow', htmlBody: html(m), replyTo: 'somosglowapp@gmail.com' }); } catch (x) {}
+    const para = f.email || mail;
+    if (para) try { GmailApp.sendEmail(para, m.asunto, m.texto + PIE_TXT, { name: 'Glow', htmlBody: html(m), replyTo: 'somosglowapp@gmail.com' }); } catch (x) { avisar('⚠️ No salió el correo de capacitación', String(x).slice(0, 300), 'default', f.id); }
     avisar(`📅 Capacitación: ${f.negocio}`, `${fechaLarga(b.fecha)} ${h12(b.hora)} · ${b.modo || 'Videollamada'}\nOfrécele la instalación Express ($99) o Completa ($249).`, 'high', f.id);
     const e = enviados(f); delete e.rec24; delete e.rec2; delete e.noshow; set(f, 'enviados', JSON.stringify(e));
   }
