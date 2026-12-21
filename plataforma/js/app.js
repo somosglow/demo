@@ -83,6 +83,7 @@ let slugPais = null;
 function fijarPais(hq) { const m = hq.match(/^#\/s\/([^/?]+)/); slugPais = m ? decodeURIComponent(m[1]).toLowerCase() : null; aplicarPais(); }
 function aplicarPais() { try { const t = slugPais && S.tenants().find(x => x.slug === slugPais); S.usarPais(t || null); } catch (e) {} }
 S.onChange(aplicarPais);
+import('./ui.js').then(U => U.usarRiesgo && U.usarRiesgo(S.riesgo)).catch(() => {});
 addEventListener('hashchange', ir); ir();
 /* Enlaces que solo bajan a una sección de la misma pantalla (sin cambiar de ruta). */
 /* Botones de imprimir (la CSP no deja usar onclick en el HTML). */

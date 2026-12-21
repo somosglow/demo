@@ -195,6 +195,8 @@ export function render(el, [slug, sec = 'inicio']) {
     const gastos = S.expenses(tid).filter(x => x.fecha >= mes).reduce((a, x) => a + x.monto, 0);
     const bajo = S.products(tid).filter(p => p.stock <= (p.minimo || 0));
     const rt = S.reviews(tid); const prom = rt.length ? rt.reduce((a, r) => a + r.estrellas, 0) / rt.length : 0;
+    const riesgoH = S.activas(tid).filter(b => b.inicio >= S.iso(new Date()) && b.inicio < S.ymd(S.addDays(new Date(), 2)) && S.riesgo(b)?.nivel === 'alto');
+    const dMan = S.addDays(new Date(), 1); const ocMan = S.metricas(tid, S.ymd(dMan), S.ymd(S.addDays(dMan, 1))); const mananaFlojo = (t.horario?.[dMan.getDay()] || []).length && ocMan.ocupacion < 0.4;
     const h = new Date().getHours(); const sal = h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
     const alertas = [
       llegaron.length && [`🟢 ${llegaron.length} cliente${llegaron.length > 1 ? 's' : ''} ya llegó`, llegaron.map(b => S.client(b.cid)?.nombre.split(' ')[0]).join(', '), 'agenda'],
@@ -202,6 +204,8 @@ export function render(el, [slug, sec = 'inicio']) {
       S.esperaFila(tid).length && [`👥 ${S.esperaFila(tid).length} en la fila sin cita`, 'Asígnales un profesional', 'fila'],
       bajo.length && [`📦 ${bajo.length} producto${bajo.length > 1 ? 's' : ''} por agotarse`, bajo.map(p => p.nombre).join(', '), 'catalogo'],
       S.waitlist(tid).length && [`🔔 ${S.waitlist(tid).length} en lista de espera`, 'Avísales si se libera un espacio', 'marketing'],
+      riesgoH.length && [`🔴 ${riesgoH.length} cita${riesgoH.length > 1 ? 's' : ''} con riesgo de que no lleguen`, riesgoH.slice(0, 3).map(b => `${S.client(b.cid)?.nombre.split(' ')[0]} (${S.riesgo(b).motivo})`).join(', ') + ' · escríbeles para confirmar', 'agenda'],
+      mananaFlojo && [`📉 Mañana vas al ${Math.round(ocMan.ocupacion * 100)}%`, 'Manda la campaña «Llena tu día flojo» a tus clientes', 'marketing'],
     ].filter(Boolean);
     layout(`${head(`${sal} ✦`, fechaL(new Date()) + ' · ' + esc(t.nombre), `<a class="btn ghost sm" href="#/s/${t.slug}/panel/vivo"><span class="live-dot"></span> En vivo</a><a class="btn ghost sm" href="#/s/${t.slug}" target="_blank">${ic('link', 16)} Mi app</a><button class="btn sm" data-a="compartir">${ic('qr', 16)} Compartir link</button>`)}
       ${tuDia(t, hoy)}
@@ -240,7 +244,7 @@ export function render(el, [slug, sec = 'inicio']) {
         ${ms.map(m => `<div style="position:relative" data-col="${m.id}"><div class="hd" style="height:56px">${avatar(m, 'r', 'width:30px;height:30px;font-size:11px')}<div><div>${esc(m.nombre)}</div><div class="xs mut" style="font-weight:400">${bs.filter(b => b.staffId === m.id).length} citas</div></div></div>
           <div style="position:relative" class="colb">${Array.from({ length: filas }, (_, i) => `<div class="cell" data-slot="${m.id}|${S.fromMin(a0 + i * 30)}"></div>`).join('')}
           ${(m.bloqueos || []).filter(x => x.fecha === st.dia).map(x => `<div class="ev" style="top:${(S.toMin(x.desde) - a0) * H}px;height:${(S.toMin(x.hasta) - S.toMin(x.desde)) * H}px;left:4px;right:4px;--c:repeating-linear-gradient(45deg,#F1F0EC,#F1F0EC 6px,#fff 6px,#fff 12px);color:var(--mut);cursor:default;border:1px dashed var(--line2)">🔒 ${esc(x.motivo || 'Bloqueado')}</div>`).join('')}
-          ${bs.filter(b => b.staffId === m.id).map(b => `<div class="ev ${b.estado === 'completada' ? 'done' : ''} ${b.estado === 'no-show' ? 'ns' : ''}" data-b="${b.id}" style="top:${(S.toMin(b.inicio.slice(11)) - a0) * H}px;height:${b.dur * H - 3}px;left:4px;right:4px;--c:linear-gradient(135deg,color-mix(in srgb,${m.color} 22%,#fff),color-mix(in srgb,${m.color} 12%,#fff));border-left:4px solid ${m.color}"><b>${b.estado === 'llegó' ? '🟢 ' : ''}${esc(S.client(b.cid)?.nombre)}</b>${h12(b.inicio.slice(11))} · ${b.items.map(i => esc(S.service(i)?.nombre)).join(' + ')}${b.origen === 'app' ? ' · 📱' : ''}</div>`).join('')}
+          ${bs.filter(b => b.staffId === m.id).map(b => `<div class="ev ${b.estado === 'completada' ? 'done' : ''} ${b.estado === 'no-show' ? 'ns' : ''}" data-b="${b.id}" style="top:${(S.toMin(b.inicio.slice(11)) - a0) * H}px;height:${b.dur * H - 3}px;left:4px;right:4px;--c:linear-gradient(135deg,color-mix(in srgb,${m.color} 22%,#fff),color-mix(in srgb,${m.color} 12%,#fff));border-left:4px solid ${m.color}"><b>${b.estado === 'llegó' ? '🟢 ' : ''}${S.riesgo(b) ? `<span title="Riesgo de que no llegue: ${esc(S.riesgo(b).motivo)}">${S.riesgo(b).emoji} </span>` : ''}${esc(S.client(b.cid)?.nombre)}</b>${h12(b.inicio.slice(11))} · ${b.items.map(i => esc(S.service(i)?.nombre)).join(' + ')}${b.origen === 'app' ? ' · 📱' : ''}</div>`).join('')}
           </div></div>`).join('')}
       </div><p class="xs dim" style="margin-top:10px">Toca una cita para cobrar o cambiarla. Arrástrala para moverla de hora o de profesional. Toca un espacio vacío para crear una cita.</p>`);
     if (st.dia === S.ymd(new Date())) { const n = new Date(); const mm = n.getHours() * 60 + n.getMinutes(); if (mm > a0 && mm < a1) $$('.colb', el).forEach(c => { const d = document.createElement('div'); d.className = 'now'; d.style.top = (mm - a0) * H + 'px'; c.append(d); }); }

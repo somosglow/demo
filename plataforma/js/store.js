@@ -352,6 +352,17 @@ export function abonoPara(t, total, tel) {
   const monto = c.tipo === 'pct' ? Math.ceil(total * c.pct / 100) : Math.min(c.monto, Math.ceil(total));
   return monto > 0 ? { monto, obligatorio: c.modo === 'obligatorio' } : null;
 }
+/* ===== Riesgo de que el cliente no llegue (solo para citas por venir y sin confirmar/pagar) =====
+   Usa el historial real del cliente: faltas, cancelaciones, si es nuevo y con cuánta anticipación reservó. */
+export function riesgo(b) {
+  if (!b || !['confirmada', 'pendiente'].includes(b.estado) || b.confirmo || b.pago?.pagado || b.deposito?.pagado) return null;
+  const hist = bookings(b.tid).filter(x => x.cid === b.cid && x.id !== b.id && x.inicio < b.inicio);
+  const faltas = hist.filter(x => x.estado === 'no-show').length, cancel = hist.filter(x => x.estado === 'cancelada').length, vino = hist.filter(x => x.estado === 'completada').length;
+  const dias = b.creado ? (Date.parse(b.inicio) - Date.parse(b.creado)) / 864e5 : 0;
+  let p = Math.min(6, faltas * 3) + (cancel >= 2 ? 1 : 0) + (!vino ? 1 : 0) + (dias > 10 ? 1 : 0) - (vino >= 3 && !faltas ? 2 : 0);
+  const motivo = faltas ? `faltó ${faltas} ${faltas === 1 ? 'vez' : 'veces'}` : cancel >= 2 ? `canceló ${cancel} veces` : !vino ? 'cliente nuevo' : 'reservó con mucha anticipación';
+  return p >= 4 ? { nivel: 'alto', motivo, emoji: '🔴' } : p >= 2 ? { nivel: 'medio', motivo, emoji: '🟡' } : null;
+}
 /** Abono obligatorio (compatibilidad con el código anterior). */
 export function depositoPara(t, total, tel) { const a = abonoPara(t, total, tel); return a?.obligatorio ? a.monto : 0; }
 /** Saldo a favor del cliente: abonos de citas que canceló a tiempo y que todavía no se usaron. Se calcula, no se guarda. */
