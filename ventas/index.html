@@ -255,8 +255,8 @@ function ajustes(m){
   <li>Listo: te suena cada demo nueva, cada app creada, cada pago, cada capacitación agendada, el recordatorio 1 hora antes y el resumen de las 7 AM. También te llegan a wandernunez6@gmail.com.</li></ol>
   <button class="btn" id="np">Activar avisos con la app abierta</button></div>
   <div class="box"><b>3. Instalar en el teléfono</b><br>Android (Chrome): menú ⋮ → <b>Agregar a la pantalla principal</b>.<br>iPhone (Safari): botón Compartir → <b>Agregar a inicio</b>.</div>
-  <div class="box"><b>Link de Zoom del equipo</b> (se manda solo en las demos por videollamada)
-  <input id="sz" value="${esc(DATA.config.zoom||"")}" placeholder="https://zoom.us/j/…"><button class="btn" id="szg">Guardar link</button></div>`;
+  <div class="box"><b>Link fijo de videollamada (Google Meet de Glow)</b> (sale en todas las demos y capacitaciones por videollamada)
+  <input id="sz" value="${esc(DATA.config.zoom||"")}" placeholder="https://meet.google.com/…"><button class="btn" id="szg">Guardar link</button></div>`;
   $("#sg").onclick=()=>{API=$("#sa").value.trim();KEY=$("#sk").value.trim();LS.set("api",API);LS.set("key",KEY);VIEW="hoy";cargar()};
   $("#np").onclick=async()=>{if(!("Notification"in window))return toast("Este navegador no permite avisos; usa ntfy");const p=await Notification.requestPermission();toast(p==="granted"?"Avisos activados":"Avisos bloqueados")};
   $("#szg").onclick=async()=>{try{await api({action:"config",zoom:$("#sz").value.trim()});toast("Link guardado");cargar(1)}catch(e){toast("Error: "+e.message)}};
