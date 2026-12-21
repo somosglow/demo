@@ -5,6 +5,8 @@
    Variables: PAYPAL_CLIENT_ID (pública, en wrangler.toml o secreto) y secreto PAYPAL_SECRET. PAYPAL_ENV = "sandbox" para pruebas. */
 import * as DB from './db.js';
 
+/* El ID de cliente es público (va al navegador); la clave secreta jamás. Si alguien las cruzó al cargarlas, no se publica nada. */
+export const idPublico = env => configurado(env) && env.PAYPAL_CLIENT_ID !== env.PAYPAL_SECRET && /^(A|B)[\w-]{40,}$/.test(env.PAYPAL_CLIENT_ID) && !/^E/.test(env.PAYPAL_CLIENT_ID) ? env.PAYPAL_CLIENT_ID : '';
 export const configurado = env => !!(env.PAYPAL_CLIENT_ID && env.PAYPAL_SECRET);
 const base = env => env.PAYPAL_ENV === 'sandbox' ? 'https://api-m.sandbox.paypal.com' : 'https://api-m.paypal.com';
 const dinero = n => (Math.round(Number(n) * 100) / 100).toFixed(2);
