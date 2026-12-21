@@ -80,7 +80,7 @@ service cloud.firestore {
         return nuevo().keys().size() <= 45 && corto('nombre', 80) && corto('nota', 500) && corto('email', 120) && corto('tel', 30)
           && col in ['bookings','clients','queue','waitlist','coupons','outbox','chats','vouchers','giftcards']
           && (col != 'bookings' || nuevo().get('estado', 'confirmada') in ['confirmada', 'pendiente'])
-          && (col != 'bookings' || refSana())
+          && (col != 'bookings' || (refSana() && domSana()))
           // el cliente no marca su abono como pagado (lo confirma el servidor con PagueloFacil o el negocio) ni se pone descuentos de más
           && (col != 'bookings' || (nuevo().get('pago', {}).get('pagado', 0) == 0 && nuevo().get('total', 0) is number && nuevo().get('total', 0) >= 0 && nuevo().get('descuento', 0) <= nuevo().get('bruto', 0)))
           && (col != 'clients' || (nuevo().get('sellos', 0) is int && nuevo().get('sellos', 0) <= regalo() && nuevo().get('notas', '') == '' && !('membresia' in nuevo()) && !('premios' in nuevo())))
@@ -105,6 +105,15 @@ service cloud.firestore {
           && nuevo().referencia.keys().hasOnly(['foto', 'forma', 'largo', 'nota'])
           && (!('foto' in nuevo().referencia) || (nuevo().referencia.foto is string && nuevo().referencia.foto.size() <= 300000 && nuevo().referencia.foto.matches('data:image/(jpeg|png|webp);base64,.*')))
           && (!('nota' in nuevo().referencia) || (nuevo().referencia.nota is string && nuevo().referencia.nota.size() <= 200)));
+      }
+      // Cita a domicilio: zona, dirección y referencia cortas; recargo y traslado son números.
+      function domSana() {
+        return !('domicilio' in nuevo()) || (nuevo().domicilio is map
+          && nuevo().domicilio.keys().hasOnly(['zona', 'direccion', 'referencia', 'recargo', 'traslado'])
+          && nuevo().domicilio.get('zona', '') is string && nuevo().domicilio.get('zona', '').size() <= 60
+          && nuevo().domicilio.get('direccion', '') is string && nuevo().domicilio.get('direccion', '').size() <= 200
+          && nuevo().domicilio.get('referencia', '') is string && nuevo().domicilio.get('referencia', '').size() <= 120
+          && nuevo().domicilio.get('recargo', 0) is number && nuevo().domicilio.get('traslado', 0) is number);
       }
       function cambia() { return request.resource.data.diff(resource.data).affectedKeys(); }
       function cambiaPoco(col) {

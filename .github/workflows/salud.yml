@@ -1,0 +1,22 @@
+# Revisa cada hora que el servidor de Glow esté sano (recordatorios, envíos y cobros). Si falla, GitHub te manda un correo.
+name: Salud de Glow
+on:
+  schedule: [{ cron: '17 * * * *' }]
+  workflow_dispatch:
+  push: { branches: [main], paths: ['.github/workflows/salud.yml'] }
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Servidor y tareas automáticas
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o r.json -w '%{http_code}' https://glow-asistente.somosglowapp.workers.dev/salud) && [ "$code" = 200 ] && { cat r.json; exit 0; }
+            sleep 60
+          done
+          echo "::error::Glow tiene un problema (HTTP $code)"; cat r.json; exit 1
+      - name: Página y links cortos
+        run: |
+          for u in https://somosglowapp.com/ https://somosglowapp.com/plataforma/ https://somosglowapp.com/king-coronado; do
+            c=$(curl -s -o /dev/null -w '%{http_code}' -L "$u"); echo "$u $c"; [ "$c" = 200 ] || { echo "::error::$u responde $c"; exit 1; }
+          done

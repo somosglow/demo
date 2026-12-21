@@ -393,9 +393,42 @@ function seedUnas(dbx) {
 }
 
 /** Precio de una reserva: servicios (con precio por profesional), extras, oferta y cupón. */
-export function cotizar(tid, { items, extras = [], staffId, cupon = '', diseno = '' }) {
+/* ===== Importar clientes: lista pegada o .csv de Excel, Google Sheets u otra app de citas (columnas en cualquier orden) ===== */
+function filasCsv(texto) {
+  const lin = String(texto || '').replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
+  const sep = [',', ';', '\t'].map(s => [s, (lin[0] || '').split(s).length]).sort((a, b) => b[1] - a[1])[0][0];
+  return lin.map(l => { const out = []; let cur = '', q = false; for (let i = 0; i < l.length; i++) { const ch = l[i];
+    if (ch === '"') { if (q && l[i + 1] === '"') { cur += '"'; i++; } else q = !q; } else if (ch === sep && !q) { out.push(cur.trim()); cur = ''; } else cur += ch; }
+    out.push(cur.trim()); return out; });
+}
+const COLS_CLI = { nombre: /^(nombre( completo)?|cliente|name|full ?name|client)$/, pnombre: /^(primer nombre|first ?name|nombres?)$/, apellido: /^(apellidos?|last ?name|surname)$/,
+  tel: /(tel|cel|phone|m[oó]vil|mobile|whats)/, email: /(e-?mail|correo)/, cumple: /(cumple|nacimiento|birth|dob)/, notas: /(nota|notes|comentario|alergia|observ)/ };
+function fechaCumple(v) { v = String(v || '').trim(); let m;
+  if ((m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  if ((m = v.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/))) { const y = m[3].length === 2 ? (+m[3] > 30 ? '19' : '20') + m[3] : m[3]; return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; } // día/mes/año (Panamá)
+  return ''; }
+export function leerClientes(texto) {
+  const filas = filasCsv(texto); if (!filas.length) return [];
+  const cab = filas[0].map(h => h.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()); const idx = {};
+  cab.forEach((h, i) => { for (const [k, re] of Object.entries(COLS_CLI)) if (idx[k] === undefined && re.test(h)) { idx[k] = i; break; } });
+  const conCab = idx.tel !== undefined && (idx.nombre !== undefined || idx.pnombre !== undefined);
+  const datos = conCab ? filas.slice(1) : filas.filter(f => !/^nombre$/i.test(f[0] || ''));
+  const g = (f, k) => idx[k] === undefined ? '' : (f[idx[k]] || '').trim();
+  return datos.map(f => {
+    const nombre = conCab ? (g(f, 'nombre') || [g(f, 'pnombre'), g(f, 'apellido')].filter(Boolean).join(' ')) : (f[0] || '').trim();
+    const tel = conCab ? g(f, 'tel') : (f[1] || ''); const extra = conCab ? '' : (f[2] || '');
+    return { nombre: nombre.slice(0, 80), tel: tel.slice(0, 30), email: (conCab ? g(f, 'email') : (/@/.test(extra) ? extra : '')).slice(0, 120), cumple: fechaCumple(conCab ? g(f, 'cumple') : extra), notas: (conCab ? g(f, 'notas') : '').slice(0, 300) };
+  }).filter(c => c.nombre && c.tel.replace(/\D/g, '').length >= 7);
+}
+/* ===== Servicio a domicilio (independientes y negocios que van a la casa del cliente) =====
+   t.domicilio = { activo, solo (solo trabaja a domicilio), zonas: [{ nombre, recargo ($), traslado (min) }] } */
+export const domicilioDe = t => (t?.domicilio?.activo && (t.domicilio.zonas || []).length) ? t.domicilio : null;
+export function zonaDom(t, nombre) { const d = domicilioDe(t); return d ? d.zonas.find(z => z.nombre === nombre) || null : null; }
+export function cotizar(tid, { items, extras = [], staffId, cupon = '', diseno = '', domicilio = null }) {
   const dz = diseno ? disenos(tid).find(d => d.id === diseno) : null;
-  const ex = [...extrasDe(tid).filter(e => extras.includes(e.id)), ...(dz ? [{ id: dz.id, nombre: 'Diseño: ' + dz.nombre, precio: +dz.precio || 0, dur: +dz.dur || 0, diseno: true }] : [])];
+  const zn = domicilio?.zona ? zonaDom(tenant(tid), domicilio.zona) : null;
+  const ex = [...extrasDe(tid).filter(e => extras.includes(e.id)), ...(dz ? [{ id: dz.id, nombre: 'Diseño: ' + dz.nombre, precio: +dz.precio || 0, dur: +dz.dur || 0, diseno: true }] : []),
+    ...(zn ? [{ id: 'domicilio', nombre: 'A domicilio · ' + zn.nombre, precio: +zn.recargo || 0, dur: +zn.traslado || 0, domicilio: true }] : [])];
   const lineas = items.map(i => { const base = precio(i, staffId); const of = ofertaActiva(tid, i); const d = of ? (of.tipo === 'pct' ? base * of.valor / 100 : Math.min(base, of.valor)) : 0; return { id: i, nombre: service(i)?.nombre, base, desc: +d.toFixed(2), oferta: of?.titulo || '' }; });
   const sub = lineas.reduce((a, l) => a + l.base, 0) + ex.reduce((a, e) => a + e.precio, 0);
   const dOf = lineas.reduce((a, l) => a + l.desc, 0);
@@ -404,9 +437,10 @@ export function cotizar(tid, { items, extras = [], staffId, cupon = '', diseno =
   return { lineas, extras: ex, sub, descuento: +(dOf + dCp).toFixed(2), cupon: cp, total: +Math.max(0, sub - dOf - dCp).toFixed(2), dur };
 }
 export function cuponValido(tid, code) { const c = coupons(tid).find(x => x.codigo.toUpperCase() === String(code).trim().toUpperCase()); if (!c || !c.activo) return null; if (c.vence && c.vence < ymd(new Date())) return null; if (c.max && (c.usos || 0) >= c.max) return null; return c; }
-export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, nota = '', origen = 'app', deposito = 0, metodo = '', cupon = '', sucursal = '', diseno = '', referencia = null, pagoEnLinea = null }) {
-  const c = upsertClient(tid, cliente); const q = cotizar(tid, { items, extras, staffId, cupon, diseno });
-  if (!libre(tid, staffId, inicio, q.dur)) throw new Error('Ese horario se acaba de ocupar. Elige otro, por favor.');
+export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, nota = '', origen = 'app', deposito = 0, metodo = '', cupon = '', sucursal = '', diseno = '', referencia = null, pagoEnLinea = null, domicilio = null }) {
+  const c = upsertClient(tid, cliente); const q = cotizar(tid, { items, extras, staffId, cupon, diseno, domicilio });
+  const zd = q.extras.find(e => e.domicilio);
+  if (!libre(tid, staffId, inicio, q.dur)) throw new Error(zd ? 'Con el tiempo de traslado ya no cabe en esa hora. Elige otra, por favor.' : 'Ese horario se acaba de ocupar. Elige otro, por favor.');
   const t = tenant(tid);
   const b = { id: uid('b'), tid, cid: c.id, items, extras, staffId, inicio, dur: q.dur, total: q.total, bruto: q.sub, descuento: q.descuento, cupon: q.cupon?.codigo || '', estado: 'confirmada', origen, nota, sucursal,
     pago: { deposito, pagado: deposito > 0 ? deposito : 0, metodo }, creado: iso(new Date()), codigo: codigo(t), avisos: {} };
@@ -415,6 +449,7 @@ export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, n
   if (pagoEnLinea && deposito > 0) { b.pago = { deposito, pagado: 0, metodo: 'Tarjeta', pendiente: true }; if (pagoEnLinea.obligatorio) b.estado = 'pendiente'; }
   const dz = q.extras.find(e => e.diseno); if (dz) b.diseno = { id: dz.id, nombre: dz.nombre.replace(/^Diseño: /, '') };
   const rf = limpiaRef(referencia); if (rf) b.referencia = rf;
+  if (zd) b.domicilio = { zona: zd.nombre.replace(/^A domicilio · /, ''), direccion: String(domicilio.direccion || '').trim().slice(0, 200), referencia: String(domicilio.referencia || '').trim().slice(0, 120), recargo: zd.precio, traslado: zd.dur };
   /* Invita a un amigo: si reservó con el link/cupón de otro cliente y es su primera cita, queda anotado quién lo trajo */
   const rcid = q.cupon?.refDe;
   if (rcid && rcid !== c.id && t.referidos?.activo !== false && client(rcid) && !client(c.id).invitadoPor && !bookings(tid).some(x => x.cid === c.id && x.estado !== 'cancelada')) {

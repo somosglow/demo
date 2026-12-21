@@ -134,6 +134,10 @@ ${aviso}`, { onClose: alCancelar });
 }
 /* Diseño de uñas de una cita: foto de referencia de la clienta (o la del catálogo), forma, largo y nota. Lo ven el profesional, recepción y el dueño. */
 export function disenoHtml(b, dz, px = 64) {
+  const dom = b?.domicilio ? `<div class="row" style="gap:10px;margin-top:8px;align-items:flex-start"><div class="sm"><b>🏠 A domicilio · ${esc(b.domicilio.zona)}</b><div class="xs">${esc(b.domicilio.direccion)}${b.domicilio.referencia ? ' · ' + esc(b.domicilio.referencia) : ''}</div><a class="xs" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.domicilio.direccion + ' ' + b.domicilio.zona + ' Panamá')}">Abrir en el mapa</a></div></div>` : '';
+  return dom + disenoSolo(b, dz, px);
+}
+function disenoSolo(b, dz, px) {
   if (!b || (!b.diseno && !b.referencia)) return ''; const r = b.referencia || {}; const foto = r.foto || dz?.foto || '';
   const det = [b.diseno?.nombre, r.forma, r.largo].filter(Boolean).map(esc).join(' · ');
   return `<div class="row dz-ref" style="gap:10px;margin-top:8px;align-items:center">${foto ? `<img src="${esc(foto)}" alt="Diseño que pidió la clienta" style="width:${px}px;height:${px}px;object-fit:cover;border-radius:12px;flex:none;border:1px solid var(--line)">` : ''}<div class="sm"><b>💅 ${r.foto ? 'Foto de referencia' : 'Diseño del catálogo'}</b>${det ? `<div class="xs mut">${det}</div>` : ''}${r.nota ? `<div class="xs">${esc(r.nota)}</div>` : ''}</div></div>`;

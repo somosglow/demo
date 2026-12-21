@@ -369,13 +369,18 @@ export function render(el, [slug, sec = 'inicio']) {
       if (id) S.saveClient({ id, ...d }); else S.guardar('clients', { tid, ...d, creado: S.iso(new Date()), sellos: 0, premios: 0 }); closeSheet(); toast('Cliente guardado'); };
   }
   function importar() {
-    sheet(`<h2>Importar clientes</h2><p class="mut sm">Pega tu lista (de Excel, Google Sheets o de tu libreta): una persona por línea, <b>nombre, teléfono</b> y opcional cumpleaños. También puedes subir un archivo .csv.</p>
-      <textarea id="i-t" rows="7" placeholder="María Pérez, 6123-4567&#10;José Ríos, 6987-6543, 1990-05-12"></textarea><input type="file" id="i-f" accept=".csv,.txt" style="margin-top:10px"><button class="btn w" id="i-ok" style="margin-top:12px">Importar</button>`);
-    $('#i-f').onchange = async e => { const f = e.target.files[0]; if (f) $('#i-t').value = await f.text(); };
-    $('#i-ok').onclick = () => { const lineas = $('#i-t').value.split(/\r?\n/).map(l => l.split(/[,;\t]/).map(x => x.trim().replace(/^"|"$/g, ''))).filter(l => l[0] && !/^nombre$/i.test(l[0]));
-      let n = 0, rep = 0; const ya = new Set(S.clients(tid).map(c => c.tel.replace(/\D/g, '').slice(-8)));
-      lineas.forEach(([nombre, tel = '', cumple = '']) => { const d = tel.replace(/\D/g, '').slice(-8); if (d && ya.has(d)) { rep++; return; } ya.add(d); S.guardar('clients', { tid, nombre, tel, email: '', cumple: /^\d{4}-\d{2}-\d{2}$/.test(cumple) ? cumple : '', notas: '', etiquetas: 'importado', creado: S.iso(new Date()), sellos: 0, premios: 0 }); n++; });
-      closeSheet(); toast(`${n} clientes importados${rep ? ` · ${rep} repetidos omitidos` : ''}`); };
+    sheet(`<h2>Importar clientes</h2><p class="mut sm">Sube el archivo .csv que exportas de Excel, Google Sheets o de tu app de citas anterior, o pega tu lista: una persona por línea, <b>nombre, teléfono</b> y opcional cumpleaños. Reconocemos solas las columnas de nombre, apellido, teléfono, correo, cumpleaños y notas.</p>
+      <input type="file" id="i-f" accept=".csv,.txt,text/csv" style="margin-top:6px"><p class="xs mut" style="margin:6px 0 0">¿Tienes un Excel (.xlsx)? Ábrelo y usa Archivo → Guardar como → CSV.</p>
+      <textarea id="i-t" rows="6" style="margin-top:10px" placeholder="María Pérez, 6123-4567&#10;José Ríos, 6987-6543, 12/05/1990"></textarea><div id="i-prev" class="xs mut" style="margin-top:8px"></div><button class="btn w" id="i-ok" style="margin-top:12px">Importar</button>`);
+    const dig = x => String(x || '').replace(/\D/g, '').slice(-8);
+    const calc = () => { const lista = S.leerClientes($('#i-t').value); const ya = new Set(S.clients(tid).map(c => dig(c.tel))); const nuevos = [], vistos = new Set(); let rep = 0;
+      lista.forEach(c => { const d = dig(c.tel); if (ya.has(d) || vistos.has(d)) { rep++; return; } vistos.add(d); nuevos.push(c); }); return { nuevos, rep }; };
+    const prev = () => { const r = calc(); $('#i-prev').innerHTML = $('#i-t').value.trim() ? `Se importarán <b>${r.nuevos.length}</b> clientes${r.rep ? ` · ${r.rep} ya estaban o están repetidos` : ''}${r.nuevos[0] ? ` · ej.: ${esc(r.nuevos[0].nombre)}, ${esc(r.nuevos[0].tel)}` : ''}` : ''; $('#i-ok').textContent = r.nuevos.length ? `Importar ${r.nuevos.length} clientes` : 'Importar'; };
+    $('#i-t').oninput = prev;
+    $('#i-f').onchange = async e => { const f = e.target.files[0]; if (!f) return; if (/\.xlsx?$/i.test(f.name)) return toast('Guarda tu Excel como CSV y súbelo de nuevo', 'x'); $('#i-t').value = await f.text(); prev(); };
+    $('#i-ok').onclick = () => { const { nuevos, rep } = calc(); if (!nuevos.length) return toast('No encontramos clientes con nombre y teléfono', 'x');
+      S.enLote(() => nuevos.forEach(c => S.guardar('clients', { tid, nombre: c.nombre, tel: c.tel, email: c.email, cumple: c.cumple, notas: c.notas, etiquetas: 'importado', origen: 'importado', creado: S.iso(new Date()), sellos: 0, premios: 0 })));
+      closeSheet(); toast(`${nuevos.length} clientes importados${rep ? ` · ${rep} repetidos omitidos` : ''}`, 'check'); clientes(); };
   }
   /* Invita a un amigo: informe de clientes que trajeron otros clientes */
   function invitaPanel(t) {
@@ -890,10 +895,30 @@ export function render(el, [slug, sec = 'inicio']) {
       <div class="card flat" style="margin-top:14px"><div class="stat-line"><span>Negocio</span><b>${esc(t.nombre)}</b></div><div class="stat-line"><span>Concepto</span><b>${p.concepto === 'instalacion' ? 'Instalación' : 'Mensualidad plan ' + esc(t.plan)}</b></div><div class="stat-line"><span>Fecha</span><b>${esc(p.fecha.slice(0, 10))}</b></div><div class="stat-line"><span>Método</span><b>${esc(p.metodo)}</b></div><div class="stat-line"><span>Monto</span><b>${S.money(p.monto)}</b></div></div>
       <p class="xs mut c" style="margin-top:10px">Recibido por GLOW APP. Este comprobante no es una factura fiscal.${p.nota ? ' ' + esc(p.nota) + '.' : ''}</p>`);
   }
+  /* Servicio a domicilio: zonas con recargo y tiempo de traslado. Se guarda al instante. */
+  function domAjuste(t) {
+    const d = t.domicilio || {}; const on = S.domicilioDe(t);
+    return `<div class="card flat in row sp wrapx" style="margin-bottom:12px"><div><h3>🏠 Servicio a domicilio</h3><p class="xs mut" style="margin:2px 0 0">${on ? `${d.solo ? 'Solo a domicilio' : 'En el local y a domicilio'} · ${d.zonas.length} zona${d.zonas.length > 1 ? 's' : ''}` : 'Apagado. Actívalo si vas a la casa de tus clientes: escogen su zona, pagan el recargo y te dejan la dirección.'}</p></div><button class="btn ghost sm" data-a="domicilio">${on ? 'Editar' : 'Activar'}</button></div>`;
+  }
+  function domicilio() {
+    const t = T(); const d = t.domicilio || {}; const zs = (d.zonas || []).length ? d.zonas : [{ nombre: '', recargo: 5, traslado: 30 }];
+    const fila = z => `<div class="grid dz-row" style="grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:8px"><input data-zn placeholder="Zona (ej.: San Francisco)" value="${esc(z.nombre || '')}"><input data-zr type="number" min="0" step="0.5" placeholder="Recargo $" value="${z.recargo ?? ''}"><input data-zt type="number" min="0" step="5" placeholder="Traslado min" value="${z.traslado ?? ''}"></div>`;
+    sheet(`<h2>Servicio a domicilio</h2><p class="mut sm">Tus clientes escogen la zona al reservar: el recargo se suma a su total y el tiempo de traslado queda bloqueado en tu agenda.</p>
+      <label class="row sm" style="gap:10px;margin-top:12px;cursor:pointer"><input type="checkbox" id="d-on" ${d.activo ? 'checked' : ''} style="width:20px;height:20px">Activar servicio a domicilio</label>
+      <label class="row sm" style="gap:10px;margin-top:8px;cursor:pointer"><input type="checkbox" id="d-solo" ${d.solo ? 'checked' : ''} style="width:20px;height:20px">Solo trabajo a domicilio (no tengo local)</label>
+      <div class="grid xs mut" style="grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:14px"><span>Zona</span><span>Recargo $</span><span>Traslado min</span></div><div id="d-zs">${zs.map(fila).join('')}</div>
+      <button class="btn ghost sm" id="d-mas" style="margin-top:10px">${ic('plus', 15)} Otra zona</button><button class="btn w" id="d-ok" style="margin-top:14px">Guardar</button>`);
+    $('#d-mas').onclick = () => $('#d-zs').insertAdjacentHTML('beforeend', fila({ nombre: '', recargo: '', traslado: 30 }));
+    $('#d-ok').onclick = () => {
+      const zonas = [...document.querySelectorAll('.dz-row')].map(r => ({ nombre: r.querySelector('[data-zn]').value.trim().slice(0, 60), recargo: Math.max(0, +r.querySelector('[data-zr]').value || 0), traslado: Math.max(0, Math.round(+r.querySelector('[data-zt]').value || 0)) })).filter(z => z.nombre);
+      const activo = $('#d-on').checked; if (activo && !zonas.length) return toast('Agrega al menos una zona', 'pin');
+      S.guardar('tenants', { id: tid, domicilio: { activo, solo: $('#d-solo').checked, zonas } }); closeSheet(); toast(activo ? 'Listo: tus clientes ya pueden reservar a domicilio' : 'Servicio a domicilio apagado', 'check'); ajustes(); };
+  }
   function ajustes() {
     const t = T();
     layout(`${head('Ajustes', 'Tu marca, fotos, horario, sucursales y reglas. Todo se ve al instante en tu app.', `<a class="btn ghost sm" href="#/s/${t.slug}" target="_blank">${ic('link', 16)} Ver cómo queda</a><button class="btn sm" data-a="guardar">${ic('check', 18)} Guardar</button>`)}
       <div class="card flat in" style="margin-bottom:12px"><div class="row sp wrapx"><div><h3>Estilo de tu app</h3><p class="xs mut" style="margin:2px 0 10px">Así la ven tus clientes y la pantalla TV. Tu panel no cambia.</p></div><a class="btn ghost sm" href="#/s/${t.slug}" target="_blank">Ver en vivo</a></div><div class="estilos est5">${pickerEstilos(t.estilo || 'claro', t.nombre).replace('<div class="estilos">', '').replace(/<\/div>$/, '')}</div></div>
+      ${domAjuste(t)}
       <div class="grid g2 rsp">
       <div class="card flat in"><h3>Fotos</h3>
         <label style="margin-top:12px">Portada</label><label style="display:block;margin:0;cursor:pointer"><div id="a-por" style="height:140px;border-radius:18px;border:1.5px dashed var(--line2);display:grid;place-items:center;${t.portada ? `background:url(${t.portada}) center/cover` : 'background:var(--soft)'}">${t.portada ? '' : `<span class="mut sm">${ic('plus')} Subir foto de portada</span>`}</div><input type="file" accept="image/*" id="a-pf" hidden></label>
@@ -1030,7 +1055,7 @@ export function render(el, [slug, sec = 'inicio']) {
     if (a === 'pagarglow') return pagarGlow();
     if (a === 'capglow') return capGlow();
     if (a === 'cancelarsub') return cancelarSuscripcion();
-    if (a === 'compartir') { e.preventDefault(); S.guardar('tenants', { id: tid, compartido: true }); compartir(); } if (a === 'copiar') copiar(); if (a === 'nueva') nueva(); if (a === 'svc') editSvc(); if (a === 'unasonoff') { S.guardar('tenants', { id: tid, unas: { ...(T().unas || {}), activo: !S.unasActivo(T()) } }); toast(S.unasActivo(T()) ? 'Diseños activos en tu app ✦' : 'Diseños ocultos en tu app'); catalogo(); } if (a === 'subirplan') { S.msg('glow', { canal: 'Panel', estado: 'entregado', tipo: 'Solicitud de cambio de plan', texto: `${T().nombre} quiere pasar del plan Personal al Básico para usar los diseños de uñas.` }); toast('¡Listo! Glow te contacta para activarlo ✦'); } if (a === 'prod') editProd(); if (a === 'mem') editMem2(); if (a === 'guardar') guardarAjustes();
+    if (a === 'compartir') { e.preventDefault(); S.guardar('tenants', { id: tid, compartido: true }); compartir(); } if (a === 'copiar') copiar(); if (a === 'domicilio') domicilio(); if (a === 'nueva') nueva(); if (a === 'svc') editSvc(); if (a === 'unasonoff') { S.guardar('tenants', { id: tid, unas: { ...(T().unas || {}), activo: !S.unasActivo(T()) } }); toast(S.unasActivo(T()) ? 'Diseños activos en tu app ✦' : 'Diseños ocultos en tu app'); catalogo(); } if (a === 'subirplan') { S.msg('glow', { canal: 'Panel', estado: 'entregado', tipo: 'Solicitud de cambio de plan', texto: `${T().nombre} quiere pasar del plan Personal al Básico para usar los diseños de uñas.` }); toast('¡Listo! Glow te contacta para activarlo ✦'); } if (a === 'prod') editProd(); if (a === 'mem') editMem2(); if (a === 'guardar') guardarAjustes();
     if (a === 'modo') { e.preventDefault(); S.guardar('tenants', { id: tid, modoInicio: !T().modoInicio }); toast(T().modoInicio ? 'Modo inicio: solo lo esencial' : 'Ahora ves todo el sistema', 'spark'); return pintar(); }
     if (a === 'verpremio') { const tt = T(); celebrarPremio({ ...tt, fidelidad: { ...(tt.fidelidad || {}), frase: $('#a-fx')?.value.trim() || '' } }, { nombre: 'María', demo: true }); }
     if (a === 'canjear') canjear(); if (a === 'destacar') destacar();

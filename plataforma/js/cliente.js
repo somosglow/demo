@@ -33,7 +33,7 @@ export function render(el, [slug]) {
     return '';
   }
   const rating = sid => { const r = S.reviews(tid).filter(x => !sid || x.staffId === sid); return r.length ? [(r.reduce((a, x) => a + x.estrellas, 0) / r.length).toFixed(1), r.length] : null; };
-  const q = () => S.cotizar(tid, { items: st.items, extras: st.extras, staffId: st.asignado || st.staffId, cupon: st.cupon, diseno: S.pideDiseno(T(), st.items) ? st.diseno : '' });
+  const q = () => S.cotizar(tid, { items: st.items, extras: st.extras, staffId: st.asignado || st.staffId, cupon: st.cupon, diseno: S.pideDiseno(T(), st.items) ? st.diseno : '', domicilio: domSel() });
   const precioTxt = s => { const ps = Object.values(s.precios || {}).map(Number).filter(n => !isNaN(n)); const min = Math.min(s.precio, ...ps), max = Math.max(s.precio, ...ps); return (s.desde || min !== max ? 'desde ' : '') + S.money(min); };
 
   /* resumen lateral (computadora): negocio + tu reserva + cómo llegar */
@@ -226,6 +226,7 @@ export function render(el, [slug]) {
         ${c.descuento ? `<div class="row sp sm" style="margin:6px 0;color:var(--ok)"><span>Descuentos${c.cupon ? ' · ' + esc(c.cupon.codigo) : ''}</span><span>-${S.money(c.descuento)}</span></div>` : ''}
         <div class="row sp" style="margin-top:10px"><span class="b">Total</span><span class="b" style="font-size:22px">${S.money(c.total)}</span></div><div class="xs dim">+ ITBMS 7% al pagar en el local</div></div>
       <div class="row in3" style="margin-top:12px"><input id="f-cup" placeholder="¿Tienes un cupón?" value="${esc(st.cupon)}" style="text-transform:uppercase"><button class="btn ghost" data-a="cupon">Aplicar</button></div>
+      ${domCard()}
       ${S.pideDiseno(t, st.items) ? unasCard() : ''}
       <div class="in3" style="margin-top:14px">
         <div class="field"><label>Tu nombre</label><input id="f-nom" autocomplete="name" value="${esc(y.nombre || '')}" placeholder="Nombre y apellido"></div>
@@ -259,18 +260,32 @@ export function render(el, [slug]) {
       <button class="btn w" data-dzok style="margin-top:14px">${ic('cal', 17)} Reservar este diseño</button>`);
     $('.sheet [data-dzok]').onclick = () => { closeSheet(); if (sv && !st.items.includes(sv.id)) st.items.push(sv.id); st.diseno = d.id; if (d.forma && !st.ref.forma) st.ref.forma = d.forma; profesional(); };
   }
+  /* A domicilio: el cliente escoge en el local o en su casa, la zona (con su recargo) y escribe su dirección */
+  function domSel() { const d = S.domicilioDe(T()); if (!d) return null; if (!st.dom) st.dom = { modo: d.solo ? 'casa' : 'local', zona: d.zonas.length === 1 ? d.zonas[0].nombre : '', direccion: '', referencia: '' }; return st.dom.modo === 'casa' && st.dom.zona ? st.dom : null; }
+  function leerDom() { if (!st.dom) return; const a = $('#f-dir'), r = $('#f-dref'); if (a) st.dom.direccion = a.value.trim(); if (r) st.dom.referencia = r.value.trim(); }
+  function domCard() {
+    const d = S.domicilioDe(T()); if (!d) return ''; domSel(); const o = st.dom;
+    return `<div class="card flat in3" style="margin-top:12px" id="dom"><div class="b">🏠 ${d.solo ? 'Te atendemos en tu casa' : '¿Dónde quieres tu cita?'}</div>
+      ${d.solo ? '' : `<div class="grid g2" style="margin-top:10px;gap:8px"><button class="chip ${o.modo === 'local' ? 'on' : ''}" data-dom="local" style="justify-content:center">En el local</button><button class="chip ${o.modo === 'casa' ? 'on' : ''}" data-dom="casa" style="justify-content:center">A domicilio</button></div>`}
+      ${o.modo === 'casa' ? `<div class="xs mut" style="margin:12px 0 6px">Tu zona</div><div class="row wrapx" style="gap:6px">${d.zonas.map(z => `<button class="chip ${o.zona === z.nombre ? 'on' : ''}" data-dzona="${esc(z.nombre)}">${esc(z.nombre)}${+z.recargo ? ' · +' + S.money(z.recargo) : ''}</button>`).join('')}</div>
+        <input id="f-dir" maxlength="200" placeholder="Dirección: calle, edificio o casa, número" value="${esc(o.direccion)}" style="margin-top:12px">
+        <input id="f-dref" maxlength="120" placeholder="Referencia (opcional): frente al súper, portón negro…" value="${esc(o.referencia)}" style="margin-top:8px">
+        <p class="xs mut" style="margin:8px 0 0">El recargo de tu zona ya está en tu total. Llegamos a la hora de tu cita.</p>` : ''}</div>`;
+  }
   function durDiseno() { return S.pideDiseno(T(), st.items) && st.diseno ? (+S.disenos(tid).find(d => d.id === st.diseno)?.dur || 0) : 0; }
   function leerRef() { const n = $('#f-refn'); if (n) st.ref.nota = n.value.trim(); }
   async function reservar() {
     if (T().estado === 'pausado') return sheet(`<h2>Reservas en pausa</h2><p class="mut sm" style="margin:6px 0 14px">${esc(T().nombre)} no está recibiendo reservas en línea por ahora.${T().tel ? ' Escríbeles por WhatsApp para agendar.' : ''}</p>${T().tel ? `<a class="btn w" href="${wa(T().tel, 'Hola ' + T().nombre + ', quiero agendar una cita.')}" target="_blank" rel="noopener">${ic('wa', 16)} Escribir por WhatsApp</a>` : ''}`);
     const nombre = $('#f-nom').value.trim(), local = $('#f-tel').value.trim(), pais = $('#f-pais').value, nota = $('#f-nota').value.trim();
     if (nombre.length < 2) return toast('Escribe tu nombre', 'user'); if (local.replace(/\D/g, '').length < 7) return toast('Revisa tu WhatsApp', 'wa');
-    leerRef(); const tel = '+' + pais + ' ' + local; const promos = !!$('#f-promo')?.checked; localStorage.setItem(yoKey, JSON.stringify({ nombre, tel, telLocal: local, pais, promos }));
+    leerRef(); leerDom(); const dom = domSel();
+    if (S.domicilioDe(T()) && st.dom?.modo === 'casa') { if (!st.dom.zona) return toast('Escoge tu zona', 'pin'); if ((st.dom.direccion || '').length < 6) return toast('Escribe tu dirección', 'pin'); }
+    const tel = '+' + pais + ' ' + local; const promos = !!$('#f-promo')?.checked; localStorage.setItem(yoKey, JSON.stringify({ nombre, tel, telLocal: local, pais, promos }));
     const t = T(); const c = q(); const ab = abonoDe(t, c.total, tel); const dep = ab && (ab.obligatorio || st.abonar) ? ab.monto : 0;
     const hacer = (metodo) => {
       try {
         if (st.reag) S.estado(st.reag, 'cancelada', { nota: 'Reagendada por el cliente' }, { silencio: true });
-        const b = S.crearCita(tid, { items: st.items, extras: st.extras, staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, cliente: { nombre, tel, promos, consentimiento: S.iso(new Date()) }, nota, deposito: dep, metodo, origen: 'app', cupon: st.cupon, sucursal: st.suc, diseno: S.pideDiseno(T(), st.items) ? st.diseno : '', referencia: S.pideDiseno(T(), st.items) ? st.ref : null });
+        const b = S.crearCita(tid, { items: st.items, extras: st.extras, staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, cliente: { nombre, tel, promos, consentimiento: S.iso(new Date()) }, nota, deposito: dep, metodo, origen: 'app', cupon: st.cupon, sucursal: st.suc, diseno: S.pideDiseno(T(), st.items) ? st.diseno : '', referencia: S.pideDiseno(T(), st.items) ? st.ref : null, domicilio: dom });
         PG.respaldarCita(t, b, S.client(b.cid)); st.reag = null; st.diseno = ''; st.ref = {}; st.abonar = false; listo(b);
       } catch (e) { toast(e.message, 'x'); st.hora = null; hora(); }
     };
@@ -279,7 +294,7 @@ export function render(el, [slug]) {
     if (PG.abonoReal(t)) {
       let b; try {
         if (st.reag) S.estado(st.reag, 'cancelada', { nota: 'Reagendada por el cliente' }, { silencio: true });
-        b = S.crearCita(tid, { items: st.items, extras: st.extras, staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, cliente: { nombre, tel, promos, consentimiento: S.iso(new Date()) }, nota, deposito: dep, metodo: PG.yappyEnLinea(t) ? 'Yappy' : 'Tarjeta', origen: 'app', cupon: st.cupon, sucursal: st.suc, diseno: S.pideDiseno(T(), st.items) ? st.diseno : '', referencia: S.pideDiseno(T(), st.items) ? st.ref : null, pagoEnLinea: { obligatorio: !!ab?.obligatorio } });
+        b = S.crearCita(tid, { items: st.items, extras: st.extras, staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, cliente: { nombre, tel, promos, consentimiento: S.iso(new Date()) }, nota, deposito: dep, metodo: PG.yappyEnLinea(t) ? 'Yappy' : 'Tarjeta', origen: 'app', cupon: st.cupon, sucursal: st.suc, diseno: S.pideDiseno(T(), st.items) ? st.diseno : '', referencia: S.pideDiseno(T(), st.items) ? st.ref : null, domicilio: dom, pagoEnLinea: { obligatorio: !!ab?.obligatorio } });
         st.reag = null; st.diseno = ''; st.ref = {}; st.abonar = false;
       } catch (e) { toast(e.message, 'x'); st.hora = null; hora(); return; }
       PG.respaldarCita(t, b, S.client(b.cid));
@@ -294,12 +309,13 @@ export function render(el, [slug]) {
   function qrSvg(txt, px = 180) { const qq = qrcode(0, 'M'); qq.addData(txt); qq.make(); return qq.createSvgTag({ cellSize: 5, margin: 1, scalable: true }).replace('<svg ', `<svg style="width:${px}px;height:${px}px" `); }
   function listo(b) {
     st.paso = 5; const t = T(); const c = S.client(b.cid); const pend = b.estado === 'pendiente';
-    const dir = suc()?.dir || t.zona || ''; const mapa = t.geo?.lat ? `https://www.google.com/maps/search/?api=1&query=${t.geo.lat},${t.geo.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.nombre + ' ' + dir)}`;
+    const dir = suc()?.dir || t.zona || ''; const mapa = b.domicilio ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.domicilio.direccion + ' ' + b.domicilio.zona + ' Panamá')}` : t.geo?.lat ? `https://www.google.com/maps/search/?api=1&query=${t.geo.lat},${t.geo.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.nombre + ' ' + dir)}`;
     const accion = (k, icono, txt, extra = '') => `<button class="btn ghost sm" data-a="${k}" ${extra} style="flex-direction:column;gap:4px;padding:12px 4px;height:auto;border-radius:16px;white-space:nowrap">${ic(icono, 18)}<span class="xs">${txt}</span></button>`;
     shell(`<section class="c" style="padding-top:22px">
       <div class="ico in" style="margin:0 auto;width:72px;height:72px;border-radius:24px;background:var(--grad);color:var(--ink);border:0;box-shadow:0 20px 50px -16px var(--brand)">${ic('check', 36)}</div>
       <h1 class="in2" style="font-size:32px;margin-top:14px">¡Listo, ${esc(c.nombre.split(' ')[0])}!</h1>
       <p class="mut in2" style="margin:4px auto 0;max-width:340px">${pend ? 'Tu hora quedó apartada. Paga el abono para confirmarla.' : 'Tu cita quedó confirmada. Te recordamos por WhatsApp antes de tu cita.'}</p>
+      ${b.domicilio ? `<div class="pill in2" style="margin-top:10px">🏠 A domicilio · ${esc(b.domicilio.direccion)}</div>` : ''}
       ${b.pago?.pagado ? `<div class="pill ok in2" style="margin-top:10px">${ic('lock', 14)} Abonaste ${S.money(b.pago.pagado)} con ${esc(b.pago.metodo)} · se descuenta de tu total</div>` : ''}
       ${b.bienvenida ? `<div class="in3" style="margin-top:16px"><div class="reg-banner" style="margin-bottom:10px"><span style="font-size:30px">🎁</span><div><div class="b">¡Bienvenido! Te regalamos ${b.bienvenida} sellos</div><div class="xs mut">Por ser tu primera reserva en ${esc(t.nombre)} con Glow.</div></div></div></div>` : ''}
       ${pase(b)}
@@ -517,8 +533,10 @@ export function render(el, [slug]) {
 
   /* ================= EVENTOS ================= */
   el.onclick = e => {
-    const a = e.target.closest('[data-promo],[data-ir],[data-cual],[data-a],[data-svc],[data-cat],[data-pro],[data-dia],[data-hora],[data-ex],[data-suc],[data-of],[data-verpro],[data-mem],[data-gal],[data-dz],[data-forma],[data-largo],[data-abono]'); if (!a) return; vibrar(8);
+    const a = e.target.closest('[data-promo],[data-ir],[data-cual],[data-a],[data-svc],[data-cat],[data-pro],[data-dia],[data-hora],[data-ex],[data-suc],[data-of],[data-verpro],[data-mem],[data-gal],[data-dz],[data-forma],[data-largo],[data-abono],[data-dom],[data-dzona]'); if (!a) return; vibrar(8);
     if (a.dataset.abono !== undefined) { st.abonar = a.dataset.abono === '1'; a.parentElement.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === a)); const ab = abonoDe(T(), q().total, yo().tel); const bt = $('#btn-res'); if (bt && ab) bt.innerHTML = st.abonar ? ic('lock', 17) + ' Abonar ' + S.money(ab.monto) + ' y reservar' : ic('check', 18) + ' ' + L('Confirmar reserva'); return; }
+    if (a.dataset.dom || a.dataset.dzona !== undefined) { leerRef(); leerDom(); const g = id => $(id)?.value, nom = g('#f-nom'), tl = g('#f-tel'), nt = g('#f-nota'); if (a.dataset.dom) st.dom.modo = a.dataset.dom; else st.dom.zona = a.dataset.dzona;
+      const y = scrollY; confirmar(); scrollTo(0, y); if (nom != null) $('#f-nom').value = nom; if (tl != null) $('#f-tel').value = tl; if (nt != null) $('#f-nota').value = nt; return; }
     if (a.dataset.dz) return verDiseno(a.dataset.dz);
     if (a.dataset.forma || a.dataset.largo) { const k = a.dataset.forma ? 'forma' : 'largo', v = a.dataset[k]; st.ref[k] = st.ref[k] === v ? '' : v; a.parentElement.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === a && !!st.ref[k])); return; }
     if (a.dataset.ir) return document.getElementById(a.dataset.ir)?.scrollIntoView({ behavior: 'smooth', block: 'start' });

@@ -7,6 +7,7 @@ import * as COB from './cobros.js';
 import * as PAG from './pagos.js';
 import * as REG from './registro.js';
 import * as WA from './whatsapp.js';
+import * as SAL from './salud.js';
 import { generar as generarRecordatorios } from './recordatorios.js';
 
 const GRAPH = 'https://graph.facebook.com/v21.0';
@@ -16,6 +17,7 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === '/cobros/aviso') return COB.aviso(req, env).catch(e => { console.error('cobros', e); return new Response('error', { status: 500 }); });
     // Qué funciones opcionales están encendidas (la app esconde las que no tienen clave)
+    if (url.pathname === '/salud') return SAL.respuesta(env).catch(e => new Response(JSON.stringify({ ok: false, problemas: ['No se pudo leer la base: ' + e.message] }), { status: 503 }));
     if (url.pathname === '/negocios/funciones') { PAG.fijarOrigen(req, env); return new Response(JSON.stringify({ ia: !!env.ANTHROPIC_API_KEY, yappyGlow: !!PAG.credYappyGlow(env) }), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=300', ...PAG.cors() } }); }
     // Pagos en línea con Tilopay: abono de citas (al negocio) y cobros de Glow (a los negocios)
     // Conectar el WhatsApp del negocio (Embedded Signup de Meta)
@@ -72,9 +74,9 @@ export default {
   // Cada 5 minutos: manda los avisos de WhatsApp pendientes (en ensayo mientras ENVIO_REAL no sea "1").
   async scheduled(evento, env, ctx) {
     // primero se generan los recordatorios que tocan (24 h y un rato antes) y luego se envía toda la cola
-    ctx.waitUntil(generarRecordatorios(env).catch(e => console.error('recordatorios', e)).then(() => enviarPendientes(env)).catch(e => console.error('envios', e)));
+    ctx.waitUntil(SAL.latido(env, 'cron').then(() => generarRecordatorios(env)).catch(e => SAL.falla(env, 'recordatorios', e)).then(() => enviarPendientes(env)).catch(e => SAL.falla(env, 'envios', e)));
     // Cobro automático de mensualidades: una vez al día, 8:00 a. m. de Panamá (13:00 UTC).
-    const d = new Date(evento.scheduledTime || Date.now()); if (d.getUTCHours() === 13 && d.getUTCMinutes() < 5) ctx.waitUntil(COB.cobrosDelDia(env).catch(e => console.error('cobros', e)));
+    const d = new Date(evento.scheduledTime || Date.now()); if (d.getUTCHours() === 13 && d.getUTCMinutes() < 5) ctx.waitUntil(COB.cobrosDelDia(env).then(() => SAL.latido(env, 'cobros')).catch(e => SAL.falla(env, 'cobros', e)));
   },
 };
 

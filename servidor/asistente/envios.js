@@ -43,7 +43,7 @@ export function cuerpoWA(accion, para, texto, { plantilla, negocio, idioma = 'es
 
 /** Lo que llama el Cron Trigger. Devuelve un resumen por negocio (también sale en los logs del Worker). */
 export async function enviarPendientes(env) {
-  const real = env.ENVIO_REAL === '1'; const resumen = [];
+  const real = env.ENVIO_REAL === '1'; const resumen = []; let errores = 0;
   const permitidos = new Set(String(env.ENVIO_NEGOCIOS || '').split(',').map(x => x.trim()).filter(Boolean));
   for (const n of await DB.negociosReales(env)) {
     let pend = await DB.outboxPendiente(env, n.id); if (!pend.length) continue;
@@ -69,10 +69,11 @@ export async function enviarPendientes(env) {
           body: JSON.stringify(cuerpoWA(accion, para, m.texto, { plantilla, negocio: n.nombre })) });
         const j = await res.json().catch(() => ({}));
         if (res.ok) { await DB.marcarEnvio(env, n.id, m.id, { estado: 'enviado', wa: { id: j.messages?.[0]?.id || '', modo: accion, desde: propio ? 'negocio' : 'glow', fecha: DB.ahoraPA() } }); await DB.sumarTope(env, n.id, hoy, para); }
-        else await DB.marcarEnvio(env, n.id, m.id, { estado: 'error', wa: { error: String(j.error?.message || res.status).slice(0, 200), fecha: DB.ahoraPA() } });
+        else { errores++; await DB.marcarEnvio(env, n.id, m.id, { estado: 'error', wa: { error: String(j.error?.message || res.status).slice(0, 200), fecha: DB.ahoraPA() } }); }
       } else await DB.marcarEnvio(env, n.id, m.id, { estado: accion });
     }
   }
+  if (real) await DB.escribir(env, 'sistema/salud', { erroresWhatsApp: errores }).catch(() => {});
   console.log('envios', real ? 'REAL' : 'ensayo', JSON.stringify(resumen));
   return resumen;
 }
