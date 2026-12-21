@@ -2,10 +2,10 @@
 {
 "tenant": {
 "id": "kingbarbershop",
-"slug": "king-barbershop-salon",
-"nombre": "King Barber Shop & Salon",
+"slug": "king-barbershop-coronado",
+"nombre": "King Barber Shop & Salon · Coronado",
 "tipo": "barberia",
-"zona": "Coronado y Vía España, Panamá",
+"zona": "Coronado, Panamá",
 "color": "#151515",
 "color2": "#F2C230",
 "tel": "6716-0316",
@@ -29,43 +29,43 @@
 "0": [
 [
 "09:00",
-"22:00"
+"19:00"
 ]
 ],
 "1": [
 [
 "09:00",
-"22:00"
+"19:00"
 ]
 ],
 "2": [
 [
 "09:00",
-"22:00"
+"19:00"
 ]
 ],
 "3": [
 [
 "09:00",
-"22:00"
+"19:00"
 ]
 ],
 "4": [
 [
 "09:00",
-"22:00"
+"19:00"
 ]
 ],
 "5": [
 [
 "09:00",
-"22:00"
+"19:00"
 ]
 ],
 "6": [
 [
 "09:00",
-"22:00"
+"19:00"
 ]
 ]
 },
@@ -101,14 +101,9 @@
 },
 "sucursales": [
 {
-"id": "coronado",
+"id": "principal",
 "nombre": "Coronado",
 "dir": "Plaza del Supermercado Rey, planta baja, Coronado"
-},
-{
-"id": "via",
-"nombre": "Vía España",
-"dir": "Calle Ricardo Arias, Edificio Esparta, Local 7, frente a la Iglesia del Carmen"
 }
 ],
 "fila": true,
@@ -126,7 +121,7 @@
 "motivo": "Año Nuevo"
 }
 ],
-"lema": "Barbería, uñas y salón en Coronado y Vía España.",
+"lema": "Barbería, uñas y salón en Coronado.",
 "publico": false,
 "geo": [
 8.5287,
@@ -134,7 +129,8 @@
 ],
 "familia": true,
 "extras": [],
-"membresias": []
+"membresias": [],
+"version": "2026-12-20b"
 },
 "services": [
 {
@@ -930,7 +926,7 @@
 ],
 "staff": [
 {
-"id": "mcb7da2270",
+"id": "m291b22b2b",
 "tid": "kingbarbershop",
 "nombre": "Iván",
 "rol": "Barbero · cortes y barba",
@@ -950,7 +946,7 @@
 "comision": 60,
 "bloqueos": [],
 "libres": [],
-"sucursal": "coronado",
+"sucursal": "principal",
 "bio": "",
 "estadoFila": "disponible",
 "horario": {
@@ -999,7 +995,7 @@
 }
 },
 {
-"id": "m7935bc0ad",
+"id": "ma1a1eb4d9",
 "tid": "kingbarbershop",
 "nombre": "Didier",
 "rol": "Barbero · cortes y barba",
@@ -1019,7 +1015,7 @@
 "comision": 60,
 "bloqueos": [],
 "libres": [],
-"sucursal": "coronado",
+"sucursal": "principal",
 "bio": "",
 "estadoFila": "disponible",
 "horario": {
@@ -1063,7 +1059,7 @@
 }
 },
 {
-"id": "mb9ad304f9",
+"id": "mc308b1ad1",
 "tid": "kingbarbershop",
 "nombre": "Carolina",
 "rol": "Salón de dama, depilación y manicure",
@@ -1114,7 +1110,7 @@
 "comision": 60,
 "bloqueos": [],
 "libres": [],
-"sucursal": "coronado",
+"sucursal": "principal",
 "bio": "",
 "estadoFila": "disponible",
 "horario": {
@@ -1163,7 +1159,7 @@
 }
 },
 {
-"id": "m82de0b92c",
+"id": "mc6b5a864b",
 "tid": "kingbarbershop",
 "nombre": "Alanys",
 "rol": "Uñas · todas las técnicas",
@@ -1192,7 +1188,7 @@
 "comision": 60,
 "bloqueos": [],
 "libres": [],
-"sucursal": "coronado",
+"sucursal": "principal",
 "bio": "",
 "estadoFila": "disponible",
 "horario": {
@@ -1236,7 +1232,7 @@
 }
 },
 {
-"id": "mf8f8a2d88",
+"id": "m2e8c93e87",
 "tid": "kingbarbershop",
 "nombre": "Evelyn",
 "rol": "Uñas, cejas y pestañas",
@@ -1271,7 +1267,7 @@
 "comision": 60,
 "bloqueos": [],
 "libres": [],
-"sucursal": "coronado",
+"sucursal": "principal",
 "bio": "",
 "estadoFila": "disponible",
 "horario": {
@@ -1315,7 +1311,7 @@
 }
 },
 {
-"id": "m44549b976",
+"id": "m2c9f6be1c",
 "tid": "kingbarbershop",
 "nombre": "Daniela",
 "rol": "Masajes y faciales",
@@ -1334,7 +1330,7 @@
 "comision": 60,
 "bloqueos": [],
 "libres": [],
-"sucursal": "coronado",
+"sucursal": "principal",
 "bio": "",
 "estadoFila": "disponible",
 "horario": {
@@ -1381,29 +1377,577 @@
 ]
 ]
 }
+}
+],
+"rehacer": true
 },
 {
-"id": "m87ca720f9",
-"tid": "kingbarbershop",
+"tenant": {
+"id": "kingviaespana",
+"slug": "king-barbershop-via-espana",
+"nombre": "King Barber Shop & Salon · Vía España",
+"tipo": "barberia",
+"zona": "Vía España, Panamá",
+"color": "#151515",
+"color2": "#F2C230",
+"tel": "6140-0144",
+"plan": "Business",
+"estilo": "clasico",
+"estado": "activo",
+"creado": "2026-12-20T20:30",
+"demo": false,
+"ref": "",
+"cobro": {
+"alta": "2026-12-20",
+"inst": "propia",
+"instPagada": "",
+"proximo": "",
+"prueba": "",
+"mesGratis": false,
+"avisos": {},
+"precioEspecial": 15
+},
+"horario": {
+"0": [
+[
+"09:00",
+"22:00"
+]
+],
+"1": [
+[
+"09:00",
+"22:00"
+]
+],
+"2": [
+[
+"09:00",
+"22:00"
+]
+],
+"3": [
+[
+"09:00",
+"22:00"
+]
+],
+"4": [
+[
+"09:00",
+"22:00"
+]
+],
+"5": [
+[
+"09:00",
+"22:00"
+]
+],
+"6": [
+[
+"09:00",
+"22:00"
+]
+]
+},
+"deposito": {
+"activo": false,
+"modo": "obligatorio",
+"tipo": "fijo",
+"monto": 1,
+"pct": 20,
+"a": "todos",
+"metodos": [
+"Tarjeta"
+]
+},
+"politica": "Cambios y cancelaciones sin costo hasta 2 horas antes. 15 minutos de tolerancia al llegar.",
+"fidelidad": {
+"meta": 12,
+"premio": "Servicio gratis",
+"regalo": 2,
+"sello": "logo",
+"fondo": "marca"
+},
+"referidos": {
+"activo": true,
+"pct": 10,
+"sellos": 1
+},
+"avisos": {
+"h24": true,
+"antes": 120,
+"gracias": true,
+"tetoca": 21
+},
+"sucursales": [
+{
+"id": "principal",
+"nombre": "Vía España",
+"dir": "Calle Ricardo Arias, Edificio Esparta, Local 7, frente a la Iglesia del Carmen"
+}
+],
+"fila": true,
+"idiomas": [
+"es",
+"en"
+],
+"cierres": [
+{
+"fecha": "2026-12-25",
+"motivo": "Navidad"
+},
+{
+"fecha": "2027-01-01",
+"motivo": "Año Nuevo"
+}
+],
+"lema": "Barbería y salón en Vía España, frente a la Iglesia del Carmen.",
+"publico": false,
+"geo": [
+8.9905,
+-79.5235
+],
+"familia": true,
+"extras": [],
+"membresias": []
+},
+"services": [
+{
+"id": "sb4f854c97",
+"tid": "kingviaespana",
+"cat": "Barbería",
+"nombre": "Corte de caballero",
+"dur": 30,
+"precio": 12,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s3fbf408c3",
+"tid": "kingviaespana",
+"cat": "Barbería",
+"nombre": "Corte con tijera",
+"dur": 45,
+"precio": 12,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s9ab6e5b1b",
+"tid": "kingviaespana",
+"cat": "Barbería",
+"nombre": "Corte de niño",
+"dur": 30,
+"precio": 9,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sc5b92367b",
+"tid": "kingviaespana",
+"cat": "Barbería",
+"nombre": "Corte VIP (corte, barba, facial, masaje y lavado)",
+"dur": 75,
+"precio": 22,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s6141a75cd",
+"tid": "kingviaespana",
+"cat": "Barbería",
+"nombre": "Barba completa",
+"dur": 30,
+"precio": 9,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s3340f0946",
+"tid": "kingviaespana",
+"cat": "Barbería",
+"nombre": "Corte de barba",
+"dur": 20,
+"precio": 9,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s6d0ae173f",
+"tid": "kingviaespana",
+"cat": "Barbería",
+"nombre": "Barba",
+"dur": 15,
+"precio": 6,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s7fc493a6d",
+"tid": "kingviaespana",
+"cat": "Barbería",
+"nombre": "Limpieza de cejas",
+"dur": 10,
+"precio": 3,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sb81a962cf",
+"tid": "kingviaespana",
+"cat": "Barbería",
+"nombre": "Lavado",
+"dur": 15,
+"precio": 5,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sd05c1484e",
+"tid": "kingviaespana",
+"cat": "Barbería",
+"nombre": "Tinte de caballero",
+"dur": 45,
+"precio": 35,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s51fa1e95f",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Corte de dama",
+"dur": 45,
+"precio": 12,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s696e95b25",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Blower",
+"dur": 45,
+"precio": 12,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s195e98cbe",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Plancha",
+"dur": 45,
+"precio": 12,
+"desde": true,
+"precios": {}
+},
+{
+"id": "sf09ebcdec",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Plancha adicional",
+"dur": 15,
+"precio": 4,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s80bc81d3f",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Peinado",
+"dur": 60,
+"precio": 25,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s1d07920f0",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Definición de rizos",
+"dur": 90,
+"precio": 40,
+"desde": true,
+"precios": {}
+},
+{
+"id": "sbda9d3a30",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Shampoo regular",
+"dur": 15,
+"precio": 5,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s1f0395bc2",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Shampoo sin sulfato",
+"dur": 15,
+"precio": 7,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sdfa6288a5",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Shampoo matizador",
+"dur": 20,
+"precio": 7,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sa20b8d90e",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Tinte dama",
+"dur": 120,
+"precio": 50,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s70849e796",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Mechas",
+"dur": 180,
+"precio": 80,
+"desde": true,
+"precios": {}
+},
+{
+"id": "sb97a1cd06",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Tinte y mechas",
+"dur": 210,
+"precio": 100,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s5024ac728",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Balayage",
+"dur": 240,
+"precio": 85,
+"desde": true,
+"precios": {}
+},
+{
+"id": "sd554ee238",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Tratamiento",
+"dur": 45,
+"precio": 25,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s78cc4889e",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Botox",
+"dur": 120,
+"precio": 40,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s89f6c4ab8",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Células madres",
+"dur": 90,
+"precio": 50,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s728b3084e",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Células madres adicional al químico",
+"dur": 30,
+"precio": 30,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s49fc433c1",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Texturizado",
+"dur": 120,
+"precio": 50,
+"desde": false,
+"precios": {}
+},
+{
+"id": "se7e352a0f",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Keratina",
+"dur": 180,
+"precio": 60,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s46e50358c",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Cirugía capilar",
+"dur": 120,
+"precio": 60,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s7e9288c1b",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Trenza individual",
+"dur": 20,
+"precio": 3,
+"desde": true,
+"precios": {}
+},
+{
+"id": "sd6951f3bf",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Trenzas africanas (cabeza completa)",
+"dur": 360,
+"precio": 150,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sff90eb3db",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Colocación de extensiones con peineta (por línea)",
+"dur": 20,
+"precio": 10,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sc7ae58407",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Colocación de extensiones cocida (por línea)",
+"dur": 30,
+"precio": 12,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sb362772b6",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Colocación de extensiones con tape (cabeza completa)",
+"dur": 120,
+"precio": 120,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s917a78081",
+"tid": "kingviaespana",
+"cat": "Cabello",
+"nombre": "Tubi",
+"dur": 10,
+"precio": 1,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sb64adad76",
+"tid": "kingviaespana",
+"cat": "Uñas",
+"nombre": "Manicure",
+"dur": 40,
+"precio": 12,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s0a5c36c82",
+"tid": "kingviaespana",
+"cat": "Uñas",
+"nombre": "Pedicure",
+"dur": 50,
+"precio": 20,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s529b5880b",
+"tid": "kingviaespana",
+"cat": "Spa",
+"nombre": "Masaje relajante 30 min",
+"dur": 30,
+"precio": 30,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s1fac503c8",
+"tid": "kingviaespana",
+"cat": "Spa",
+"nombre": "Masaje relajante 60 min",
+"dur": 60,
+"precio": 50,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s1df1c1c4c",
+"tid": "kingviaespana",
+"cat": "Spa",
+"nombre": "Masaje descontracturante",
+"dur": 60,
+"precio": 80,
+"desde": false,
+"precios": {}
+}
+],
+"staff": [
+{
+"id": "md2fc691ff",
+"tid": "kingviaespana",
 "nombre": "Edwin",
 "rol": "Barbero · cortes y barba",
-"color": "#FF5C8A",
+"color": "#F2C230",
 "servicios": [
-"sbc1f6d6d2",
-"s6f145a701",
-"sd855fce24",
-"s2111cc3b1",
-"sea3addfda",
-"s95b65f355",
-"sd17b075c0",
-"sfd22280e5",
-"s2b444ae28",
-"s8c6fa537b"
+"sb4f854c97",
+"s3fbf408c3",
+"s9ab6e5b1b",
+"sc5b92367b",
+"s6141a75cd",
+"s3340f0946",
+"s6d0ae173f",
+"s7fc493a6d",
+"sb81a962cf",
+"sd05c1484e"
 ],
 "comision": 60,
 "bloqueos": [],
 "libres": [],
-"sucursal": "via",
+"sucursal": "principal",
 "bio": "",
 "estadoFila": "disponible",
 "horario": {
@@ -1452,27 +1996,27 @@
 }
 },
 {
-"id": "m8eda12ada",
-"tid": "kingbarbershop",
+"id": "md1fba6ba1",
+"tid": "kingviaespana",
 "nombre": "Brayan",
 "rol": "Barbero · cortes y barba",
-"color": "#E9A23B",
+"color": "#151515",
 "servicios": [
-"sbc1f6d6d2",
-"s6f145a701",
-"sd855fce24",
-"s2111cc3b1",
-"sea3addfda",
-"s95b65f355",
-"sd17b075c0",
-"sfd22280e5",
-"s2b444ae28",
-"s8c6fa537b"
+"sb4f854c97",
+"s3fbf408c3",
+"s9ab6e5b1b",
+"sc5b92367b",
+"s6141a75cd",
+"s3340f0946",
+"s6d0ae173f",
+"s7fc493a6d",
+"sb81a962cf",
+"sd05c1484e"
 ],
 "comision": 60,
 "bloqueos": [],
 "libres": [],
-"sucursal": "via",
+"sucursal": "principal",
 "bio": "",
 "estadoFila": "disponible",
 "horario": {
@@ -1521,48 +2065,48 @@
 }
 },
 {
-"id": "m25d2ff55f",
-"tid": "kingbarbershop",
+"id": "mb05f037b1",
+"tid": "kingviaespana",
 "nombre": "Lulú",
 "rol": "Cabello, masajes, manicure y pedicure",
-"color": "#8E6CEF",
+"color": "#7C5CFF",
 "servicios": [
-"s8e0a80f7c",
-"s7905b896b",
-"s3f6100c34",
-"s234c55526",
-"s748831a72",
-"s8dfea4efa",
-"s3181f0496",
-"s37a98605b",
-"s4b4bee18c",
-"s62907e982",
-"s5f0d1d30a",
-"s9558d9970",
-"s7bcaebbe8",
-"s341bcc290",
-"s80849757c",
-"sd3ee85133",
-"s8dc817121",
-"s82627a30c",
-"sde6b1dc81",
-"sf16f3cab9",
-"s5f439d6f7",
-"s39f7ecf3e",
-"s82ea87aca",
-"s3259c12e1",
-"s061fe96dc",
-"s4e72e932f",
-"sb5f3b944c",
-"s5d66e7f17",
-"s4add933c4",
-"sd29c548f4",
-"s566487adc"
+"s51fa1e95f",
+"s696e95b25",
+"s195e98cbe",
+"sf09ebcdec",
+"s80bc81d3f",
+"s1d07920f0",
+"sbda9d3a30",
+"s1f0395bc2",
+"sdfa6288a5",
+"sa20b8d90e",
+"s70849e796",
+"sb97a1cd06",
+"s5024ac728",
+"sd554ee238",
+"s78cc4889e",
+"s89f6c4ab8",
+"s728b3084e",
+"s49fc433c1",
+"se7e352a0f",
+"s46e50358c",
+"s7e9288c1b",
+"sd6951f3bf",
+"sff90eb3db",
+"sc7ae58407",
+"sb362772b6",
+"s917a78081",
+"s529b5880b",
+"s1fac503c8",
+"s1df1c1c4c",
+"sb64adad76",
+"s0a5c36c82"
 ],
 "comision": 60,
 "bloqueos": [],
 "libres": [],
-"sucursal": "via",
+"sucursal": "principal",
 "bio": "",
 "estadoFila": "disponible",
 "horario": {

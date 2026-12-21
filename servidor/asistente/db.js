@@ -149,3 +149,5 @@ export async function ventana24h(env, tid) {
 /** Borra campos de un documento (sin tocar los demás). */
 export const borrarCampos = (env, ruta, campos) => api(env, `${base(env)}/${ruta}?${campos.map(k => 'updateMask.fieldPaths=' + encodeURIComponent('`' + k + '`')).join('&')}`, { method: 'PATCH', body: JSON.stringify({ fields: {} }) });
 export { leer, escribir, lista, consulta };
+/** Borra un documento (solo lo usan los scripts de mantenimiento del servidor). */
+export const borrarDoc = (env, ruta) => api(env, `${base(env)}/${ruta}`, { method: 'DELETE' });
