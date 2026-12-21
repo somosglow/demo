@@ -10,6 +10,7 @@ import * as WA from './whatsapp.js';
 import * as SAL from './salud.js';
 import * as PP from './paypal.js';
 import * as VEN from './ventas.js';
+import * as GLOW from './glow.js';
 import { PAISES, confPais, formatear } from '../../plataforma/js/paises.js';
 import { generar as generarRecordatorios } from './recordatorios.js';
 
@@ -30,6 +31,7 @@ export default {
       const j = r ? await r.json().catch(() => ({})) : {};
       return new Response(JSON.stringify({ ok: !!r?.ok, modelo: env.MODELO, status: r?.status || 0, respuesta: r?.ok ? String(j.content?.[0]?.text || '').slice(0, 40) : String(j.error?.type || '') }), { headers: { 'content-type': 'application/json' } });
     }
+    if (url.pathname === '/glow/estado') return new Response(JSON.stringify(await GLOW.estado(env)), { headers: { 'content-type': 'application/json' } });
     if (url.pathname === '/negocios/funciones') { PAG.fijarOrigen(req, env); return new Response(JSON.stringify({ ia: !!env.ANTHROPIC_API_KEY, yappyGlow: !!PAG.credYappyGlow(env), paypal: PP.idPublico(env), paypalEstado: PP.estado(env) }), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=300', ...PAG.cors() } }); }
     // Pagos en línea con Tilopay: abono de citas (al negocio) y cobros de Glow (a los negocios)
     // Conectar el WhatsApp del negocio (Embedded Signup de Meta)
@@ -92,6 +94,7 @@ export default {
     // primero se generan los recordatorios que tocan (24 h y un rato antes) y luego se envía toda la cola
     ctx.waitUntil(SAL.latido(env, 'cron').then(() => generarRecordatorios(env)).catch(e => SAL.falla(env, 'recordatorios', e)).then(() => enviarPendientes(env)).catch(e => SAL.falla(env, 'envios', e)));
     // Cobro automático de mensualidades: una vez al día, 8:00 a. m. de Panamá (13:00 UTC).
+    ctx.waitUntil(GLOW.suscribir(env).catch(e => console.error('glow suscribir', e)));
     const d = new Date(evento.scheduledTime || Date.now()); if (d.getUTCHours() === 13 && d.getUTCMinutes() < 5) ctx.waitUntil(COB.cobrosDelDia(env).then(() => SAL.latido(env, 'cobros')).catch(e => SAL.falla(env, 'cobros', e)));
   },
 };
@@ -115,6 +118,7 @@ function entrantes(data) {
 }
 
 async function procesar(data, env) {
+  await GLOW.procesar(env, data).catch(e => console.error('glow', e)); // mensajes a la cuenta propia de Glow
   for (const m of entrantes(data)) {
     const negocio = await DB.negocioPorCuenta(env, m.canal, m.cuenta);
     if (!negocio) continue;

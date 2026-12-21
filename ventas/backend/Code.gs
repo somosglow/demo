@@ -175,9 +175,10 @@ function evento(b) {
   let f = filas().find(x => (b.tid && String(x.notas || '').indexOf('tid:' + b.tid) >= 0) || (mail && String(x.email).toLowerCase() === mail) || (b.whatsapp && dig(x.whatsapp) && dig(x.whatsapp) === dig(b.whatsapp)));
   const ahora = new Date(), marca = Utilities.formatDate(ahora, TZ, 'dd/MM HH:mm');
   if (!f) {
-    f = { id: Utilities.getUuid().slice(0, 8), creado: ahora, origen: 'app', nombre: corto(b.nombre, 80), negocio: corto(b.negocio, 80), tipo: corto(b.tipoNegocio, 30), zona: corto(b.zona, 80),
+    f = { id: Utilities.getUuid().slice(0, 8), creado: ahora, origen: corto(b.origen, 20) || 'app', nombre: corto(b.nombre, 80), negocio: corto(b.negocio, 80), tipo: corto(b.tipoNegocio, 30), zona: corto(b.zona, 80),
       whatsapp: corto(b.whatsapp, 20), email: mail, acepta: 'si', modo: '', equipo: '', fecha: '', hora: '', estado: 'app creada', dueno: 'Wander', ultimo_toque: '', proximo_toque: '',
-      toques: 0, notas: 'tid:' + corto(b.tid, 40), reunion: '', enviados: '{}', actualizado: ahora };
+      toques: 0, notas: b.tid ? 'tid:' + corto(b.tid, 40) : '', reunion: '', enviados: '{}', actualizado: ahora };
+    if (b.tipo === 'interesado') f.estado = 'nuevo';
     hoja().appendRow(fila(f)); f._fila = hoja().getLastRow();
   } else if (b.tid && String(f.notas || '').indexOf('tid:' + b.tid) < 0) set(f, 'notas', corto((f.notas ? f.notas + '\n' : '') + 'tid:' + b.tid, 3000));
   if (mail && !f.email) set(f, 'email', mail);
@@ -187,6 +188,12 @@ function evento(b) {
     if (!['cliente', 'capacitación agendada', 'instalado'].includes(f.estado)) set(f, 'estado', 'app creada');
     set(f, 'proximo_toque', Utilities.formatDate(new Date(ahora.getTime() + 864e5), TZ, 'yyyy-MM-dd')); nota(`Creó su app (plan ${b.plan || '—'})`);
     avisar(`🎉 ${f.negocio} creó su app`, `Plan ${b.plan || '—'} · ${b.email || ''} ${b.whatsapp || ''}\nLlámalo mañana si no ha agendado su capacitación.`, 'high', f.id);
+  }
+  if (b.tipo === 'interesado') {
+    if (!f.whatsapp && b.whatsapp) set(f, 'whatsapp', corto(b.whatsapp, 20));
+    nota(`Escribió por ${b.origen || 'redes'}: ${corto(b.resumen, 300)}`);
+    set(f, 'proximo_toque', Utilities.formatDate(ahora, TZ, 'yyyy-MM-dd'));
+    avisar(`💬 ${f.negocio || f.nombre || 'Alguien'} escribió por ${b.origen || 'redes'}`, `${corto(b.resumen, 300)}\n${b.whatsapp || ''}`, 'high', f.id);
   }
   if (b.tipo === 'pago') {
     if (!['capacitación agendada', 'instalado'].includes(f.estado)) set(f, 'estado', 'cliente');

@@ -32,6 +32,10 @@ COBRO_REAL = "1"
 APP_URL = "https://somosglowapp.com/plataforma/?nube=1"   # a dónde vuelve el cliente después de pagar
 APP_ORIGENES = "https://somosglowapp.com,https://www.somosglowapp.com,https://somosglow.github.io"   # quién puede llamar a /pagos y /whatsapp desde el navegador
 FIREBASE_API_KEY = "AIzaSyCl2o3JH7IY__3DtsHfe4mUfzniBODYdJk"   # clave pública web de Firebase (para verificar sesiones)
+# Bandeja propia de Glow (glow.js): la IA contesta en el Instagram y la página de Facebook de Glow. Secreto: GLOW_PAGE_TOKEN (GitHub)
+GLOW_FB_PAGE_ID = "1424091967458594"   # página de Facebook "Glow App"
+GLOW_IG_ID = ""
+GLOW_AVISOS = "wandernunez6@gmail.com"
 META_APP_ID = "1473286254918287"   # app "Glow" de Meta (WhatsApp, Messenger, Instagram). Secretos: META_APP_SECRET, META_VERIFY_TOKEN, GLOW_WA_TOKEN (GitHub)
 
 [triggers]
