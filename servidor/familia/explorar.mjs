@@ -1,3 +1,4 @@
+// Corrida: 2026-12-20_2122
 // Explora (solo lectura) las bases de las apps viejas de King y Wanda para preparar la copia a Glow.
 // No imprime datos personales (el repositorio y sus logs son públicos): solo nombres de colecciones, cantidades y nombres de campos.
 // Claves: secretos KING_FIREBASE_SA y WANDA_FIREBASE_SA en GitHub Actions.
