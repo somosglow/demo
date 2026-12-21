@@ -1,4 +1,4 @@
-// Token de la página de Glow cargado 21 dic.
+// Token de la página de Glow (con Instagram) cargado 21 dic.
 /* Bandeja propia de Glow: la IA contesta a los salones y barberías que le escriben a Glow
    por Instagram (@glowapp.oficial) y por la página de Facebook (luego también por WhatsApp).
    - Cuentas: GLOW_FB_PAGE_ID y GLOW_IG_ID (vars públicas). Token: secreto GLOW_PAGE_TOKEN (token de la página, de un usuario del sistema).
