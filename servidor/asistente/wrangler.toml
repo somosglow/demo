@@ -32,7 +32,7 @@ COBRO_REAL = "1"
 APP_URL = "https://somosglowapp.com/plataforma/?nube=1"   # a dónde vuelve el cliente después de pagar
 APP_ORIGENES = "https://somosglowapp.com,https://www.somosglowapp.com,https://somosglow.github.io"   # quién puede llamar a /pagos y /whatsapp desde el navegador
 FIREBASE_API_KEY = "AIzaSyCl2o3JH7IY__3DtsHfe4mUfzniBODYdJk"   # clave pública web de Firebase (para verificar sesiones)
-META_APP_ID = ""   # id de la app de Meta de Glow (Embedded Signup); el secreto va con: npx wrangler secret put META_APP_SECRET
+META_APP_ID = "1473286254918287"   # app "Glow" de Meta (WhatsApp, Messenger, Instagram). Secretos: META_APP_SECRET, META_VERIFY_TOKEN, GLOW_WA_TOKEN (GitHub)
 
 [triggers]
 crons = ["*/5 * * * *"]
