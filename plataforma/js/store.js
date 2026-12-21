@@ -950,7 +950,9 @@ export const instIncluida = plan => ['Pro', 'Business'].includes(plan) ? 'comple
 /** Primer mes pagado: precio normal, o mitad de precio si Glow se lo dio como oferta de cierre (cobro.mitad). */
 /** Mensualidad del negocio: el precio de su plan, o el precio especial que Glow le fijó (cobro.precioEspecial, todo incluido). */
 export const mensualidad = t => Number(t?.cobro?.precioEspecial) > 0 ? Number(t.cobro.precioEspecial) : (PRECIOS[t?.plan] || 49);
-export const primerMes = t => { const base = mensualidad(t); return t?.cobro?.mitad && !(Number(t?.cobro?.precioEspecial) > 0) ? Math.round(base * 50) / 100 : base; };
+export const primerMes = t => { const base = mensualidad(t); const m = t?.cobro?.mitad && !(Number(t?.cobro?.precioEspecial) > 0) ? Math.round(base * 50) / 100 : base; const cr = Number(t?.cobro?.credito) || 0; return cr > 0 && !t?.cobro?.pagos ? Math.max(1, Math.round((m - cr) * 100) / 100) : m; };
+/** Registros nuevos: para empezar los 15 días gratis se verifica la tarjeta ($1 que se descuenta del primer mes) o se paga el primer mes. */
+export const faltaTarjeta = t => !!(t?.cobro?.requiereTarjeta && !t.cobro.verificada && !t.cobro.pagos && !t.demo);
 /** Lo que el negocio le debe pagar ahora a Glow (o el concepto pedido): { concepto, monto, txt }. */
 export function porPagarGlow(t, concepto = '') { const c = t?.cobro || { inst: 'propia' };
   const inst = concepto ? concepto === 'instalacion' : (!c.instPagada && cuotaInst(t) > 0);

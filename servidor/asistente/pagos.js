@@ -274,8 +274,9 @@ export async function calentar(req, env) {
 async function prepararGlow(req, env, { tid, c, guardar }, { montoMensual, cuotaInstalacion }) {
   const n = /^[\w-]{3,40}$/.test(tid || '') ? await DB.leer(env, `negocios/${tid}`) : null; if (!n) return { error: 'no existe', status: 404 };
   const cred = credGlow(env); if (!cred) return { error: 'Glow todavía no tiene Tilopay conectado', status: 409 };
-  const concepto = c === 'instalacion' ? 'instalacion' : 'mensualidad';
-  const monto = concepto === 'instalacion' ? cuotaInstalacion(n) : montoMensual(n);
+  const concepto = c === 'instalacion' ? 'instalacion' : c === 'verificacion' ? 'verificacion' : 'mensualidad';
+  if (concepto === 'verificacion' && (n.cobro?.verificada || n.cobro?.pagos)) return { error: 'Tu tarjeta ya está verificada', status: 409 };
+  const monto = concepto === 'instalacion' ? cuotaInstalacion(n) : concepto === 'verificacion' ? 1 : montoMensual(n);
   if (!(monto >= 1)) return { error: 'No hay nada por pagar', status: 409 };
   const orden = TP.nuevaOrden('gl', tid);
   await DB.escribir(env, `negocios/${tid}/privado/cobroPendiente`, { orden, concepto, monto, guardar: !!guardar, fecha: DB.ahoraPA() });

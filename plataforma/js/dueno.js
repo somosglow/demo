@@ -42,7 +42,7 @@ export function render(el, [slug, sec = 'inicio']) {
       <div class="row side-biz">${t.logo ? `<div class="av" style="width:36px;height:36px;background:#fff url(${t.logo}) center/contain no-repeat;border:1px solid var(--line)"></div>` : `<div class="av" style="width:36px;height:36px;font-size:12px">${esc(ini(t.nombre))}</div>`}<div class="g"><div class="b sm" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.nombre)}</div><div class="xs mut">Plan ${esc(t.plan)}</div></div></div>
       ${SECC.filter(([k]) => !t.modoInicio || BASICO.includes(k) || k === sec).map(([k, i, l]) => (GRUPO[k] ? `<div class="side-g">${GRUPO[k]}</div>` : '') + `<a href="#/s/${t.slug}/panel/${k}" class="${sec === k ? 'on' : ''}">${ic(i)}<span class="g">${l}</span>${BLOQ[k] && !S.tiene(t, BLOQ[k]) ? `<span style="opacity:.55">${ic('lock', 14)}</span>` : ''}${k === 'fila' && fila ? `<span class="pill br">${fila}</span>` : ''}${k === 'mensajes' && nuevos ? `<span class="pill br">${nuevos}</span>` : ''}</a>`).join('')}
       ${t.modoInicio ? `<a href="#" data-a="modo" style="color:var(--brand);font-weight:600">${ic('plus')}Ver todo el sistema</a>` : ''}<div class="g" style="min-height:10px"></div><a href="${AYUDA(t.nombre)}" target="_blank" rel="noopener">${ic('wa')}Ayuda de Glow</a><a href="#/s/${t.slug}" target="_blank">${ic('link')}Ver mi app</a><a href="#/s/${t.slug}/recepcion">${ic('bell')}Recepción</a><a href="#/s/${t.slug}/tv" target="_blank">${ic('play')}Pantalla TV</a><a href="#/s/${t.slug}/accesos">${ic('qr')}Accesos y QR</a><a href="#/s/${t.slug}/equipo">${ic('scissors')}App del equipo</a><a href="#/guia">${ic('book')}Guía</a></aside>
-    <div class="main">${body}</div>
+    <div class="main">${S.faltaTarjeta(t) && sec !== 'plan' ? `<div class="card in" style="margin-bottom:14px;border:2px solid var(--brand)"><div class="b">Activa tus 15 días gratis</div><div class="sm mut" style="margin:4px 0 10px">Tu página de reservas se abre a tus clientes cuando verificas tu tarjeta. Hoy no se cobra tu plan: se aparta $1 que se descuenta de tu primer mes, y el cobro llega el día 15. Cancelas cuando quieras.</div><button class="btn" data-a="activarprueba">${ic('lock', 16)} Activar mi prueba</button></div>` : ''}${body}</div>
     <nav class="tabbar mobnav">${[['inicio', 'home', 'Inicio'], ['agenda', 'cal', 'Agenda'], ['caja', 'cash', 'Caja'], ['clientes', 'heart', 'Clientes'], ['mas', 'gear', 'Más']].map(([k, i, l]) => `<button class="${sec === k || (k === 'mas' && !['inicio', 'agenda', 'caja', 'clientes'].includes(sec)) ? 'on' : ''}" data-nav="${k}">${ic(i)}${l}</button>`).join('')}</nav>`;
     tilt(el); contar(el);
   }
@@ -868,6 +868,7 @@ export function render(el, [slug, sec = 'inicio']) {
         ${!c.pagos && S.primerMes(tt) < P.p ? `<div class="stat-line"><span>Tu primer mes, a mitad de precio</span><b>${S.money(S.primerMes(tt))}</b></div>` : ''}
         <div class="stat-line"><span>Instalación</span><b>${S.INST_NOMBRE[c.inst || 'completa']}${S.cuotaInst(tt) ? ' · ' + (c.instPagada ? 'pagada' : 'pendiente') : ''}</b></div>
         ${suscripcionHtml(t, c, tt)}
+        ${S.faltaTarjeta(t) ? `<button class="btn w" data-a="activarprueba" style="margin-top:12px">${ic('lock', 17)} Activar mis 15 días gratis</button><p class="xs mut c" style="margin:6px 0 0">Tu página de reservas se abre cuando verificas tu tarjeta ($1 que se descuenta de tu primer mes).</p>` : ''}
         <div style="margin-top:12px">${t.capacitacion ? CAP.resumen(t.capacitacion) : '<button class="btn ghost w" data-a="capglow">📅 Agendar mi capacitación</button>'}</div>
         ${suscrito(c) && pp.concepto === 'mensualidad' && !['atrasado'].includes(e.k) ? '' : `<button class="btn w" data-a="pagarglow" style="margin-top:14px">${ic('lock', 17)} ${pp.concepto === 'mensualidad' && !suscrito(c) ? `Suscribirme · ${S.money(pp.monto)}${pp.monto < P.p ? ' el primer mes' : ' al mes'}` : `Pagar ${S.money(pp.monto)} · ${esc(pp.txt)}`}</button>
         ${pp.concepto === 'mensualidad' && !suscrito(c) ? `<p class="xs mut c" style="margin:8px 0 0">${esc(textoSuscripcion(t, pp))}</p>` : ''}`}
@@ -906,6 +907,21 @@ export function render(el, [slug, sec = 'inicio']) {
       if (sub && m !== 'ACH') S.guardar('tenants', { id: tid, cobro: { ...T().cobro, auto: true, cancelada: null, tarjeta: 'Visa •••• 4242 (ejemplo)' } });
       if (m === 'ACH') toast('Gracias. Te confirmamos el pago al verlo en la cuenta', 'check'); else { confetti(); toast('Pago recibido ✦ Te enviamos el recibo', 'check'); }
       miPlan(); if (!T().capacitacion) setTimeout(capGlow, 900); } });
+  }
+  /* Activar la prueba: tarjeta verificada con $1 (Tilopay la guarda para cobrar el día 15) o pagar ya el primer mes (Yappy, PayPal, tarjeta). */
+  function activarPrueba() {
+    const t = T(); const c = cobroDe(t); const fin = c.prueba ? S.fechaTxt(c.prueba) : 'el día 15';
+    sheet(`<h2>Activa tus 15 días gratis</h2><p class="mut sm" style="margin:6px 0 14px">Tu página de reservas se abre apenas verifiques tu tarjeta. Hoy no se cobra tu plan.</p>
+      <div class="card flat" style="margin-bottom:10px"><div class="b sm">Con tarjeta (recomendado)</div><div class="xs mut" style="margin-top:4px">Se aparta <b>$1</b> para verificarla y se descuenta de tu primer mes. El <b>${esc(fin)}</b> se cobra tu plan ${esc(t.plan)} (${S.money(S.mensualidad(t))}, primer mes ${S.money(Math.max(1, S.primerMes(t) - 1))}). Cancelas cuando quieras desde Mi plan Glow, antes de esa fecha, y no se te cobra nada más.</div>
+        <button class="btn w" id="ap-t" style="margin-top:10px">${ic('lock', 16)} Verificar mi tarjeta · $1</button></div>
+      <div class="card flat"><div class="b sm">Prefiero pagar mi primer mes ya</div><div class="xs mut" style="margin-top:4px">Con Yappy, PayPal o tarjeta. Tus 15 días gratis se suman: tu próximo cobro llega en 45 días.</div>
+        <button class="btn ghost w" id="ap-p" style="margin-top:10px">Pagar mi primer mes</button></div>`);
+    $('#ap-p').onclick = () => { closeSheet(); pagarGlow(); };
+    $('#ap-t').onclick = () => {
+      if (!PG.real(t)) { S.guardar('tenants', { id: tid, cobro: { ...cobroDe(T()), verificada: S.iso(new Date()), credito: 1, auto: true, cancelada: null, tarjeta: 'Visa •••• 4242 (ejemplo)' } }); closeSheet(); confetti(); toast('Prueba activada ✦ Tu página ya recibe reservas', 'check'); return miPlan(); }
+      CK.pagarAqui({ datos: { tipo: 'glow', tid, c: 'verificacion', suscribir: true }, respaldo: { ruta: '/cobros/enlace', datos: { tid, c: 'verificacion', guardar: true } }, monto: 1, a: 'GLOW APP', concepto: 'Verificación de tarjeta · se descuenta de tu primer mes', suscripcion: true,
+        nota: `Al continuar aceptas que Glow cobre ${S.money(S.mensualidad(t))} al mes a esta tarjeta desde el ${fin} (el primer mes con $1 menos), cada 30 días, hasta que canceles desde Mi plan Glow.` });
+    };
   }
   function capGlow() { sheet(`<h2>¡Gracias por tu pago!</h2><p class="mut sm">Escoge el día de tu capacitación.</p>${CAP.html(tid)}`); CAP.bind(document.querySelector('.sheet'), tid, () => setTimeout(() => { closeSheet(); miPlan(); }, 1200)); }
   function recibo(id) {
@@ -1122,6 +1138,7 @@ export function render(el, [slug, sec = 'inicio']) {
     const a = d.a;
     if (a === 'guardarfx') return guardarFactura();
     if (a === 'pagarglow') return pagarGlow();
+    if (a === 'activarprueba') return activarPrueba();
     if (a === 'capglow') return capGlow();
     if (a === 'cancelarsub') return cancelarSuscripcion();
     if (a === 'compartir') { e.preventDefault(); S.guardar('tenants', { id: tid, compartido: true }); compartir(); } if (a === 'copiar') copiar(); if (a === 'domicilio') domicilio(); if (a === 'recursos') recursos(); if (a === 'pais') paisSheet(); if (a === 'fichas') fichas(); if (a === 'nueva') nueva(); if (a === 'svc') editSvc(); if (a === 'unasonoff') { S.guardar('tenants', { id: tid, unas: { ...(T().unas || {}), activo: !S.unasActivo(T()) } }); toast(S.unasActivo(T()) ? 'Diseños activos en tu app ✦' : 'Diseños ocultos en tu app'); catalogo(); } if (a === 'subirplan') { S.msg('glow', { canal: 'Panel', estado: 'entregado', tipo: 'Solicitud de cambio de plan', texto: `${T().nombre} quiere pasar del plan Personal al Básico para usar los diseños de uñas.` }); toast('¡Listo! Glow te contacta para activarlo ✦'); } if (a === 'prod') editProd(); if (a === 'mem') editMem2(); if (a === 'guardar') guardarAjustes();

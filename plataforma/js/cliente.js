@@ -306,6 +306,7 @@ export function render(el, [slug]) {
   function durDiseno() { return S.pideDiseno(T(), st.items) && st.diseno ? (+S.disenos(tid).find(d => d.id === st.diseno)?.dur || 0) : 0; }
   function leerRef() { const n = $('#f-refn'); if (n) st.ref.nota = n.value.trim(); }
   async function reservar() {
+    if (S.faltaTarjeta(T())) return sheet(`<h2>Página en preparación</h2><p class="mut sm" style="margin:6px 0 14px">${esc(T().nombre)} está terminando de preparar sus reservas en línea. Vuelve en un rato${T().tel ? ' o escríbeles por WhatsApp para agendar' : ''}.</p>${T().tel ? `<a class="btn w" href="${wa(T().tel, 'Hola, quiero agendar una cita')}" target="_blank" rel="noopener">${ic('wa', 18)} Escribir por WhatsApp</a>` : ''}`);
     if (T().estado === 'pausado') return sheet(`<h2>Reservas en pausa</h2><p class="mut sm" style="margin:6px 0 14px">${esc(T().nombre)} no está recibiendo reservas en línea por ahora.${T().tel ? ' Escríbeles por WhatsApp para agendar.' : ''}</p>${T().tel ? `<a class="btn w" href="${wa(T().tel, 'Hola ' + T().nombre + ', quiero agendar una cita.')}" target="_blank" rel="noopener">${ic('wa', 16)} Escribir por WhatsApp</a>` : ''}`);
     const nombre = $('#f-nom').value.trim(), local = $('#f-tel').value.trim(), pais = $('#f-pais').value, nota = $('#f-nota').value.trim();
     if (nombre.length < 2) return toast('Escribe tu nombre', 'user'); if (local.replace(/\D/g, '').length < 7) return toast('Revisa tu WhatsApp', 'wa');

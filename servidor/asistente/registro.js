@@ -39,7 +39,7 @@ export function prepararNegocio(t, { uid, email, hoy, invitacion }) {
   return limpio({ ...resto, nombre: String(t.nombre).trim().slice(0, 60), plan: PLANES.includes(t.plan) ? t.plan : 'Básico', tipo: TIPOS.includes(t.tipo) ? t.tipo : 'salon',
     demo: false, prueba: false, publico: true, estado: 'activo', creado: new Date().toISOString(), duenoUid: uid, origen: 'registro',
     ref: String(t.ref || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20),
-    cobro: { alta: hoy, inst: 'propia', instPagada: '', proximo: prueba, prueba, mesGratis: false, pagos: 0, auto: false },
+    cobro: { alta: hoy, inst: 'propia', instPagada: '', proximo: prueba, prueba, mesGratis: false, pagos: 0, auto: false, requiereTarjeta: true },
     pagos: {} });
 }
 

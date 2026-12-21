@@ -22,7 +22,7 @@ const base = (n = {}) => ({ tid: n.id || '', negocio: String(n.nombre || '').sli
   email: String(n.email || n.duenoCorreo || '').slice(0, 120), whatsapp: String(n.tel || '').slice(0, 20), plan: n.plan || '', zona: n.zona || '', tipoNegocio: n.tipo || '' });
 
 export const registro = (env, n, extra = {}, f) => post(env, { action: 'evento', tipo: 'registro', ...base(n), ...extra }, f);
-export const pago = (env, n, p, f) => post(env, { action: 'evento', tipo: 'pago', ...base(n), monto: p.monto, concepto: p.concepto === 'instalacion' ? 'Instalación' : 'Mensualidad', metodo: p.metodo }, f);
+export const pago = (env, n, p, f) => post(env, { action: 'evento', tipo: 'pago', ...base(n), monto: p.monto, concepto: p.concepto === 'instalacion' ? 'Instalación' : p.concepto === 'verificacion' ? 'Tarjeta verificada para la prueba' : 'Mensualidad', metodo: p.metodo }, f);
 export const capacitacion = (env, n, c, f) => post(env, { action: 'evento', tipo: 'capacitacion', ...base(n), fecha: c.fecha, hora: c.hora, modo: c.modo || '' }, f);
 export const correo = (env, { para, asunto, html }, f) => post(env, { action: 'correo', para: [].concat(para).filter(Boolean).slice(0, 5), asunto, html }, f);
 

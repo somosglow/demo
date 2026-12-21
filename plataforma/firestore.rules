@@ -39,7 +39,7 @@ service cloud.firestore {
       function cambiaNegocio() { return request.resource.data.diff(resource.data).affectedKeys(); }
       function cobroIntacto() {
         return !('cobro' in resource.data) || (
-          ['alta', 'proximo', 'prueba', 'pagos', 'mitad', 'mesGratis', 'instPagada', 'precioEspecial'].toSet().intersection(
+          ['alta', 'proximo', 'prueba', 'pagos', 'mitad', 'mesGratis', 'instPagada', 'precioEspecial', 'requiereTarjeta', 'verificada', 'credito'].toSet().intersection(
             request.resource.data.get('cobro', {}).diff(resource.data.get('cobro', {})).affectedKeys()).size() == 0);
       }
 

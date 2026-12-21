@@ -18,7 +18,12 @@ export const INSTALACION = { propia: 0, express: 99, completa: 249 };
 /** Instalación que le falta pagar a un negocio (0 si ya la pagó o si no pidió instalación). */
 export const cuotaInstalacion = n => n.cobro?.instPagada ? 0 : (INSTALACION[n.cobro?.inst || 'propia'] ?? 0); // Glow ya no cobra instalación: solo la de salones antiguos que la pidieron
 /** Lo que se espera cobrar por concepto (para verificar el monto que aprobó Tilopay). */
-export const esperado = (n, concepto) => concepto === 'instalacion' ? cuotaInstalacion(n) : montoMensual(n);
+export const esperado = (n, concepto) => concepto === 'instalacion' ? cuotaInstalacion(n) : concepto === 'verificacion' ? VERIFICACION : montoMensual(n);
+/** Para empezar los 15 días se verifica la tarjeta con $1, que se descuenta del primer mes (día 15). */
+export const VERIFICACION = 1;
+/** ¿Al negocio le falta dejar su tarjeta para empezar la prueba? (registros nuevos; pagar un mes también lo activa) */
+export const faltaTarjeta = n => !!(n?.cobro?.requiereTarjeta && !n.cobro.verificada && !n.cobro.pagos);
+export const nombreConcepto = (c, plan) => c === 'instalacion' ? 'Instalación' : c === 'verificacion' ? 'Verificación de tarjeta (se descuenta de tu primer mes)' : 'Mensualidad plan ' + plan;
 export const DIAS_REINTENTO = [3, 2]; // primer reintento a los 3 días, segundo 2 días después (día 5)
 
 export const sumarDias = (ymd, n) => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -26,8 +31,9 @@ export const sumarDias = (ymd, n) => { const d = new Date(ymd + 'T12:00:00Z'); d
 /** Mensualidad que toca: precio del plan; el primer mes va a mitad de precio si Glow le dio esa oferta de cierre. */
 export function montoMensual(n) {
   const c = n.cobro || {}; const especial = Number(c.precioEspecial) > 0; const base = especial ? Number(c.precioEspecial) : (PRECIOS[n.plan] ?? 49); // precio especial fijado por Glow (todo incluido)
-  if (!c.pagos && c.mitad && !especial) return Math.round(base * 50) / 100; // oferta de cierre: primer mes a mitad de precio
-  return base;
+  let m = !c.pagos && c.mitad && !especial ? Math.round(base * 50) / 100 : base; // oferta de cierre: primer mes a mitad de precio
+  if (!c.pagos && Number(c.credito) > 0) m = Math.max(1, Math.round((m - Number(c.credito)) * 100) / 100); // el $1 de la verificación
+  return m;
 }
 /** ¿Hoy toca cobrarle a este negocio? */
 export function tocaCobrar(n, hoy) {
@@ -45,7 +51,7 @@ export function terminaSuscripcion(n, hoy) {
 /** Cambios al cobro después de un pago aprobado. La fecha sigue desde la fecha que tocaba, no desde hoy. */
 export function trasPago(c, hoy) {
   const base = c.proximo && c.proximo > hoy ? c.proximo : (c.proximo || hoy);
-  return { ...c, pagos: (c.pagos || 0) + 1, proximo: sumarDias(base, 30), fallos: 0, reintento: null, ultimoPago: hoy };
+  return { ...c, pagos: (c.pagos || 0) + 1, proximo: sumarDias(base, 30), fallos: 0, reintento: null, ultimoPago: hoy, credito: 0 };
 }
 /** Cambios después de un cobro rechazado: reintento o pausa al tercer fallo. */
 export function trasFallo(c, hoy) {
@@ -55,7 +61,7 @@ export function trasFallo(c, hoy) {
 }
 const plata = n => '$' + Number(n).toFixed(2).replace(/\.00$/, '');
 export function textoComprobante(n, p) {
-  return `✅ Comprobante de pago Glow\nNegocio: ${n.nombre}\nConcepto: ${p.concepto === 'instalacion' ? 'Instalación' : 'Mensualidad plan ' + n.plan}\nMonto: ${plata(p.monto)}\nMétodo: ${p.metodo}\nFecha: ${p.fecha.slice(0, 10)}\nN.º ${p.id.toUpperCase()}\nPróximo cobro: ${n.cobro?.proximo || '-'}\n(Este comprobante no es una factura fiscal.)`;
+  return `✅ Comprobante de pago Glow\nNegocio: ${n.nombre}\nConcepto: ${nombreConcepto(p.concepto, n.plan)}\nMonto: ${plata(p.monto)}\nMétodo: ${p.metodo}\nFecha: ${p.fecha.slice(0, 10)}\nN.º ${p.id.toUpperCase()}\nPróximo cobro: ${n.cobro?.proximo || '-'}\n(Este comprobante no es una factura fiscal.)`;
 }
 export function textoFallo(n, monto, r) {
   return r.pausar
@@ -84,6 +90,7 @@ export async function registrar(env, n, { concepto, monto, metodo, codOper, guar
   const p = { id: uid('pg'), tid: n.id, concepto, monto, metodo, nota: codOper ? `${metodo === 'Yappy' ? 'Yappy' : 'Tilopay'} ${codOper}` : '', fecha };
   let c = n.cobro || {};
   if (concepto === 'instalacion') c = { ...c, instPagada: c.instPagada || fecha };
+  else if (concepto === 'verificacion') c = { ...c, verificada: fecha, credito: VERIFICACION }; // la prueba sigue; el día 15 se cobra el primer mes menos $1
   else c = trasPago(c, hoy);
   if (guardar) c = { ...c, auto: true, cancelada: null, token: 'tilopay', tarjeta: ultimos ? 'Tarjeta •••• ' + String(ultimos).slice(-4) : 'Tarjeta guardada' }; // token: solo indica que hay tarjeta; la real está en privado/cobro
   await DB.escribir(env, `negocios/glow/pagos/${p.id}`, p);

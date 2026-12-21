@@ -59,3 +59,16 @@ test('precio especial: mensualidad fija, sin mitad de precio', () => {
   assert.equal(montoMensual({ plan: 'Business', cobro: { precioEspecial: 30, mitad: true } }), 30);
   assert.equal(montoMensual({ plan: 'Business', cobro: {} }), 119);
 });
+
+import { esperado, faltaTarjeta, VERIFICACION } from './cobros.js';
+test('tarjeta para la prueba: $1 de verificación que se descuenta del primer mes', () => {
+  assert.equal(VERIFICACION, 1);
+  assert.equal(esperado({ plan: 'Pro', cobro: {} }, 'verificacion'), 1);
+  assert.equal(montoMensual({ plan: 'Pro', cobro: { credito: 1 } }), 78);
+  assert.equal(montoMensual({ plan: 'Pro', cobro: { credito: 1, pagos: 1 } }), 79);
+  assert.equal(trasPago({ proximo: '2027-01-15', credito: 1 }, '2027-01-15').credito, 0);
+  assert.equal(faltaTarjeta({ cobro: { requiereTarjeta: true } }), true);
+  assert.equal(faltaTarjeta({ cobro: { requiereTarjeta: true, verificada: '2027-01-01' } }), false);
+  assert.equal(faltaTarjeta({ cobro: { requiereTarjeta: true, pagos: 1 } }), false);
+  assert.equal(faltaTarjeta({ cobro: {} }), false);
+});
