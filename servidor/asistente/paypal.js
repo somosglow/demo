@@ -1,4 +1,4 @@
-// PayPal activo desde el 21 dic 2026 (claves rotadas 13:56).
+// PayPal activo desde el 21 dic 2026 (clave recargada 14:19).
 /* PayPal para la mensualidad o la instalación que los negocios le pagan a Glow (no para abonos de citas: ese dinero es del salón).
    Botón oficial de PayPal en la app (saldo PayPal o tarjeta). El servidor crea la orden con el monto que toca y, al aprobarla
    la persona, la captura y verifica estado, monto y moneda antes de registrar el pago.
