@@ -1,6 +1,7 @@
 /* Glow Plataforma — capa de datos multi-negocio.
    Modo demo: todo vive en este navegador (localStorage) y se sincroniza en vivo entre pestañas.
    La forma de los datos es la misma que tendrá la base real (Firestore): cada documento lleva tid (id del negocio). */
+import { confPais, formatear, PAISES } from './paises.js';
 import VIT from './vitrina.js';
 import { flujo, rellenar } from './flujos.js';
 const KEY = 'glow.plataforma.v5';
@@ -16,8 +17,14 @@ export const fromMin = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 export const parse = s => { const [d, t = '00:00'] = s.split('T'); const [y, mo, da] = d.split('-').map(Number); const [h, mi] = t.split(':').map(Number); return new Date(y, mo - 1, da, h, mi); };
 export const iso = d => `${ymd(d)}T${hm(d)}`;
 export const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-export const money = n => '$' + (Math.round(n * 100) / 100).toFixed(2).replace(/\.00$/, '');
-export const ITBMS = 0.07;
+/* Multipaís: la moneda y el impuesto son los del negocio que se está viendo (usarPais lo fija al abrir su app o su panel). */
+let PAIS = confPais(null);
+export let ITBMS = PAIS.tasa; // tasa de impuesto del negocio actual (el nombre se queda por compatibilidad)
+export let IMP = PAIS.impuesto;
+export function usarPais(t) { PAIS = confPais(t); ITBMS = PAIS.tasa; IMP = PAIS.impuesto; }
+export const pais = () => PAIS;
+export const impTxt = () => PAIS.tasa ? `${PAIS.impuesto} ${+(PAIS.tasa * 100).toFixed(2)}%` : PAIS.impuesto;
+export const money = n => formatear(n, PAIS);
 
 let db = null;
 export const _nube = { hook: null, silencio: false };
@@ -680,6 +687,8 @@ const MEMB = {
   salon: [['Blower Club', 45, '4 blowers al mes'], ['Cabello perfecto', 85, '4 blowers + 1 hidratación profunda al mes']],
   spa: [['Calma mensual', 65, '1 masaje de 60 min al mes + 10% en productos'], ['Bienestar total', 120, '2 masajes + 1 facial al mes']],
   estetica: [['Cejas siempre', 25, '2 diseños de cejas al mes'], ['Mirada perfecta', 55, 'Cejas + lifting de pestañas cada mes']] };
+export { PAISES, confPais };
+export function paisDelNavegador() { try { const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; return Object.entries(PAISES).find(([, p]) => p.tz === tz)?.[0] || 'PA'; } catch (e) { return 'PA'; } }
 export const ZONAS = { 'san francisco': [8.993, -79.505], 'costa del este': [9.012, -79.462], 'coronado': [8.534, -79.893], 'via espana': [8.999, -79.522], 'vía españa': [8.999, -79.522], 'bella vista': [8.983, -79.527], 'obarrio': [8.990, -79.517], 'el dorado': [9.007, -79.546], 'chorrera': [8.880, -79.783], 'arraijan': [8.948, -79.660], 'san miguelito': [9.033, -79.500], 'condado del rey': [9.028, -79.530], 'albrook': [8.973, -79.553], 'punta pacifica': [8.979, -79.509], 'vista alegre': [8.928, -79.700], 'david': [8.427, -82.431], 'santiago': [8.100, -80.983], 'colon': [9.359, -79.900], 'colón': [9.359, -79.900], 'chitre': [7.964, -80.429], 'boquete': [8.780, -82.441], 'penonome': [8.519, -80.357], 'las tablas': [7.765, -80.274], 'bocas': [9.340, -82.241], 'panama': [8.983, -79.519], 'panamá': [8.983, -79.519] };
 export function geoDe(t) { if (t.geo) return t.geo; const z = (t.zona || '').toLowerCase(); const k = Object.keys(ZONAS).find(k => z.includes(k)); const g = ZONAS[k || 'panamá']; return [g[0] + (Math.random() - .5) * .004, g[1] + (Math.random() - .5) * .004]; }
 /** distancia en km entre dos puntos [lat, lon] */
@@ -700,12 +709,12 @@ const PRODUCTOS = {
   spa: [['Aceite de masaje', 18, 10], ['Vela aromática', 15, 8], ['Crema corporal', 20, 12]],
   estetica: [['Sérum de pestañas', 28, 7], ['Gel de cejas', 12, 10], ['Desmaquillante', 14, 9]] };
 export const estiloDe = tipo => ({ barberia: 'elegante', spa: 'natural', unas: 'vibrante', salon: 'clasico', estetica: 'natural' }[tipo] || 'claro');
-export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#FF7A59', color2 = '#FFB547', tel = '', equipo = ['Ana', 'Luis'], plan = 'Básico', demo = false, inst = 'propia', servicios = null, estilo = '', ref = '' }) {
-  const tid = uid('t'); const invitacion = Math.random().toString(36).slice(2, 8).toUpperCase();
+export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#FF7A59', color2 = '#FFB547', tel = '', equipo = ['Ana', 'Luis'], plan = 'Básico', demo = false, inst = 'propia', servicios = null, estilo = '', ref = '', pais = 'PA' }) {
+  const tid = uid('t'); const cp = confPais({ pais }); const invitacion = Math.random().toString(36).slice(2, 8).toUpperCase();
   let slug = nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'negocio';
   while (tenant(slug)) slug += '-' + Math.floor(Math.random() * 9);
   const anio = new Date().getFullYear();
-  const t = { id: tid, slug, invitacion, nombre, tipo, zona, color, color2, tel, plan, estilo: estilo || estiloDe(tipo), estado: 'activo', creado: iso(new Date()), demo, ref: ref ? String(ref).toUpperCase() : '',
+  const t = { id: tid, slug, invitacion, nombre, tipo, zona, color, color2, tel, plan, pais: cp.codigo, tz: cp.tz, moneda: cp.moneda, impuesto: { nombre: cp.impuesto, tasa: cp.tasa }, estilo: estilo || estiloDe(tipo), estado: 'activo', creado: iso(new Date()), demo, ref: ref ? String(ref).toUpperCase() : '',
     cobro: demo ? null : (() => { const mg = !!(ref && aliado(ref)); const f = inst === 'propia' ? ymd(addDays(new Date(), PRUEBA_DIAS + (mg ? 30 : 0))) : ''; return { alta: ymd(new Date()), inst, instPagada: '', proximo: f, prueba: f, mesGratis: mg, avisos: {} }; })(),
     horario: HOR(), deposito: { activo: !!demo, modo: 'opcional', tipo: 'fijo', monto: 5, pct: 20, a: 'todos', metodos: ['Yappy', 'Tarjeta'] }, politica: 'Puedes cancelar o cambiar gratis hasta 4 horas antes.',
     fidelidad: { meta: 12, premio: 'Servicio gratis', regalo: 2, sello: 'logo', fondo: 'marca' }, referidos: { activo: true, pct: 10, sellos: 1 }, avisos: { h24: true, antes: 120, gracias: true, tetoca: 21 },

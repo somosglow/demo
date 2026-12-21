@@ -127,7 +127,7 @@ export function render(el, [slug]) {
     const pintar = () => { const prop = +($('#c-p')?.value || 0); const sub = b.total, it = sub * S.ITBMS, tot = sub + it + prop - (b.pago?.pagado || 0);
       $('#c-tot').textContent = S.money(tot); $('#c-it').textContent = S.money(it); };
     sheet(`<h2>Cobrar</h2><div class="mut sm">${esc(S.client(b.cid)?.nombre)} · ${b.items.map(i => esc(S.service(i)?.nombre)).join(' + ')}</div>
-      <div class="card flat" style="margin-top:14px"><div class="row sp sm"><span>Servicios</span><span>${S.money(b.total)}</span></div><div class="row sp sm"><span>ITBMS 7%</span><span id="c-it"></span></div>${b.pago?.pagado ? `<div class="row sp sm"><span>Depósito pagado</span><span>-${S.money(b.pago.pagado)}</span></div>` : ''}
+      <div class="card flat" style="margin-top:14px"><div class="row sp sm"><span>Servicios</span><span>${S.money(b.total)}</span></div><div class="row sp sm"><span>${S.impTxt()}</span><span id="c-it"></span></div>${b.pago?.pagado ? `<div class="row sp sm"><span>Depósito pagado</span><span>-${S.money(b.pago.pagado)}</span></div>` : ''}
       <div class="field" style="margin-top:10px"><label>Propina</label><input id="c-p" type="number" inputmode="decimal" value="0"></div><div class="row sp"><span class="b">A cobrar</span><span class="b" style="font-size:24px" id="c-tot"></span></div></div>
       <div class="row" style="margin:14px 0">${['Yappy', 'Tarjeta', 'Efectivo'].map(k => `<button class="chip ${k === met ? 'on' : ''} g" style="justify-content:center" data-met="${k}">${k}</button>`).join('')}</div>
       <button class="btn w" id="c-ok">${ic('check', 18)} Cobrado</button>`);

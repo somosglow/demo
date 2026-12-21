@@ -111,7 +111,7 @@ export function render(el, [slug]) {
 
   function cobrar(bid) {
     const b = S.booking(bid); const c = cli(b); const sub = b.total; const dep = b.pago?.pagado || 0; let met = 'Yappy', prop = 0;
-    const pinta2 = () => { const itb = +(sub * .07).toFixed(2), tot = +(sub + itb + prop).toFixed(2); $('#cb-tot').innerHTML = `${S.money(Math.max(0, tot - dep))}`; $('#cb-det').innerHTML = `Servicio ${S.money(sub)} · ITBMS ${S.money(itb)}${prop ? ' · propina ' + S.money(prop) : ''}${dep ? ' · menos depósito ' + S.money(dep) : ''}`; };
+    const pinta2 = () => { const itb = +(sub * S.ITBMS).toFixed(2), tot = +(sub + itb + prop).toFixed(2); $('#cb-tot').innerHTML = `${S.money(Math.max(0, tot - dep))}`; $('#cb-det').innerHTML = `Servicio ${S.money(sub)} · ITBMS ${S.money(itb)}${prop ? ' · propina ' + S.money(prop) : ''}${dep ? ' · menos depósito ' + S.money(dep) : ''}`; };
     sheet(`<div class="row"><div class="g"><div class="xs mut">Cobrar a</div><h2>${esc(c.nombre || '')}</h2><div class="sm mut">${esc(svcs(b))} · con ${esc(S.member(b.staffId)?.nombre || '')}</div></div></div>
       <div class="card glass c" style="margin:14px 0"><div class="xs mut">Total a cobrar</div><div class="disp" style="font-size:44px;font-weight:800" id="cb-tot"></div><div class="xs mut" id="cb-det"></div></div>
       <label>Método</label><div class="grid g4" style="margin-bottom:12px">${METODOS.map(k => `<button class="chip ${k === met ? 'on' : ''}" data-met="${k}" style="justify-content:center">${k}</button>`).join('')}</div>

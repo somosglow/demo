@@ -15,3 +15,12 @@ test('sin número no se envía', () => { assert.equal(planear([m(1, '')], { plan
 test('el cuerpo de plantilla lleva negocio y texto en una línea', () => {
   const c = cuerpoWA('plantilla', '50761234567', 'Hola\nmañana 9 am', { plantilla: 'glow_aviso', negocio: 'Barbería Ejemplo' });
   assert.equal(c.template.name, 'glow_aviso'); assert.deepEqual(c.template.components[0].parameters.map(p => p.text), ['Barbería Ejemplo', 'Hola mañana 9 am']); });
+
+import { paraWA as pw } from './envios.js';
+test('paraWA multipaís', () => {
+  assert.equal(pw('6123-4567'), '50761234567');
+  assert.equal(pw('+57 300 123 4567'), '573001234567');
+  assert.equal(pw('300 123 4567', '57'), '573001234567');
+  assert.equal(pw('55 1234 5678', '52'), '525512345678');
+  assert.equal(pw('+507 6123-4567', '57'), '50761234567');
+});

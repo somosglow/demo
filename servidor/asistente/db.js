@@ -4,10 +4,17 @@
    En el negocio (público) solo van los ids de sus cuentas: cuentas = { whatsapp: '<phone_number_id>', instagram: '<ig id>', facebook: '<page id>' }.
    Los tokens de Meta van en negocios/{tid}/privado/canales = { whatsapp: { token }, instagram: { token }, facebook: { token } }. */
 
+import { confPais, formatear } from '../../plataforma/js/paises.js';
 const ahora = () => new Date().toISOString();
 /* Hora de Panamá (UTC-5, sin horario de verano) en el mismo formato que usa la app: AAAA-MM-DDTHH:MM */
 export const ahoraPA = (d = new Date()) => new Date(d.getTime() - 5 * 3600e3).toISOString().slice(0, 16);
 export const hoyPA = () => ahoraPA().slice(0, 10);
+/* Hora local de cada negocio (multipaís): t.tz es una zona IANA, p. ej. America/Bogota. Sin tz = Panamá. */
+export const tzDe = t => (t && typeof t.tz === 'string' && t.tz) || 'America/Panama';
+export function ahoraEn(tz, d = new Date()) {
+  try { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]));
+    return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; } catch (e) { return ahoraPA(d); } }
+export const hoyEn = tz => ahoraEn(tz).slice(0, 10);
 /* Fechas guardadas: las del servidor llevan Z (UTC); las de la app son hora de Panamá sin zona. */
 const ms = f => { const s = String(f || ''); return Date.parse(/Z$|[+-]\d\d:\d\d$/.test(s) ? s : s + '-05:00'); };
 const toMin = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
@@ -76,7 +83,7 @@ export async function guardarMensaje(env, ch, de, t) {
 }
 export const ultimosMensajes = async (env, ch, n) => ((await leer(env, `negocios/${ch.tid}/chats/${ch.id}`))?.msgs || []).slice(-n);
 
-export const servicios = async (env, tid) => (await lista(env, `negocios/${tid}/services`)).filter(s => s.activo !== false && !s.borrado && !s.clase?.cupo).map(s => ({ id: s.id, nombre: s.nombre, precio: `$${s.precio}`, minutos: s.dur }));
+export const servicios = async (env, tid, n = null) => (await lista(env, `negocios/${tid}/services`)).filter(s => s.activo !== false && !s.borrado && !s.clase?.cupo).map(s => ({ id: s.id, nombre: s.nombre, precio: formatear(s.precio, confPais(n)), minutos: s.dur }));
 
 /* Horas libres: horario del negocio (o del profesional) menos las citas ocupadas, cada 15 minutos, hora de Panamá. */
 export async function horasLibres(env, tid, sid, fecha, staffId) {
@@ -89,7 +96,7 @@ export async function horasLibres(env, tid, sid, fecha, staffId) {
     const usos = new Set(deDia.filter(o => { const a = toMin(o.inicio.slice(11, 16)); return a < t + s.dur && a + (o.dur || 30) > t && (o.items || []).some(i => (sv(i)?.recursos || []).includes(rid)); }).map(o => sv(o.items?.[0])?.clase ? 'c' + o.items[0] + o.inicio : o.inicio + Math.random()));
     return usos.size < +r.cantidad; });
   const dia = new Date(fecha + 'T12:00:00').getDay();
-  const pa = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Panama' }));
+  const ahoraN = ahoraEn(tzDe(n)); const pa = new Date(ahoraN + ':00');
   const esHoy = `${pa.getFullYear()}-${String(pa.getMonth() + 1).padStart(2, '0')}-${String(pa.getDate()).padStart(2, '0')}` === fecha; const minAhora = pa.getHours() * 60 + pa.getMinutes() + 30;
   const out = [];
   for (const m of equipo.filter(m => m.activo !== false && (!staffId || m.id === staffId) && (!m.servicios || !m.servicios.length || m.servicios.includes(sid)))) {
@@ -119,8 +126,9 @@ export async function crearCita(env, n, { servicio_id, profesional_id, inicio, n
   return { ok: true, codigo, pase: `https://somosglowapp.com/plataforma/?nube=1#/s/${n.slug}?cita=${codigo}`, cita_id: b.id };
 }
 export async function proximaCita(env, tid, tel) {
+  const neg = await leer(env, `negocios/${tid}`).catch(() => null);
   const c = (await lista(env, `negocios/${tid}/clients`)).find(x => dig(x.tel) === dig(tel)); if (!c) return { encontrada: false };
-  const b = (await consulta(env, `negocios/${tid}`, 'bookings', 'cid', c.id)).filter(x => x.estado === 'confirmada' && x.inicio >= ahoraPA()).sort((x, y) => x.inicio.localeCompare(y.inicio))[0];
+  const b = (await consulta(env, `negocios/${tid}`, 'bookings', 'cid', c.id)).filter(x => x.estado === 'confirmada' && x.inicio >= ahoraEn(tzDe(neg))).sort((x, y) => x.inicio.localeCompare(y.inicio))[0];
   return b ? { encontrada: true, cita_id: b.id, inicio: b.inicio, servicio_id: b.items[0], profesional_id: b.staffId, codigo: b.codigo } : { encontrada: false };
 }
 export async function cancelarCita(env, tid, id) {

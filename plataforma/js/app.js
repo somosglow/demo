@@ -69,6 +69,7 @@ async function ir() {
     try { limpiar && limpiar(); } catch (e) {}
     limpiar = null; closeSheet(); window.scrollTo(0, 0);
     if (!(await guardia(hq).catch(e => { console.warn('nube', e); import('./pagos.js').then(P => P.reportar('nube-inicio', e)).catch(() => {}); return true; }))) return;
+    fijarPais(hq);
     const M = await mod();
     app.classList.remove('vt'); void app.offsetWidth; app.classList.add('vt');
     limpiar = M.render(app, m.slice(1)) || null;
@@ -77,6 +78,11 @@ async function ir() {
   }
   location.hash = '#/';
 }
+/* Multipaís: moneda e impuesto del negocio que se está viendo (en el panel de Glow y la página general, dólares). */
+let slugPais = null;
+function fijarPais(hq) { const m = hq.match(/^#\/s\/([^/?]+)/); slugPais = m ? decodeURIComponent(m[1]).toLowerCase() : null; aplicarPais(); }
+function aplicarPais() { try { const t = slugPais && S.tenants().find(x => x.slug === slugPais); S.usarPais(t || null); } catch (e) {} }
+S.onChange(aplicarPais);
 addEventListener('hashchange', ir); ir();
 /* Enlaces que solo bajan a una sección de la misma pantalla (sin cambiar de ruta). */
 /* Botones de imprimir (la CSP no deja usar onclick en el HTML). */

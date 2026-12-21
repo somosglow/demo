@@ -94,7 +94,7 @@ async function registrar(tid) {
 
 function nuevo(el) {
   const publico = !location.hash.startsWith('#/glow');
-  const d = { nombre: '', tipo: 'barberia', zona: '', tel: '', equipo: [{ nombre: '', sids: null, comision: 40 }], mismoServ: true, comDistinta: false, comision: 40, color: PALETAS[0][0], color2: PALETAS[0][1], plan: 'Pro', inst: 'propia', logo: '', portada: '', servicios: null, clientes: '', estilo: '' }; let paso = 0;
+  const d = { pais: S.paisDelNavegador(), nombre: '', tipo: 'barberia', zona: '', tel: '', equipo: [{ nombre: '', sids: null, comision: 40 }], mismoServ: true, comDistinta: false, comision: 40, color: PALETAS[0][0], color2: PALETAS[0][1], plan: 'Pro', inst: 'propia', logo: '', portada: '', servicios: null, clientes: '', estilo: '' }; let paso = 0;
   // leer fotos con IA solo se ofrece si el servidor tiene la clave (si no, el botón no aparece)
   let ia = false; import('./pagos.js').then(PG => fetch(PG.servidor() + '/negocios/funciones')).then(r => r.json()).then(j => { if (j.ia) { ia = true; if (paso === 2 || paso === 4) pinta(); } }).catch(() => {});
   if (publico) try { const b = JSON.parse(localStorage.getItem('glow.borrador') || 'null'); if (b && Date.now() - b.t < 14 * 864e5 && b.d?.nombre) { Object.assign(d, b.d); paso = Math.min(4, b.paso || 0); setTimeout(() => toast('Seguimos donde te quedaste ✨', 'check'), 400); } } catch (e) {}
@@ -114,8 +114,9 @@ function nuevo(el) {
   const p0 = () => `<h1 class="in" style="font-size:32px;margin:18px 0 0">Empecemos por lo básico</h1>${sub(1)}
     <div class="in2" style="margin-top:18px"><div class="field"><label>Nombre de tu negocio</label><input id="d-n" value="${esc(d.nombre)}" placeholder="Ej.: Barbería Los Reyes" autocomplete="organization" enterkeyhint="next"></div>
     <label>¿Qué tipo de negocio es?</label><div class="grid g2" style="margin-bottom:14px">${Object.entries(S.TIPOS).map(([k, v]) => `<button class="chip ${d.tipo === k ? 'on' : ''}" data-tipo="${k}" style="justify-content:flex-start;padding:12px 14px;gap:8px"><span style="font-size:20px">${ICT[k] || '✨'}</span>${v}</button>`).join('')}</div>
-    <div class="field"><label>¿Dónde queda?</label><input id="d-z" list="d-zl" value="${esc(d.zona)}" placeholder="Ej.: San Francisco" autocomplete="address-level2" enterkeyhint="next"><datalist id="d-zl">${ZONAS.map(z => `<option value="${z}, Panamá">`).join('')}</datalist></div>
-    <div class="field"><label>WhatsApp del negocio</label><input id="d-t" type="tel" inputmode="tel" value="${esc(d.tel)}" placeholder="6000-0000" autocomplete="tel-national" maxlength="9" enterkeyhint="done"><div class="xs mut" style="margin-top:4px">Aquí te avisamos de cada cita nueva.</div></div></div>`;
+    <div class="field"><label>País</label><select id="d-pa">${Object.entries(S.PAISES).map(([k, p]) => `<option value="${k}" ${k === d.pais ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select></div>
+    <div class="field"><label>¿Dónde queda?</label><input id="d-z" list="d-zl" value="${esc(d.zona)}" placeholder="${d.pais === 'PA' ? 'Ej.: San Francisco' : 'Ciudad y barrio'}" autocomplete="address-level2" enterkeyhint="next"><datalist id="d-zl">${d.pais === 'PA' ? ZONAS.map(z => `<option value="${z}, Panamá">`).join('') : ''}</datalist></div>
+    <div class="field"><label>WhatsApp del negocio</label><input id="d-t" type="tel" inputmode="tel" value="${esc(d.tel)}" placeholder="6000-0000" autocomplete="tel-national" maxlength="16" enterkeyhint="done"><div class="xs mut" style="margin-top:4px">Aquí te avisamos de cada cita nueva.</div></div></div>`;
   const vista = () => `<div class="cover in" style="margin-top:14px;padding:18px;${d.portada ? `background:linear-gradient(180deg,rgba(10,12,18,.1),rgba(10,12,18,.7)),url(${d.portada}) center/cover` : ''}"><div class="row" style="position:relative;z-index:1">${d.logo ? `<div class="av" style="background:#fff url(${d.logo}) center/contain no-repeat"></div>` : `<div class="av" style="--c:#fff;color:var(--brand)">${esc(ini(d.nombre || 'Tu negocio'))}</div>`}<div class="g"><div class="b">${esc(d.nombre || 'Tu negocio')}</div><div class="xs" style="opacity:.85">${esc(S.TIPOS[d.tipo])}</div></div><span class="btn sm" style="background:#fff;color:#0F1420">Reservar</span></div></div>
     <p class="xs mut c" style="margin:6px 0 0">Así te ven tus clientes</p>`;
   const p1 = () => `<h1 class="in" style="font-size:32px;margin:18px 0 0">Tu marca</h1>${sub(2)}${vista()}
@@ -206,7 +207,7 @@ function nuevo(el) {
     tilt(el); confetti([t.color2, t.color, '#0F1420']);
   };
   const leer = () => { const v = k => $(k)?.value;
-    if (paso === 0) { d.nombre = (v('#d-n') || '').trim(); d.zona = v('#d-z') || ''; d.tel = v('#d-t') || ''; }
+    if (paso === 0) { d.nombre = (v('#d-n') || '').trim(); d.zona = v('#d-z') || ''; d.pais = v('#d-pa') || d.pais; d.tel = v('#d-t') || ''; }
     if (paso === 1) { d.color = v('#d-c') || d.color; d.color2 = v('#d-c2') || d.color2; }
     if (paso === 2) $$('[data-sv]').forEach(i => { const [n, k] = i.dataset.sv.split('|'); d.servicios[+n][k] = ['dur', 'precio'].includes(k) ? +i.value || 0 : i.value; });
     if (paso === 3) $$('[data-eq]').forEach(i => { const [n, k] = i.dataset.eq.split('|'); d.equipo[+n][k] = k === 'comision' ? Math.min(100, Math.max(0, +i.value || 0)) : i.value; });

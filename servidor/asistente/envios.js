@@ -11,12 +11,15 @@
    - ENVIO_NEGOCIOS: lista separada por comas de los negocios (id o slug) que ya pueden enviar de verdad. Vacía = ninguno.
    - Número que envía: el del negocio si tiene WhatsApp conectado (Pro); si no, el número de Glow (GLOW_WA_PHONE_ID + secreto GLOW_WA_TOKEN). */
 import * as DB from './db.js';
+import { PAISES } from '../../plataforma/js/paises.js';
+const codigoTel = n => PAISES[n?.pais]?.tel || '507';
 
 export const TOPE_DIA = 5;
 const GRAPH = 'https://graph.facebook.com/v21.0';
 export const digitos = t => String(t || '').replace(/\D/g, '');
 /** Número para la API de WhatsApp: 8 dígitos panameños → con 507 delante. */
-export const paraWA = t => { const d = digitos(t); return d.length === 8 ? '507' + d : d; };
+/* Número para WhatsApp con código de país: si viene con "+" se respeta; si no, se le pone el del país del negocio (Panamá por defecto). */
+export const paraWA = (t, codigo = '507') => { const d = digitos(t); if (/^\s*\+/.test(String(t || ''))) return d; if (codigo === '507') return d.length === 8 ? '507' + d : d; return d.startsWith(codigo) && d.length > 10 ? d : codigo + d.replace(/^0+/, ''); };
 
 /**
  * Decide qué hacer con cada mensaje pendiente (función pura, se prueba sin red).
@@ -48,11 +51,11 @@ export async function enviarPendientes(env) {
   for (const n of await DB.negociosReales(env)) {
     let pend = await DB.outboxPendiente(env, n.id); if (!pend.length) continue;
     // Avisos viejos (más de 12 h en cola, p. ej. mientras el envío estaba apagado) no se mandan tarde: quedan "vencido".
-    const limite = new Date(Date.parse(DB.ahoraPA() + ':00Z') - 12 * 3600e3).toISOString().slice(0, 16);
+    const limite = new Date(Date.parse(DB.ahoraEn(DB.tzDe(n)) + ':00Z') - 12 * 3600e3).toISOString().slice(0, 16);
     const viejos = pend.filter(m => m.fecha && String(m.fecha).slice(0, 16) < limite); pend = pend.filter(m => !viejos.includes(m));
     if (real) for (const m of viejos) await DB.marcarEnvio(env, n.id, m.id, { estado: 'vencido' });
     if (!pend.length) continue;
-    const hoy = DB.hoyPA(); const topes = await DB.topesDelDia(env, n.id, hoy);
+    const hoy = DB.hoyEn(DB.tzDe(n)); const topes = await DB.topesDelDia(env, n.id, hoy);
     const ventana = await DB.ventana24h(env, n.id);
     const propio = n.canales?.whatsapp?.token && n.cuentas?.whatsapp;
     const phoneId = propio ? n.cuentas.whatsapp : env.GLOW_WA_PHONE_ID; const token = propio ? n.canales.whatsapp.token : env.GLOW_WA_TOKEN;
@@ -64,7 +67,7 @@ export async function enviarPendientes(env) {
     if (!r.real || !phoneId || !token) continue; // ensayo, o sin número configurado: no se toca nada
     for (const { m, accion } of plan) {
       if (accion === 'texto' || accion === 'plantilla') {
-        const para = paraWA(m.tel);
+        const para = paraWA(m.tel, codigoTel(n));
         const res = await fetch(`${GRAPH}/${phoneId}/messages`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
           body: JSON.stringify(cuerpoWA(accion, para, m.texto, { plantilla, negocio: n.nombre })) });
         const j = await res.json().catch(() => ({}));

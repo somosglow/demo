@@ -4,7 +4,7 @@ import * as CK from './checkout.js';
 import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, MESES, toast, sheet, closeSheet, confetti, tilt, setBrand, vibrar, ics, wa, estrellas, avatar , tarjetaFid, selloHtml , animarFid, llenarFid , celebrarPremio, leerImagen, pagoSheet } from './ui.js';
 import qrcode from '../vendor/qrcode.mjs';
 
-const PAISES = [['507', '🇵🇦'], ['1', '🇺🇸'], ['57', '🇨🇴'], ['58', '🇻🇪'], ['506', '🇨🇷'], ['52', '🇲🇽'], ['593', '🇪🇨'], ['51', '🇵🇪'], ['34', '🇪🇸'], ['53', '🇨🇺'], ['505', '🇳🇮'], ['54', '🇦🇷']];
+const PAISES = [['507', '🇵🇦'], ['1', '🇺🇸'], ['57', '🇨🇴'], ['58', '🇻🇪'], ['506', '🇨🇷'], ['52', '🇲🇽'], ['593', '🇪🇨'], ['51', '🇵🇪'], ['56', '🇨🇱'], ['54', '🇦🇷'], ['55', '🇧🇷'], ['502', '🇬🇹'], ['503', '🇸🇻'], ['504', '🇭🇳'], ['505', '🇳🇮'], ['591', '🇧🇴'], ['595', '🇵🇾'], ['598', '🇺🇾'], ['34', '🇪🇸'], ['53', '🇨🇺']];
 const T_EN = { 'Reservar cita': 'Book now', 'Servicios': 'Services', 'Nuestro equipo': 'Our team', 'Ofertas': 'Deals', 'Lo que dicen': 'Reviews', 'Productos': 'Products', 'Regala': 'Gift', 'Sin cita': 'Walk-in', 'Mis citas': 'My bookings', '¿Con quién?': 'Who?', '¿Cuándo?': 'When?', 'Confirma tu cita': 'Confirm', 'Continuar': 'Continue', 'Todos': 'All', 'Elegir profesional': 'Choose professional', 'Elegir hora': 'Choose time', 'Confirmar reserva': 'Confirm booking', 'Horario y ubicación': 'Hours & location', 'Invita y gana': 'Invite & earn', 'Membresías': 'Memberships' };
 
 export function render(el, [slug]) {
@@ -161,7 +161,7 @@ export function render(el, [slug]) {
       <p class="xs dim c">${T().demo ? 'Demo: el pago es simulado.' : 'Apartas tu cupo ahora y pagas en el local; se activa al cobrarlo.'}</p>`);
     $$('.sheet [data-pm]').forEach(bn => bn.onclick = () => {
       const nombre = $('#pr-n').value.trim(), tel = $('#pr-t').value.trim(); if (nombre.length < 2) return toast('Escribe tu nombre', 'user'); if (tel.replace(/\D/g, '').length < 7) return toast('Revisa tu WhatsApp', 'wa');
-      localStorage.setItem(yoKey, JSON.stringify({ ...yo(), nombre, tel: '+507 ' + tel, telLocal: tel, pais: yo().pais || '507' }));
+      localStorage.setItem(yoKey, JSON.stringify({ ...yo(), nombre, tel: '+' + (yo().pais || S.pais().tel) + ' ' + tel, telLocal: tel, pais: yo().pais || S.pais().tel }));
       bn.innerHTML = 'Procesando…'; setTimeout(() => { try { const v = S.comprarPromo(pid, { nombre, tel: '+507 ' + tel }, bn.dataset.pm, { pendiente: !T().demo }); let ids = []; try { ids = JSON.parse(localStorage.getItem(vchKey)) || []; } catch (e) {} ids.push(v.id); localStorage.setItem(vchKey, JSON.stringify(ids)); closeSheet(); confetti(); verVch(v.id); inicio(); } catch (e) { toast(e.message, 'x'); closeSheet(); inicio(); } }, 900);
     });
   }
@@ -218,14 +218,14 @@ export function render(el, [slug]) {
   function confirmar() {
     st.paso = 3; const y = yo(); const t = T(); const c = q(); const m = S.member(st.asignado);
     const ab = abonoDe(t, c.total, y.tel); const dep = ab?.obligatorio ? ab.monto : 0; const confia = (t.demo || PG.abonoReal(t)) && !!S.abonoConf(t) && !ab; const paga = ab && (ab.obligatorio || st.abonar);
-    const pais = y.pais || '507';
+    const pais = y.pais || S.pais().tel;
     PG.calentar(t); if (PG.abonoEnLinea(t)) CK.precargar(); if (PG.yappyEnLinea(t)) CK.precargarYappy();
     shell(`<h2 class="in" style="margin:18px 0 14px">${L('Confirma tu cita')}</h2>
       <div class="card glass tilt in2"><div class="row pop"><div class="av r" style="--c:${m.color}">${esc(ini(m.nombre))}</div><div class="g"><div class="b">${fechaL(S.parse(st.fecha + 'T00:00'))}</div><div class="mut sm">${h12(st.hora)} · ${durL(c.dur)} · con ${esc(m.nombre)}</div><div class="xs mut">${esc(suc()?.nombre || '')}</div></div></div>
         <hr>${c.lineas.map(l => `<div class="row sp sm" style="margin:6px 0"><span>${esc(l.nombre)}${l.oferta ? ` <span class="pill br" style="font-size:10px">${esc(l.oferta)}</span>` : ''}</span><span>${S.money(l.base)}</span></div>`).join('')}
         ${c.extras.map(e => `<div class="row sp sm" style="margin:6px 0"><span class="mut">+ ${esc(e.nombre)}</span><span>${S.money(e.precio)}</span></div>`).join('')}
         ${c.descuento ? `<div class="row sp sm" style="margin:6px 0;color:var(--ok)"><span>Descuentos${c.cupon ? ' · ' + esc(c.cupon.codigo) : ''}</span><span>-${S.money(c.descuento)}</span></div>` : ''}
-        <div class="row sp" style="margin-top:10px"><span class="b">Total</span><span class="b" style="font-size:22px">${S.money(c.total)}</span></div><div class="xs dim">+ ITBMS 7% al pagar en el local</div></div>
+        <div class="row sp" style="margin-top:10px"><span class="b">Total</span><span class="b" style="font-size:22px">${S.money(c.total)}</span></div>${S.ITBMS ? `<div class="xs dim">+ ${S.impTxt()} al pagar en el local</div>` : ''}</div>
       <div class="row in3" style="margin-top:12px"><input id="f-cup" placeholder="¿Tienes un cupón?" value="${esc(st.cupon)}" style="text-transform:uppercase"><button class="btn ghost" data-a="cupon">Aplicar</button></div>
       ${domCard()}
       ${fichaCard()}
@@ -536,7 +536,7 @@ export function render(el, [slug]) {
     const responder = txt => { const s = norm(txt);
       const sv = S.services(tid).find(x => norm(x.nombre).split(/\s+/).some(w => w.length > 3 && s.includes(w)));
       if (/hora|abre|cierra|horario|abierto/.test(s)) return 'Nuestro horario: ' + [1, 2, 3, 4, 5, 6, 0].map(d => `${DIAS[d]} ${(t.horario[d] || []).map(([a, b]) => h12(a) + '–' + h12(b)).join(', ') || 'cerrado'}`).join(' · ');
-      if (sv) return `${sv.nombre}: ${precioTxt(sv)} (+ITBMS), dura ${durL(sv.dur)}. Tócalo en la lista de servicios y elige tu hora 👇`;
+      if (sv) return `${sv.nombre}: ${precioTxt(sv)} (+${S.IMP}), dura ${durL(sv.dur)}. Tócalo en la lista de servicios y elige tu hora 👇`;
       if (/precio|cuanto|cuesta|vale|costo/.test(s)) return 'Algunos precios: ' + S.services(tid).slice(0, 5).map(x => `${x.nombre} ${precioTxt(x)}`).join(' · ') + '. Todos están en la lista de servicios.';
       if (/oferta|promo|descuento|cupon/.test(s)) { const o = S.offers(tid).filter(o => o.activa); return o.length ? 'Ofertas activas: ' + o.map(x => `${x.titulo} (${x.desc})`).join(' · ') : 'Ahora no hay ofertas, pero si invitas a un amigo ambos ganan 💌'; }
       if (/membres|club|mensual/.test(s)) { const m = (t.membresias || []).filter(x => x.activa); return m.length ? 'Membresías: ' + m.map(x => `${x.nombre} ${S.money(x.precio)}/mes (${x.incluye})`).join(' · ') : 'Por ahora no tenemos membresías.'; }
