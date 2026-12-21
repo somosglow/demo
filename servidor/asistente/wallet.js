@@ -8,7 +8,7 @@ const b64u = s => { const by = new TextEncoder().encode(typeof s === 'string' ? 
 const txt = (v, n = 80) => ({ defaultValue: { language: 'es', value: String(v || '').slice(0, n) || ' ' } });
 const color = c => /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#FF7A59';
 const idSeguro = s => String(s).replace(/[^\w.-]/g, '_').slice(0, 120);
-const ICONO = 'https://somosglow.github.io/demo/plataforma/img/wallet-icono.png';
+const ICONO = 'https://somosglowapp.com/plataforma/img/wallet-icono.png';
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 export function fechaTexto(inicio) {
@@ -20,7 +20,7 @@ export const disponible = env => !!(env.GOOGLE_WALLET_ISSUER && env.FIREBASE_SER
 
 export async function firmar(env, payload) {
   const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
-  const cuerpo = b64u({ alg: 'RS256', typ: 'JWT' }) + '.' + b64u({ iss: sa.client_email, aud: 'google', typ: 'savetowallet', origins: ['https://somosglow.github.io'], iat: Math.floor(Date.now() / 1000), payload });
+  const cuerpo = b64u({ alg: 'RS256', typ: 'JWT' }) + '.' + b64u({ iss: sa.client_email, aud: 'google', typ: 'savetowallet', origins: ['https://somosglowapp.com', 'https://www.somosglowapp.com', 'https://somosglow.github.io'], iat: Math.floor(Date.now() / 1000), payload });
   const pem = sa.private_key.replace(/-----[^-]+-----/g, '').replace(/\s/g, ''); const der = Uint8Array.from(atob(pem), c => c.charCodeAt(0));
   const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
   const f = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(cuerpo)));

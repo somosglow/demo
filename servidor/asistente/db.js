@@ -109,7 +109,7 @@ export async function crearCita(env, n, { servicio_id, profesional_id, inicio, n
   await escribir(env, `negocios/${n.id}/bookings/${b.id}`, b);
   await escribir(env, `negocios/${n.id}/ocupado/${b.id}`, { staffId: b.staffId, inicio, dur: b.dur, estado: 'confirmada', sucursal: 'principal' });
   await escribir(env, `negocios/${n.id}/outbox/${uid('m')}`, { tid: n.id, canal: 'Panel', estado: 'entregado', tipo: 'Nueva cita por el asistente', texto: `${nombre} agendó ${s.nombre} el ${inicio.replace('T', ' a las ')} por ${origen}.`, fecha: ahora(), para: 'dueno' });
-  return { ok: true, codigo, pase: `https://somosglow.github.io/demo/plataforma/?nube=1#/s/${n.slug}?cita=${codigo}`, cita_id: b.id };
+  return { ok: true, codigo, pase: `https://somosglowapp.com/plataforma/?nube=1#/s/${n.slug}?cita=${codigo}`, cita_id: b.id };
 }
 export async function proximaCita(env, tid, tel) {
   const c = (await lista(env, `negocios/${tid}/clients`)).find(x => dig(x.tel) === dig(tel)); if (!c) return { encontrada: false };

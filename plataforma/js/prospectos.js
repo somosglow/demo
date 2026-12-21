@@ -15,7 +15,7 @@ const WANDER = '50761305139';
 const hoy = () => S.ymd(new Date());
 const masDias = n => S.ymd(S.addDays(new Date(), n));
 const lista = () => S._col('prospectos').filter(p => p.tid === 'glow');
-const link = p => `https://somosglow.github.io/demo/?negocio=${encodeURIComponent(p.negocio)}&o=${p.canal === 'Instagram' ? 'ig' : 'wa'}`;
+const link = p => `https://somosglowapp.com/?negocio=${encodeURIComponent(p.negocio)}&o=${p.canal === 'Instagram' ? 'ig' : 'wa'}`;
 const telWa = t => { const d = String(t || '').replace(/\D/g, ''); return d.length === 8 ? '507' + d : d; };
 
 export function mensaje(p, n = (p.toque || 0) + 1) {

@@ -25,7 +25,7 @@ document.body.insertAdjacentHTML("beforeend",`<div id="gx-tip">👋 ¿Tienes dud
 const $=id=>document.getElementById(id),M=$("gx-m"),H=[];
 const neg=new URLSearchParams(location.search).get("negocio")||"";
 const pagina=location.pathname.includes("presentacion")?"presentacion":location.pathname.includes("propuesta")?"propuesta":"demo";
-const agendar=pagina==="demo"?`<a href="#" data-go="pn3">Agendar mi demo aquí</a>`:`<a href="https://somosglow.github.io/demo/${neg?"?negocio="+encodeURIComponent(neg):""}">Agendar mi demo aquí</a>`;
+const agendar=pagina==="demo"?`<a href="#" data-go="pn3">Agendar mi demo aquí</a>`:`<a href="https://somosglowapp.com/${neg?"?negocio="+encodeURIComponent(neg):""}">Agendar mi demo aquí</a>`;
 const wa=`<a target="_blank" rel="noopener" href="https://wa.me/${WA}?text=${encodeURIComponent("Hola Glow, tengo una pregunta"+(neg?" sobre "+neg:""))}">escríbenos por WhatsApp</a>`;
 const K=[
  [/precio|cu[aá]nto|cuesta|costo|vale|tarifa|plan/i,`Así funciona el precio (15 días gratis, sin instalación y sin contrato):\n• Personal: $25 al mes, para quien trabaja solo.\n• Básico: $49 al mes, hasta 5 profesionales.\n• Pro: $79 al mes, hasta 12, con asistente con IA que agenda por WhatsApp, Instagram y Facebook.\n• Business: $119 al mes, varias sucursales.\nNo hay instalación: la creas tú en 10 minutos. Pagando anual te regalamos 2 meses.\n\n¿Quieres verlo funcionando con tu negocio? ${agendar}`],

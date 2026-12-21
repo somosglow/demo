@@ -43,7 +43,7 @@ export function variables(t, b, { cliente, profesional, servicios, link }) {
 /** Lo llama el Cron Trigger cada 5 minutos, antes de enviar la cola. */
 export async function generar(env) {
   const ahora = DB.ahoraPA(); const hoy = ahora.slice(0, 10); const manana = new Date(Date.parse(hoy + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
-  const app = env.APP_URL || 'https://somosglow.github.io/demo/plataforma/'; let total = 0;
+  const app = env.APP_URL || 'https://somosglowapp.com/plataforma/?nube=1'; let total = 0;
   for (const t of await DB.negociosReales(env)) {
     const citas = (await DB.lista(env, `negocios/${t.id}/bookings`)).filter(b => b.estado === 'confirmada' && [hoy, manana].includes(String(b.inicio).slice(0, 10)));
     const toca = porEnviar(t, citas, ahora); if (!toca.length) continue;

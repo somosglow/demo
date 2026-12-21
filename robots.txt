@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /plataforma/js/
+Sitemap: https://somosglowapp.com/sitemap.xml

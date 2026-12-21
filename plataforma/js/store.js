@@ -843,7 +843,7 @@ export function agendarCapacitacion(tid, { fecha, hora }) {
   if (t.tel) msg(tid, { canal: 'WhatsApp', para: 'dueno', tipo: 'Capacitación agendada', tel: t.tel, texto: `📅 Listo, ${t.nombre}: tu capacitación de Glow es el ${cuando} (${modo.toLowerCase()}). ${modo === 'En tu local' ? 'Te visitamos con el material para tu local.' : 'Te mandamos el link de la videollamada el día antes.'} Ten a mano tu lista de servicios, precios y horarios.` });
 }
 /** Link de pago que Glow le manda al negocio por WhatsApp (en la versión real lo genera Tilopay). */
-export const linkPagoGlow = (t, concepto) => (typeof location !== 'undefined' ? location.href.split('#')[0] : 'https://somosglow.github.io/demo/plataforma/') + '#/pagar/' + t.slug + (concepto ? '?c=' + concepto : '');
+export const linkPagoGlow = (t, concepto) => (typeof location !== 'undefined' ? location.href.split('#')[0] : 'https://somosglowapp.com/plataforma/') + '#/pagar/' + t.slug + (concepto ? '?c=' + concepto : '');
 export const cuotaInst = t => INSTALACION[t?.cobro?.inst || 'propia'] ?? 0;
 export const aliados = () => db.aliados.filter(a => !a.borrado);
 export const aliado = cod => db.aliados.find(a => a.codigo.toUpperCase() === String(cod || '').toUpperCase());
@@ -872,15 +872,15 @@ export function estadoCobro(t) {
 const msgGlow = (para, o) => msg(para, { canal: 'Panel', estado: 'entregado', ...o });
 /* Instalación: 7 días desde el pago. Cada paso marcado le avisa al dueño por WhatsApp y queda en su panel. */
 export const PASOS_INST = [
-  ['pago', 'Pago de instalación', t => `¡Bienvenido a Glow, ${t.nombre}! 🧡 En 7 días tu app queda en línea. Primer paso: llena este formulario con tus servicios, precios, equipo y horarios: https://somosglow.github.io/demo/onboarding/`],
+  ['pago', 'Pago de instalación', t => `¡Bienvenido a Glow, ${t.nombre}! 🧡 En 7 días tu app queda en línea. Primer paso: llena este formulario con tus servicios, precios, equipo y horarios: https://somosglowapp.com/onboarding/`],
   ['datos', 'Formulario de datos recibido', () => 'Recibimos tus datos ✓ Ya estamos armando tu app con tu logo y tus colores.'],
-  ['app', 'App creada con su marca', t => `Tu app ya existe ✓ Mírala aquí: https://somosglow.github.io/demo/plataforma/?s=${t.slug}`],
+  ['app', 'App creada con su marca', t => `Tu app ya existe ✓ Mírala aquí: https://somosglowapp.com/plataforma/?s=${t.slug}`],
   ['google', 'Perfil de Google optimizado', () => 'Listo tu perfil de Google ✓ Ahora tiene el botón de reservar y la app para dejar reseñas.'],
   ['material', 'Vinil, póster NFC y stickers a impresión', () => 'Tu vinil, tu póster NFC y los stickers de tus estaciones están en impresión 🖨️', t => (t.cobro?.inst || 'completa') === 'completa'],
   ['meta', 'Meta y asistente IA conectados', () => 'Tu asistente ya responde y agenda solo por WhatsApp, Instagram y Facebook ✓', t => ['Pro', 'Business'].includes(t.plan) && (t.cobro?.inst || 'completa') !== 'propia'],
   ['visita', 'Instalación y capacitación', () => '¡Gracias por recibirnos! Tu equipo ya sabe usar Glow ✓ Cualquier duda, escríbeme por aquí.'],
   ['reel', 'Reel en colaboración publicado', () => 'Ya está publicado el reel en colaboración 🎬 Compártelo en tus historias.', t => (t.cobro?.inst || 'completa') === 'completa'],
-  ['linea', 'App en línea (empieza la mensualidad)', t => `🎉 ¡${t.nombre} ya está en línea! Desde hoy tus clientes reservan solos aquí: https://somosglow.github.io/demo/plataforma/?s=${t.slug}`],
+  ['linea', 'App en línea (empieza la mensualidad)', t => `🎉 ¡${t.nombre} ya está en línea! Desde hoy tus clientes reservan solos aquí: https://somosglowapp.com/plataforma/?s=${t.slug}`],
 ];
 export const pasosInst = t => PASOS_INST.filter(p => !p[3] || p[3](t));
 export function pasoInstalacion(tid, k, hecho = true) {

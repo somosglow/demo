@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Glow App</title>
+<script>
+/* Links cortos de Glow: somosglowapp.com/<salón>[/panel|/equipo|/recepcion|/tv|/accesos], /glow, /crear, /aliado/<código>.
+   GitHub Pages sirve esta página para cualquier ruta que no exista; aquí la llevamos a la app. */
+(function () {
+  var p = location.pathname.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean).map(decodeURIComponent);
+  var app = '/plataforma/?nube=1';
+  var q = location.search ? '&' + location.search.slice(1) : '';
+  var destino = null;
+  var VISTAS = ['panel', 'equipo', 'recepcion', 'tv', 'accesos'];
+  if (!p.length) destino = '/';
+  else if (p[0] === 'glow') destino = app + q + '#/glow';
+  else if (p[0] === 'crear') destino = app + q + '#/crear';
+  else if (p[0] === 'aliado' && p[1]) destino = app + q + '#/aliado/' + encodeURIComponent(p[1].toUpperCase());
+  else if (p[0] === 'negocios') destino = app + q + '#/negocios';
+  else if (/^[a-z0-9][a-z0-9-]{1,60}$/i.test(p[0]) && (!p[1] || VISTAS.indexOf(p[1]) >= 0))
+    destino = app + q + '#/s/' + p[0].toLowerCase() + (p[1] ? '/' + p[1] : '') + (location.hash ? location.hash.replace(/^#\/?/, '?') : '');
+  if (destino) location.replace(destino);
+  else document.addEventListener('DOMContentLoaded', function () { document.getElementById('msg').hidden = false; });
+})();
+</script>
+<style>body{font-family:system-ui,-apple-system,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;color:#222;text-align:center}a{color:#FF7A59}</style>
+</head>
+<body>
+<div id="msg" hidden><h1>No encontramos esta página</h1><p><a href="/">Ir a Glow App</a></p></div>
+</body>
+</html>

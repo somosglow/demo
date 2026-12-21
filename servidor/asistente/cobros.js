@@ -109,7 +109,7 @@ export async function aviso(req, env) {
 export const diasEntre = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 864e5);
 /** Mensajes de la prueba gratis de 15 días: día 3 (¿compartiste tu link?), día 12 (tus números) y día 14 (termina mañana). */
 export function mensajePrueba(n, faltan, numeros = {}) {
-  const link = `https://somosglow.github.io/demo/plataforma/#/s/${n.slug}`; const P = PRECIOS[n.plan] ?? 49;
+  const link = `https://somosglowapp.com/${n.slug}`; const P = PRECIOS[n.plan] ?? 49;
   if (faltan === 12) return { clave: 'p3', texto: `Hola 👋 ¿Ya compartiste tu link de citas? Ponlo en tu Instagram, en tu estado de WhatsApp y mándaselo a tus clientes: ${link}
 Entre más lo compartas, más citas te llegan solas. Si necesitas ayuda, responde aquí.` };
   if (faltan === 3) return { clave: 'p12', texto: `📊 Tu prueba de Glow en números:

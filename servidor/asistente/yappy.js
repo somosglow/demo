@@ -10,7 +10,7 @@
 
 export const API = { prod: 'https://apipagosbg.bgeneral.cloud', uat: 'https://api-comecom-uat.yappycloud.com' };
 export const CDN = { prod: 'https://bt-cdn.yappy.cloud/v1/cdn/web-component-btn-yappy.js', uat: 'https://bt-cdn-uat.yappycloud.com/v1/cdn/web-component-btn-yappy.js' };
-export const DOMINIO = 'https://somosglow.github.io'; // lo que el dueño escribe como "sitio web" del botón en Yappy Comercial
+export const DOMINIO = 'https://somosglowapp.com'; // lo que el dueño escribe como "sitio web" del botón en Yappy Comercial
 export const ESTADOS = { E: 'pagado', R: 'rechazado', C: 'cancelado', X: 'vencido' };
 
 const dinero = n => (Math.round(Number(n) * 100) / 100).toFixed(2);

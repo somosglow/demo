@@ -16,8 +16,8 @@ export const { dinero, montoCuadra } = TP;
 /* ---------- Rutas del servidor ---------- */
 const json = (o, s = 200, extra = {}) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', ...cors(), ...extra } });
 /* Solo la app de Glow puede llamar a estas rutas desde el navegador (APP_ORIGENES, separadas por coma). */
-let ORIGEN = 'https://somosglow.github.io';
-export const fijarOrigen = (req, env) => { const o = req.headers.get('origin') || ''; const ok = String(env.APP_ORIGENES || 'https://somosglow.github.io').split(',').map(x => x.trim()); ORIGEN = ok.includes(o) ? o : ok[0]; return !o || ok.includes(o); };
+let ORIGEN = 'https://somosglowapp.com';
+export const fijarOrigen = (req, env) => { const o = req.headers.get('origin') || ''; const ok = String(env.APP_ORIGENES || 'https://somosglowapp.com,https://somosglow.github.io').split(',').map(x => x.trim()); ORIGEN = ok.includes(o) ? o : ok[0]; return !o || ok.includes(o); };
 export const cors = () => ({ 'access-control-allow-origin': ORIGEN, vary: 'origin', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-allow-headers': 'content-type' });
 /* Límite de intentos por IP (por instancia del servidor; además conviene una regla de Cloudflare). */
 const VISTAS = new Map();
@@ -28,7 +28,7 @@ export function demasiados(req, max = 20, ventanaMs = 60e3) {
 const ir = url => new Response(null, { status: 302, headers: { location: url } });
 const credNegocio = async (env, tid) => { const p = await DB.leer(env, `negocios/${tid}/privado/pagos`); return p?.apiuser && p?.password && p?.key ? { apiuser: p.apiuser, password: p.password, key: p.key } : null; };
 export const credGlow = env => env.TILOPAY_USER && env.TILOPAY_PASS && env.TILOPAY_KEY ? { apiuser: env.TILOPAY_USER, password: env.TILOPAY_PASS, key: env.TILOPAY_KEY } : null;
-const appUrl = (env, n) => `${env.APP_URL || 'https://somosglow.github.io/demo/plataforma/'}#/s/${n.slug}`;
+const appUrl = (env, n) => `${env.APP_URL || 'https://somosglowapp.com/plataforma/?nube=1'}#/s/${n.slug}`;
 
 /** Abono máximo que permite el negocio para un total (misma regla que la app, store.js → abonoConf/abonoPara). */
 export function abonoMaximo(n, total) {
@@ -201,7 +201,7 @@ export async function wallet(req, env) {
   if (!WL.disponible(env)) return new Response('Google Wallet todavía no está activado en Glow.', { status: 503 });
   if (!/^[\w-]{3,40}$/.test(tid) || !(/^[\w-]{3,40}$/.test(bid) || /^[\w-]{3,40}$/.test(cid))) return new Response('faltan datos', { status: 400 });
   const n = await DB.leer(env, `negocios/${tid}`); if (!n) return new Response('no existe', { status: 404 });
-  const app = (env.APP_URL || 'https://somosglow.github.io/demo/plataforma/') + '#/s/' + n.slug;
+  const app = (env.APP_URL || 'https://somosglowapp.com/plataforma/?nube=1') + '#/s/' + n.slug;
   let pase;
   if (bid) {
     const b = await DB.leer(env, `negocios/${tid}/bookings/${bid}`); if (!b) return new Response('no existe', { status: 404 });
@@ -296,7 +296,7 @@ export async function retorno(req, env, { registrarGlow, esperadoGlow }) {
   const q = new URL(req.url).searchParams; const t = q.get('t'); const tid = q.get('tid') || '';
   const n = /^[\w-]{3,40}$/.test(tid) ? await DB.leer(env, `negocios/${tid}`) : null;
   if (!n) return new Response('Negocio no encontrado', { status: 404 });
-  const volver = (extra) => ir(t === 'glow' ? `${env.APP_URL || 'https://somosglow.github.io/demo/plataforma/'}#/pagar/${n.slug}?${extra}` : `${appUrl(env, n)}?${extra}`);
+  const volver = (extra) => ir(t === 'glow' ? `${env.APP_URL || 'https://somosglowapp.com/plataforma/?nube=1'}#/pagar/${n.slug}?${extra}` : `${appUrl(env, n)}?${extra}`);
   if (t === 'abono') {
     const bid = q.get('bid') || ''; const b = /^[\w-]{3,40}$/.test(bid) ? await DB.leer(env, `negocios/${tid}/bookings/${bid}`) : null; const cred = await credNegocio(env, tid);
     if (!b || !cred || !b.pago?.orden) return volver('pago=no');
