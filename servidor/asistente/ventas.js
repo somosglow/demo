@@ -1,4 +1,4 @@
-// Puente con Glow Ventas activo (VENTAS_CLAVE).
+// Puente con Glow Ventas activo (VENTAS_CLAVE). Meta conectada 21 dic.
 /* Puente con Glow Ventas (Google Apps Script en somosglowapp@gmail.com).
    - evento(): avisa al CRM cuando alguien crea su app, paga o agenda su capacitación, para que el lead cambie de etapa,
      le llegue el correo al cliente y el aviso a Wander.
