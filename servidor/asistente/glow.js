@@ -49,6 +49,7 @@ export function deGlow(env, data, meta = {}) {
 export async function procesar(env, data, deps = {}) {
   if (data.object !== 'page' && data.object !== 'instagram') return;
   const meta = (await DB.leer(env, 'sistema/glow_meta').catch(() => null)) || {};
+  if (data.object === 'instagram' && !meta.ig && !env.GLOW_IG_ID && env.GLOW_PAGE_TOKEN) await descubrirIG(env, data, meta);
   const { mensajes, ecos } = deGlow(env, data, meta);
   for (const x of ecos) if (x.de) await DB.escribir(env, ruta(x), { callarHasta: Date.now() + SILENCIO_MS });
   for (const m of mensajes) {
@@ -125,6 +126,17 @@ export async function enviar(env, m, texto) {
   const tk = await tokenPagina(env);
   return fetch(`${GRAPH}/${env.GLOW_FB_PAGE_ID}/messages`, { method: 'POST', headers: { authorization: `Bearer ${tk}`, 'content-type': 'application/json' },
     body: JSON.stringify({ recipient: { id: m.de }, messaging_type: 'RESPONSE', message: { text: texto.slice(0, 1900) } }) });
+}
+
+/* Si aún no sabemos el id de Instagram de Glow: preguntamos a Meta de quién es la cuenta que recibió el mensaje.
+   Si es @glowapp.oficial (GLOW_IG_USUARIO), lo guardamos. Así no hace falta ningún permiso extra de la página. */
+async function descubrirIG(env, data, meta) {
+  const usuario = String(env.GLOW_IG_USUARIO || 'glowapp.oficial').toLowerCase();
+  const tk = encodeURIComponent(await tokenPagina(env));
+  for (const e of data.entry || []) {
+    const j = await (await fetch(`${GRAPH}/${e.id}?fields=username&access_token=${tk}`)).json().catch(() => ({}));
+    if (String(j.username || '').toLowerCase() === usuario) { meta.ig = String(e.id); await DB.escribir(env, 'sistema/glow_meta', { ig: meta.ig }); return; }
+  }
 }
 
 /** Suscribe la página de Glow a la app (mensajes de Facebook e Instagram). Una vez; queda marcado en Firestore. */
