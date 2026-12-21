@@ -46,7 +46,12 @@ export async function enviarPendientes(env) {
   const real = env.ENVIO_REAL === '1'; const resumen = [];
   const permitidos = new Set(String(env.ENVIO_NEGOCIOS || '').split(',').map(x => x.trim()).filter(Boolean));
   for (const n of await DB.negociosReales(env)) {
-    const pend = await DB.outboxPendiente(env, n.id); if (!pend.length) continue;
+    let pend = await DB.outboxPendiente(env, n.id); if (!pend.length) continue;
+    // Avisos viejos (más de 12 h en cola, p. ej. mientras el envío estaba apagado) no se mandan tarde: quedan "vencido".
+    const limite = new Date(Date.parse(DB.ahoraPA() + ':00Z') - 12 * 3600e3).toISOString().slice(0, 16);
+    const viejos = pend.filter(m => m.fecha && String(m.fecha).slice(0, 16) < limite); pend = pend.filter(m => !viejos.includes(m));
+    if (real) for (const m of viejos) await DB.marcarEnvio(env, n.id, m.id, { estado: 'vencido' });
+    if (!pend.length) continue;
     const hoy = DB.hoyPA(); const topes = await DB.topesDelDia(env, n.id, hoy);
     const ventana = await DB.ventana24h(env, n.id);
     const propio = n.canales?.whatsapp?.token && n.cuentas?.whatsapp;
