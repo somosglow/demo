@@ -132,7 +132,7 @@ export async function suscribir(env) {
   if (!env.GLOW_PAGE_TOKEN || !env.GLOW_FB_PAGE_ID) return;
   const hecho = await DB.leer(env, 'sistema/glow_meta');
   if (hecho?.suscrito && hecho?.ig) return;
-  if (hecho?.intento && Date.now() - hecho.intento < 3600e3) return; // reintenta cada hora si falló
+  if (hecho?.intento && Date.now() - hecho.intento < 600e3) return; // reintenta cada 10 minutos si falló
   const tk = encodeURIComponent(await tokenPagina(env));
   const r = await fetch(`${GRAPH}/${env.GLOW_FB_PAGE_ID}/subscribed_apps?subscribed_fields=messages,message_echoes&access_token=${tk}`, { method: 'POST' });
   const j = await r.json().catch(() => ({}));
