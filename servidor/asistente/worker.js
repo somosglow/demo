@@ -46,6 +46,7 @@ export default {
       if (url.pathname.startsWith('/pagos/yappy/ipn-regalo/')) return PAG.regaloIpn(req, env).catch(e => { console.error('yappy ipn regalo', e); return new Response('{"success":false}', { status: 500 }); });
       if (url.pathname === '/pagos/yappy/glow' && req.method === 'POST') return PAG.glowYappy(req, env, { montoMensual: COB.montoMensual, cuotaInstalacion: COB.cuotaInstalacion }).catch(falla);
       if (url.pathname.startsWith('/pagos/yappy/ipn-glow/')) return PAG.glowYappyIpn(req, env, { registrarGlow: COB.registrar, esperadoGlow: COB.esperado }).catch(e => { console.error('yappy ipn glow', e); return new Response('{"success":false}', { status: 500 }); });
+      if (url.pathname === '/pagos/paypal/estado') return PP.probar(env, PAG.cors()).catch(falla);
       if (url.pathname === '/pagos/paypal/orden' && req.method === 'POST') return PP.orden(req, env, { montoMensual: COB.montoMensual, cuotaInstalacion: COB.cuotaInstalacion, cors: PAG.cors() }).catch(falla);
       if (url.pathname === '/pagos/paypal/capturar' && req.method === 'POST') return PP.capturar(req, env, { registrarGlow: COB.registrar, cors: PAG.cors() }).catch(falla);
       if (url.pathname === '/pagos/yappy/probar' && req.method === 'POST') return PAG.yappyProbar(req).catch(falla);

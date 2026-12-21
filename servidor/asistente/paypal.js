@@ -6,12 +6,17 @@
 import * as DB from './db.js';
 
 /* El ID de cliente es público (va al navegador); la clave secreta jamás. Si alguien las cruzó al cargarlas, no se publica nada. */
-const cid = env => String(env.PAYPAL_CLIENT_ID || '').replace(/\s+/g, ''), sec = env => String(env.PAYPAL_SECRET || '').replace(/\s+/g, '');
+const limpio = v => String(v || '').replace(/\s+/g, '');
+const cid = env => limpio(env.PAYPAL_ID_PUBLICO || env.PAYPAL_CLIENT_ID);
+// La clave secreta: PAYPAL_SECRET; si por error quedó en el otro secreto, se toma la que no es el ID.
+const sec = env => [env.PAYPAL_SECRET, env.PAYPAL_CLIENT_ID].map(limpio).find(v => v && v !== cid(env)) || '';
 const idValido = env => cid(env) !== sec(env) && /^[AB][\w-]{40,}$/.test(cid(env));
 export const idPublico = env => configurado(env) && idValido(env) ? cid(env) : '';
+/** GET /pagos/paypal/estado: prueba las claves pidiendo un token a PayPal (no muestra valores). */
+export async function probar(env, cors) { if (!configurado(env)) return json({ ok: false, estado: 'falta' }, 200, cors); try { await token(env); return json({ ok: true }, 200, cors); } catch (e) { return json({ ok: false, estado: 'clave rechazada por PayPal' }, 200, cors); } }
 /** Para el diagnóstico (sin mostrar valores): 'ok', 'falta' o 'cruzadas'. */
 export const estado = env => !configurado(env) ? 'falta' : idValido(env) ? 'ok' : 'cruzadas';
-export const configurado = env => !!(env.PAYPAL_CLIENT_ID && env.PAYPAL_SECRET);
+export const configurado = env => !!(cid(env) && sec(env));
 const base = env => env.PAYPAL_ENV === 'sandbox' ? 'https://api-m.sandbox.paypal.com' : 'https://api-m.paypal.com';
 const dinero = n => (Math.round(Number(n) * 100) / 100).toFixed(2);
 const json = (o, s = 200, cors = {}) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...cors } });
