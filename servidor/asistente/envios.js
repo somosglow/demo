@@ -55,6 +55,7 @@ export async function enviarPendientes(env) {
     const viejos = pend.filter(m => m.fecha && String(m.fecha).slice(0, 16) < limite); pend = pend.filter(m => !viejos.includes(m));
     if (real) for (const m of viejos) await DB.marcarEnvio(env, n.id, m.id, { estado: 'vencido' });
     if (!pend.length) continue;
+    n.canales = await DB.canales(env, n.id);
     const hoy = DB.hoyEn(DB.tzDe(n)); const topes = await DB.topesDelDia(env, n.id, hoy);
     const ventana = await DB.ventana24h(env, n.id);
     const propio = n.canales?.whatsapp?.token && n.cuentas?.whatsapp;

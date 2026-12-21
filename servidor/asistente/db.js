@@ -147,9 +147,21 @@ export async function pasarAPersona(env, tid, ch, motivo) {
 }
 
 /* ---------- envío real de avisos (envios.js) ---------- */
+/* Negocios reales. Ahorro de lecturas (plan gratis de Firestore: 50 mil al día): la lista se reutiliza 60 s dentro del
+   mismo cron (recordatorios + envíos) y los canales (tokens) se leen solo cuando hacen falta, con canales(). */
+let memoNeg = null;
 export async function negociosReales(env) {
-  const ns = (await lista(env, 'negocios')).filter(n => n.id !== 'glow' && n.demo !== true && n.activo !== false);
-  return Promise.all(ns.map(async n => ({ ...n, canales: (await leer(env, `negocios/${n.id}/privado/canales`)) || {} })));
+  if (memoNeg && Date.now() - memoNeg.t < 60e3) return memoNeg.v;
+  const v = (await lista(env, 'negocios')).filter(n => n.id !== 'glow' && n.demo !== true && n.activo !== false);
+  memoNeg = { t: Date.now(), v }; return v;
+}
+export const canales = async (env, tid) => (await leer(env, `negocios/${tid}/privado/canales`)) || {};
+/** Documentos de una colección con campo entre desde (incluido) y hasta (excluido). Un solo campo: no necesita índice. */
+export async function rango(env, padre, col, campo, desde, hasta) {
+  const f = (op, v) => ({ fieldFilter: { field: { fieldPath: campo }, op, value: aFS(v) } });
+  const j = await api(env, `${base(env)}${padre ? '/' + padre : ''}:runQuery`, { method: 'POST', body: JSON.stringify({ structuredQuery: { from: [{ collectionId: col }],
+    where: { compositeFilter: { op: 'AND', filters: [f('GREATER_THAN_OR_EQUAL', desde), f('LESS_THAN', hasta)] } } } }) });
+  return (j || []).filter(x => x.document).map(x => doc(x.document));
 }
 export const outboxPendiente = async (env, tid) => (await consulta(env, `negocios/${tid}`, 'outbox', 'estado', 'pendiente')).filter(m => (m.canal || 'WhatsApp') === 'WhatsApp');
 export const marcarEnvio = (env, tid, id, datos) => escribir(env, `negocios/${tid}/outbox/${id}`, datos);

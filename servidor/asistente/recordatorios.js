@@ -46,7 +46,9 @@ export async function generar(env) {
   for (const t of await DB.negociosReales(env)) {
     // cada negocio en su propia hora local (multipaís)
     const ahora = DB.ahoraEn(DB.tzDe(t)); const hoy = ahora.slice(0, 10); const manana = new Date(Date.parse(hoy + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
-    const citas = (await DB.lista(env, `negocios/${t.id}/bookings`)).filter(b => b.estado === 'confirmada' && [hoy, manana].includes(String(b.inicio).slice(0, 10)));
+    const pasado = new Date(Date.parse(manana + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
+    // solo las citas de hoy y mañana (antes se leía toda la colección cada 5 minutos y se agotaba la cuota gratis)
+    const citas = (await DB.rango(env, `negocios/${t.id}`, 'bookings', 'inicio', hoy, pasado)).filter(b => b.estado === 'confirmada' && [hoy, manana].includes(String(b.inicio).slice(0, 10)));
     const toca = porEnviar(t, citas, ahora); if (!toca.length) continue;
     const [svs, eq] = await Promise.all([DB.lista(env, `negocios/${t.id}/services`), DB.lista(env, `negocios/${t.id}/staff`)]);
     const servicios = Object.fromEntries(svs.map(s => [s.id, s])); const link = `https://somosglowapp.com/${t.slug}`;
