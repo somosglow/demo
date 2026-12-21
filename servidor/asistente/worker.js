@@ -8,6 +8,7 @@ import * as PAG from './pagos.js';
 import * as REG from './registro.js';
 import * as WA from './whatsapp.js';
 import * as SAL from './salud.js';
+import * as PP from './paypal.js';
 import { PAISES, confPais, formatear } from '../../plataforma/js/paises.js';
 import { generar as generarRecordatorios } from './recordatorios.js';
 
@@ -19,7 +20,7 @@ export default {
     if (url.pathname === '/cobros/aviso') return COB.aviso(req, env).catch(e => { console.error('cobros', e); return new Response('error', { status: 500 }); });
     // Qué funciones opcionales están encendidas (la app esconde las que no tienen clave)
     if (url.pathname === '/salud') return SAL.respuesta(env).catch(e => new Response(JSON.stringify({ ok: false, problemas: ['No se pudo leer la base: ' + e.message] }), { status: 503 }));
-    if (url.pathname === '/negocios/funciones') { PAG.fijarOrigen(req, env); return new Response(JSON.stringify({ ia: !!env.ANTHROPIC_API_KEY, yappyGlow: !!PAG.credYappyGlow(env) }), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=300', ...PAG.cors() } }); }
+    if (url.pathname === '/negocios/funciones') { PAG.fijarOrigen(req, env); return new Response(JSON.stringify({ ia: !!env.ANTHROPIC_API_KEY, yappyGlow: !!PAG.credYappyGlow(env), paypal: PP.configurado(env) ? env.PAYPAL_CLIENT_ID : '' }), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=300', ...PAG.cors() } }); }
     // Pagos en línea con Tilopay: abono de citas (al negocio) y cobros de Glow (a los negocios)
     // Conectar el WhatsApp del negocio (Embedded Signup de Meta)
     if (url.pathname === '/whatsapp/conectar') {
@@ -45,6 +46,8 @@ export default {
       if (url.pathname.startsWith('/pagos/yappy/ipn-regalo/')) return PAG.regaloIpn(req, env).catch(e => { console.error('yappy ipn regalo', e); return new Response('{"success":false}', { status: 500 }); });
       if (url.pathname === '/pagos/yappy/glow' && req.method === 'POST') return PAG.glowYappy(req, env, { montoMensual: COB.montoMensual, cuotaInstalacion: COB.cuotaInstalacion }).catch(falla);
       if (url.pathname.startsWith('/pagos/yappy/ipn-glow/')) return PAG.glowYappyIpn(req, env, { registrarGlow: COB.registrar, esperadoGlow: COB.esperado }).catch(e => { console.error('yappy ipn glow', e); return new Response('{"success":false}', { status: 500 }); });
+      if (url.pathname === '/pagos/paypal/orden' && req.method === 'POST') return PP.orden(req, env, { montoMensual: COB.montoMensual, cuotaInstalacion: COB.cuotaInstalacion, cors: PAG.cors() }).catch(falla);
+      if (url.pathname === '/pagos/paypal/capturar' && req.method === 'POST') return PP.capturar(req, env, { registrarGlow: COB.registrar, cors: PAG.cors() }).catch(falla);
       if (url.pathname === '/pagos/yappy/probar' && req.method === 'POST') return PAG.yappyProbar(req).catch(falla);
       if (url.pathname === '/pagos/wallet') return PAG.wallet(req, env).catch(falla);
       if (url.pathname === '/pagos/estado') return PAG.estado(req, env).catch(falla);

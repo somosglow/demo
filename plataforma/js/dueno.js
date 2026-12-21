@@ -895,9 +895,10 @@ export function render(el, [slug, sec = 'inicio']) {
   function pagarGlow() {
     const t = T(); const pp = porPagar(t);
     const sub = pp.concepto === 'mensualidad';
-    const conYappy = PG.real(t) && funciones.yappyGlow;
+    const conYappy = PG.real(t) && funciones.yappyGlow; const conPayPal = PG.real(t) && !!funciones.paypal;
     const trasYappy = () => { closeSheet(); confetti(); toast('Pago recibido por Yappy ✦ Te enviamos el comprobante', 'check'); setTimeout(() => { miPlan(); if (!T().capacitacion) setTimeout(capGlow, 900); }, 1500); };
-    pagoSheet({ monto: pp.monto, a: 'GLOW APP', concepto: pp.txt, metodos: conYappy ? ['Tarjeta', 'Yappy', 'ACH'] : ['Tarjeta', 'ACH'], tel: t.tel || '', guardar: false,
+    pagoSheet({ monto: pp.monto, a: 'GLOW APP', concepto: pp.txt, metodos: [...(conYappy ? ['Tarjeta', 'Yappy'] : ['Tarjeta']), ...(conPayPal ? ['PayPal'] : []), 'ACH'], tel: t.tel || '', guardar: false,
+      paypalReal: conPayPal ? () => CK.pagarPayPal({ tid, glow: pp.concepto, clientId: funciones.paypal, monto: pp.monto, a: 'GLOW APP', concepto: pp.concepto === 'mensualidad' ? 'Mensualidad Glow · plan ' + t.plan : pp.txt, alPagar: () => { closeSheet(); confetti(); toast('Pago recibido por PayPal ✦ Te enviamos el comprobante', 'check'); setTimeout(() => { miPlan(); if (!T().capacitacion) setTimeout(capGlow, 900); }, 1500); } }) : null,
       yappyReal: conYappy ? () => CK.pagarYappy({ glow: pp.concepto, tid, monto: pp.monto, a: 'GLOW APP', concepto: pp.concepto === 'mensualidad' ? 'Mensualidad Glow · plan ' + t.plan : pp.txt, tel: t.tel || '', listo: ['¡Pago recibido!', 'Gracias. Tu plan de Glow sigue activo.'], alPagar: trasYappy }) : null,
       enLinea: PG.real(t) ? () => CK.pagarAqui({ datos: { tipo: 'glow', tid, c: pp.concepto, suscribir: sub }, respaldo: { ruta: '/cobros/enlace', datos: { tid, c: pp.concepto, guardar: sub } }, monto: pp.monto, a: 'GLOW APP', concepto: sub ? 'Suscripción Glow · plan ' + t.plan : pp.txt, suscripcion: sub, nota: sub ? textoSuscripcion(t, pp) : '' }) : null, onPagado: (m, ex = {}) => {
       if (!t.cobro) S.guardar('tenants', { id: tid, cobro: cobroDe(t) });

@@ -3,6 +3,7 @@
 # Las claves viven SOLO en GitHub → Settings → Secrets and variables → Actions (nunca en el código):
 #   CLOUDFLARE_API_TOKEN, FIREBASE_SERVICE_ACCOUNT, TILOPAY_KEY, TILOPAY_USER, TILOPAY_PASS,
 #   GLOW_YAPPY_ID y GLOW_YAPPY_CLAVE (Botón de Pago del Yappy Comercial de Glow, para las mensualidades)
+#   PAYPAL_CLIENT_ID y PAYPAL_SECRET (app de PayPal Business de Glow, para las mensualidades)
 name: Publicar servidor
 on:
   workflow_dispatch:
@@ -39,7 +40,9 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GLOW_YAPPY_ID: ${{ secrets.GLOW_YAPPY_ID }}
           GLOW_YAPPY_CLAVE: ${{ secrets.GLOW_YAPPY_CLAVE }}
+          PAYPAL_CLIENT_ID: ${{ secrets.PAYPAL_CLIENT_ID }}
+          PAYPAL_SECRET: ${{ secrets.PAYPAL_SECRET }}
         run: |
-          for k in FIREBASE_SERVICE_ACCOUNT TILOPAY_KEY TILOPAY_USER TILOPAY_PASS RESEND_API_KEY GOOGLE_WALLET_ISSUER ANTHROPIC_API_KEY GLOW_YAPPY_ID GLOW_YAPPY_CLAVE; do
+          for k in FIREBASE_SERVICE_ACCOUNT TILOPAY_KEY TILOPAY_USER TILOPAY_PASS RESEND_API_KEY GOOGLE_WALLET_ISSUER ANTHROPIC_API_KEY GLOW_YAPPY_ID GLOW_YAPPY_CLAVE PAYPAL_CLIENT_ID PAYPAL_SECRET; do
             if [ -n "${!k}" ]; then printf '%s' "${!k}" | npx -y wrangler@4 secret put "$k" >/dev/null && echo "$k cargada"; else echo "$k falta"; fi
           done

@@ -207,3 +207,34 @@ export function pagarYappy({ tid, bid, cita, gid, regalo, glow, monto, a, concep
     btn.addEventListener('eventError', e => { PG.reportar('yappy-evento', { message: JSON.stringify(e.detail || {}).slice(0, 200) }); });
   }).catch(e => { PG.reportar('yappy-cdn', e); $('#yp-btn') && ($('#yp-btn').innerHTML = '<div class="xs mut c">No pudimos cargar Yappy. Revisa tu conexión e intenta de nuevo.</div>'); });
 }
+
+/* ===== PayPal (solo pagos a Glow: mensualidad o instalación). Botón oficial; el servidor crea y captura la orden. ===== */
+let ppCargando = null;
+function cargarPayPal(clientId) {
+  if (window.paypal?.Buttons) return Promise.resolve(window.paypal);
+  return ppCargando ||= new Promise((ok, no) => {
+    const s = document.createElement('script'); s.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=USD&intent=capture&components=buttons&locale=es_PA`; s.async = true;
+    const t = setTimeout(() => { ppCargando = null; no(new Error('PayPal tardó en cargar')); }, 15000);
+    s.onload = () => { clearTimeout(t); window.paypal?.Buttons ? ok(window.paypal) : (ppCargando = null, no(new Error('No cargó PayPal'))); };
+    s.onerror = () => { clearTimeout(t); ppCargando = null; s.remove(); no(new Error('No cargó PayPal')); };
+    document.head.appendChild(s);
+  });
+}
+export function pagarPayPal({ tid, glow, clientId, monto, a, concepto, alPagar, alCancelar }) {
+  const m = '$' + Number(monto).toFixed(2).replace(/\.00$/, '');
+  sheet(`<div class="c"><div class="xs mut">${esc(concepto)}</div><div style="font-size:40px;font-weight:800;letter-spacing:-.03em;margin:4px 0 2px">${m}</div><div class="xs mut">Para ${esc(a)}</div></div>
+    <div id="pp-zona" style="margin-top:16px"><div id="pp-btn" style="min-height:48px"><div class="cargando" style="margin:0 auto"></div></div><div class="xs mut c" style="margin-top:10px">Pagas con tu cuenta PayPal o con tarjeta, en la ventana segura de PayPal.</div></div>`, { onClose: alCancelar });
+  const post = async (ruta, body) => { const r = await fetch(PG.servidor() + ruta, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'No se pudo completar el pago'); return j; };
+  cargarPayPal(clientId).then(paypal => {
+    const cont = $('#pp-btn'); if (!cont) return; cont.innerHTML = '';
+    paypal.Buttons({ style: { layout: 'vertical', shape: 'pill', label: 'pay', height: 48 },
+      createOrder: async () => (await post('/pagos/paypal/orden', { tid, c: glow })).id,
+      onApprove: async d => { $('#pp-zona').innerHTML = '<div class="card flat c"><div class="b">Confirmando tu pago…</div><div class="cargando" style="margin:12px auto 0"></div></div>';
+        try { await post('/pagos/paypal/capturar', { tid, orderID: d.orderID }); PG.reportar('paypal-ok', { message: 'glow-' + tid });
+          $('#pp-zona').innerHTML = `<div class="card flat c"><div class="ico" style="margin:0 auto;width:56px;height:56px;border-radius:18px;background:linear-gradient(135deg,#2F8CFF,#0A5BD3);color:#fff;border:0">${ic('check', 26)}</div><h3 style="margin:12px 0 4px">¡Pago recibido!</h3><div class="xs mut">Gracias. Tu plan de Glow sigue activo.</div></div>`;
+          setTimeout(() => alPagar && alPagar(), 1400);
+        } catch (e) { toast(e.message, 'x'); $('#pp-zona').innerHTML = `<div class="card flat c"><div class="b">No se completó el pago</div><div class="xs mut" style="margin-top:4px">${esc(e.message)}</div></div>`; } },
+      onError: e => { PG.reportar('paypal-error', { message: String(e?.message || e).slice(0, 200) }); toast('PayPal no pudo procesar el pago. Intenta otra vez o usa otra forma de pago.', 'x'); },
+    }).render('#pp-btn');
+  }).catch(e => { const c = $('#pp-btn'); if (c) c.innerHTML = `<div class="xs c" style="color:var(--bad)">${esc(e.message)}. Usa tarjeta o Yappy.</div>`; });
+}
