@@ -14,7 +14,7 @@ const sec = env => candidatas(env)[0] || '';
 const idValido = env => cid(env) !== sec(env) && /^[AB][\w-]{40,}$/.test(cid(env));
 export const idPublico = env => configurado(env) && idValido(env) ? cid(env) : '';
 /** GET /pagos/paypal/estado: prueba las claves pidiendo un token a PayPal (no muestra valores). */
-export async function probar(env, cors) { if (!configurado(env)) return json({ ok: false, estado: 'falta' }, 200, cors); try { await token(env); return json({ ok: true, candidatas: candidatas(env).length }, 200, cors); } catch (e) { return json({ ok: false, estado: 'clave rechazada por PayPal', candidatas: candidatas(env).length }, 200, cors); } }
+export async function probar(env, cors) { if (!configurado(env)) return json({ ok: false, estado: 'falta' }, 200, cors); try { await token(env); return json({ ok: true, candidatas: candidatas(env).length }, 200, cors); } catch (e) { return json({ ok: false, estado: 'clave rechazada por PayPal', detalle: ultimoError.slice(0, 160), idLargo: cid(env).length, claveLargo: sec(env).length, candidatas: candidatas(env).length }, 200, cors); } }
 /** Para el diagnóstico (sin mostrar valores): 'ok', 'falta' o 'cruzadas'. */
 export const estado = env => !configurado(env) ? 'falta' : idValido(env) ? 'ok' : 'cruzadas';
 export const configurado = env => !!(cid(env) && sec(env));
@@ -22,12 +22,12 @@ const base = env => env.PAYPAL_ENV === 'sandbox' ? 'https://api-m.sandbox.paypal
 const dinero = n => (Math.round(Number(n) * 100) / 100).toFixed(2);
 const json = (o, s = 200, cors = {}) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...cors } });
 
-let buena = null;
+let buena = null, ultimoError = '';
 async function token(env) {
   for (const k of buena ? [buena] : candidatas(env)) { // si las claves se cargaron cruzadas, sirve la que PayPal acepte
     const r = await fetch(base(env) + '/v1/oauth2/token', { method: 'POST', headers: { authorization: 'Basic ' + btoa(cid(env) + ':' + k), 'content-type': 'application/x-www-form-urlencoded' }, body: 'grant_type=client_credentials' });
     const j = await r.json().catch(() => ({})); if (r.ok && j.access_token) { buena = k; return j.access_token; }
-    console.warn('paypal token', r.status, j.error || '');
+    console.warn('paypal token', r.status, j.error || ''); ultimoError = `${r.status} ${j.error || ''} ${j.error_description || ''}`.trim();
   }
   throw new Error('PayPal no respondió. Intenta con tarjeta o Yappy.');
 }
