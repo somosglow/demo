@@ -134,8 +134,13 @@ async function descubrirIG(env, data, meta) {
   const usuario = String(env.GLOW_IG_USUARIO || 'glowapp.oficial').toLowerCase();
   const tk = encodeURIComponent(await tokenPagina(env));
   for (const e of data.entry || []) {
+    if (!e.messaging?.length) continue;
     const j = await (await fetch(`${GRAPH}/${e.id}?fields=username&access_token=${tk}`)).json().catch(() => ({}));
-    if (String(j.username || '').toLowerCase() === usuario) { meta.ig = String(e.id); await DB.escribir(env, 'sistema/glow_meta', { ig: meta.ig }); return; }
+    let es = String(j.username || '').toLowerCase() === usuario;
+    // Si Meta no deja leer el usuario: es de Glow cuando ningún negocio tiene esa cuenta (hoy solo Glow tiene Instagram conectado a la app).
+    if (!es && !j.username) es = !(await DB.negocioPorCuenta(env, 'instagram', e.id).catch(() => null));
+    await DB.escribir(env, 'sistema/glow_meta', { igPrueba: { id: String(e.id), usuario: String(j.username || ''), error: String(j.error?.message || '').slice(0, 150), es, fecha: Date.now() } });
+    if (es) { meta.ig = String(e.id); await DB.escribir(env, 'sistema/glow_meta', { ig: meta.ig }); return; }
   }
 }
 
@@ -156,5 +161,5 @@ export async function suscribir(env) {
 /** Estado sin secretos, para revisar desde el navegador. */
 export async function estado(env) {
   const m = await DB.leer(env, 'sistema/glow_meta').catch(() => null);
-  return { token: !!env.GLOW_PAGE_TOKEN, pagina: env.GLOW_FB_PAGE_ID || '', instagram: env.GLOW_IG_ID || m?.ig || '', ia: !!env.ANTHROPIC_API_KEY, suscrito: !!m?.suscrito, error: m?.error || '' };
+  return { token: !!env.GLOW_PAGE_TOKEN, pagina: env.GLOW_FB_PAGE_ID || '', instagram: env.GLOW_IG_ID || m?.ig || '', igPrueba: m?.igPrueba || null, ia: !!env.ANTHROPIC_API_KEY, suscrito: !!m?.suscrito, error: m?.error || '' };
 }
