@@ -1,0 +1,17 @@
+# Da de alta en Glow los negocios de la familia (King y Wanda). Solo crea los que no existan.
+name: Negocios de la familia
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['servidor/familia/**', '.github/workflows/familia.yml']
+jobs:
+  subir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node servidor/familia/subir.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

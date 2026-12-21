@@ -1,0 +1,4492 @@
+[
+{
+"tenant": {
+"id": "kingbarbershop",
+"slug": "king-barbershop-salon",
+"nombre": "King Barber Shop & Salon",
+"tipo": "barberia",
+"zona": "Coronado y Vía España, Panamá",
+"color": "#151515",
+"color2": "#F2C230",
+"tel": "6716-0316",
+"plan": "Business",
+"estilo": "clasico",
+"estado": "activo",
+"creado": "2026-12-20T20:30",
+"demo": false,
+"ref": "",
+"cobro": {
+"alta": "2026-12-20",
+"inst": "propia",
+"instPagada": "",
+"proximo": "",
+"prueba": "",
+"mesGratis": false,
+"avisos": {},
+"precioEspecial": 15
+},
+"horario": {
+"0": [
+[
+"09:00",
+"22:00"
+]
+],
+"1": [
+[
+"09:00",
+"22:00"
+]
+],
+"2": [
+[
+"09:00",
+"22:00"
+]
+],
+"3": [
+[
+"09:00",
+"22:00"
+]
+],
+"4": [
+[
+"09:00",
+"22:00"
+]
+],
+"5": [
+[
+"09:00",
+"22:00"
+]
+],
+"6": [
+[
+"09:00",
+"22:00"
+]
+]
+},
+"deposito": {
+"activo": false,
+"modo": "obligatorio",
+"tipo": "fijo",
+"monto": 1,
+"pct": 20,
+"a": "todos",
+"metodos": [
+"Tarjeta"
+]
+},
+"politica": "Cambios y cancelaciones sin costo hasta 2 horas antes. 15 minutos de tolerancia al llegar.",
+"fidelidad": {
+"meta": 12,
+"premio": "Servicio gratis",
+"regalo": 2,
+"sello": "logo",
+"fondo": "marca"
+},
+"referidos": {
+"activo": true,
+"pct": 10,
+"sellos": 1
+},
+"avisos": {
+"h24": true,
+"antes": 120,
+"gracias": true,
+"tetoca": 21
+},
+"sucursales": [
+{
+"id": "coronado",
+"nombre": "Coronado",
+"dir": "Plaza del Supermercado Rey, planta baja, Coronado"
+},
+{
+"id": "via",
+"nombre": "Vía España",
+"dir": "Calle Ricardo Arias, Edificio Esparta, Local 7, frente a la Iglesia del Carmen"
+}
+],
+"fila": true,
+"idiomas": [
+"es",
+"en"
+],
+"cierres": [
+{
+"fecha": "2026-12-25",
+"motivo": "Navidad"
+},
+{
+"fecha": "2027-01-01",
+"motivo": "Año Nuevo"
+}
+],
+"lema": "Barbería, uñas y salón en Coronado y Vía España.",
+"publico": false,
+"geo": [
+8.5287,
+-79.9006
+],
+"familia": true,
+"extras": [],
+"membresias": []
+},
+"services": [
+{
+"id": "sd29c548f4",
+"tid": "kingbarbershop",
+"cat": "Uñas",
+"nombre": "Manicure",
+"dur": 40,
+"precio": 12,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sd03fe7f9e",
+"tid": "kingbarbershop",
+"cat": "Uñas",
+"nombre": "Pintura de manos",
+"dur": 20,
+"precio": 6,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s355b8df6b",
+"tid": "kingbarbershop",
+"cat": "Uñas",
+"nombre": "Manicure + shellac",
+"dur": 60,
+"precio": 20,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s7a082139e",
+"tid": "kingbarbershop",
+"cat": "Uñas",
+"nombre": "Pintura shellac",
+"dur": 45,
+"precio": 15,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s1f1ad42e8",
+"tid": "kingbarbershop",
+"cat": "Uñas",
+"nombre": "Pintura en rubber",
+"dur": 45,
+"precio": 15,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s26866dff9",
+"tid": "kingbarbershop",
+"cat": "Uñas",
+"nombre": "Manicure + pintura en rubber",
+"dur": 60,
+"precio": 25,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s4809d3c84",
+"tid": "kingbarbershop",
+"cat": "Uñas",
+"nombre": "Uñas acrílicas",
+"dur": 120,
+"precio": 20,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s90df4bd32",
+"tid": "kingbarbershop",
+"cat": "Uñas",
+"nombre": "Relleno de acrílico",
+"dur": 90,
+"precio": 20,
+"desde": true,
+"precios": {}
+},
+{
+"id": "see2b659ec",
+"tid": "kingbarbershop",
+"cat": "Uñas",
+"nombre": "Uñas en poligel",
+"dur": 90,
+"precio": 25,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s80e145854",
+"tid": "kingbarbershop",
+"cat": "Uñas",
+"nombre": "Builder Gel",
+"dur": 90,
+"precio": 30,
+"desde": true,
+"precios": {}
+},
+{
+"id": "sc5f031351",
+"tid": "kingbarbershop",
+"cat": "Uñas",
+"nombre": "Gel de construcción",
+"dur": 120,
+"precio": 30,
+"desde": true,
+"precios": {}
+},
+{
+"id": "sfe7c00b77",
+"tid": "kingbarbershop",
+"cat": "Uñas",
+"nombre": "Soft gel",
+"dur": 90,
+"precio": 30,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s548f709a5",
+"tid": "kingbarbershop",
+"cat": "Uñas",
+"nombre": "Rubber gel",
+"dur": 75,
+"precio": 30,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s566487adc",
+"tid": "kingbarbershop",
+"cat": "Uñas",
+"nombre": "Pedicure",
+"dur": 50,
+"precio": 20,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s6d9f36174",
+"tid": "kingbarbershop",
+"cat": "Uñas",
+"nombre": "Pintura de pies",
+"dur": 20,
+"precio": 8,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s11c2f26bd",
+"tid": "kingbarbershop",
+"cat": "Uñas",
+"nombre": "Pedicure spa",
+"dur": 60,
+"precio": 25,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s3e0b79348",
+"tid": "kingbarbershop",
+"cat": "Uñas",
+"nombre": "Jelly pedí",
+"dur": 60,
+"precio": 25,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s037d16581",
+"tid": "kingbarbershop",
+"cat": "Uñas",
+"nombre": "Retiro de acrílico o poligel",
+"dur": 30,
+"precio": 7,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s1e0c12a14",
+"tid": "kingbarbershop",
+"cat": "Uñas",
+"nombre": "Retiro de shellac",
+"dur": 20,
+"precio": 5,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sbc1f6d6d2",
+"tid": "kingbarbershop",
+"cat": "Barbería",
+"nombre": "Corte de caballero",
+"dur": 30,
+"precio": 12,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s6f145a701",
+"tid": "kingbarbershop",
+"cat": "Barbería",
+"nombre": "Corte con tijera",
+"dur": 45,
+"precio": 12,
+"desde": true,
+"precios": {}
+},
+{
+"id": "sd855fce24",
+"tid": "kingbarbershop",
+"cat": "Barbería",
+"nombre": "Corte de niño",
+"dur": 30,
+"precio": 9,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s2111cc3b1",
+"tid": "kingbarbershop",
+"cat": "Barbería",
+"nombre": "Corte VIP (corte, barba, facial, masaje y lavado)",
+"dur": 75,
+"precio": 22,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sea3addfda",
+"tid": "kingbarbershop",
+"cat": "Barbería",
+"nombre": "Barba completa",
+"dur": 30,
+"precio": 9,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s95b65f355",
+"tid": "kingbarbershop",
+"cat": "Barbería",
+"nombre": "Corte de barba",
+"dur": 20,
+"precio": 9,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sd17b075c0",
+"tid": "kingbarbershop",
+"cat": "Barbería",
+"nombre": "Barba",
+"dur": 15,
+"precio": 6,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sfd22280e5",
+"tid": "kingbarbershop",
+"cat": "Barbería",
+"nombre": "Limpieza de cejas",
+"dur": 10,
+"precio": 3,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s2b444ae28",
+"tid": "kingbarbershop",
+"cat": "Barbería",
+"nombre": "Lavado",
+"dur": 15,
+"precio": 5,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s8c6fa537b",
+"tid": "kingbarbershop",
+"cat": "Barbería",
+"nombre": "Tinte de caballero",
+"dur": 45,
+"precio": 35,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s8e0a80f7c",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Corte de dama",
+"dur": 45,
+"precio": 12,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s7905b896b",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Blower",
+"dur": 45,
+"precio": 12,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s3f6100c34",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Plancha",
+"dur": 45,
+"precio": 12,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s234c55526",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Plancha adicional",
+"dur": 15,
+"precio": 4,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s748831a72",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Peinado",
+"dur": 60,
+"precio": 25,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s8dfea4efa",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Definición de rizos",
+"dur": 90,
+"precio": 40,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s3181f0496",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Shampoo regular",
+"dur": 15,
+"precio": 5,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s37a98605b",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Shampoo sin sulfato",
+"dur": 15,
+"precio": 7,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s4b4bee18c",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Shampoo matizador",
+"dur": 20,
+"precio": 7,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s62907e982",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Tinte dama",
+"dur": 120,
+"precio": 50,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s5f0d1d30a",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Mechas",
+"dur": 180,
+"precio": 80,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s9558d9970",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Tinte y mechas",
+"dur": 210,
+"precio": 100,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s7bcaebbe8",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Balayage",
+"dur": 240,
+"precio": 85,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s341bcc290",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Tratamiento",
+"dur": 45,
+"precio": 25,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s80849757c",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Botox",
+"dur": 120,
+"precio": 40,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sd3ee85133",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Células madres",
+"dur": 90,
+"precio": 50,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s8dc817121",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Células madres adicional al químico",
+"dur": 30,
+"precio": 30,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s82627a30c",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Texturizado",
+"dur": 120,
+"precio": 50,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sde6b1dc81",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Keratina",
+"dur": 180,
+"precio": 60,
+"desde": true,
+"precios": {}
+},
+{
+"id": "sf16f3cab9",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Cirugía capilar",
+"dur": 120,
+"precio": 60,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s5f439d6f7",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Trenza individual",
+"dur": 20,
+"precio": 3,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s39f7ecf3e",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Trenzas africanas (cabeza completa)",
+"dur": 360,
+"precio": 150,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s82ea87aca",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Colocación de extensiones con peineta (por línea)",
+"dur": 20,
+"precio": 10,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s3259c12e1",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Colocación de extensiones cocida (por línea)",
+"dur": 30,
+"precio": 12,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s061fe96dc",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Colocación de extensiones con tape (cabeza completa)",
+"dur": 120,
+"precio": 120,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s4e72e932f",
+"tid": "kingbarbershop",
+"cat": "Cabello",
+"nombre": "Tubi",
+"dur": 10,
+"precio": 1,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s19a6b41b0",
+"tid": "kingbarbershop",
+"cat": "Rostro",
+"nombre": "Cejas semipermanente",
+"dur": 60,
+"precio": 10,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s30a484e96",
+"tid": "kingbarbershop",
+"cat": "Rostro",
+"nombre": "Pestañas punto a punto regular",
+"dur": 60,
+"precio": 15,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s2da3112c9",
+"tid": "kingbarbershop",
+"cat": "Rostro",
+"nombre": "Pestañas punto a punto vol. ruso",
+"dur": 90,
+"precio": 20,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s0d51aeec8",
+"tid": "kingbarbershop",
+"cat": "Rostro",
+"nombre": "Pestañas pelo a pelo",
+"dur": 120,
+"precio": 40,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s59002ce96",
+"tid": "kingbarbershop",
+"cat": "Rostro",
+"nombre": "Relleno de pestañas pelo a pelo",
+"dur": 60,
+"precio": 20,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s3d86ce89c",
+"tid": "kingbarbershop",
+"cat": "Rostro",
+"nombre": "Maquillaje",
+"dur": 60,
+"precio": 30,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s4efc28b5d",
+"tid": "kingbarbershop",
+"cat": "Depilación",
+"nombre": "Cejas",
+"dur": 15,
+"precio": 6,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s3664698e0",
+"tid": "kingbarbershop",
+"cat": "Depilación",
+"nombre": "Barbilla",
+"dur": 10,
+"precio": 6,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sc179e70d3",
+"tid": "kingbarbershop",
+"cat": "Depilación",
+"nombre": "Bozo",
+"dur": 10,
+"precio": 6,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s116879cd8",
+"tid": "kingbarbershop",
+"cat": "Depilación",
+"nombre": "Axilas",
+"dur": 15,
+"precio": 9,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s20edcd5ec",
+"tid": "kingbarbershop",
+"cat": "Depilación",
+"nombre": "Media pierna",
+"dur": 30,
+"precio": 20,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sc929146b2",
+"tid": "kingbarbershop",
+"cat": "Depilación",
+"nombre": "Pierna completa",
+"dur": 45,
+"precio": 30,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s494776e2f",
+"tid": "kingbarbershop",
+"cat": "Depilación",
+"nombre": "Línea del alba",
+"dur": 15,
+"precio": 7,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s28cb118a7",
+"tid": "kingbarbershop",
+"cat": "Depilación",
+"nombre": "Línea de bikini",
+"dur": 20,
+"precio": 18,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s7737c5115",
+"tid": "kingbarbershop",
+"cat": "Depilación",
+"nombre": "Bikini completo",
+"dur": 40,
+"precio": 35,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sda861b581",
+"tid": "kingbarbershop",
+"cat": "Spa",
+"nombre": "Facial",
+"dur": 60,
+"precio": 45,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s2a4a88ce0",
+"tid": "kingbarbershop",
+"cat": "Spa",
+"nombre": "Limpieza profunda con extracción",
+"dur": 75,
+"precio": 60,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s4f42cd078",
+"tid": "kingbarbershop",
+"cat": "Spa",
+"nombre": "Facial profundo + microdermoabrasión + hidratación profunda",
+"dur": 90,
+"precio": 70,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sb5f3b944c",
+"tid": "kingbarbershop",
+"cat": "Spa",
+"nombre": "Masaje relajante 30 min",
+"dur": 30,
+"precio": 30,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s5d66e7f17",
+"tid": "kingbarbershop",
+"cat": "Spa",
+"nombre": "Masaje relajante 60 min",
+"dur": 60,
+"precio": 50,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s4add933c4",
+"tid": "kingbarbershop",
+"cat": "Spa",
+"nombre": "Masaje descontracturante",
+"dur": 60,
+"precio": 80,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s990492a55",
+"tid": "kingbarbershop",
+"cat": "Spa",
+"nombre": "Barras de Access Consciousness",
+"dur": 60,
+"precio": 70,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s177eb90d0",
+"tid": "kingbarbershop",
+"cat": "Spa",
+"nombre": "Facelift energético",
+"dur": 60,
+"precio": 70,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s545a6095f",
+"tid": "kingbarbershop",
+"cat": "Spa",
+"nombre": "Alineación de chakras",
+"dur": 45,
+"precio": 40,
+"desde": false,
+"precios": {}
+}
+],
+"staff": [
+{
+"id": "mcb7da2270",
+"tid": "kingbarbershop",
+"nombre": "Iván",
+"rol": "Barbero · cortes y barba",
+"color": "#F2C230",
+"servicios": [
+"sbc1f6d6d2",
+"s6f145a701",
+"sd855fce24",
+"s2111cc3b1",
+"sea3addfda",
+"s95b65f355",
+"sd17b075c0",
+"sfd22280e5",
+"s2b444ae28",
+"s8c6fa537b"
+],
+"comision": 60,
+"bloqueos": [],
+"libres": [],
+"sucursal": "coronado",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [
+[
+"09:00",
+"19:00"
+]
+],
+"1": [
+[
+"09:00",
+"19:00"
+]
+],
+"2": [
+[
+"09:00",
+"19:00"
+]
+],
+"3": [
+[
+"09:00",
+"19:00"
+]
+],
+"4": [
+[
+"09:00",
+"19:00"
+]
+],
+"5": [
+[
+"09:00",
+"19:00"
+]
+],
+"6": [
+[
+"09:00",
+"19:00"
+]
+]
+}
+},
+{
+"id": "m7935bc0ad",
+"tid": "kingbarbershop",
+"nombre": "Didier",
+"rol": "Barbero · cortes y barba",
+"color": "#151515",
+"servicios": [
+"sbc1f6d6d2",
+"s6f145a701",
+"sd855fce24",
+"s2111cc3b1",
+"sea3addfda",
+"s95b65f355",
+"sd17b075c0",
+"sfd22280e5",
+"s2b444ae28",
+"s8c6fa537b"
+],
+"comision": 60,
+"bloqueos": [],
+"libres": [],
+"sucursal": "coronado",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [
+[
+"09:00",
+"19:00"
+]
+],
+"1": [
+[
+"09:00",
+"19:00"
+]
+],
+"2": [],
+"3": [
+[
+"09:00",
+"19:00"
+]
+],
+"4": [
+[
+"09:00",
+"19:00"
+]
+],
+"5": [
+[
+"09:00",
+"19:00"
+]
+],
+"6": [
+[
+"09:00",
+"19:00"
+]
+]
+}
+},
+{
+"id": "mb9ad304f9",
+"tid": "kingbarbershop",
+"nombre": "Carolina",
+"rol": "Salón de dama, depilación y manicure",
+"color": "#7C5CFF",
+"servicios": [
+"s8e0a80f7c",
+"s7905b896b",
+"s3f6100c34",
+"s234c55526",
+"s748831a72",
+"s8dfea4efa",
+"s3181f0496",
+"s37a98605b",
+"s4b4bee18c",
+"s62907e982",
+"s5f0d1d30a",
+"s9558d9970",
+"s7bcaebbe8",
+"s341bcc290",
+"s80849757c",
+"sd3ee85133",
+"s8dc817121",
+"s82627a30c",
+"sde6b1dc81",
+"sf16f3cab9",
+"s5f439d6f7",
+"s39f7ecf3e",
+"s82ea87aca",
+"s3259c12e1",
+"s061fe96dc",
+"s4e72e932f",
+"s4efc28b5d",
+"s3664698e0",
+"sc179e70d3",
+"s116879cd8",
+"s20edcd5ec",
+"sc929146b2",
+"s494776e2f",
+"s28cb118a7",
+"s7737c5115",
+"s3d86ce89c",
+"sd29c548f4",
+"sd03fe7f9e",
+"s566487adc",
+"s6d9f36174",
+"sbc1f6d6d2"
+],
+"comision": 60,
+"bloqueos": [],
+"libres": [],
+"sucursal": "coronado",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [
+[
+"09:00",
+"19:00"
+]
+],
+"1": [
+[
+"09:00",
+"19:00"
+]
+],
+"2": [
+[
+"09:00",
+"19:00"
+]
+],
+"3": [
+[
+"09:00",
+"19:00"
+]
+],
+"4": [
+[
+"09:00",
+"19:00"
+]
+],
+"5": [
+[
+"09:00",
+"19:00"
+]
+],
+"6": [
+[
+"09:00",
+"19:00"
+]
+]
+}
+},
+{
+"id": "m82de0b92c",
+"tid": "kingbarbershop",
+"nombre": "Alanys",
+"rol": "Uñas · todas las técnicas",
+"color": "#FF7A59",
+"servicios": [
+"sd29c548f4",
+"sd03fe7f9e",
+"s355b8df6b",
+"s7a082139e",
+"s1f1ad42e8",
+"s26866dff9",
+"s4809d3c84",
+"s90df4bd32",
+"see2b659ec",
+"s80e145854",
+"sc5f031351",
+"sfe7c00b77",
+"s548f709a5",
+"s566487adc",
+"s6d9f36174",
+"s11c2f26bd",
+"s3e0b79348",
+"s037d16581",
+"s1e0c12a14"
+],
+"comision": 60,
+"bloqueos": [],
+"libres": [],
+"sucursal": "coronado",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [
+[
+"09:00",
+"19:00"
+]
+],
+"1": [
+[
+"09:00",
+"19:00"
+]
+],
+"2": [
+[
+"09:00",
+"19:00"
+]
+],
+"3": [
+[
+"09:00",
+"19:00"
+]
+],
+"4": [],
+"5": [
+[
+"09:00",
+"19:00"
+]
+],
+"6": [
+[
+"09:00",
+"19:00"
+]
+]
+}
+},
+{
+"id": "mf8f8a2d88",
+"tid": "kingbarbershop",
+"nombre": "Evelyn",
+"rol": "Uñas, cejas y pestañas",
+"color": "#2F8CFF",
+"servicios": [
+"sd29c548f4",
+"sd03fe7f9e",
+"s355b8df6b",
+"s7a082139e",
+"s1f1ad42e8",
+"s26866dff9",
+"s4809d3c84",
+"s90df4bd32",
+"see2b659ec",
+"s80e145854",
+"sc5f031351",
+"sfe7c00b77",
+"s548f709a5",
+"s566487adc",
+"s6d9f36174",
+"s11c2f26bd",
+"s3e0b79348",
+"s037d16581",
+"s1e0c12a14",
+"s4efc28b5d",
+"s19a6b41b0",
+"s30a484e96",
+"s2da3112c9",
+"s0d51aeec8",
+"s59002ce96"
+],
+"comision": 60,
+"bloqueos": [],
+"libres": [],
+"sucursal": "coronado",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [
+[
+"09:00",
+"19:00"
+]
+],
+"1": [],
+"2": [
+[
+"09:00",
+"19:00"
+]
+],
+"3": [
+[
+"09:00",
+"19:00"
+]
+],
+"4": [
+[
+"09:00",
+"19:00"
+]
+],
+"5": [
+[
+"09:00",
+"19:00"
+]
+],
+"6": [
+[
+"09:00",
+"19:00"
+]
+]
+}
+},
+{
+"id": "m44549b976",
+"tid": "kingbarbershop",
+"nombre": "Daniela",
+"rol": "Masajes y faciales",
+"color": "#22B07D",
+"servicios": [
+"sda861b581",
+"s2a4a88ce0",
+"s4f42cd078",
+"sb5f3b944c",
+"s5d66e7f17",
+"s4add933c4",
+"s990492a55",
+"s177eb90d0",
+"s545a6095f"
+],
+"comision": 60,
+"bloqueos": [],
+"libres": [],
+"sucursal": "coronado",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [
+[
+"09:00",
+"19:00"
+]
+],
+"1": [
+[
+"09:00",
+"19:00"
+]
+],
+"2": [
+[
+"09:00",
+"19:00"
+]
+],
+"3": [
+[
+"09:00",
+"19:00"
+]
+],
+"4": [
+[
+"09:00",
+"19:00"
+]
+],
+"5": [
+[
+"09:00",
+"19:00"
+]
+],
+"6": [
+[
+"09:00",
+"19:00"
+]
+]
+}
+},
+{
+"id": "m87ca720f9",
+"tid": "kingbarbershop",
+"nombre": "Edwin",
+"rol": "Barbero · cortes y barba",
+"color": "#FF5C8A",
+"servicios": [
+"sbc1f6d6d2",
+"s6f145a701",
+"sd855fce24",
+"s2111cc3b1",
+"sea3addfda",
+"s95b65f355",
+"sd17b075c0",
+"sfd22280e5",
+"s2b444ae28",
+"s8c6fa537b"
+],
+"comision": 60,
+"bloqueos": [],
+"libres": [],
+"sucursal": "via",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [
+[
+"09:00",
+"22:00"
+]
+],
+"1": [
+[
+"09:00",
+"22:00"
+]
+],
+"2": [
+[
+"09:00",
+"22:00"
+]
+],
+"3": [
+[
+"09:00",
+"22:00"
+]
+],
+"4": [
+[
+"09:00",
+"22:00"
+]
+],
+"5": [
+[
+"09:00",
+"22:00"
+]
+],
+"6": [
+[
+"09:00",
+"22:00"
+]
+]
+}
+},
+{
+"id": "m8eda12ada",
+"tid": "kingbarbershop",
+"nombre": "Brayan",
+"rol": "Barbero · cortes y barba",
+"color": "#E9A23B",
+"servicios": [
+"sbc1f6d6d2",
+"s6f145a701",
+"sd855fce24",
+"s2111cc3b1",
+"sea3addfda",
+"s95b65f355",
+"sd17b075c0",
+"sfd22280e5",
+"s2b444ae28",
+"s8c6fa537b"
+],
+"comision": 60,
+"bloqueos": [],
+"libres": [],
+"sucursal": "via",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [
+[
+"09:00",
+"22:00"
+]
+],
+"1": [
+[
+"09:00",
+"22:00"
+]
+],
+"2": [
+[
+"09:00",
+"22:00"
+]
+],
+"3": [
+[
+"09:00",
+"22:00"
+]
+],
+"4": [
+[
+"09:00",
+"22:00"
+]
+],
+"5": [
+[
+"09:00",
+"22:00"
+]
+],
+"6": [
+[
+"09:00",
+"22:00"
+]
+]
+}
+},
+{
+"id": "m25d2ff55f",
+"tid": "kingbarbershop",
+"nombre": "Lulú",
+"rol": "Cabello, masajes, manicure y pedicure",
+"color": "#8E6CEF",
+"servicios": [
+"s8e0a80f7c",
+"s7905b896b",
+"s3f6100c34",
+"s234c55526",
+"s748831a72",
+"s8dfea4efa",
+"s3181f0496",
+"s37a98605b",
+"s4b4bee18c",
+"s62907e982",
+"s5f0d1d30a",
+"s9558d9970",
+"s7bcaebbe8",
+"s341bcc290",
+"s80849757c",
+"sd3ee85133",
+"s8dc817121",
+"s82627a30c",
+"sde6b1dc81",
+"sf16f3cab9",
+"s5f439d6f7",
+"s39f7ecf3e",
+"s82ea87aca",
+"s3259c12e1",
+"s061fe96dc",
+"s4e72e932f",
+"sb5f3b944c",
+"s5d66e7f17",
+"s4add933c4",
+"sd29c548f4",
+"s566487adc"
+],
+"comision": 60,
+"bloqueos": [],
+"libres": [],
+"sucursal": "via",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [
+[
+"09:00",
+"22:00"
+]
+],
+"1": [
+[
+"09:00",
+"22:00"
+]
+],
+"2": [
+[
+"09:00",
+"22:00"
+]
+],
+"3": [
+[
+"09:00",
+"22:00"
+]
+],
+"4": [
+[
+"09:00",
+"22:00"
+]
+],
+"5": [
+[
+"09:00",
+"22:00"
+]
+],
+"6": [
+[
+"09:00",
+"22:00"
+]
+]
+}
+}
+]
+},
+{
+"tenant": {
+"id": "wandacoronado",
+"slug": "wanda-fashion-coronado",
+"nombre": "Wanda Fashion Salon · Coronado",
+"tipo": "salon",
+"zona": "Coronado, Panamá",
+"color": "#1A1A1A",
+"color2": "#E9D8C4",
+"tel": "",
+"plan": "Business",
+"estilo": "clasico",
+"estado": "activo",
+"creado": "2026-12-20T20:30",
+"demo": false,
+"ref": "",
+"cobro": {
+"alta": "2026-12-20",
+"inst": "propia",
+"instPagada": "",
+"proximo": "",
+"prueba": "",
+"mesGratis": false,
+"avisos": {},
+"precioEspecial": 15
+},
+"horario": {
+"0": [
+[
+"08:00",
+"19:00"
+]
+],
+"1": [
+[
+"08:00",
+"19:00"
+]
+],
+"2": [
+[
+"08:00",
+"19:00"
+]
+],
+"3": [
+[
+"08:00",
+"19:00"
+]
+],
+"4": [
+[
+"08:00",
+"19:00"
+]
+],
+"5": [
+[
+"08:00",
+"19:00"
+]
+],
+"6": [
+[
+"08:00",
+"19:00"
+]
+]
+},
+"deposito": {
+"activo": false,
+"modo": "obligatorio",
+"tipo": "fijo",
+"monto": 1,
+"pct": 20,
+"a": "todos",
+"metodos": [
+"Tarjeta"
+]
+},
+"politica": "Puedes cambiar o cancelar tu cita gratis hasta 2 horas antes.",
+"fidelidad": {
+"meta": 12,
+"premio": "Servicio gratis",
+"regalo": 2,
+"sello": "logo",
+"fondo": "marca"
+},
+"referidos": {
+"activo": true,
+"pct": 10,
+"sellos": 1
+},
+"avisos": {
+"h24": true,
+"antes": 120,
+"gracias": true,
+"tetoca": 21
+},
+"sucursales": [
+{
+"id": "principal",
+"nombre": "Coronado",
+"dir": "Plaza del Super 99 de Coronado (Coronado Mall), planta baja"
+}
+],
+"fila": true,
+"idiomas": [
+"es",
+"en"
+],
+"cierres": [
+{
+"fecha": "2026-12-25",
+"motivo": "Navidad"
+},
+{
+"fecha": "2027-01-01",
+"motivo": "Año Nuevo"
+}
+],
+"lema": "Tu salón de confianza en Coronado.",
+"publico": false,
+"geo": [
+8.5275,
+-79.8979
+],
+"familia": true,
+"extras": [],
+"membresias": []
+},
+"services": [
+{
+"id": "s823777fc9",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Blower",
+"dur": 60,
+"precio": 8.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "se45eead34",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Plancha",
+"dur": 60,
+"precio": 8.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "sbeb01dc33",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Corte de dama",
+"dur": 60,
+"precio": 12,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s047a81239",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Corte de caballero",
+"dur": 30,
+"precio": 12,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s901e17737",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Corte de barba",
+"dur": 30,
+"precio": 7.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sc615ce039",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Sequillo de barba",
+"dur": 30,
+"precio": 3.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s64dc51407",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Tinte de caballero",
+"dur": 60,
+"precio": 34.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s737b815c9",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Corte de niño",
+"dur": 30,
+"precio": 9.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s4dddcf28d",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Shampoo regular",
+"dur": 30,
+"precio": 4.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s9706f0ff3",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Shampoo sin sulfato",
+"dur": 30,
+"precio": 6.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "scbe2612c1",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Shampoo matizador",
+"dur": 30,
+"precio": 6.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "se627cda28",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Tinte",
+"dur": 120,
+"precio": 59.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s2cd8fcf1b",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Mechas",
+"dur": 180,
+"precio": 79.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "sbd4dd97f7",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Tinte y mechas",
+"dur": 210,
+"precio": 99.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s636e309ff",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Balayage",
+"dur": 240,
+"precio": 99.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "seefd04406",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Botox",
+"dur": 120,
+"precio": 39.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s7d5252319",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Células madres",
+"dur": 90,
+"precio": 49.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s6dd10aa6a",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Texturizado",
+"dur": 120,
+"precio": 49.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s8f3e8dc5c",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Queratina",
+"dur": 180,
+"precio": 59.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s9758dcb1b",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Cirugía capilar",
+"dur": 120,
+"precio": 59.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s9814b752e",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Tubi",
+"dur": 60,
+"precio": 2,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s56e77b3a8",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Tratamiento",
+"dur": 60,
+"precio": 24.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s93b91da93",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Peinado",
+"dur": 60,
+"precio": 29.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s5909dd2fd",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Trenzas africanas (cabeza completa)",
+"dur": 360,
+"precio": 149.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s828b6c21f",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Definición de rizos",
+"dur": 90,
+"precio": 39.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s2b2a658e7",
+"tid": "wandacoronado",
+"cat": "Cabello",
+"nombre": "Extensiones con tape (cabeza completa)",
+"dur": 120,
+"precio": 119.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "saf5d73a4f",
+"tid": "wandacoronado",
+"cat": "Rostro",
+"nombre": "Cejas semipermanente",
+"dur": 60,
+"precio": 9.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s8cb0452a6",
+"tid": "wandacoronado",
+"cat": "Rostro",
+"nombre": "Pestañas punto a punto regular",
+"dur": 60,
+"precio": 14.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s8a4aeab84",
+"tid": "wandacoronado",
+"cat": "Rostro",
+"nombre": "Pestañas punto a punto vol. ruso",
+"dur": 90,
+"precio": 19.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s1c8906a9b",
+"tid": "wandacoronado",
+"cat": "Rostro",
+"nombre": "Pestañas pelo a pelo",
+"dur": 120,
+"precio": 39.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s25976467c",
+"tid": "wandacoronado",
+"cat": "Rostro",
+"nombre": "Relleno de pestañas pelo a pelo",
+"dur": 60,
+"precio": 19.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s2e6d10f92",
+"tid": "wandacoronado",
+"cat": "Rostro",
+"nombre": "Maquillaje",
+"dur": 60,
+"precio": 29.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s8cad1c574",
+"tid": "wandacoronado",
+"cat": "Depilación",
+"nombre": "Cejas",
+"dur": 30,
+"precio": 6.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "scf643f7b1",
+"tid": "wandacoronado",
+"cat": "Depilación",
+"nombre": "Barbilla",
+"dur": 30,
+"precio": 6.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s31f310929",
+"tid": "wandacoronado",
+"cat": "Depilación",
+"nombre": "Bozo",
+"dur": 30,
+"precio": 6.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s71bccadf6",
+"tid": "wandacoronado",
+"cat": "Depilación",
+"nombre": "Axilas",
+"dur": 30,
+"precio": 12.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s6cef23a55",
+"tid": "wandacoronado",
+"cat": "Depilación",
+"nombre": "Media pierna",
+"dur": 30,
+"precio": 27.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s98709b2f0",
+"tid": "wandacoronado",
+"cat": "Depilación",
+"nombre": "Pierna completa",
+"dur": 60,
+"precio": 39.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s9de1de17c",
+"tid": "wandacoronado",
+"cat": "Depilación",
+"nombre": "Línea de bikini",
+"dur": 30,
+"precio": 24.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "scae2e668d",
+"tid": "wandacoronado",
+"cat": "Depilación",
+"nombre": "Bikini completo",
+"dur": 60,
+"precio": 44.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sf94413e72",
+"tid": "wandacoronado",
+"cat": "Depilación",
+"nombre": "Línea del alba",
+"dur": 30,
+"precio": 6.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s5531a924e",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Manicure",
+"dur": 60,
+"precio": 14.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s121908cf5",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Manicure niño/a",
+"dur": 30,
+"precio": 9.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s863c5d4e4",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Manicure con parafina",
+"dur": 60,
+"precio": 27.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "scd1588e2b",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Pintura de manos",
+"dur": 30,
+"precio": 9.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s302b0f3e8",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Manicure + shellac",
+"dur": 60,
+"precio": 19.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s295827e38",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Shellac manos",
+"dur": 60,
+"precio": 14.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s8d94cbd57",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Dip powder manos",
+"dur": 60,
+"precio": 19.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sc741cd9c8",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Dip powder con extensión",
+"dur": 90,
+"precio": 29.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s2702f105a",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Dip powder + manicure",
+"dur": 90,
+"precio": 27.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s60721bef7",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Pintura en rubber",
+"dur": 60,
+"precio": 19.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sfb84d586a",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Manicure + pintura en rubber",
+"dur": 60,
+"precio": 29.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sfc3f6f4e6",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Uñas acrílicas",
+"dur": 120,
+"precio": 19.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s267665a8f",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Uñas acrílico en color",
+"dur": 120,
+"precio": 24.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s149a00b63",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Uñas en poligel",
+"dur": 90,
+"precio": 29.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "saccfbc153",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Uñas en poligel con manicure",
+"dur": 120,
+"precio": 34.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "sb690be709",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Relleno de acrílico",
+"dur": 90,
+"precio": 19.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "sce4656bf2",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Retiro de acrílico / dip powder / shellac",
+"dur": 30,
+"precio": 6.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s029ce129d",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Pedicure",
+"dur": 60,
+"precio": 19.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sa8600b442",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Pedicure niño/a",
+"dur": 60,
+"precio": 14.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sde7f121a0",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Pintura de pies",
+"dur": 30,
+"precio": 9.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s27859918e",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Pedicure spa",
+"dur": 90,
+"precio": 29.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s8b3bec61e",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Pedicure + parafina",
+"dur": 60,
+"precio": 34.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "se67f5d7a7",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Jelly pedi",
+"dur": 90,
+"precio": 29.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s2a6473ad6",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Shellac pies",
+"dur": 60,
+"precio": 14.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s680c7e72c",
+"tid": "wandacoronado",
+"cat": "Uñas",
+"nombre": "Pedicure + shellac",
+"dur": 90,
+"precio": 24.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sdfe2cd422",
+"tid": "wandacoronado",
+"cat": "Spa",
+"nombre": "Masaje relajante (1 hora)",
+"dur": 60,
+"precio": 45,
+"desde": false,
+"precios": {}
+}
+],
+"staff": [
+{
+"id": "ma5672186c",
+"tid": "wandacoronado",
+"nombre": "Leticia",
+"rol": "Uñas, color y cortes",
+"color": "#F2C230",
+"servicios": [
+"s5531a924e",
+"s121908cf5",
+"scd1588e2b",
+"s302b0f3e8",
+"s295827e38",
+"s029ce129d",
+"sa8600b442",
+"sde7f121a0",
+"s680c7e72c",
+"s2a6473ad6",
+"se627cda28",
+"s64dc51407",
+"s2cd8fcf1b",
+"sbd4dd97f7",
+"s636e309ff",
+"s823777fc9",
+"se45eead34",
+"sbeb01dc33",
+"s047a81239",
+"s56e77b3a8",
+"seefd04406",
+"s7d5252319",
+"s4dddcf28d",
+"s9706f0ff3",
+"scbe2612c1"
+],
+"comision": 40,
+"bloqueos": [],
+"libres": [],
+"sucursal": "principal",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [
+[
+"08:00",
+"17:00"
+]
+],
+"1": [
+[
+"08:00",
+"17:00"
+]
+],
+"2": [
+[
+"08:00",
+"17:00"
+]
+],
+"3": [
+[
+"08:00",
+"17:00"
+]
+],
+"4": [
+[
+"08:00",
+"17:00"
+]
+],
+"5": [
+[
+"08:00",
+"17:00"
+]
+],
+"6": [
+[
+"08:00",
+"17:00"
+]
+]
+}
+},
+{
+"id": "ma76c0c771",
+"tid": "wandacoronado",
+"nombre": "Elaine",
+"rol": "Color, peinados y depilación",
+"color": "#151515",
+"servicios": [
+"se627cda28",
+"s64dc51407",
+"s2cd8fcf1b",
+"sbd4dd97f7",
+"s636e309ff",
+"s56e77b3a8",
+"seefd04406",
+"s7d5252319",
+"s823777fc9",
+"se45eead34",
+"s93b91da93",
+"s8cad1c574",
+"scf643f7b1",
+"s31f310929",
+"s71bccadf6",
+"s6cef23a55",
+"s98709b2f0",
+"s9de1de17c",
+"scae2e668d",
+"sf94413e72",
+"sbeb01dc33",
+"s047a81239",
+"s4dddcf28d",
+"s9706f0ff3",
+"scbe2612c1"
+],
+"comision": 40,
+"bloqueos": [],
+"libres": [],
+"sucursal": "principal",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [],
+"1": [
+[
+"08:00",
+"17:00"
+]
+],
+"2": [
+[
+"08:00",
+"17:00"
+]
+],
+"3": [
+[
+"08:00",
+"17:00"
+]
+],
+"4": [
+[
+"08:00",
+"17:00"
+]
+],
+"5": [
+[
+"08:00",
+"17:00"
+]
+],
+"6": [
+[
+"08:00",
+"17:00"
+]
+]
+}
+},
+{
+"id": "m86da52325",
+"tid": "wandacoronado",
+"nombre": "Lesly",
+"rol": "Uñas, cejas y pestañas",
+"color": "#7C5CFF",
+"servicios": [
+"sfc3f6f4e6",
+"s267665a8f",
+"sb690be709",
+"s149a00b63",
+"saccfbc153",
+"s60721bef7",
+"sfb84d586a",
+"sce4656bf2",
+"s5531a924e",
+"s121908cf5",
+"scd1588e2b",
+"s302b0f3e8",
+"s295827e38",
+"s029ce129d",
+"sa8600b442",
+"sde7f121a0",
+"s680c7e72c",
+"s2a6473ad6",
+"s8cad1c574",
+"s31f310929",
+"saf5d73a4f",
+"s8cb0452a6",
+"s8a4aeab84",
+"sdfe2cd422"
+],
+"comision": 40,
+"bloqueos": [],
+"libres": [],
+"sucursal": "principal",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [
+[
+"08:00",
+"17:00"
+]
+],
+"1": [
+[
+"08:00",
+"17:00"
+]
+],
+"2": [
+[
+"08:00",
+"17:00"
+]
+],
+"3": [],
+"4": [
+[
+"08:00",
+"17:00"
+]
+],
+"5": [
+[
+"08:00",
+"17:00"
+]
+],
+"6": [
+[
+"08:00",
+"17:00"
+]
+]
+}
+},
+{
+"id": "m5b68da5b5",
+"tid": "wandacoronado",
+"nombre": "Zayuris",
+"rol": "Uñas, pestañas y trenzas",
+"color": "#FF7A59",
+"servicios": [
+"sfc3f6f4e6",
+"s267665a8f",
+"sb690be709",
+"s149a00b63",
+"saccfbc153",
+"s60721bef7",
+"sfb84d586a",
+"sce4656bf2",
+"s5531a924e",
+"s121908cf5",
+"scd1588e2b",
+"s302b0f3e8",
+"s295827e38",
+"s029ce129d",
+"sa8600b442",
+"sde7f121a0",
+"s680c7e72c",
+"s2a6473ad6",
+"s8cad1c574",
+"s31f310929",
+"saf5d73a4f",
+"s8cb0452a6",
+"s8a4aeab84",
+"s5909dd2fd",
+"sdfe2cd422"
+],
+"comision": 40,
+"bloqueos": [],
+"libres": [],
+"sucursal": "principal",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [
+[
+"08:00",
+"17:00"
+]
+],
+"1": [],
+"2": [
+[
+"08:00",
+"17:00"
+]
+],
+"3": [
+[
+"08:00",
+"17:00"
+]
+],
+"4": [
+[
+"08:00",
+"17:00"
+]
+],
+"5": [
+[
+"08:00",
+"17:00"
+]
+],
+"6": [
+[
+"08:00",
+"17:00"
+]
+]
+}
+},
+{
+"id": "m3ccd90760",
+"tid": "wandacoronado",
+"nombre": "Jazmina",
+"rol": "Uñas, color y queratina",
+"color": "#2F8CFF",
+"servicios": [
+"s5531a924e",
+"s121908cf5",
+"scd1588e2b",
+"s302b0f3e8",
+"s295827e38",
+"s029ce129d",
+"sa8600b442",
+"sde7f121a0",
+"s680c7e72c",
+"s2a6473ad6",
+"se627cda28",
+"s64dc51407",
+"s2cd8fcf1b",
+"sbd4dd97f7",
+"s636e309ff",
+"sbeb01dc33",
+"s047a81239",
+"s8f3e8dc5c",
+"s56e77b3a8",
+"seefd04406",
+"s7d5252319",
+"sfc3f6f4e6",
+"s267665a8f",
+"sb690be709",
+"s149a00b63",
+"saccfbc153",
+"sce4656bf2",
+"s4dddcf28d",
+"s9706f0ff3",
+"scbe2612c1"
+],
+"comision": 40,
+"bloqueos": [],
+"libres": [],
+"sucursal": "principal",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [],
+"1": [
+[
+"10:00",
+"19:00"
+]
+],
+"2": [
+[
+"10:00",
+"19:00"
+]
+],
+"3": [],
+"4": [
+[
+"10:00",
+"19:00"
+]
+],
+"5": [
+[
+"10:00",
+"19:00"
+]
+],
+"6": [
+[
+"10:00",
+"19:00"
+]
+]
+}
+},
+{
+"id": "m2ceede29a",
+"tid": "wandacoronado",
+"nombre": "Angélica",
+"rol": "Cortes, trenzas y uñas",
+"color": "#22B07D",
+"servicios": [
+"sbeb01dc33",
+"s047a81239",
+"s5909dd2fd",
+"s56e77b3a8",
+"seefd04406",
+"s7d5252319",
+"s8f3e8dc5c",
+"s5531a924e",
+"s121908cf5",
+"scd1588e2b",
+"s302b0f3e8",
+"s295827e38",
+"sfc3f6f4e6",
+"s267665a8f",
+"sb690be709",
+"s149a00b63",
+"saccfbc153",
+"s4dddcf28d",
+"s9706f0ff3",
+"scbe2612c1",
+"s823777fc9",
+"se45eead34"
+],
+"comision": 40,
+"bloqueos": [],
+"libres": [],
+"sucursal": "principal",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [
+[
+"10:00",
+"19:00"
+]
+],
+"1": [
+[
+"10:00",
+"19:00"
+]
+],
+"2": [],
+"3": [
+[
+"10:00",
+"19:00"
+]
+],
+"4": [
+[
+"10:00",
+"19:00"
+]
+],
+"5": [
+[
+"10:00",
+"19:00"
+]
+],
+"6": [
+[
+"10:00",
+"19:00"
+]
+]
+}
+},
+{
+"id": "m391c436c8",
+"tid": "wandacoronado",
+"nombre": "Natalia",
+"rol": "Cabello, pestañas y depilación",
+"color": "#FF5C8A",
+"servicios": [
+"s4dddcf28d",
+"s9706f0ff3",
+"scbe2612c1",
+"s823777fc9",
+"se45eead34",
+"se627cda28",
+"s64dc51407",
+"s2cd8fcf1b",
+"sbd4dd97f7",
+"s636e309ff",
+"s56e77b3a8",
+"seefd04406",
+"s7d5252319",
+"s8f3e8dc5c",
+"s9758dcb1b",
+"s8cb0452a6",
+"s8a4aeab84",
+"s1c8906a9b",
+"s25976467c",
+"s8cad1c574",
+"scf643f7b1",
+"s31f310929",
+"s71bccadf6",
+"s6cef23a55",
+"s98709b2f0",
+"s9de1de17c",
+"scae2e668d",
+"sf94413e72",
+"s5909dd2fd",
+"s93b91da93"
+],
+"comision": 40,
+"bloqueos": [],
+"libres": [],
+"sucursal": "principal",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [
+[
+"10:00",
+"19:00"
+]
+],
+"1": [
+[
+"10:00",
+"19:00"
+]
+],
+"2": [
+[
+"10:00",
+"19:00"
+]
+],
+"3": [],
+"4": [
+[
+"10:00",
+"19:00"
+]
+],
+"5": [
+[
+"10:00",
+"19:00"
+]
+],
+"6": [
+[
+"10:00",
+"19:00"
+]
+]
+}
+},
+{
+"id": "m526ded3e9",
+"tid": "wandacoronado",
+"nombre": "Daniela",
+"rol": "Masajes y faciales",
+"color": "#E9A23B",
+"servicios": [
+"sdfe2cd422"
+],
+"comision": 40,
+"bloqueos": [],
+"libres": [],
+"sucursal": "principal",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [
+[
+"08:00",
+"19:00"
+]
+],
+"1": [
+[
+"08:00",
+"19:00"
+]
+],
+"2": [
+[
+"08:00",
+"19:00"
+]
+],
+"3": [
+[
+"08:00",
+"19:00"
+]
+],
+"4": [
+[
+"08:00",
+"19:00"
+]
+],
+"5": [
+[
+"08:00",
+"19:00"
+]
+],
+"6": [
+[
+"08:00",
+"19:00"
+]
+]
+}
+},
+{
+"id": "m6df739eb9",
+"tid": "wandacoronado",
+"nombre": "Adriana",
+"rol": "Uñas, cejas y pestañas",
+"color": "#8E6CEF",
+"servicios": [
+"s5531a924e",
+"s121908cf5",
+"scd1588e2b",
+"s302b0f3e8",
+"s295827e38",
+"s029ce129d",
+"sa8600b442",
+"sde7f121a0",
+"s680c7e72c",
+"s2a6473ad6",
+"s8cb0452a6",
+"s8a4aeab84",
+"saf5d73a4f",
+"s8cad1c574",
+"scf643f7b1",
+"s31f310929",
+"s71bccadf6",
+"s6cef23a55",
+"s98709b2f0",
+"s9de1de17c",
+"scae2e668d",
+"sf94413e72"
+],
+"comision": 40,
+"bloqueos": [],
+"libres": [],
+"sucursal": "principal",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [
+[
+"10:00",
+"19:00"
+]
+],
+"1": [
+[
+"10:00",
+"19:00"
+]
+],
+"2": [],
+"3": [
+[
+"10:00",
+"19:00"
+]
+],
+"4": [
+[
+"10:00",
+"19:00"
+]
+],
+"5": [
+[
+"10:00",
+"19:00"
+]
+],
+"6": [
+[
+"10:00",
+"19:00"
+]
+]
+}
+},
+{
+"id": "mfc0959aa1",
+"tid": "wandacoronado",
+"nombre": "Juan",
+"rol": "Cortes de dama y caballero, cabello de dama",
+"color": "#00A8A8",
+"servicios": [
+"s823777fc9",
+"se45eead34",
+"sbeb01dc33",
+"s047a81239",
+"s4dddcf28d",
+"s9706f0ff3",
+"scbe2612c1",
+"se627cda28",
+"s2cd8fcf1b",
+"sbd4dd97f7",
+"s636e309ff",
+"seefd04406",
+"s7d5252319",
+"s6dd10aa6a",
+"s8f3e8dc5c",
+"s9758dcb1b",
+"s9814b752e",
+"s56e77b3a8",
+"s93b91da93",
+"s5909dd2fd",
+"s828b6c21f",
+"s2b2a658e7"
+],
+"comision": 40,
+"bloqueos": [],
+"libres": [],
+"sucursal": "principal",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [],
+"1": [
+[
+"08:00",
+"19:00"
+]
+],
+"2": [
+[
+"08:00",
+"19:00"
+]
+],
+"3": [
+[
+"08:00",
+"19:00"
+]
+],
+"4": [
+[
+"08:00",
+"19:00"
+]
+],
+"5": [
+[
+"08:00",
+"19:00"
+]
+],
+"6": [
+[
+"08:00",
+"19:00"
+]
+]
+}
+}
+]
+},
+{
+"tenant": {
+"id": "wandavistaalegre",
+"slug": "wanda-fashion-vista-alegre",
+"nombre": "Wanda Fashion Salon · Vista Alegre",
+"tipo": "salon",
+"zona": "Vista Alegre, Panamá Oeste",
+"color": "#1A1A1A",
+"color2": "#E9D8C4",
+"tel": "",
+"plan": "Business",
+"estilo": "clasico",
+"estado": "activo",
+"creado": "2026-12-20T20:30",
+"demo": false,
+"ref": "",
+"cobro": {
+"alta": "2026-12-20",
+"inst": "propia",
+"instPagada": "",
+"proximo": "",
+"prueba": "",
+"mesGratis": false,
+"avisos": {},
+"precioEspecial": 15
+},
+"horario": {
+"0": [
+[
+"08:00",
+"19:00"
+]
+],
+"1": [
+[
+"08:00",
+"19:00"
+]
+],
+"2": [
+[
+"08:00",
+"19:00"
+]
+],
+"3": [
+[
+"08:00",
+"19:00"
+]
+],
+"4": [
+[
+"08:00",
+"19:00"
+]
+],
+"5": [
+[
+"08:00",
+"19:00"
+]
+],
+"6": [
+[
+"08:00",
+"19:00"
+]
+]
+},
+"deposito": {
+"activo": false,
+"modo": "obligatorio",
+"tipo": "fijo",
+"monto": 1,
+"pct": 20,
+"a": "todos",
+"metodos": [
+"Tarjeta"
+]
+},
+"politica": "Puedes cambiar o cancelar tu cita gratis hasta 2 horas antes.",
+"fidelidad": {
+"meta": 12,
+"premio": "Servicio gratis",
+"regalo": 2,
+"sello": "logo",
+"fondo": "marca"
+},
+"referidos": {
+"activo": true,
+"pct": 10,
+"sellos": 1
+},
+"avisos": {
+"h24": true,
+"antes": 120,
+"gracias": true,
+"tetoca": 21
+},
+"sucursales": [
+{
+"id": "principal",
+"nombre": "Vista Alegre",
+"dir": "Plaza del Rey, Vista Alegre (en el West), al lado del Banco General"
+}
+],
+"fila": true,
+"idiomas": [
+"es",
+"en"
+],
+"cierres": [
+{
+"fecha": "2026-12-25",
+"motivo": "Navidad"
+},
+{
+"fecha": "2027-01-01",
+"motivo": "Año Nuevo"
+}
+],
+"lema": "Más de 30 años en el West.",
+"publico": false,
+"geo": [
+8.933,
+-79.662
+],
+"familia": true,
+"extras": [],
+"membresias": []
+},
+"services": [
+{
+"id": "sdea4d3b75",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Blower",
+"dur": 60,
+"precio": 8.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s8e9ef0da1",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Plancha",
+"dur": 60,
+"precio": 8.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s8140478d1",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Corte de dama",
+"dur": 60,
+"precio": 6,
+"desde": true,
+"precios": {}
+},
+{
+"id": "sd3b5dae45",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Corte de caballero",
+"dur": 30,
+"precio": 6,
+"desde": true,
+"precios": {}
+},
+{
+"id": "seb9705944",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Corte de barba",
+"dur": 30,
+"precio": 6,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s3a5bf80aa",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Sequillo de barba",
+"dur": 30,
+"precio": 3.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "se5e1a9227",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Corte de niño",
+"dur": 30,
+"precio": 6,
+"desde": true,
+"precios": {}
+},
+{
+"id": "sadc3b40d5",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Shampoo regular",
+"dur": 30,
+"precio": 4.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s49867b415",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Shampoo sin sulfato",
+"dur": 30,
+"precio": 6.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s17019cc27",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Shampoo matizador",
+"dur": 30,
+"precio": 6.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sceca507d8",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Tinte",
+"dur": 120,
+"precio": 40,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s0343b14c8",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Mechas",
+"dur": 180,
+"precio": 79.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s85a295454",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Tinte y mechas",
+"dur": 210,
+"precio": 99.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s30e8aedea",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Balayage",
+"dur": 240,
+"precio": 99.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s68c933990",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Botox",
+"dur": 120,
+"precio": 39.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s081ff5fed",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Células madres",
+"dur": 90,
+"precio": 49.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sac5c19c32",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Texturizado",
+"dur": 120,
+"precio": 49.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s18d4119eb",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Queratina",
+"dur": 180,
+"precio": 59.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s86a30f369",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Cirugía capilar",
+"dur": 120,
+"precio": 59.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "sca30af506",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Tratamiento",
+"dur": 60,
+"precio": 24.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "sba7e51086",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Peinado",
+"dur": 60,
+"precio": 29.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s1887a0547",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Trenzas africanas (cabeza completa)",
+"dur": 360,
+"precio": 149.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s3faf6356a",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Definición de rizos",
+"dur": 90,
+"precio": 39.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s527190be5",
+"tid": "wandavistaalegre",
+"cat": "Cabello",
+"nombre": "Extensiones con tape (cabeza completa)",
+"dur": 120,
+"precio": 119.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s74a7590c9",
+"tid": "wandavistaalegre",
+"cat": "Rostro",
+"nombre": "Cejas semipermanente",
+"dur": 60,
+"precio": 9.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sfa9078e8a",
+"tid": "wandavistaalegre",
+"cat": "Rostro",
+"nombre": "Pestañas punto a punto regular",
+"dur": 60,
+"precio": 9.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s65bfd2052",
+"tid": "wandavistaalegre",
+"cat": "Rostro",
+"nombre": "Pestañas punto a punto vol. ruso",
+"dur": 90,
+"precio": 15.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s34c920375",
+"tid": "wandavistaalegre",
+"cat": "Depilación",
+"nombre": "Cejas",
+"dur": 30,
+"precio": 3.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s4e1e97a65",
+"tid": "wandavistaalegre",
+"cat": "Depilación",
+"nombre": "Barbilla",
+"dur": 30,
+"precio": 6.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s945f8b869",
+"tid": "wandavistaalegre",
+"cat": "Depilación",
+"nombre": "Bozo",
+"dur": 30,
+"precio": 3.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sdfc949773",
+"tid": "wandavistaalegre",
+"cat": "Depilación",
+"nombre": "Axilas",
+"dur": 30,
+"precio": 10,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s205633a3b",
+"tid": "wandavistaalegre",
+"cat": "Depilación",
+"nombre": "Media pierna",
+"dur": 30,
+"precio": 25,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s0c76fc533",
+"tid": "wandavistaalegre",
+"cat": "Depilación",
+"nombre": "Pierna completa",
+"dur": 60,
+"precio": 35,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sc1108852e",
+"tid": "wandavistaalegre",
+"cat": "Depilación",
+"nombre": "Línea de bikini",
+"dur": 30,
+"precio": 24.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "sae27e0b8a",
+"tid": "wandavistaalegre",
+"cat": "Depilación",
+"nombre": "Bikini completo",
+"dur": 60,
+"precio": 44.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s503d7b774",
+"tid": "wandavistaalegre",
+"cat": "Depilación",
+"nombre": "Línea del alba",
+"dur": 30,
+"precio": 6.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s0cffc8360",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Manicure regular",
+"dur": 60,
+"precio": 7,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sdf8b16fb2",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Manicure niño/a",
+"dur": 30,
+"precio": 9.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s8488bceb4",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Manicure con parafina",
+"dur": 60,
+"precio": 27.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sabddb6f79",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Pintura de manos",
+"dur": 30,
+"precio": 5,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s00bdd10c9",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Manicure + shellac",
+"dur": 60,
+"precio": 13,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s3acb6589d",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Shellac manos",
+"dur": 60,
+"precio": 14.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sebf502913",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Dip powder manos",
+"dur": 60,
+"precio": 19.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sbb5b7bdc4",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Dip powder con extensión",
+"dur": 90,
+"precio": 29.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s899842f17",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Dip powder + manicure",
+"dur": 90,
+"precio": 27.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s5e38cfef1",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Pintura en rubber",
+"dur": 60,
+"precio": 19.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s636b74107",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Manicure + pintura en rubber",
+"dur": 60,
+"precio": 20,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s4fa31cfb1",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Uñas acrílicas",
+"dur": 120,
+"precio": 10.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s6c65867e9",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Uñas acrílico en color",
+"dur": 120,
+"precio": 24.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s02061981f",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Uñas en poligel",
+"dur": 90,
+"precio": 20,
+"desde": true,
+"precios": {}
+},
+{
+"id": "sbf043b8c2",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Uñas en poligel con manicure",
+"dur": 120,
+"precio": 34.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "sd68de5bef",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Relleno de acrílico",
+"dur": 90,
+"precio": 10,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sb06db26e3",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Retiro de acrílico",
+"dur": 30,
+"precio": 6.99,
+"desde": true,
+"precios": {}
+},
+{
+"id": "s16e20dd62",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Retiro de dip powder",
+"dur": 30,
+"precio": 5,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s387be2f00",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Retiro de shellac",
+"dur": 30,
+"precio": 3,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s7e1a95273",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Pedicure regular",
+"dur": 60,
+"precio": 13,
+"desde": false,
+"precios": {}
+},
+{
+"id": "saed5584f9",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Pedicure niño/a",
+"dur": 60,
+"precio": 14.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s409b38b7a",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Pintura de pies",
+"dur": 30,
+"precio": 7,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s7f604331b",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Pedicure spa",
+"dur": 90,
+"precio": 29.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s26a8ac821",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Pedicure + parafina",
+"dur": 60,
+"precio": 34.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s061f5fe23",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Jelly pedi",
+"dur": 90,
+"precio": 29.99,
+"desde": false,
+"precios": {}
+},
+{
+"id": "sd2a8f4319",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Shellac pies",
+"dur": 60,
+"precio": 9,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s63f296e36",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Pedicure + shellac",
+"dur": 90,
+"precio": 15,
+"desde": false,
+"precios": {}
+},
+{
+"id": "s695e7043d",
+"tid": "wandavistaalegre",
+"cat": "Uñas",
+"nombre": "Pedicure + shellac con retiro",
+"dur": 90,
+"precio": 18,
+"desde": false,
+"precios": {}
+}
+],
+"staff": [
+{
+"id": "m2a56b2bf0",
+"tid": "wandavistaalegre",
+"nombre": "Luz",
+"rol": "Cortes, color y tratamientos",
+"color": "#F2C230",
+"servicios": [
+"sadc3b40d5",
+"s49867b415",
+"s17019cc27",
+"sdea4d3b75",
+"s8e9ef0da1",
+"s8140478d1",
+"sd3b5dae45",
+"seb9705944",
+"s3a5bf80aa",
+"sceca507d8",
+"se5e1a9227",
+"s0343b14c8",
+"s30e8aedea",
+"s68c933990",
+"s081ff5fed",
+"sac5c19c32",
+"s18d4119eb",
+"s86a30f369",
+"s3faf6356a",
+"s527190be5"
+],
+"comision": 40,
+"bloqueos": [],
+"libres": [],
+"sucursal": "principal",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [
+[
+"08:00",
+"19:00"
+]
+],
+"1": [
+[
+"08:00",
+"19:00"
+]
+],
+"2": [],
+"3": [
+[
+"08:00",
+"19:00"
+]
+],
+"4": [
+[
+"08:00",
+"19:00"
+]
+],
+"5": [
+[
+"08:00",
+"19:00"
+]
+],
+"6": [
+[
+"08:00",
+"19:00"
+]
+]
+}
+},
+{
+"id": "m8bb9ec9e5",
+"tid": "wandavistaalegre",
+"nombre": "Yajaira",
+"rol": "Color, cortes de dama y queratina",
+"color": "#151515",
+"servicios": [
+"sadc3b40d5",
+"s49867b415",
+"s17019cc27",
+"sdea4d3b75",
+"s8e9ef0da1",
+"s8140478d1",
+"sceca507d8",
+"s0343b14c8",
+"s30e8aedea",
+"s68c933990",
+"sac5c19c32",
+"s18d4119eb",
+"s86a30f369"
+],
+"comision": 40,
+"bloqueos": [],
+"libres": [],
+"sucursal": "principal",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [
+[
+"08:00",
+"19:00"
+]
+],
+"1": [],
+"2": [
+[
+"08:00",
+"19:00"
+]
+],
+"3": [
+[
+"08:00",
+"19:00"
+]
+],
+"4": [
+[
+"08:00",
+"19:00"
+]
+],
+"5": [
+[
+"08:00",
+"19:00"
+]
+],
+"6": [
+[
+"08:00",
+"19:00"
+]
+]
+}
+},
+{
+"id": "m1559ca2ce",
+"tid": "wandavistaalegre",
+"nombre": "Ismelda",
+"rol": "Cortes, color y tratamientos",
+"color": "#7C5CFF",
+"servicios": [
+"sadc3b40d5",
+"s49867b415",
+"s17019cc27",
+"sdea4d3b75",
+"s8e9ef0da1",
+"s8140478d1",
+"sd3b5dae45",
+"s3a5bf80aa",
+"sceca507d8",
+"se5e1a9227",
+"s0343b14c8",
+"s30e8aedea",
+"s68c933990",
+"s081ff5fed",
+"s18d4119eb",
+"s86a30f369"
+],
+"comision": 40,
+"bloqueos": [],
+"libres": [],
+"sucursal": "principal",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [
+[
+"08:00",
+"19:00"
+]
+],
+"1": [
+[
+"08:00",
+"19:00"
+]
+],
+"2": [
+[
+"08:00",
+"19:00"
+]
+],
+"3": [],
+"4": [
+[
+"08:00",
+"19:00"
+]
+],
+"5": [
+[
+"08:00",
+"19:00"
+]
+],
+"6": [
+[
+"08:00",
+"19:00"
+]
+]
+}
+},
+{
+"id": "mca84d39a7",
+"tid": "wandavistaalegre",
+"nombre": "Ingrid",
+"rol": "Cabello, depilación, cejas y pestañas",
+"color": "#FF7A59",
+"servicios": [
+"sadc3b40d5",
+"s49867b415",
+"s17019cc27",
+"sdea4d3b75",
+"s8e9ef0da1",
+"s8140478d1",
+"sd3b5dae45",
+"sceca507d8",
+"se5e1a9227",
+"s0343b14c8",
+"s30e8aedea",
+"s68c933990",
+"s081ff5fed",
+"sac5c19c32",
+"s18d4119eb",
+"s86a30f369",
+"sba7e51086",
+"s1887a0547",
+"s3faf6356a",
+"s527190be5",
+"s34c920375",
+"sc1108852e",
+"s74a7590c9",
+"sfa9078e8a",
+"s65bfd2052",
+"s4e1e97a65",
+"s945f8b869",
+"sdfc949773",
+"s205633a3b",
+"s0c76fc533",
+"sae27e0b8a",
+"s503d7b774"
+],
+"comision": 40,
+"bloqueos": [],
+"libres": [],
+"sucursal": "principal",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [
+[
+"08:00",
+"19:00"
+]
+],
+"1": [
+[
+"08:00",
+"19:00"
+]
+],
+"2": [],
+"3": [
+[
+"08:00",
+"19:00"
+]
+],
+"4": [
+[
+"08:00",
+"19:00"
+]
+],
+"5": [
+[
+"08:00",
+"19:00"
+]
+],
+"6": [
+[
+"08:00",
+"19:00"
+]
+]
+}
+},
+{
+"id": "mde6ca15c5",
+"tid": "wandavistaalegre",
+"nombre": "Nidia",
+"rol": "Cortes, color y peinados",
+"color": "#2F8CFF",
+"servicios": [
+"sadc3b40d5",
+"s49867b415",
+"s17019cc27",
+"sdea4d3b75",
+"s8e9ef0da1",
+"s8140478d1",
+"sd3b5dae45",
+"seb9705944",
+"s3a5bf80aa",
+"sceca507d8",
+"se5e1a9227",
+"s0343b14c8",
+"s30e8aedea",
+"s68c933990",
+"s081ff5fed",
+"sac5c19c32",
+"s18d4119eb",
+"s86a30f369",
+"sba7e51086",
+"s3faf6356a"
+],
+"comision": 40,
+"bloqueos": [],
+"libres": [],
+"sucursal": "principal",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [
+[
+"08:00",
+"19:00"
+]
+],
+"1": [
+[
+"08:00",
+"19:00"
+]
+],
+"2": [
+[
+"08:00",
+"19:00"
+]
+],
+"3": [
+[
+"08:00",
+"19:00"
+]
+],
+"4": [],
+"5": [
+[
+"08:00",
+"19:00"
+]
+],
+"6": [
+[
+"08:00",
+"19:00"
+]
+]
+}
+},
+{
+"id": "m4b5e2fa3f",
+"tid": "wandavistaalegre",
+"nombre": "Rosa",
+"rol": "Manicure, pedicure y uñas",
+"color": "#22B07D",
+"servicios": [
+"s636b74107",
+"s4fa31cfb1",
+"s6c65867e9",
+"s02061981f",
+"s63f296e36",
+"s695e7043d",
+"sd2a8f4319",
+"s0cffc8360",
+"sdf8b16fb2",
+"s8488bceb4",
+"sabddb6f79",
+"s00bdd10c9",
+"s3acb6589d",
+"sebf502913",
+"sbb5b7bdc4",
+"s899842f17",
+"s5e38cfef1",
+"sbf043b8c2",
+"sd68de5bef",
+"sb06db26e3",
+"s16e20dd62",
+"s387be2f00",
+"s7e1a95273",
+"saed5584f9",
+"s409b38b7a",
+"s7f604331b",
+"s26a8ac821",
+"s061f5fe23"
+],
+"comision": 40,
+"bloqueos": [],
+"libres": [],
+"sucursal": "principal",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [
+[
+"08:00",
+"19:00"
+]
+],
+"1": [],
+"2": [
+[
+"08:00",
+"19:00"
+]
+],
+"3": [
+[
+"08:00",
+"19:00"
+]
+],
+"4": [
+[
+"08:00",
+"19:00"
+]
+],
+"5": [
+[
+"08:00",
+"19:00"
+]
+],
+"6": [
+[
+"08:00",
+"19:00"
+]
+]
+}
+},
+{
+"id": "m8fe1cba03",
+"tid": "wandavistaalegre",
+"nombre": "Lined",
+"rol": "Color, tratamientos y queratina",
+"color": "#FF5C8A",
+"servicios": [
+"sadc3b40d5",
+"s49867b415",
+"s17019cc27",
+"sdea4d3b75",
+"s8e9ef0da1",
+"sceca507d8",
+"s0343b14c8",
+"s85a295454",
+"s30e8aedea",
+"s68c933990",
+"s081ff5fed",
+"sac5c19c32",
+"s18d4119eb",
+"s86a30f369",
+"sca30af506"
+],
+"comision": 40,
+"bloqueos": [],
+"libres": [],
+"sucursal": "principal",
+"bio": "",
+"estadoFila": "disponible",
+"horario": {
+"0": [
+[
+"08:00",
+"19:00"
+]
+],
+"1": [
+[
+"08:00",
+"19:00"
+]
+],
+"2": [
+[
+"08:00",
+"19:00"
+]
+],
+"3": [
+[
+"08:00",
+"19:00"
+]
+],
+"4": [
+[
+"08:00",
+"19:00"
+]
+],
+"5": [],
+"6": [
+[
+"08:00",
+"19:00"
+]
+]
+}
+}
+]
+}
+]
