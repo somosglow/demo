@@ -15,3 +15,14 @@ test('eco de Wander calla la IA; eco de la app no', () => {
 });
 test('whatsapp no pasa por aquí', () => assert.equal(deGlow(env, { object: 'whatsapp_business_account', entry: [] }).mensajes.length, 0));
 test('el prompt no menciona WM', () => assert.ok(!/\bWM\b/.test(SISTEMA.replace('"WM"', ''))));
+import { manychat } from './glow.js';
+test('manychat: sin clave correcta no entra', async () => {
+  const r = await manychat(new Request('https://x/glow/manychat', { method: 'POST', headers: { 'x-glow-clave': 'mal' }, body: '{}' }), { MANYCHAT_CLAVE: 'bien' });
+  assert.equal(r.status, 401);
+  const r2 = await manychat(new Request('https://x/glow/manychat', { method: 'POST', body: '{}' }), {});
+  assert.equal(r2.status, 401);
+});
+test('manychat: mensaje vacío devuelve bloque sin mensajes', async () => {
+  const r = await manychat(new Request('https://x/glow/manychat', { method: 'POST', headers: { 'x-glow-clave': 'bien' }, body: JSON.stringify({ id: '1', texto: '' }) }), { MANYCHAT_CLAVE: 'bien' });
+  const j = await r.json(); assert.equal(j.version, 'v2'); assert.deepEqual(j.content.messages, []);
+});

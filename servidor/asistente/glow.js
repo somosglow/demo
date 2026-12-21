@@ -54,18 +54,38 @@ export async function procesar(env, data, deps = {}) {
   for (const x of ecos) if (x.de) await DB.escribir(env, ruta(x), { callarHasta: Date.now() + SILENCIO_MS });
   for (const m of mensajes) {
     if (await DB.yaProcesado(env, m.id)) continue;
-    const doc = (await DB.leer(env, ruta(m))) || {};
-    const msgs = (doc.msgs || []).concat({ de: 'cliente', t: m.texto, f: Date.now() }).slice(-30);
-    const nuevo = !doc.msgs?.length;
-    await DB.escribir(env, ruta(m), { canal: m.canal, de: String(m.de), msgs, actualizado: Date.now() });
-    if (nuevo) aviso(env, `💬 Nuevo mensaje a Glow por ${m.canal}`, m.texto);
-    if ((doc.callarHasta || 0) > Date.now()) continue;
-    if (!env.ANTHROPIC_API_KEY || !env.GLOW_PAGE_TOKEN) continue;
-    const respuesta = await (deps.pensar || pensar)(env, m, msgs, doc);
-    if (!respuesta) continue;
-    await (deps.enviar || enviar)(env, m, respuesta);
-    await DB.escribir(env, ruta(m), { msgs: msgs.concat({ de: 'ia', t: respuesta, f: Date.now() }).slice(-30) });
+    const respuesta = await atender(env, m, deps);
+    if (respuesta) await (deps.enviar || enviar)(env, m, respuesta);
   }
+}
+
+/** Guarda el mensaje, decide si la IA contesta y devuelve la respuesta ('' si no toca contestar). */
+async function atender(env, m, deps = {}) {
+  const doc = (await DB.leer(env, ruta(m))) || {};
+  const msgs = (doc.msgs || []).concat({ de: 'cliente', t: m.texto, f: Date.now() }).slice(-30);
+  const nuevo = !doc.msgs?.length;
+  await DB.escribir(env, ruta(m), { canal: m.canal, de: String(m.de), msgs, actualizado: Date.now() });
+  if (nuevo) aviso(env, `💬 Nuevo mensaje a Glow por ${m.canal}`, m.texto);
+  if ((doc.callarHasta || 0) > Date.now()) return '';
+  if (!env.ANTHROPIC_API_KEY) return '';
+  const respuesta = await (deps.pensar || pensar)(env, m, msgs, doc);
+  if (respuesta) await DB.escribir(env, ruta(m), { msgs: msgs.concat({ de: 'ia', t: respuesta, f: Date.now() }).slice(-30) });
+  return respuesta || '';
+}
+
+/* Puente con ManyChat (Instagram mientras Meta aprueba el permiso de la app de Glow).
+   ManyChat hace un "External Request" POST a /glow/manychat con el encabezado x-glow-clave = MANYCHAT_CLAVE y el cuerpo
+   {"id":"{{user_id}}","texto":"{{last_input_text}}","nombre":"{{full_name}}"}; respondemos un bloque dinámico v2 que ManyChat envía. */
+export async function manychat(req, env, deps = {}) {
+  const json = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json' } });
+  if (req.method !== 'POST') return json({ error: 'no' }, 405);
+  if (!env.MANYCHAT_CLAVE || req.headers.get('x-glow-clave') !== env.MANYCHAT_CLAVE) return json({ error: 'clave' }, 401);
+  const b = await req.json().catch(() => ({}));
+  const texto = String(b.texto || '').trim().slice(0, 1500), id = String(b.id || '').replace(/[^\w-]/g, '').slice(0, 60);
+  const bloque = t => ({ version: 'v2', content: { type: 'instagram', messages: t ? [{ type: 'text', text: t.slice(0, 990) }] : [] } });
+  if (!texto || !id) return json(bloque(''));
+  const respuesta = await atender(env, { canal: 'instagram', de: 'mc_' + id, texto, id: 'mc_' + id + '_' + Date.now() }, deps);
+  return json(bloque(respuesta));
 }
 
 const turnos = msgs => msgs.map(x => ({ role: x.de === 'cliente' ? 'user' : 'assistant', content: x.t }))
