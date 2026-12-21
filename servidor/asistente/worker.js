@@ -16,7 +16,7 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === '/cobros/aviso') return COB.aviso(req, env).catch(e => { console.error('cobros', e); return new Response('error', { status: 500 }); });
     // Qué funciones opcionales están encendidas (la app esconde las que no tienen clave)
-    if (url.pathname === '/negocios/funciones') { PAG.fijarOrigen(req, env); return new Response(JSON.stringify({ ia: !!env.ANTHROPIC_API_KEY }), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=300', ...PAG.cors() } }); }
+    if (url.pathname === '/negocios/funciones') { PAG.fijarOrigen(req, env); return new Response(JSON.stringify({ ia: !!env.ANTHROPIC_API_KEY, yappyGlow: !!PAG.credYappyGlow(env) }), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=300', ...PAG.cors() } }); }
     // Pagos en línea con Tilopay: abono de citas (al negocio) y cobros de Glow (a los negocios)
     // Conectar el WhatsApp del negocio (Embedded Signup de Meta)
     if (url.pathname === '/whatsapp/conectar') {
@@ -40,6 +40,8 @@ export default {
       if (url.pathname.startsWith('/pagos/yappy/ipn/')) return PAG.yappyIpn(req, env).catch(e => { console.error('yappy ipn', e); return new Response('{"success":false}', { status: 500 }); });
       if (url.pathname === '/pagos/yappy/regalo' && req.method === 'POST') return PAG.regaloYappy(req, env).catch(falla);
       if (url.pathname.startsWith('/pagos/yappy/ipn-regalo/')) return PAG.regaloIpn(req, env).catch(e => { console.error('yappy ipn regalo', e); return new Response('{"success":false}', { status: 500 }); });
+      if (url.pathname === '/pagos/yappy/glow' && req.method === 'POST') return PAG.glowYappy(req, env, { montoMensual: COB.montoMensual, cuotaInstalacion: COB.cuotaInstalacion }).catch(falla);
+      if (url.pathname.startsWith('/pagos/yappy/ipn-glow/')) return PAG.glowYappyIpn(req, env, { registrarGlow: COB.registrar, esperadoGlow: COB.esperado }).catch(e => { console.error('yappy ipn glow', e); return new Response('{"success":false}', { status: 500 }); });
       if (url.pathname === '/pagos/yappy/probar' && req.method === 'POST') return PAG.yappyProbar(req).catch(falla);
       if (url.pathname === '/pagos/wallet') return PAG.wallet(req, env).catch(falla);
       if (url.pathname === '/pagos/estado') return PAG.estado(req, env).catch(falla);

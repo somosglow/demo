@@ -1,7 +1,8 @@
 # Publica el servidor de Glow (servidor/asistente) en Cloudflare Workers.
 # Corre solo cuando cambia el servidor o a mano (Actions → "Publicar servidor" → Run workflow).
 # Las claves viven SOLO en GitHub → Settings → Secrets and variables → Actions (nunca en el código):
-#   CLOUDFLARE_API_TOKEN, FIREBASE_SERVICE_ACCOUNT, TILOPAY_KEY, TILOPAY_USER, TILOPAY_PASS
+#   CLOUDFLARE_API_TOKEN, FIREBASE_SERVICE_ACCOUNT, TILOPAY_KEY, TILOPAY_USER, TILOPAY_PASS,
+#   GLOW_YAPPY_ID y GLOW_YAPPY_CLAVE (Botón de Pago del Yappy Comercial de Glow, para las mensualidades)
 name: Publicar servidor
 on:
   workflow_dispatch:
@@ -36,7 +37,9 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           GOOGLE_WALLET_ISSUER: ${{ secrets.GOOGLE_WALLET_ISSUER }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GLOW_YAPPY_ID: ${{ secrets.GLOW_YAPPY_ID }}
+          GLOW_YAPPY_CLAVE: ${{ secrets.GLOW_YAPPY_CLAVE }}
         run: |
-          for k in FIREBASE_SERVICE_ACCOUNT TILOPAY_KEY TILOPAY_USER TILOPAY_PASS RESEND_API_KEY GOOGLE_WALLET_ISSUER ANTHROPIC_API_KEY; do
+          for k in FIREBASE_SERVICE_ACCOUNT TILOPAY_KEY TILOPAY_USER TILOPAY_PASS RESEND_API_KEY GOOGLE_WALLET_ISSUER ANTHROPIC_API_KEY GLOW_YAPPY_ID GLOW_YAPPY_CLAVE; do
             if [ -n "${!k}" ]; then printf '%s' "${!k}" | npx -y wrangler@4 secret put "$k" >/dev/null && echo "$k cargada"; else echo "$k falta"; fi
           done

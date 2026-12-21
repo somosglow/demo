@@ -867,10 +867,16 @@ export function render(el, [slug, sec = 'inicio']) {
     if (f.correo && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.correo)) return toast('Revisa el correo', 'x');
     try { await N.guardarPrivado(tid, 'facturacion', f); toast('Datos de factura guardados ✦', 'check'); } catch (e) { toast('No se pudo guardar. Intenta de nuevo', 'x'); }
   }
+  /* Funciones del servidor que dependen de claves (p. ej. el Yappy de Glow para la mensualidad) */
+  let funciones = {}; fetch(PG.servidor() + '/negocios/funciones').then(r => r.json()).then(j => { funciones = j || {}; }).catch(() => {});
   function pagarGlow() {
     const t = T(); const pp = porPagar(t);
     const sub = pp.concepto === 'mensualidad';
-    pagoSheet({ monto: pp.monto, a: 'GLOW APP', concepto: pp.txt, metodos: ['Tarjeta', 'ACH'], tel: t.tel || '', guardar: false, enLinea: PG.real(t) ? () => CK.pagarAqui({ datos: { tipo: 'glow', tid, c: pp.concepto, suscribir: sub }, respaldo: { ruta: '/cobros/enlace', datos: { tid, c: pp.concepto, guardar: sub } }, monto: pp.monto, a: 'GLOW APP', concepto: sub ? 'Suscripción Glow · plan ' + t.plan : pp.txt, suscripcion: sub, nota: sub ? textoSuscripcion(t, pp) : '' }) : null, onPagado: (m, ex = {}) => {
+    const conYappy = PG.real(t) && funciones.yappyGlow;
+    const trasYappy = () => { closeSheet(); confetti(); toast('Pago recibido por Yappy ✦ Te enviamos el comprobante', 'check'); setTimeout(() => { miPlan(); if (!T().capacitacion) setTimeout(capGlow, 900); }, 1500); };
+    pagoSheet({ monto: pp.monto, a: 'GLOW APP', concepto: pp.txt, metodos: conYappy ? ['Tarjeta', 'Yappy', 'ACH'] : ['Tarjeta', 'ACH'], tel: t.tel || '', guardar: false,
+      yappyReal: conYappy ? () => CK.pagarYappy({ glow: pp.concepto, tid, monto: pp.monto, a: 'GLOW APP', concepto: pp.concepto === 'mensualidad' ? 'Mensualidad Glow · plan ' + t.plan : pp.txt, tel: t.tel || '', listo: ['¡Pago recibido!', 'Gracias. Tu plan de Glow sigue activo.'], alPagar: trasYappy }) : null,
+      enLinea: PG.real(t) ? () => CK.pagarAqui({ datos: { tipo: 'glow', tid, c: pp.concepto, suscribir: sub }, respaldo: { ruta: '/cobros/enlace', datos: { tid, c: pp.concepto, guardar: sub } }, monto: pp.monto, a: 'GLOW APP', concepto: sub ? 'Suscripción Glow · plan ' + t.plan : pp.txt, suscripcion: sub, nota: sub ? textoSuscripcion(t, pp) : '' }) : null, onPagado: (m, ex = {}) => {
       if (!t.cobro) S.guardar('tenants', { id: tid, cobro: cobroDe(t) });
       S.registrarPago(tid, { concepto: pp.concepto, monto: pp.monto, metodo: m, nota: cobroDe(T()).ejemplo ? 'Pago de prueba (demo)' : '' });
       if (sub && m !== 'ACH') S.guardar('tenants', { id: tid, cobro: { ...T().cobro, auto: true, cancelada: null, tarjeta: 'Visa •••• 4242 (ejemplo)' } });

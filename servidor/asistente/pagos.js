@@ -73,6 +73,8 @@ export async function diag(req) {
 
 /** Prepara el abono de una cita: lee todo a la vez, guarda la cita si el celular aún no la subió y deja la orden guardada antes de cobrar.
     Devuelve { error, status } o { cred, n, b, c, falta, orden, retorno, cita }. El monto lo pone el servidor, no el cliente. */
+/** Yappy Comercial de Glow (para que los salones paguen la mensualidad): ID y clave como secretos del servidor. */
+export const credYappyGlow = env => { const c = { merchantId: String(env.GLOW_YAPPY_ID || '').trim(), clave: String(env.GLOW_YAPPY_CLAVE || '').trim(), dominio: YP.DOMINIO }; return YP.credValida(c) ? c : null; };
 const credYappy = async (env, tid) => { const p = await DB.leer(env, `negocios/${tid}/privado/yappy`); return YP.credValida(p) ? { merchantId: p.merchantId, clave: p.clave, dominio: p.dominio || YP.DOMINIO } : null; };
 async function prepararAbono(req, env, { tid, bid, cita }, via = 'tilopay') {
   if (!/^[\w-]{3,40}$/.test(tid || '') || !/^[\w-]{3,40}$/.test(bid || '')) return { error: 'faltan datos', status: 400 };
@@ -215,10 +217,42 @@ export async function wallet(req, env) {
 /** GET /pagos/estado?tid&bid → { pagado, estado }: la app pregunta mientras el cliente aprueba en Yappy. */
 export async function estado(req, env) {
   const q = new URL(req.url).searchParams; const tid = q.get('tid') || '', bid = q.get('bid') || '', gid = q.get('gid') || '';
+  if (q.get('glow') && /^[\w-]{3,40}$/.test(tid)) { const p = await DB.leer(env, `negocios/${tid}/privado/cobroPendiente`); return json({ pagado: p?.via === 'yappy' && p?.estadoEnLinea === 'pagado', estado: p?.estadoEnLinea || '' }, 200, { 'cache-control': 'no-store' }); }
   if (gid && /^[\w-]{3,40}$/.test(tid) && /^[\w-]{3,40}$/.test(gid)) { const g = await DB.leer(env, `negocios/${tid}/giftcards/${gid}`); return json({ pagado: g?.estado === 'activa', estado: g?.estadoEnLinea || '' }, 200, { 'cache-control': 'no-store' }); }
   if (!/^[\w-]{3,40}$/.test(tid) || !/^[\w-]{3,40}$/.test(bid)) return json({ error: 'faltan datos' }, 400);
   const b = await DB.leer(env, `negocios/${tid}/bookings/${bid}`); if (!b) return json({ error: 'no existe' }, 404);
   return json({ pagado: Number(b.pago?.pagado || 0) >= 1 && b.pago?.estadoEnLinea === 'pagado', estado: b.pago?.estadoEnLinea || '' }, 200, { 'cache-control': 'no-store' });
+}
+/** POST /pagos/yappy/glow { tid, c: mensualidad|instalacion, tel }: el salón le paga a Glow con Yappy (va al Yappy Comercial de Glow). */
+export async function glowYappy(req, env, { montoMensual, cuotaInstalacion }) {
+  const d = await req.json().catch(() => ({})); const tid = d.tid || '';
+  if (!YP.telValido(d.tel)) return json({ error: 'Revisa tu número de Yappy (8 dígitos, empieza con 6)' }, 400);
+  const n = /^[\w-]{3,40}$/.test(tid) ? await DB.leer(env, `negocios/${tid}`) : null; if (!n) return json({ error: 'no existe' }, 404);
+  const cred = credYappyGlow(env); if (!cred) return json({ error: 'Glow todavía no recibe pagos por Yappy' }, 409);
+  const concepto = d.c === 'instalacion' ? 'instalacion' : 'mensualidad';
+  const monto = concepto === 'instalacion' ? cuotaInstalacion(n) : montoMensual(n);
+  if (!(monto >= 1)) return json({ error: 'No hay nada por pagar' }, 409);
+  const orden = YP.nuevaOrden();
+  await DB.escribir(env, `negocios/${tid}/privado/cobroPendiente`, { orden, concepto, monto, via: 'yappy', guardar: false, estadoEnLinea: 'esperando', fecha: DB.ahoraPA() });
+  try {
+    const o = await YP.crearOrden(cred, { monto, orden, tel: d.tel, ipnUrl: `${new URL(req.url).origin}/pagos/yappy/ipn-glow/${tid}` });
+    return json({ ...o, orden, monto: TP.dinero(monto) });
+  } catch (e) { console.warn('yappy glow', e.codigo || '', e.message); return json({ error: e.message, codigo: e.codigo || '' }, 422); }
+}
+/** GET /pagos/yappy/ipn-glow/{tid}: Yappy confirma la mensualidad pagada a Glow. Firma verificada con la clave de Glow. */
+export async function glowYappyIpn(req, env, { registrarGlow, esperadoGlow }) {
+  const u = new URL(req.url); const tid = u.pathname.split('/')[4] || ''; const q = Object.fromEntries(u.searchParams);
+  const res = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json' } });
+  if (!/^[\w-]{3,40}$/.test(tid)) return res({ success: false }, 400);
+  const cred = credYappyGlow(env);
+  const [n, pend] = await Promise.all([DB.leer(env, `negocios/${tid}`), DB.leer(env, `negocios/${tid}/privado/cobroPendiente`)]);
+  if (!n || !pend || !cred || pend.via !== 'yappy' || !(await YP.ipnValido(cred, q)) || String(q.orderId) !== String(pend.orden || '')) { console.warn('yappy ipn glow rechazado', tid, q.orderId); return res({ success: false }, 400); }
+  if (q.status !== 'E') { await DB.escribir(env, `negocios/${tid}/privado/cobroPendiente`, { estadoEnLinea: YP.ESTADOS[q.status] || 'fallido' }); return res({ success: true }); }
+  if (await DB.yaProcesado(env, 'yg_' + tid + '_' + q.orderId)) return res({ success: true, confirmation: q.orderId });
+  if (!montoCuadra(Number(pend.monto), esperadoGlow(n, pend.concepto))) console.warn('yappy glow: el precio cambió entre la orden y el pago', tid, pend.monto);
+  await registrarGlow(env, n, { concepto: pend.concepto, monto: Number(pend.monto), metodo: 'Yappy', codOper: String(q.confirmationNumber || q.orderId).slice(0, 40) });
+  await DB.escribir(env, `negocios/${tid}/privado/cobroPendiente`, { estadoEnLinea: 'pagado' });
+  return res({ success: true, confirmation: q.orderId });
 }
 /** POST /pagos/yappy/probar { merchantId, clave }: el dueño prueba su botón de Yappy antes de guardarlo (no cobra nada). */
 export async function yappyProbar(req) {

@@ -80,7 +80,7 @@ const uid = p => p + Math.random().toString(36).slice(2, 10);
 const outbox = (env, ruta, m) => { const id = uid('o'); return DB.escribir(env, `${ruta}/${id}`, { ...m, id }); };
 export async function registrar(env, n, { concepto, monto, metodo, codOper, guardar, ultimos = '' }) {
   const hoy = DB.hoyPA(); const fecha = DB.ahoraPA();
-  const p = { id: uid('pg'), tid: n.id, concepto, monto, metodo, nota: codOper ? 'Tilopay ' + codOper : '', fecha };
+  const p = { id: uid('pg'), tid: n.id, concepto, monto, metodo, nota: codOper ? `${metodo === 'Yappy' ? 'Yappy' : 'Tilopay'} ${codOper}` : '', fecha };
   let c = n.cobro || {};
   if (concepto === 'instalacion') c = { ...c, instPagada: c.instPagada || fecha };
   else c = trasPago(c, hoy);

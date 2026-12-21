@@ -156,8 +156,8 @@ export const precargarYappy = () => { cargarYappy(CDN_YAPPY).catch(() => {}); };
 /**
  * @param {object} o { tid, bid, cita, monto, a, concepto, tel, alCancelar, alPagar }
  */
-export function pagarYappy({ tid, bid, cita, gid, regalo, monto, a, concepto, tel = '', listo = ['¡Abono recibido!', 'Tu cita quedó apartada.'], alCancelar, alPagar }) {
-  const ruta = gid ? '/pagos/yappy/regalo' : '/pagos/yappy'; const consulta = gid ? `gid=${encodeURIComponent(gid)}` : `bid=${encodeURIComponent(bid)}`;
+export function pagarYappy({ tid, bid, cita, gid, regalo, glow, monto, a, concepto, tel = '', listo = ['¡Abono recibido!', 'Tu cita quedó apartada.'], alCancelar, alPagar }) {
+  const ruta = glow ? '/pagos/yappy/glow' : gid ? '/pagos/yappy/regalo' : '/pagos/yappy'; const consulta = glow ? 'glow=1' : gid ? `gid=${encodeURIComponent(gid)}` : `bid=${encodeURIComponent(bid)}`;
   const m = '$' + Number(monto).toFixed(2).replace(/\.00$/, '');
   let cerrado = false, sondeo = null;
   const fin = () => { cerrado = true; clearInterval(sondeo); };
@@ -169,7 +169,7 @@ export function pagarYappy({ tid, bid, cita, gid, regalo, monto, a, concepto, te
     </div>`, { onClose: () => { fin(); alCancelar && alCancelar(); } });
 
   const exito = () => {
-    fin(); PG.reportar('yappy-ok', { message: bid || gid });
+    fin(); PG.reportar('yappy-ok', { message: bid || gid || 'glow-' + tid });
     $('#yp-zona') && ($('#yp-zona').innerHTML = `<div class="card flat c"><div class="ico" style="margin:0 auto;width:56px;height:56px;border-radius:18px;background:linear-gradient(135deg,#2F8CFF,#0A5BD3);color:#fff;border:0">${ic('check', 26)}</div><h3 style="margin:12px 0 4px">${esc(listo[0])}</h3><p class="sm mut" style="margin:0">${esc(listo[1])}</p></div>`);
     setTimeout(() => alPagar && alPagar(), 1400);
   };
@@ -195,7 +195,7 @@ export function pagarYappy({ tid, bid, cita, gid, regalo, monto, a, concepto, te
       if (!/^6\d{7}$/.test(t)) { btn.isButtonLoading = false; return toast('Revisa tu número de Yappy (8 dígitos, empieza con 6)', 'x'); }
       try {
         btn.isButtonLoading = true;
-        const r = await fetch(PG.servidor() + ruta, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(gid ? { tid, gid, regalo, tel: t } : { tid, bid, cita, tel: t }) });
+        const r = await fetch(PG.servidor() + ruta, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(glow ? { tid, c: glow, tel: t } : gid ? { tid, gid, regalo, tel: t } : { tid, bid, cita, tel: t }) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok || !j.transactionId) throw new Error(j.error || 'No pudimos crear la solicitud de Yappy');
         btn.eventPayment({ transactionId: j.transactionId, token: j.token, documentName: j.documentName });
