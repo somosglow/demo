@@ -21,6 +21,15 @@ export default {
     if (url.pathname === '/cobros/aviso') return COB.aviso(req, env).catch(e => { console.error('cobros', e); return new Response('error', { status: 500 }); });
     // Qué funciones opcionales están encendidas (la app esconde las que no tienen clave)
     if (url.pathname === '/salud') return SAL.respuesta(env).catch(e => new Response(JSON.stringify({ ok: false, problemas: ['No se pudo leer la base: ' + e.message] }), { status: 503 }));
+    // ¿La llave de la IA funciona? (una pregunta mínima; nunca devuelve la llave). Máx. 3 por minuto.
+    if (url.pathname === '/ia/estado') {
+      if (!env.ANTHROPIC_API_KEY) return new Response(JSON.stringify({ ok: false, motivo: 'sin llave' }), { headers: { 'content-type': 'application/json' } });
+      if (PAG.demasiados(req, 3)) return new Response('{"ok":false,"motivo":"espera un minuto"}', { status: 429 });
+      const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+        body: JSON.stringify({ model: env.MODELO, max_tokens: 20, messages: [{ role: 'user', content: 'Responde solo: listo' }] }) }).catch(() => null);
+      const j = r ? await r.json().catch(() => ({})) : {};
+      return new Response(JSON.stringify({ ok: !!r?.ok, modelo: env.MODELO, status: r?.status || 0, respuesta: r?.ok ? String(j.content?.[0]?.text || '').slice(0, 40) : String(j.error?.type || '') }), { headers: { 'content-type': 'application/json' } });
+    }
     if (url.pathname === '/negocios/funciones') { PAG.fijarOrigen(req, env); return new Response(JSON.stringify({ ia: !!env.ANTHROPIC_API_KEY, yappyGlow: !!PAG.credYappyGlow(env), paypal: PP.idPublico(env), paypalEstado: PP.estado(env) }), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=300', ...PAG.cors() } }); }
     // Pagos en línea con Tilopay: abono de citas (al negocio) y cobros de Glow (a los negocios)
     // Conectar el WhatsApp del negocio (Embedded Signup de Meta)
