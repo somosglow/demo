@@ -201,7 +201,7 @@ function evento(b) {
     const m = { corto: 'capacitación agendada', asunto: `✅ Tu capacitación de Glow quedó para el ${fechaLarga(b.fecha)}`,
       texto: `Hola ${n} 👋\n\nTu capacitación de Glow para ${f.negocio} quedó para el ${fechaLarga(b.fecha)} a las ${h12(b.hora)}.\n${lugar}\n\nAhí te dejamos todo configurado y te enseñamos a usarlo. Si quieres, también te contamos la instalación Express o Completa.\n\nSi necesitas cambiar la hora, responde este correo.\n\nEquipo Glow ✨` };
     const para = f.email || mail;
-    if (para) try { GmailApp.sendEmail(para, m.asunto, m.texto + PIE_TXT, { name: 'Glow', htmlBody: html(m), replyTo: 'somosglowapp@gmail.com' }); } catch (x) { avisar('⚠️ No salió el correo de capacitación', String(x).slice(0, 300), 'default', f.id); }
+    if (para) try { MailApp.sendEmail(para, m.asunto, m.texto + PIE_TXT, { name: 'Glow', htmlBody: html(m), replyTo: 'somosglowapp@gmail.com' }); } catch (x) { avisar('⚠️ No salió el correo de capacitación', String(x).slice(0, 300), 'default', f.id); }
     avisar(`📅 Capacitación: ${f.negocio}`, `${fechaLarga(b.fecha)} ${h12(b.hora)} · ${b.modo || 'Videollamada'}\nOfrécele la instalación Express ($99) o Completa ($249).`, 'high', f.id);
     const e = enviados(f); delete e.rec24; delete e.rec2; delete e.noshow; set(f, 'enviados', JSON.stringify(e));
   }
@@ -213,7 +213,7 @@ function correo(b) {
   const para = (b.para || []).map(x => corto(x, 120).trim()).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).slice(0, 5);
   if (!para.length) return { ok: false, error: 'para' };
   const htmlBody = String(b.html || '').slice(0, 60000), texto = htmlBody.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-  GmailApp.sendEmail(para.join(','), corto(b.asunto, 200), texto, { name: 'Glow', htmlBody, replyTo: 'somosglowapp@gmail.com' });
+  MailApp.sendEmail(para.join(','), corto(b.asunto, 200), texto, { name: 'Glow', htmlBody, replyTo: 'somosglowapp@gmail.com' });
   return { ok: true };
 }
 
@@ -288,7 +288,7 @@ function contactar(f, paso, forzado) {
   if (f.acepta === 'no' && !forzado) return;
   const m = mensajes(f)[paso]; if (!m) return;
   let ok = false;
-  if (f.email) { try { GmailApp.sendEmail(f.email, m.asunto, m.texto + PIE_TXT, { name: 'Glow', htmlBody: html(m), replyTo: 'somosglowapp@gmail.com' }); ok = true; } catch (x) {} }
+  if (f.email) { try { MailApp.sendEmail(f.email, m.asunto, m.texto + PIE_TXT, { name: 'Glow', htmlBody: html(m), replyTo: 'somosglowapp@gmail.com' }); ok = true; } catch (x) {} }
   const wa = waEnviar(f, paso, m);
   if (!wa) avisar(`💬 WhatsApp para ${f.negocio}: ${m.corto}`, 'Toca para abrir Glow Ventas y enviarlo con un toque.', 'default', f.id);
   marcar(f, paso);
@@ -347,7 +347,7 @@ Equipo Glow ✨` },
 const PIE_TXT = '\n\n—\nRecibes este mensaje porque pediste información o creaste tu app en Glow. Si no quieres recibir más mensajes, responde BAJA.';
 function html(m) {
   const t = m.texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/(https?:\/\/\S+)/g, '<a href="$1" style="color:#FF7A59">$1</a>').replace(/\n/g, '<br>');
-  return `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#1b1f2a"><div style="background:#0F1420;padding:18px;border-radius:14px 14px 0 0;text-align:center"><span style="color:#FFB547;font-size:24px;font-weight:bold">Glow ✨</span></div><div style="padding:20px;border:1px solid #eee;border-top:0;border-radius:0 0 14px 14px;line-height:1.6">${t}<p style="color:#999;font-size:12px;margin-top:24px">Recibes este mensaje porque agendaste una demo en Glow. Si no quieres recibir más mensajes, responde BAJA.</p></div></div>`;
+  return `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#1b1f2a"><div style="background:#0F1420;padding:18px;border-radius:14px 14px 0 0;text-align:center"><span style="color:#FFB547;font-size:24px;font-weight:bold">Glow ✨</span></div><div style="padding:20px;border:1px solid #eee;border-top:0;border-radius:0 0 14px 14px;line-height:1.6">${t}<p style="color:#999;font-size:12px;margin-top:24px">Recibes este mensaje porque pediste información o creaste tu app en Glow. Si no quieres recibir más mensajes, responde BAJA.</p></div></div>`;
 }
 
 // ---------- WhatsApp Cloud API (se activa sola cuando existan WA_TOKEN y WA_PHONE_ID) ----------
