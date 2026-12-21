@@ -48,7 +48,7 @@ export async function generar(env) {
     const citas = (await DB.lista(env, `negocios/${t.id}/bookings`)).filter(b => b.estado === 'confirmada' && [hoy, manana].includes(String(b.inicio).slice(0, 10)));
     const toca = porEnviar(t, citas, ahora); if (!toca.length) continue;
     const [svs, eq] = await Promise.all([DB.lista(env, `negocios/${t.id}/services`), DB.lista(env, `negocios/${t.id}/staff`)]);
-    const servicios = Object.fromEntries(svs.map(s => [s.id, s])); const link = `${app}#/s/${t.slug}`;
+    const servicios = Object.fromEntries(svs.map(s => [s.id, s])); const link = `https://somosglowapp.com/${t.slug}`;
     for (const { b, k } of toca) {
       const cliente = b.cid ? await DB.leer(env, `negocios/${t.id}/clients/${b.cid}`) : null; if (!cliente?.tel) continue;
       const v = variables(t, b, { cliente, profesional: eq.find(m => m.id === b.staffId), servicios, link });

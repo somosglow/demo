@@ -307,7 +307,7 @@ export function render(el, [slug]) {
       <div class="grid in4" style="grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px">
         ${accion('ics', 'cal', 'Calendario', `data-b="${b.id}"`)}
         <a class="btn ghost sm" target="_blank" rel="noopener" href="${mapa}" style="flex-direction:column;gap:4px;padding:12px 4px;height:auto;border-radius:16px;white-space:nowrap">${ic('pin', 18)}<span class="xs">Ubicación</span></a>
-        <a class="btn ghost sm" target="_blank" rel="noopener" href="${wa('', `Reservé en ${t.nombre} ✨ ${location.href.split('#')[0]}#/s/${t.slug}`)}" style="flex-direction:column;gap:4px;padding:12px 4px;height:auto;border-radius:16px;white-space:nowrap">${ic('wa', 18)}<span class="xs">Compartir</span></a>
+        <a class="btn ghost sm" target="_blank" rel="noopener" href="${wa('', `Reservé en ${t.nombre} ✨ ${S.linkSalon(t.slug)}`)}" style="flex-direction:column;gap:4px;padding:12px 4px;height:auto;border-radius:16px;white-space:nowrap">${ic('wa', 18)}<span class="xs">Compartir</span></a>
         ${accion('mis', 'edit', 'Cambiar')}
       </div>
       ${b.bienvenida ? '' : `<div class="in4" style="margin-top:18px">${tarjetaFid(t, { nombre: c.nombre, n: c.sellos || 0 })}<div id="ls-fid"></div></div>`}
