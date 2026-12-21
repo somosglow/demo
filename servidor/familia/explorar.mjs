@@ -1,4 +1,4 @@
-// Corrida: 2026-12-20_2122
+// Corrida 2: 2026-12-20_2122
 // Explora (solo lectura) las bases de las apps viejas de King y Wanda para preparar la copia a Glow.
 // No imprime datos personales (el repositorio y sus logs son públicos): solo nombres de colecciones, cantidades y nombres de campos.
 // Claves: secretos KING_FIREBASE_SA y WANDA_FIREBASE_SA en GitHub Actions.
@@ -16,7 +16,7 @@ async function explorar(nombre, sa) {
   const tk = await token(sa); const base = `https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents`;
   const api = async (url, body) => (await fetch(url, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + tk, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })).json();
   const colecciones = async ruta => (await api(`${base}${ruta ? '/' + ruta : ''}:listCollectionIds`, { pageSize: 100 })).collectionIds || [];
-  const contar = async (ruta, col) => { let n = 0, pt = '', campos = new Set(), ids = []; do { const j = await api(`${base}/${ruta ? ruta + '/' : ''}${col}?pageSize=300${pt ? '&pageToken=' + pt : ''}`); (j.documents || []).forEach(d => { n++; if (ids.length < 5) ids.push(d.name.split('/').pop()); Object.keys(d.fields || {}).forEach(k => campos.add(k)); }); pt = j.nextPageToken || ''; } while (pt); return { n, campos: [...campos].sort(), ids }; };
+  const contar = async (ruta, col) => { let n = 0, pt = '', campos = new Set(), ids = []; do { const j = await api(`${base}/${ruta ? ruta + '/' : ''}${col}?pageSize=300${col === 'salons' ? '&showMissing=true' : ''}${pt ? '&pageToken=' + pt : ''}`); (j.documents || []).forEach(d => { n++; if (ids.length < 8) ids.push(d.name.split('/').pop()); Object.keys(d.fields || {}).forEach(k => campos.add(k)); }); pt = j.nextPageToken || ''; } while (pt); return { n, campos: [...campos].sort(), ids }; };
   console.log(`\n===== ${nombre} (${sa.project_id})`);
   for (const col of await colecciones('')) {
     const c = await contar('', col); console.log(`/${col}: ${c.n} docs · ids ${col === 'salons' ? c.ids.join(',') : '(ocultos)'} · campos: ${c.campos.join(', ')}`);
