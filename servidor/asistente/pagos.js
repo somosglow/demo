@@ -50,7 +50,7 @@ async function citaDesdeApp(env, n, bid, c, { conAbono = true, cliente = null, s
     ? DB.escribir(env, `negocios/${n.id}/clients/${cliente.id}`, { id: cliente.id, tid: n.id, nombre: String(cliente.nombre || '').slice(0, 80), tel: String(cliente.tel || '').slice(0, 30), email: '', creado: DB.ahoraPA(), sellos: 0, premios: 0 }, { soloSiNuevo: true }).catch(() => {}) : null;
   const [ok] = await Promise.all([ // todo a la vez: cita, hora ocupada y cliente
     DB.escribir(env, `negocios/${n.id}/bookings/${bid}`, b, { soloSiNuevo: true }).then(() => true, () => false),
-    DB.escribir(env, `negocios/${n.id}/ocupado/${bid}`, { staffId: b.staffId || null, inicio: b.inicio, dur: b.dur, estado: b.estado, sucursal: b.sucursal }).catch(() => {}), cli]);
+    DB.escribir(env, `negocios/${n.id}/ocupado/${bid}`, { staffId: b.staffId || null, inicio: b.inicio, dur: b.dur, items: (b.items || []).slice(0, 10), estado: b.estado, sucursal: b.sucursal }).catch(() => {}), cli]);
   return ok ? b : DB.leer(env, `negocios/${n.id}/bookings/${bid}`);
 }
 

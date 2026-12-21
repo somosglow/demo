@@ -80,7 +80,7 @@ service cloud.firestore {
         return nuevo().keys().size() <= 45 && corto('nombre', 80) && corto('nota', 500) && corto('email', 120) && corto('tel', 30)
           && col in ['bookings','clients','queue','waitlist','coupons','outbox','chats','vouchers','giftcards']
           && (col != 'bookings' || nuevo().get('estado', 'confirmada') in ['confirmada', 'pendiente'])
-          && (col != 'bookings' || (refSana() && domSana()))
+          && (col != 'bookings' || (refSana() && domSana() && fichaSana()))
           // el cliente no marca su abono como pagado (lo confirma el servidor con PagueloFacil o el negocio) ni se pone descuentos de más
           && (col != 'bookings' || (nuevo().get('pago', {}).get('pagado', 0) == 0 && nuevo().get('total', 0) is number && nuevo().get('total', 0) >= 0 && nuevo().get('descuento', 0) <= nuevo().get('bruto', 0)))
           && (col != 'clients' || (nuevo().get('sellos', 0) is int && nuevo().get('sellos', 0) <= regalo() && nuevo().get('notas', '') == '' && !('membresia' in nuevo()) && !('premios' in nuevo())))
@@ -114,6 +114,15 @@ service cloud.firestore {
           && nuevo().domicilio.get('direccion', '') is string && nuevo().domicilio.get('direccion', '').size() <= 200
           && nuevo().domicilio.get('referencia', '') is string && nuevo().domicilio.get('referencia', '').size() <= 120
           && nuevo().domicilio.get('recargo', 0) is number && nuevo().domicilio.get('traslado', 0) is number);
+      }
+      // Ficha y consentimiento firmado: respuestas cortas y una firma en PNG pequeña.
+      function fichaSana() {
+        return !('ficha' in nuevo()) || (nuevo().ficha is map
+          && nuevo().ficha.keys().hasOnly(['id', 'nombre', 'respuestas', 'consentimiento', 'firma', 'nombreFirma', 'acepto'])
+          && nuevo().ficha.get('respuestas', []) is list && nuevo().ficha.get('respuestas', []).size() <= 30
+          && nuevo().ficha.get('consentimiento', '') is string && nuevo().ficha.get('consentimiento', '').size() <= 1200
+          && nuevo().ficha.get('firma', '') is string && nuevo().ficha.get('firma', '').size() <= 90000
+          && (nuevo().ficha.get('firma', '') == '' || nuevo().ficha.firma.matches('data:image/png;base64,.*')));
       }
       function cambia() { return request.resource.data.diff(resource.data).affectedKeys(); }
       function cambiaPoco(col) {

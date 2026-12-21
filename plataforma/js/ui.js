@@ -135,7 +135,8 @@ ${aviso}`, { onClose: alCancelar });
 /* Diseño de uñas de una cita: foto de referencia de la clienta (o la del catálogo), forma, largo y nota. Lo ven el profesional, recepción y el dueño. */
 export function disenoHtml(b, dz, px = 64) {
   const dom = b?.domicilio ? `<div class="row" style="gap:10px;margin-top:8px;align-items:flex-start"><div class="sm"><b>🏠 A domicilio · ${esc(b.domicilio.zona)}</b><div class="xs">${esc(b.domicilio.direccion)}${b.domicilio.referencia ? ' · ' + esc(b.domicilio.referencia) : ''}</div><a class="xs" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.domicilio.direccion + ' ' + b.domicilio.zona + ' Panamá')}">Abrir en el mapa</a></div></div>` : '';
-  return dom + disenoSolo(b, dz, px);
+  const fi = b?.ficha ? `<details style="margin-top:8px"><summary class="sm" style="cursor:pointer"><b>📋 ${esc(b.ficha.nombre)}</b> · firmada ${esc(String(b.ficha.acepto || '').slice(0, 10))}</summary><div class="xs" style="margin-top:6px">${(b.ficha.respuestas || []).map(r => `<div style="margin:4px 0"><span class="mut">${esc(r.p)}</span><br><b>${esc(r.r || '—')}</b></div>`).join('')}${b.ficha.consentimiento ? `<div class="mut" style="margin-top:6px">${esc(b.ficha.consentimiento)}</div>` : ''}${b.ficha.firma ? `<img src="${esc(b.ficha.firma)}" alt="Firma" style="width:180px;max-width:100%;background:#fff;border-radius:8px;margin-top:6px;border:1px solid var(--line)">` : ''}<div class="mut">${esc(b.ficha.nombreFirma || '')}</div></div></details>` : '';
+  return dom + fi + disenoSolo(b, dz, px);
 }
 function disenoSolo(b, dz, px) {
   if (!b || (!b.diseno && !b.referencia)) return ''; const r = b.referencia || {}; const foto = r.foto || dz?.foto || '';

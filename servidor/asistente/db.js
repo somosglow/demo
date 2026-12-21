@@ -76,12 +76,18 @@ export async function guardarMensaje(env, ch, de, t) {
 }
 export const ultimosMensajes = async (env, ch, n) => ((await leer(env, `negocios/${ch.tid}/chats/${ch.id}`))?.msgs || []).slice(-n);
 
-export const servicios = async (env, tid) => (await lista(env, `negocios/${tid}/services`)).filter(s => s.activo !== false).map(s => ({ id: s.id, nombre: s.nombre, precio: `$${s.precio}`, minutos: s.dur }));
+export const servicios = async (env, tid) => (await lista(env, `negocios/${tid}/services`)).filter(s => s.activo !== false && !s.borrado && !s.clase?.cupo).map(s => ({ id: s.id, nombre: s.nombre, precio: `$${s.precio}`, minutos: s.dur }));
 
 /* Horas libres: horario del negocio (o del profesional) menos las citas ocupadas, cada 15 minutos, hora de Panamá. */
 export async function horasLibres(env, tid, sid, fecha, staffId) {
-  const [n, s, equipo, ocup] = await Promise.all([leer(env, `negocios/${tid}`), leer(env, `negocios/${tid}/services/${sid}`), lista(env, `negocios/${tid}/staff`), lista(env, `negocios/${tid}/ocupado`)]);
+  const [n, s, equipo, ocup, svcs] = await Promise.all([leer(env, `negocios/${tid}`), leer(env, `negocios/${tid}/services/${sid}`), lista(env, `negocios/${tid}/staff`), lista(env, `negocios/${tid}/ocupado`), lista(env, `negocios/${tid}/services`)]);
   if (!s) throw new Error('Ese servicio no existe');
+  if (s.clase?.cupo) throw new Error('Las clases con cupos se reservan desde el link del negocio');
+  const sv = id => svcs.find(x => x.id === id); const deDia = ocup.filter(o => (o.inicio || '').startsWith(fecha) && !['cancelada', 'no-show'].includes(o.estado));
+  // salas y equipos que pide el servicio: no puede haber más usos a la vez que la cantidad (una clase cuenta una vez)
+  const recursoOk = t => (s.recursos || []).every(rid => { const r = (n.recursos || []).find(z => z.id === rid); if (!r) return true;
+    const usos = new Set(deDia.filter(o => { const a = toMin(o.inicio.slice(11, 16)); return a < t + s.dur && a + (o.dur || 30) > t && (o.items || []).some(i => (sv(i)?.recursos || []).includes(rid)); }).map(o => sv(o.items?.[0])?.clase ? 'c' + o.items[0] + o.inicio : o.inicio + Math.random()));
+    return usos.size < +r.cantidad; });
   const dia = new Date(fecha + 'T12:00:00').getDay();
   const pa = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Panama' }));
   const esHoy = `${pa.getFullYear()}-${String(pa.getMonth() + 1).padStart(2, '0')}-${String(pa.getDate()).padStart(2, '0')}` === fecha; const minAhora = pa.getHours() * 60 + pa.getMinutes() + 30;
@@ -89,9 +95,10 @@ export async function horasLibres(env, tid, sid, fecha, staffId) {
   for (const m of equipo.filter(m => m.activo !== false && (!staffId || m.id === staffId) && (!m.servicios || !m.servicios.length || m.servicios.includes(sid)))) {
     if ((m.libres || []).includes(fecha)) continue;
     const tramos = (m.horario || n.horario || {})[dia] || [];
-    const ocupado = ocup.filter(o => o.staffId === m.id && (o.inicio || '').startsWith(fecha) && !['cancelada', 'no-show'].includes(o.estado)).map(o => [toMin(o.inicio.slice(11, 16)), toMin(o.inicio.slice(11, 16)) + (o.dur || 30)]);
+    const ocupado = deDia.filter(o => o.staffId === m.id).map(o => [toMin(o.inicio.slice(11, 16)), toMin(o.inicio.slice(11, 16)) + (o.dur || 30)])
+      .concat(svcs.filter(x => x.clase?.cupo && !x.borrado).flatMap(x => (x.clase.horarios || []).filter(h => +h[0] === dia && h[2] === m.id).map(h => [toMin(h[1]), toMin(h[1]) + (x.dur || 60)])));
     for (const [a, b] of tramos) for (let t = toMin(a); t + s.dur <= toMin(b); t += 15) {
-      if (esHoy && t < minAhora) continue; if (ocupado.some(([x, y]) => t < y && t + s.dur > x)) continue;
+      if (esHoy && t < minAhora) continue; if (ocupado.some(([x, y]) => t < y && t + s.dur > x) || !recursoOk(t)) continue;
       out.push({ hora: hhmm(t), profesional_id: m.id, profesional: String(m.nombre).split(' ')[0] });
     }
   }
@@ -107,7 +114,7 @@ export async function crearCita(env, n, { servicio_id, profesional_id, inicio, n
   const codigo = String(n.slug || 'GL').slice(0, 2).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
   const b = { id: uid('b'), tid: n.id, cid: c.id, items: [servicio_id], extras: [], staffId: profesional_id, inicio, dur: s.dur, total: s.precio, estado: 'confirmada', origen, nota, codigo, creado: ahora(), sucursal: 'principal' };
   await escribir(env, `negocios/${n.id}/bookings/${b.id}`, b);
-  await escribir(env, `negocios/${n.id}/ocupado/${b.id}`, { staffId: b.staffId, inicio, dur: b.dur, estado: 'confirmada', sucursal: 'principal' });
+  await escribir(env, `negocios/${n.id}/ocupado/${b.id}`, { staffId: b.staffId, inicio, dur: b.dur, items: b.items || [], estado: 'confirmada', sucursal: 'principal' });
   await escribir(env, `negocios/${n.id}/outbox/${uid('m')}`, { tid: n.id, canal: 'Panel', estado: 'entregado', tipo: 'Nueva cita por el asistente', texto: `${nombre} agendó ${s.nombre} el ${inicio.replace('T', ' a las ')} por ${origen}.`, fecha: ahora(), para: 'dueno' });
   return { ok: true, codigo, pase: `https://somosglowapp.com/plataforma/?nube=1#/s/${n.slug}?cita=${codigo}`, cita_id: b.id };
 }

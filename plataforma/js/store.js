@@ -437,10 +437,13 @@ export function cotizar(tid, { items, extras = [], staffId, cupon = '', diseno =
   return { lineas, extras: ex, sub, descuento: +(dOf + dCp).toFixed(2), cupon: cp, total: +Math.max(0, sub - dOf - dCp).toFixed(2), dur };
 }
 export function cuponValido(tid, code) { const c = coupons(tid).find(x => x.codigo.toUpperCase() === String(code).trim().toUpperCase()); if (!c || !c.activo) return null; if (c.vence && c.vence < ymd(new Date())) return null; if (c.max && (c.usos || 0) >= c.max) return null; return c; }
-export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, nota = '', origen = 'app', deposito = 0, metodo = '', cupon = '', sucursal = '', diseno = '', referencia = null, pagoEnLinea = null, domicilio = null }) {
+export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, nota = '', origen = 'app', deposito = 0, metodo = '', cupon = '', sucursal = '', diseno = '', referencia = null, pagoEnLinea = null, domicilio = null, ficha = null }) {
   const c = upsertClient(tid, cliente); const q = cotizar(tid, { items, extras, staffId, cupon, diseno, domicilio });
   const zd = q.extras.find(e => e.domicilio);
-  if (!libre(tid, staffId, inicio, q.dur)) throw new Error(zd ? 'Con el tiempo de traslado ya no cabe en esa hora. Elige otra, por favor.' : 'Ese horario se acaba de ocupar. Elige otro, por favor.');
+  if (esClase(items[0])) { const sv = service(items[0]); const ses = sesiones(tid, items[0], parse(inicio), staffId).find(x => `${inicio.slice(0, 10)}T${x.hora}` === inicio);
+    if (!ses) throw new Error('Esa clase ya se llenó o ya no está disponible. Elige otro horario, por favor.');
+    if (activas(tid).some(b => b.inicio === inicio && b.items?.[0] === sv.id && b.cid === c.id)) throw new Error('Ya estás inscrito en esa clase.'); }
+  else if (!libre(tid, staffId, inicio, q.dur, null, items)) throw new Error(zd ? 'Con el tiempo de traslado ya no cabe en esa hora. Elige otra, por favor.' : 'Ese horario se acaba de ocupar. Elige otro, por favor.');
   const t = tenant(tid);
   const b = { id: uid('b'), tid, cid: c.id, items, extras, staffId, inicio, dur: q.dur, total: q.total, bruto: q.sub, descuento: q.descuento, cupon: q.cupon?.codigo || '', estado: 'confirmada', origen, nota, sucursal,
     pago: { deposito, pagado: deposito > 0 ? deposito : 0, metodo }, creado: iso(new Date()), codigo: codigo(t), avisos: {} };
@@ -449,6 +452,7 @@ export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, n
   if (pagoEnLinea && deposito > 0) { b.pago = { deposito, pagado: 0, metodo: 'Tarjeta', pendiente: true }; if (pagoEnLinea.obligatorio) b.estado = 'pendiente'; }
   const dz = q.extras.find(e => e.diseno); if (dz) b.diseno = { id: dz.id, nombre: dz.nombre.replace(/^Diseño: /, '') };
   const rf = limpiaRef(referencia); if (rf) b.referencia = rf;
+  const fi = limpiaFicha(ficha, tid, items); if (fi) b.ficha = fi;
   if (zd) b.domicilio = { zona: zd.nombre.replace(/^A domicilio · /, ''), direccion: String(domicilio.direccion || '').trim().slice(0, 200), referencia: String(domicilio.referencia || '').trim().slice(0, 120), recargo: zd.precio, traslado: zd.dur };
   /* Invita a un amigo: si reservó con el link/cupón de otro cliente y es su primera cita, queda anotado quién lo trajo */
   const rcid = q.cupon?.refDe;
@@ -578,17 +582,60 @@ export function ocupado(tid, staffId, fecha, excl = null) {
   const d = ymd(fecha);
   const ev = activas(tid).filter(b => b.id !== excl && b.staffId === staffId && b.inicio.startsWith(d)).map(b => [toMin(b.inicio.slice(11)), toMin(b.inicio.slice(11)) + b.dur]);
   const bl = (member(staffId)?.bloqueos || []).filter(x => x.fecha === d).map(x => [toMin(x.desde), toMin(x.hasta)]);
-  return ev.concat(bl);
+  // las clases que da este profesional ocupan su horario aunque todavía nadie se haya inscrito
+  const cl = clasesDe(tid).flatMap(s => (s.clase.horarios || []).filter(h => +h[0] === fecha.getDay() && h[2] === staffId).map(h => [toMin(h[1]), toMin(h[1]) + (s.dur || 60)]));
+  return ev.concat(bl, cl);
 }
-export function libre(tid, staffId, inicio, dur, excl = null) {
+export function libre(tid, staffId, inicio, dur, excl = null, items = null) {
   const f = parse(inicio); const a = toMin(inicio.slice(11)), b = a + dur;
   const dentro = horarioDe(tid, staffId, f).some(([x, y]) => a >= x && b <= y);
-  return dentro && !ocupado(tid, staffId, f, excl).some(([x, y]) => a < y && b > x);
+  return dentro && !ocupado(tid, staffId, f, excl).some(([x, y]) => a < y && b > x) && (!items || recursosLibres(tid, items, inicio, dur, excl));
+}
+
+/* ===== Salas y equipos (camilla, sala de masajes, máquina de láser…): t.recursos = [{ id, nombre, cantidad }], service.recursos = [ids] ===== */
+export const recursosDe = tid => (tenant(tid)?.recursos || []).filter(r => r.nombre && +r.cantidad > 0);
+export function recursosLibres(tid, items, inicio, dur, excl = null) {
+  const pide = [...new Set(items.flatMap(i => service(i)?.recursos || []))]; if (!pide.length) return true;
+  const d = inicio.slice(0, 10), a = toMin(inicio.slice(11)), b = a + dur; const rs = recursosDe(tid);
+  const cruzan = activas(tid).filter(x => x.id !== excl && x.inicio.startsWith(d) && toMin(x.inicio.slice(11)) < b && toMin(x.inicio.slice(11)) + x.dur > a);
+  return pide.every(rid => { const r = rs.find(z => z.id === rid); if (!r) return true; // recurso borrado: no bloquea
+    // una clase usa la sala una sola vez aunque tenga varios inscritos
+    const usos = new Set(cruzan.filter(x => (x.items || []).some(i => (service(i)?.recursos || []).includes(rid))).map(x => service(x.items?.[0])?.clase ? 'clase:' + x.items[0] + x.inicio : x.id));
+    return usos.size < +r.cantidad; });
+}
+
+/* ===== Fichas y consentimientos firmados: t.fichas = [{ id, nombre, servicios: [ids] (vacío = todos), preguntas: [{ texto, tipo: 'texto'|'sino' }], consentimiento, primeraVez }] ===== */
+export const fichasPara = (t, items) => (t?.fichas || []).filter(f => f.activa !== false && (!(f.servicios || []).length || items.some(i => f.servicios.includes(i))));
+export const PLANTILLAS_FICHA = {
+  estetica: { nombre: 'Ficha de tratamiento estético', preguntas: [['¿Estás embarazada o lactando?', 'sino'], ['¿Tienes alergias? ¿A qué?', 'texto'], ['¿Tomas algún medicamento?', 'texto'], ['¿Te has hecho este tratamiento antes?', 'sino'], ['¿Tienes alguna condición de la piel?', 'texto']], consentimiento: 'Declaro que la información que di es verdadera. Me explicaron el tratamiento, sus cuidados y posibles reacciones, y autorizo que se realice.' },
+  tatuaje: { nombre: 'Consentimiento de tatuaje o piercing', preguntas: [['¿Eres mayor de 18 años?', 'sino'], ['¿Tienes alergias o problemas de cicatrización?', 'texto'], ['¿Tomas anticoagulantes u otro medicamento?', 'texto']], consentimiento: 'Soy mayor de edad, me explicaron el procedimiento y los cuidados posteriores, y acepto que es permanente.' },
+  masaje: { nombre: 'Ficha de masaje o fisioterapia', preguntas: [['¿Tienes alguna lesión o dolor? ¿Dónde?', 'texto'], ['¿Estás embarazada?', 'sino'], ['¿Tienes presión alta o algún problema del corazón?', 'sino'], ['¿Qué presión prefieres? (suave, media, fuerte)', 'texto']], consentimiento: 'La información que di es verdadera y autorizo el tratamiento. Avisaré si siento molestias durante la sesión.' },
+  alergias: { nombre: 'Ficha de alergias (uñas, pestañas, color)', preguntas: [['¿Tienes alergia a algún producto (acrílico, pegamento, tinte)?', 'texto'], ['¿Te has hecho la prueba de alergia antes?', 'sino']], consentimiento: 'La información que di es verdadera y entiendo los cuidados después del servicio.' },
+};
+function limpiaFicha(f, tid, items) {
+  if (!f || !f.id) return null; const def = fichasPara(tenant(tid), items).find(x => x.id === f.id); if (!def) return null;
+  const respuestas = (def.preguntas || []).slice(0, 30).map((p, i) => ({ p: String(p.texto).slice(0, 160), r: String(f.respuestas?.[i] ?? '').slice(0, 300) }));
+  const firma = typeof f.firma === 'string' && /^data:image\/png;base64,/.test(f.firma) && f.firma.length <= 90000 ? f.firma : '';
+  return { id: def.id, nombre: String(def.nombre).slice(0, 80), respuestas, consentimiento: String(def.consentimiento || '').slice(0, 1200), firma, nombreFirma: String(f.nombreFirma || '').slice(0, 80), acepto: iso(new Date()) };
+}
+/* ===== Clases con cupos (yoga, spinning, talleres…): service.clase = { cupo, horarios: [[díaSemana 0-6, 'HH:MM', staffId]] } ===== */
+export const esClase = sid => !!service(sid)?.clase?.cupo;
+export const clasesDe = tid => services(tid).filter(s => s.clase?.cupo && (s.clase.horarios || []).length && !s.borrado);
+export function inscritos(tid, sid, inicio, excl = null) { return activas(tid).filter(b => b.id !== excl && b.inicio === inicio && (b.items || [])[0] === sid).length; }
+export function sesiones(tid, sid, fecha, staffId = null) {
+  const s = service(sid); if (!s?.clase?.cupo) return []; const d = ymd(fecha);
+  if ((tenant(tid).cierres || []).some(c => c.fecha === d)) return [];
+  const ahora = new Date(); const min = ymd(ahora) === d ? ahora.getHours() * 60 + ahora.getMinutes() + 15 : 0;
+  return (s.clase.horarios || []).filter(h => +h[0] === fecha.getDay() && (!staffId || h[2] === staffId) && toMin(h[1]) >= min && !member(h[2])?.libres?.includes(d))
+    .map(h => ({ hora: h[1], staffId: h[2], cupos: Math.max(0, +s.clase.cupo - inscritos(tid, sid, `${d}T${h[1]}`)), cupo: +s.clase.cupo }))
+    .filter(x => x.cupos > 0 && recursosLibres(tid, [sid], `${d}T${x.hora}`, s.dur || 60) || (x.cupos > 0 && inscritos(tid, sid, `${d}T${x.hora}`) > 0))
+    .sort((a, b) => toMin(a.hora) - toMin(b.hora));
 }
 export function puede(m, items) { return items.every(i => !m.servicios || m.servicios.includes(i)); }
 /** Horas libres de un día. staffId null = cualquiera (devuelve también quién atiende). */
 export function slots(tid, items, staffId, fecha, paso = 15, extraDur = 0) {
   const dur = items.reduce((a, i) => a + (service(i)?.dur || 0), 0) + extraDur; if (!items.length) return [];
+  if (esClase(items[0])) return sesiones(tid, items[0], fecha, staffId);
   const pros = staffId ? [member(staffId)] : staff(tid).filter(m => puede(m, items));
   const ahora = new Date(); const hoy = ymd(ahora) === ymd(fecha); const min = hoy ? ahora.getHours() * 60 + ahora.getMinutes() + 30 : 0;
   const out = new Map();
@@ -596,7 +643,7 @@ export function slots(tid, items, staffId, fecha, paso = 15, extraDur = 0) {
     horarioDe(tid, m.id, fecha).forEach(([x, y]) => {
       for (let a = Math.ceil(x / paso) * paso; a + dur <= y; a += paso) {
         if (a < min || out.has(a)) continue;
-        if (!ocupado(tid, m.id, fecha).some(([p, q]) => a < q && a + dur > p)) out.set(a, m.id);
+        if (!ocupado(tid, m.id, fecha).some(([p, q]) => a < q && a + dur > p) && recursosLibres(tid, items, `${ymd(fecha)}T${fromMin(a)}`, dur)) out.set(a, m.id);
       }
     });
   });

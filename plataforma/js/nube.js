@@ -140,7 +140,7 @@ function escribir(b, col, o) {
     const inv = d.invitacion; ['invitacion', 'duenoCorreo'].forEach(k => delete d[k]);
     if (inv && !usuario?.isAnonymous) b.set(fb.doc(fs, 'negocios', o.id, 'privado', 'acceso'), { invitacion: String(inv) }, { merge: true }); }
   b.set(fb.doc(fs, ...ruta(col, o)), d, { merge: true });
-  if (col === 'bookings') b.set(fb.doc(fs, 'negocios', o.tid, 'ocupado', o.id), { staffId: o.staffId || null, inicio: o.inicio, dur: o.dur || 30, estado: o.estado || 'confirmada', sucursal: o.sucursal || '', ...(usuario?.isAnonymous ? { _autor: usuario.uid } : {}) }, { merge: true });
+  if (col === 'bookings') b.set(fb.doc(fs, 'negocios', o.tid, 'ocupado', o.id), { staffId: o.staffId || null, inicio: o.inicio, dur: o.dur || 30, items: (o.items || []).slice(0, 10), estado: o.estado || 'confirmada', sucursal: o.sucursal || '', ...(usuario?.isAnonymous ? { _autor: usuario.uid } : {}) }, { merge: true });
 }
 /* Si un lote falla por permisos (por ejemplo, un cliente intentando cambiar algo que no puede), se reintenta documento por documento para no perder lo demás. */
 async function reintentoSolo(col, o) { const b = fb.writeBatch(fs); escribir(b, col, o); try { await b.commit(); } catch (e) { console.warn('nube: sin permiso para', col, o.id); } }

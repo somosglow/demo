@@ -506,6 +506,10 @@ export function render(el, [slug, sec = 'inicio']) {
       S.saveDiseno({ ...d, nombre: n, foto, servicio: $('#dz-s').value, precio: Math.max(0, +$('#dz-p').value || 0), dur: Math.max(0, +$('#dz-d').value || 0), forma: $('#dz-fo').value, ejemplo: foto === d.foto ? !!d.ejemplo : false }); closeSheet(); toast('Diseño guardado ✦'); catalogo(); };
     if (id) $('#dz-del').onclick = () => { S.saveDiseno({ id, borrado: true }); closeSheet(); toast('Diseño eliminado'); catalogo(); };
   }
+  const DIAS_L = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  function filaClase([d, h, p]) {
+    return `<div class="grid cl-row" style="grid-template-columns:1.2fr 1fr 1.2fr;gap:6px;margin-top:6px"><select data-hd>${DIAS_L.map((n, i) => `<option value="${i}" ${+d === i ? 'selected' : ''}>${n}</option>`).join('')}</select><input data-hh type="time" value="${esc(h || '')}"><select data-hp>${S.staff(tid).map(m => `<option value="${m.id}" ${p === m.id ? 'selected' : ''}>${esc(m.nombre)}</option>`).join('')}</select></div>`;
+  }
   function editSvc(id) {
     const s = id ? S.service(id) : { id: S.uid('s'), tid, cat: S.services(tid)[0]?.cat || 'General', nombre: '', dur: 30, precio: 10, desde: false, precios: {}, desc: '' };
     sheet(`<h2>${id ? 'Editar' : 'Nuevo'} servicio</h2><div class="field"><label>Nombre</label><input id="s-n" value="${esc(s.nombre)}"></div><div class="field"><label>Descripción (opcional)</label><input id="s-ds" value="${esc(s.desc || '')}" placeholder="Qué incluye"></div><div class="field"><label>Categoría</label><input id="s-c" value="${esc(s.cat)}" list="dl-cat"><datalist id="dl-cat">${[...new Set(S.services(tid).map(x => x.cat))].map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
@@ -513,10 +517,19 @@ export function render(el, [slug, sec = 'inicio']) {
       <label>Precio por profesional (vacío = precio base)</label><div class="grid g2" style="margin-bottom:10px">${S.staff(tid).map(m => `<div class="row">${avatar(m, 'r', 'width:30px;height:30px;font-size:11px')}<input data-pm="${m.id}" type="number" step="0.5" placeholder="${S.money(s.precio)}" value="${s.precios?.[m.id] ?? ''}"></div>`).join('')}</div>
       <div class="row sp" style="margin-bottom:10px"><span class="sm">Mostrar como "desde" (precio variable)</span><div class="switch ${s.desde ? 'on' : ''}" id="s-x"></div></div>
       <div class="row sp" style="margin-bottom:14px"><span class="sm">Ocultar en la app (solo recepción)</span><div class="switch ${s.oculto ? 'on' : ''}" id="s-o"></div></div>
+      ${S.recursosDe(tid).length ? `<label>Sala o equipo que usa</label><div class="row wrapx" style="gap:6px;margin-bottom:14px">${S.recursosDe(tid).map(r => `<label class="chip" style="cursor:pointer"><input type="checkbox" data-rc="${r.id}" ${(s.recursos || []).includes(r.id) ? 'checked' : ''} style="margin-right:6px">${esc(r.nombre)}</label>`).join('')}</div>` : ''}
+      <div class="card flat" style="margin-bottom:14px"><div class="row sp"><div><div class="b sm">Es una clase con cupos</div><div class="xs mut">Varias personas a la vez en horarios fijos (yoga, spinning, talleres)</div></div><div class="switch ${s.clase?.cupo ? 'on' : ''}" id="s-cl"></div></div>
+        <div id="s-clx" style="${s.clase?.cupo ? '' : 'display:none'}"><div class="field" style="margin-top:10px"><label>Cupo por clase</label><input id="s-cu" type="number" min="2" value="${s.clase?.cupo || 10}"></div>
+        <label>Horarios de la clase</label><div id="s-hs">${(s.clase?.horarios?.length ? s.clase.horarios : [[1, '18:00', S.staff(tid)[0]?.id]]).map(h => filaClase(h)).join('')}</div><button type="button" class="btn ghost sm" id="s-hm" style="margin-top:8px">${ic('plus', 15)} Otro horario</button></div></div>
       <div class="row">${id ? `<button class="btn danger" id="s-del">${ic('trash', 16)}</button>` : ''}<button class="btn g" id="s-ok">Guardar</button></div>`);
     ['#s-x', '#s-o'].forEach(k => $(k).onclick = e => e.currentTarget.classList.toggle('on'));
+    $('#s-cl').onclick = e => { e.currentTarget.classList.toggle('on'); $('#s-clx').style.display = e.currentTarget.classList.contains('on') ? '' : 'none'; };
+    $('#s-hm').onclick = () => $('#s-hs').insertAdjacentHTML('beforeend', filaClase([1, '18:00', S.staff(tid)[0]?.id]));
     $('#s-ok').onclick = () => { if (!$('#s-n').value.trim()) return toast('Falta el nombre', 'x'); const precios = {}; $$('[data-pm]').forEach(i => { if (i.value !== '') precios[i.dataset.pm] = +i.value; });
-      S.saveService({ ...s, nombre: $('#s-n').value.trim(), desc: $('#s-ds').value.trim(), cat: $('#s-c').value.trim() || 'General', dur: +$('#s-d').value || 30, precio: +$('#s-p').value || 0, desde: $('#s-x').classList.contains('on'), oculto: $('#s-o').classList.contains('on'), precios }); closeSheet(); toast('Servicio guardado'); };
+      const esCl = $('#s-cl').classList.contains('on'); const horarios = [...document.querySelectorAll('.cl-row')].map(r => [+r.querySelector('[data-hd]').value, r.querySelector('[data-hh]').value, r.querySelector('[data-hp]').value]).filter(h => h[1] && h[2]);
+      if (esCl && !horarios.length) return toast('Agrega al menos un horario para la clase', 'x');
+      const recursos = $$('[data-rc]').filter(i => i.checked).map(i => i.dataset.rc);
+      S.saveService({ ...s, recursos, clase: esCl ? { cupo: Math.max(2, Math.round(+$('#s-cu').value || 10)), horarios } : null, nombre: $('#s-n').value.trim(), desc: $('#s-ds').value.trim(), cat: $('#s-c').value.trim() || 'General', dur: +$('#s-d').value || 30, precio: +$('#s-p').value || 0, desde: $('#s-x').classList.contains('on'), oculto: $('#s-o').classList.contains('on'), precios }); closeSheet(); toast('Servicio guardado'); };
     if (id) $('#s-del').onclick = () => { S.saveService({ id, borrado: true }); closeSheet(); toast('Servicio eliminado'); };
   }
   function editExtra(id) {
@@ -900,6 +913,42 @@ export function render(el, [slug, sec = 'inicio']) {
     const d = t.domicilio || {}; const on = S.domicilioDe(t);
     return `<div class="card flat in row sp wrapx" style="margin-bottom:12px"><div><h3>🏠 Servicio a domicilio</h3><p class="xs mut" style="margin:2px 0 0">${on ? `${d.solo ? 'Solo a domicilio' : 'En el local y a domicilio'} · ${d.zonas.length} zona${d.zonas.length > 1 ? 's' : ''}` : 'Apagado. Actívalo si vas a la casa de tus clientes: escogen su zona, pagan el recargo y te dejan la dirección.'}</p></div><button class="btn ghost sm" data-a="domicilio">${on ? 'Editar' : 'Activar'}</button></div>`;
   }
+  /* Salas y equipos + fichas y consentimientos: para spas, clínicas estéticas, fisioterapia, tatuajes… */
+  function masAjustes(t) {
+    const rs = S.recursosDe(tid), fs = (t.fichas || []);
+    return `<div class="grid g2 rsp" style="margin-bottom:12px"><div class="card flat in row sp wrapx"><div><h3>🛏️ Salas y equipos</h3><p class="xs mut" style="margin:2px 0 0">${rs.length ? rs.map(r => esc(r.nombre) + (r.cantidad > 1 ? ' ×' + r.cantidad : '')).join(' · ') : 'Camillas, salas o máquinas que se comparten: Glow no deja reservar dos citas a la vez en el mismo equipo.'}</p></div><button class="btn ghost sm" data-a="recursos">${rs.length ? 'Editar' : 'Agregar'}</button></div>
+      <div class="card flat in row sp wrapx"><div><h3>📋 Fichas y consentimientos</h3><p class="xs mut" style="margin:2px 0 0">${fs.length ? fs.map(f => esc(f.nombre)).join(' · ') : 'Preguntas y firma del cliente al reservar: alergias, embarazo, lesiones, autorización del tratamiento.'}</p></div><button class="btn ghost sm" data-a="fichas">${fs.length ? 'Editar' : 'Crear'}</button></div></div>`;
+  }
+  function recursos() {
+    const rs = (T().recursos || []).length ? T().recursos : [{ id: S.uid('r'), nombre: '', cantidad: 1 }];
+    const fila = r => `<div class="grid rc-row" data-id="${r.id}" style="grid-template-columns:2fr 1fr;gap:8px;margin-top:8px"><input data-rn placeholder="Ej.: Camilla, Sala de masajes, Láser" value="${esc(r.nombre || '')}"><input data-rq type="number" min="0" value="${r.cantidad ?? 1}" placeholder="Cantidad"></div>`;
+    sheet(`<h2>Salas y equipos</h2><p class="mut sm">Pon cuántos tienes de cada uno. Luego, en cada servicio, marca cuál usa: Glow no deja reservar más citas a la vez de las que caben. Para quitar uno, pon cantidad 0.</p>
+      <div class="grid xs mut" style="grid-template-columns:2fr 1fr;gap:8px;margin-top:12px"><span>Nombre</span><span>Cantidad</span></div><div id="rc-l">${rs.map(fila).join('')}</div>
+      <button class="btn ghost sm" id="rc-m" style="margin-top:10px">${ic('plus', 15)} Otro</button><button class="btn w" id="rc-ok" style="margin-top:14px">Guardar</button>`);
+    $('#rc-m').onclick = () => $('#rc-l').insertAdjacentHTML('beforeend', fila({ id: S.uid('r'), nombre: '', cantidad: 1 }));
+    $('#rc-ok').onclick = () => { const lista = [...document.querySelectorAll('.rc-row')].map(r => ({ id: r.dataset.id, nombre: r.querySelector('[data-rn]').value.trim().slice(0, 60), cantidad: Math.max(0, Math.round(+r.querySelector('[data-rq]').value || 0)) })).filter(r => r.nombre && r.cantidad > 0);
+      S.guardar('tenants', { id: tid, recursos: lista }); closeSheet(); toast('Salas y equipos guardados. Ahora marca en cada servicio cuál usa.', 'check'); ajustes(); };
+  }
+  function fichas(editar = null) {
+    const t = T(); const fs = t.fichas || [];
+    if (editar === null) { const sh = sheet(`<h2>Fichas y consentimientos</h2><p class="mut sm">El cliente las llena y firma con el dedo al reservar. Las ves en cada cita.</p>
+      ${fs.map(f => `<div class="li"><div class="g"><div class="b sm">${esc(f.nombre)}</div><div class="xs mut">${(f.preguntas || []).length} preguntas · ${(f.servicios || []).length ? (f.servicios.length + ' servicios') : 'todos los servicios'}${f.primeraVez ? ' · solo la primera vez' : ''}</div></div><button class="btn ghost sm" data-fed="${f.id}">Editar</button></div>`).join('')}
+      <div class="xs mut" style="margin:14px 0 6px">Crear desde una plantilla</div><div class="row wrapx" style="gap:6px">${Object.entries(S.PLANTILLAS_FICHA).map(([k, p]) => `<button class="chip" data-fp="${k}">${esc(p.nombre)}</button>`).join('')}<button class="chip" data-fp="">En blanco</button></div>`); sh.onclick = e => { const b = e.target.closest('[data-fed],[data-fp]'); if (!b) return; if (b.dataset.fed) return fichas(fs.find(f => f.id === b.dataset.fed));
+        const p = S.PLANTILLAS_FICHA[b.dataset.fp]; fichas({ id: S.uid('f'), nombre: p?.nombre || 'Ficha del cliente', preguntas: (p?.preguntas || [['', 'texto']]).map(([texto, tipo]) => ({ texto, tipo })), consentimiento: p?.consentimiento || '', servicios: [], primeraVez: false, nueva: true }); }; return; }
+    const f = editar; const fila = p => `<div class="grid fq-row" style="grid-template-columns:3fr 1fr;gap:6px;margin-top:6px"><input data-ft value="${esc(p.texto || '')}" placeholder="Pregunta"><select data-fy><option value="texto" ${p.tipo !== 'sino' ? 'selected' : ''}>Respuesta</option><option value="sino" ${p.tipo === 'sino' ? 'selected' : ''}>Sí / No</option></select></div>`;
+    sheet(`<h2>${f.nueva ? 'Nueva ficha' : 'Editar ficha'}</h2><div class="field"><label>Nombre</label><input id="fi-n" value="${esc(f.nombre)}"></div>
+      <label>Preguntas</label><div id="fi-q">${(f.preguntas || []).map(fila).join('')}</div><button class="btn ghost sm" id="fi-qm" style="margin-top:8px">${ic('plus', 15)} Pregunta</button>
+      <div class="field" style="margin-top:12px"><label>Texto del consentimiento</label><textarea id="fi-c" rows="4">${esc(f.consentimiento || '')}</textarea></div>
+      <label>¿En qué servicios? (ninguno marcado = todos)</label><div class="row wrapx" style="gap:6px;margin-bottom:12px">${S.services(tid).filter(s => !s.borrado).map(s => `<label class="chip" style="cursor:pointer"><input type="checkbox" data-fs="${s.id}" ${(f.servicios || []).includes(s.id) ? 'checked' : ''} style="margin-right:6px">${esc(s.nombre)}</label>`).join('')}</div>
+      <label class="row sm" style="gap:10px;cursor:pointer;margin-bottom:14px"><input type="checkbox" id="fi-1" ${f.primeraVez ? 'checked' : ''} style="width:20px;height:20px">Pedirla solo la primera vez que reserva</label>
+      <div class="row">${f.nueva ? '' : `<button class="btn danger" id="fi-del">${ic('trash', 16)}</button>`}<button class="btn g" id="fi-ok">Guardar</button></div>`);
+    $('#fi-qm').onclick = () => $('#fi-q').insertAdjacentHTML('beforeend', fila({ texto: '', tipo: 'texto' }));
+    $('#fi-ok').onclick = () => { const n = { id: f.id, nombre: $('#fi-n').value.trim().slice(0, 80) || 'Ficha del cliente', preguntas: [...document.querySelectorAll('.fq-row')].map(r => ({ texto: r.querySelector('[data-ft]').value.trim().slice(0, 160), tipo: r.querySelector('[data-fy]').value })).filter(p => p.texto).slice(0, 30),
+        consentimiento: $('#fi-c').value.trim().slice(0, 1200), servicios: $$('[data-fs]').filter(i => i.checked).map(i => i.dataset.fs), primeraVez: $('#fi-1').checked };
+      if (!n.preguntas.length && !n.consentimiento) return toast('Agrega una pregunta o el texto del consentimiento', 'x');
+      S.guardar('tenants', { id: tid, fichas: f.nueva ? [...fs, n] : fs.map(x => x.id === f.id ? n : x) }); closeSheet(); toast('Ficha guardada: tus clientes la firmarán al reservar', 'check'); ajustes(); };
+    if (!f.nueva) $('#fi-del').onclick = () => { S.guardar('tenants', { id: tid, fichas: fs.filter(x => x.id !== f.id) }); closeSheet(); toast('Ficha eliminada'); ajustes(); };
+  }
   function domicilio() {
     const t = T(); const d = t.domicilio || {}; const zs = (d.zonas || []).length ? d.zonas : [{ nombre: '', recargo: 5, traslado: 30 }];
     const fila = z => `<div class="grid dz-row" style="grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:8px"><input data-zn placeholder="Zona (ej.: San Francisco)" value="${esc(z.nombre || '')}"><input data-zr type="number" min="0" step="0.5" placeholder="Recargo $" value="${z.recargo ?? ''}"><input data-zt type="number" min="0" step="5" placeholder="Traslado min" value="${z.traslado ?? ''}"></div>`;
@@ -919,6 +968,7 @@ export function render(el, [slug, sec = 'inicio']) {
     layout(`${head('Ajustes', 'Tu marca, fotos, horario, sucursales y reglas. Todo se ve al instante en tu app.', `<a class="btn ghost sm" href="#/s/${t.slug}" target="_blank">${ic('link', 16)} Ver cómo queda</a><button class="btn sm" data-a="guardar">${ic('check', 18)} Guardar</button>`)}
       <div class="card flat in" style="margin-bottom:12px"><div class="row sp wrapx"><div><h3>Estilo de tu app</h3><p class="xs mut" style="margin:2px 0 10px">Así la ven tus clientes y la pantalla TV. Tu panel no cambia.</p></div><a class="btn ghost sm" href="#/s/${t.slug}" target="_blank">Ver en vivo</a></div><div class="estilos est5">${pickerEstilos(t.estilo || 'claro', t.nombre).replace('<div class="estilos">', '').replace(/<\/div>$/, '')}</div></div>
       ${domAjuste(t)}
+      ${masAjustes(t)}
       <div class="grid g2 rsp">
       <div class="card flat in"><h3>Fotos</h3>
         <label style="margin-top:12px">Portada</label><label style="display:block;margin:0;cursor:pointer"><div id="a-por" style="height:140px;border-radius:18px;border:1.5px dashed var(--line2);display:grid;place-items:center;${t.portada ? `background:url(${t.portada}) center/cover` : 'background:var(--soft)'}">${t.portada ? '' : `<span class="mut sm">${ic('plus')} Subir foto de portada</span>`}</div><input type="file" accept="image/*" id="a-pf" hidden></label>
@@ -1055,7 +1105,7 @@ export function render(el, [slug, sec = 'inicio']) {
     if (a === 'pagarglow') return pagarGlow();
     if (a === 'capglow') return capGlow();
     if (a === 'cancelarsub') return cancelarSuscripcion();
-    if (a === 'compartir') { e.preventDefault(); S.guardar('tenants', { id: tid, compartido: true }); compartir(); } if (a === 'copiar') copiar(); if (a === 'domicilio') domicilio(); if (a === 'nueva') nueva(); if (a === 'svc') editSvc(); if (a === 'unasonoff') { S.guardar('tenants', { id: tid, unas: { ...(T().unas || {}), activo: !S.unasActivo(T()) } }); toast(S.unasActivo(T()) ? 'Diseños activos en tu app ✦' : 'Diseños ocultos en tu app'); catalogo(); } if (a === 'subirplan') { S.msg('glow', { canal: 'Panel', estado: 'entregado', tipo: 'Solicitud de cambio de plan', texto: `${T().nombre} quiere pasar del plan Personal al Básico para usar los diseños de uñas.` }); toast('¡Listo! Glow te contacta para activarlo ✦'); } if (a === 'prod') editProd(); if (a === 'mem') editMem2(); if (a === 'guardar') guardarAjustes();
+    if (a === 'compartir') { e.preventDefault(); S.guardar('tenants', { id: tid, compartido: true }); compartir(); } if (a === 'copiar') copiar(); if (a === 'domicilio') domicilio(); if (a === 'recursos') recursos(); if (a === 'fichas') fichas(); if (a === 'nueva') nueva(); if (a === 'svc') editSvc(); if (a === 'unasonoff') { S.guardar('tenants', { id: tid, unas: { ...(T().unas || {}), activo: !S.unasActivo(T()) } }); toast(S.unasActivo(T()) ? 'Diseños activos en tu app ✦' : 'Diseños ocultos en tu app'); catalogo(); } if (a === 'subirplan') { S.msg('glow', { canal: 'Panel', estado: 'entregado', tipo: 'Solicitud de cambio de plan', texto: `${T().nombre} quiere pasar del plan Personal al Básico para usar los diseños de uñas.` }); toast('¡Listo! Glow te contacta para activarlo ✦'); } if (a === 'prod') editProd(); if (a === 'mem') editMem2(); if (a === 'guardar') guardarAjustes();
     if (a === 'modo') { e.preventDefault(); S.guardar('tenants', { id: tid, modoInicio: !T().modoInicio }); toast(T().modoInicio ? 'Modo inicio: solo lo esencial' : 'Ahora ves todo el sistema', 'spark'); return pintar(); }
     if (a === 'verpremio') { const tt = T(); celebrarPremio({ ...tt, fidelidad: { ...(tt.fidelidad || {}), frase: $('#a-fx')?.value.trim() || '' } }, { nombre: 'María', demo: true }); }
     if (a === 'canjear') canjear(); if (a === 'destacar') destacar();
