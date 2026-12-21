@@ -31,7 +31,10 @@ export default {
       const j = r ? await r.json().catch(() => ({})) : {};
       return new Response(JSON.stringify({ ok: !!r?.ok, modelo: env.MODELO, status: r?.status || 0, respuesta: r?.ok ? String(j.content?.[0]?.text || '').slice(0, 40) : String(j.error?.type || '') }), { headers: { 'content-type': 'application/json' } });
     }
-    if (url.pathname === '/glow/estado') return new Response(JSON.stringify(await GLOW.suscribir(env).catch(e => ({ fallo: String(e.message || e).slice(0, 200) })).then(f => GLOW.estado(env).then(e => ({ ...e, ...(f || {}) }))))), { headers: { 'content-type': 'application/json' } });
+    if (url.pathname === '/glow/estado') {
+      const f = await GLOW.suscribir(env).catch(e => ({ fallo: String(e.message || e).slice(0, 200) }));
+      return new Response(JSON.stringify({ ...(await GLOW.estado(env)), ...(f || {}) }), { headers: { 'content-type': 'application/json' } });
+    }
     if (url.pathname === '/negocios/funciones') { PAG.fijarOrigen(req, env); return new Response(JSON.stringify({ ia: !!env.ANTHROPIC_API_KEY, yappyGlow: !!PAG.credYappyGlow(env), paypal: PP.idPublico(env), paypalEstado: PP.estado(env) }), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=300', ...PAG.cors() } }); }
     // Pagos en línea con Tilopay: abono de citas (al negocio) y cobros de Glow (a los negocios)
     // Conectar el WhatsApp del negocio (Embedded Signup de Meta)
