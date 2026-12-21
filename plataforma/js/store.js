@@ -817,11 +817,13 @@ export const anual = plan => (PRECIOS[plan] || 49) * 10;
 export const instIncluida = plan => ['Pro', 'Business'].includes(plan) ? 'completa' : 'express';
 /** Precio del primer mes pagado, con la promo de lanzamiento si aplica. */
 /** Primer mes pagado: precio normal, o mitad de precio si Glow se lo dio como oferta de cierre (cobro.mitad). */
-export const primerMes = t => { const base = PRECIOS[t?.plan] || 49; return t?.cobro?.mitad ? Math.round(base * 50) / 100 : base; };
+/** Mensualidad del negocio: el precio de su plan, o el precio especial que Glow le fijó (cobro.precioEspecial, todo incluido). */
+export const mensualidad = t => Number(t?.cobro?.precioEspecial) > 0 ? Number(t.cobro.precioEspecial) : (PRECIOS[t?.plan] || 49);
+export const primerMes = t => { const base = mensualidad(t); return t?.cobro?.mitad && !(Number(t?.cobro?.precioEspecial) > 0) ? Math.round(base * 50) / 100 : base; };
 /** Lo que el negocio le debe pagar ahora a Glow (o el concepto pedido): { concepto, monto, txt }. */
 export function porPagarGlow(t, concepto = '') { const c = t?.cobro || { inst: 'propia' };
   const inst = concepto ? concepto === 'instalacion' : (!c.instPagada && cuotaInst(t) > 0);
-  return inst ? { concepto: 'instalacion', monto: cuotaInst(t), txt: 'Instalación ' + INST_NOMBRE[c.inst || 'completa'] } : { concepto: 'mensualidad', monto: c.pagos ? (PRECIOS[t.plan] || 49) : primerMes(t), txt: 'Mensualidad plan ' + t.plan }; }
+  return inst ? { concepto: 'instalacion', monto: cuotaInst(t), txt: 'Instalación ' + INST_NOMBRE[c.inst || 'completa'] } : { concepto: 'mensualidad', monto: c.pagos ? mensualidad(t) : primerMes(t), txt: 'Mensualidad plan ' + t.plan }; }
 /* Capacitación: se agenda al terminar el pago. Express y "por tu cuenta" = videollamada; Completa = visita al local (instalación + capacitación).
    Horario de Glow: lunes a sábado, 9 a. m. a 5 p. m., bloques de 1 hora, desde mañana y por 10 días. Una capacitación por hora. */
 export function horasCapacitacion(dias = 10) {
@@ -898,7 +900,7 @@ export function avanceInst(t) {
 /** Registra un pago de un salón a Glow (instalación o mensualidad). Si vino por un aliado, genera su comisión y sus bonos. */
 export function registrarPago(tid, { concepto = 'mensualidad', monto, metodo = 'Tarjeta', nota = '' }) {
   const t = tenant(tid); const c = { ...(t.cobro || {}) }; const hoy = new Date();
-  monto = Number(monto ?? (concepto === 'instalacion' ? cuotaInst(t) : c.pagos ? (PRECIOS[t.plan] || 49) : primerMes(t)));
+  monto = Number(monto ?? (concepto === 'instalacion' ? cuotaInst(t) : c.pagos ? mensualidad(t) : primerMes(t)));
   const al = t.ref ? aliado(t.ref) : null; const pct = al ? (al.pct ?? COMISION_PCT) : 0;
   const comision = (concepto2, base, p = pct) => { if (!al || !(base > 0)) return; const m = Math.round(base * p) / 100; put('comisiones', { id: uid('cm'), aliado: al.codigo, tid, concepto: concepto2 + ': ' + t.nombre, monto: m, estado: 'pendiente', fecha: iso(hoy) }); msg('aliado:' + al.codigo, { canal: 'WhatsApp', para: 'aliado', tipo: 'Comisión', tel: al.tel || '', texto: `🎉 ${t.nombre} pagó su ${concepto2.toLowerCase()}. Ganaste ${money(m)} (${pct}%).` }); msgGlow('glow', { tipo: 'Comisión por pagar', texto: `${al.nombre}: ${money(m)} por ${concepto2.toLowerCase()} de ${t.nombre}.` }); };
   put('pagos', { id: uid('pg'), tid, concepto, monto, metodo, nota, fecha: iso(hoy) });
@@ -925,7 +927,7 @@ export function pagarComision(id, metodo = 'Transferencia') {
   const c = db.comisiones.find(x => x.id === id); if (!c || c.estado === 'pagada') return; put('comisiones', { id, estado: 'pagada', pagada: iso(new Date()), metodo });
   const a = aliado(c.aliado); msg('aliado:' + c.aliado, { canal: 'WhatsApp', para: 'aliado', tipo: 'Comisión pagada', tel: a?.tel || '', texto: `💸 Te pagamos ${money(c.monto)} por ${c.concepto.replace('Venta: ', '')} (${metodo}). ¡Gracias por crecer con Glow!` });
 }
-const c0 = t => t.cobro?.pagos ? (PRECIOS[t.plan] || 49) : primerMes(t);
+const c0 = t => t.cobro?.pagos ? mensualidad(t) : primerMes(t);
 /** Recordatorios de cobro a los dueños y avisos a Glow. En la versión real corre cada día en el servidor. */
 export function procesarGlow() {
   enLote(() => db.tenants.filter(t => t.cobro && !t.demo).forEach(t => {

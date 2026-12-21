@@ -53,3 +53,9 @@ test('suscripción cancelada: no se cobra y se pausa al terminar el mes pagado',
   assert.equal(C.terminaSuscripcion({ ...n, cobro: { ...n.cobro, terminada: '2027-01-20' } }, '2027-01-21'), false);
   assert.equal(C.terminaSuscripcion({ ...n, cobro: { ...n.cobro, auto: true, cancelada: null } }, '2027-01-20'), false);
 });
+
+test('precio especial: mensualidad fija, sin mitad de precio', () => {
+  assert.equal(montoMensual({ plan: 'Business', cobro: { precioEspecial: 30 } }), 30);
+  assert.equal(montoMensual({ plan: 'Business', cobro: { precioEspecial: 30, mitad: true } }), 30);
+  assert.equal(montoMensual({ plan: 'Business', cobro: {} }), 119);
+});

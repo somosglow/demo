@@ -24,8 +24,8 @@ export const sumarDias = (ymd, n) => { const d = new Date(ymd + 'T12:00:00Z'); d
 
 /** Mensualidad que toca: precio del plan; el primer mes va a mitad de precio si Glow le dio esa oferta de cierre. */
 export function montoMensual(n) {
-  const c = n.cobro || {}; const base = PRECIOS[n.plan] ?? 49;
-  if (!c.pagos && c.mitad) return Math.round(base * 50) / 100; // oferta de cierre: primer mes a mitad de precio
+  const c = n.cobro || {}; const especial = Number(c.precioEspecial) > 0; const base = especial ? Number(c.precioEspecial) : (PRECIOS[n.plan] ?? 49); // precio especial fijado por Glow (todo incluido)
+  if (!c.pagos && c.mitad && !especial) return Math.round(base * 50) / 100; // oferta de cierre: primer mes a mitad de precio
   return base;
 }
 /** ¿Hoy toca cobrarle a este negocio? */

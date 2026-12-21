@@ -700,7 +700,7 @@ export function render(el, [slug, sec = 'inicio']) {
       layout(`${head('Asistente IA', 'Agenda solo por WhatsApp, Instagram y Facebook, las 24 horas.')}
         <div class="card glass tilt in2"><div class="pop"><span class="pill br">Plan Pro</span><h2 style="margin:12px 0 6px">Tu recepcionista que nunca duerme</h2>
         <p class="mut">Responde a tus clientes en WhatsApp, Instagram y Facebook, les da precios y horarios, y les agenda la cita en tu agenda sin que tú toques el celular. También cambia y cancela citas, y te pasa la conversación cuando alguien pide hablar con una persona.</p>
-        <div class="stat-line"><span>Tu plan actual</span><b>${t.plan} · ${S.money(S.PRECIOS[t.plan] || 49)}/mes</b></div><div class="stat-line"><span>Plan Pro</span><b>${S.money(S.PRECIOS.Pro)}/mes</b></div>
+        <div class="stat-line"><span>Tu plan actual</span><b>${t.plan} · ${S.money(S.mensualidad(t))}/mes${t.cobro?.precioEspecial ? ' (precio especial)' : ''}</b></div><div class="stat-line"><span>Plan Pro</span><b>${S.money(S.PRECIOS.Pro)}/mes</b></div>
         <button class="btn w" data-pro style="margin-top:14px">${ic('spark', 17)} Quiero el plan Pro</button></div></div>`);
       $('[data-pro]', el).onclick = () => { S.msg('glow', { canal: 'Panel', estado: 'entregado', tipo: 'Solicitud de plan Pro', texto: `${t.nombre} quiere pasar al plan Pro.` }); toast('¡Listo! Glow te contacta para activarlo ✦'); };
       return;
@@ -813,12 +813,12 @@ export function render(el, [slug, sec = 'inicio']) {
   /* ================= MI PLAN GLOW: lo que el negocio le paga a Glow (prototipo: tarjeta o transferencia ACH; Glow no cobra por Yappy) ================= */
   function cobroDe(t) { return t.cobro || (t.demo ? { alta: S.ymd(new Date()), inst: 'completa', instPagada: S.iso(new Date()), proximo: S.ymd(S.addDays(new Date(), 9)), avisos: {}, ejemplo: true } : { inst: 'completa', avisos: {} }); }
   function porPagar(t) { const c = cobroDe(t), tt = { ...t, cobro: c };
-    return !c.instPagada && S.cuotaInst(tt) > 0 ? { concepto: 'instalacion', monto: S.cuotaInst(tt), txt: 'Instalación ' + S.INST_NOMBRE[c.inst || 'completa'] } : { concepto: 'mensualidad', monto: c.pagos ? (S.PRECIOS[t.plan] || 49) : S.primerMes(tt), txt: 'Mensualidad ' + t.plan }; }
+    return !c.instPagada && S.cuotaInst(tt) > 0 ? { concepto: 'instalacion', monto: S.cuotaInst(tt), txt: 'Instalación ' + S.INST_NOMBRE[c.inst || 'completa'] } : { concepto: 'mensualidad', monto: c.pagos ? S.mensualidad(tt) : S.primerMes(tt), txt: 'Mensualidad ' + t.plan }; }
   /* Suscripción como Netflix o Spotify: al pagar con tarjeta queda suscrito y se cobra solo cada mes; la cancela cuando quiera. */
   const suscrito = c => !!(c.auto && c.tarjeta && !c.cancelada);
-  const textoSuscripcion = (t, pp) => `Al suscribirte aceptas que Glow cobre ${S.money(S.PRECIOS[t.plan] || 49)} al mes a esta tarjeta${pp.monto < (S.PRECIOS[t.plan] || 49) ? ` (el primer mes, ${S.money(pp.monto)})` : ''}, cada 30 días, hasta que canceles. Cancelas cuando quieras desde Mi plan Glow y sigues usando Glow hasta el final del mes pagado.`;
+  const textoSuscripcion = (t, pp) => `Al suscribirte aceptas que Glow cobre ${S.money(S.mensualidad(t))} al mes a esta tarjeta${pp.monto < S.mensualidad(t) ? ` (el primer mes, ${S.money(pp.monto)})` : ''}, cada 30 días, hasta que canceles. Cancelas cuando quieras desde Mi plan Glow y sigues usando Glow hasta el final del mes pagado.`;
   function suscripcionHtml(t, c, tt) {
-    const precio = S.money(c.pagos ? (S.PRECIOS[t.plan] || 49) : S.primerMes(tt)); const fin = c.proximo ? S.fechaTxt(c.proximo) : '';
+    const precio = S.money(c.pagos ? S.mensualidad(tt) : S.primerMes(tt)); const fin = c.proximo ? S.fechaTxt(c.proximo) : '';
     if (c.cancelada) return `<div class="card flat" style="margin-top:10px;padding:12px"><div class="sm b">Suscripción cancelada</div><div class="xs mut">No se te cobrará más.${fin ? ` Sigues usando Glow hasta el ${esc(fin)}.` : ''} Si cambias de idea, te suscribes de nuevo con un toque.</div></div>`;
     if (suscrito(c)) return `<div class="card flat" style="margin-top:10px;padding:12px"><div class="row sp"><div><div class="sm b">Suscripción activa ✦</div><div class="xs mut">${esc(c.tarjeta)}${fin ? ` · se renueva el ${esc(fin)} por ${precio}` : ''}. Te llega el comprobante por WhatsApp.</div></div></div>
       <div class="row wrapx" style="gap:8px;margin-top:10px"><a class="btn ghost sm" href="${AYUDA(t.nombre)}" target="_blank" rel="noopener">Cambiar tarjeta</a><button class="btn ghost sm" data-a="cancelarsub">Cancelar suscripción</button></div></div>`;

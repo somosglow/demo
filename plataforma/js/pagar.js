@@ -33,7 +33,7 @@ export function render(el, [slug]) {
     const lista = pp.concepto === 'instalacion' ? INCLUYE[tt.cobro?.inst || 'completa'] : [`Tu app en línea con el plan ${tt.plan}${P ? ` (${P.d.toLowerCase()})` : ''}`, 'Recordatorios por WhatsApp, fidelidad y reportes', 'Soporte y mejoras sin costo extra'];
     caja(`<div class="card glass in" style="margin-top:20px"><div class="xs mut">Pago a GLOW APP</div><h2 style="margin:4px 0 2px">${esc(pp.txt)}</h2><div class="sm mut">${esc(tt.nombre)}</div>
       <div style="font-size:44px;font-weight:800;letter-spacing:-.03em;margin:12px 0 4px">${S.money(pp.monto)}</div>
-      ${pp.concepto === 'mensualidad' && !tt.cobro?.pagos && pp.monto < (S.PRECIOS[tt.plan] || 0) ? '<div class="pill br">Primer mes a mitad de precio</div>' : ''}
+      ${pp.concepto === 'mensualidad' && !tt.cobro?.pagos && pp.monto < S.mensualidad(tt) ? '<div class="pill br">Primer mes a mitad de precio</div>' : ''}
       <hr><div class="xs mut" style="margin-bottom:6px">Qué incluye</div>${lista.map(x => `<div class="row sm" style="gap:8px;align-items:flex-start;margin:6px 0"><span style="color:var(--ok)">${ic('check', 16)}</span>${esc(x)}</div>`).join('')}
       ${pagada ? `<div class="pill ok" style="margin-top:14px">${ic('check', 14)} Ya está pagada. ¡Gracias!</div>` : `<button class="btn w" data-a="pagar" style="margin-top:16px">${ic('lock', 17)} Pagar ${S.money(pp.monto)}</button>`}
       <div class="row xs mut" style="gap:6px;justify-content:center;margin-top:12px">${ic('lock', 14)} Pago protegido · Glow no ve ni guarda los datos de tu tarjeta</div></div>
