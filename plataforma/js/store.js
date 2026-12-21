@@ -479,7 +479,7 @@ export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, n
   if (pagoEnLinea && deposito > 0) { b.pago = { deposito: ya + deposito, pagado: ya, metodo: 'Tarjeta', pendiente: true }; if (pagoEnLinea.obligatorio) b.estado = 'pendiente'; }
   const dz = q.extras.find(e => e.diseno); if (dz) b.diseno = { id: dz.id, nombre: dz.nombre.replace(/^Diseño: /, '') };
   const rf = limpiaRef(referencia); if (rf) b.referencia = rf;
-  const fi = limpiaFicha(ficha, tid, items); if (fi) b.ficha = fi;
+  const fi = limpiaFicha(ficha, tid, items); if (fi) b.ficha = fi; else if (excl && vieja.ficha && fichasPara(t, items).some(f => f.id === vieja.ficha.id)) b.ficha = vieja.ficha; /* cambio de hora: la ficha firmada viaja a la cita nueva */
   if (zd) b.domicilio = { zona: zd.nombre.replace(/^A domicilio · /, ''), direccion: String(domicilio.direccion || '').trim().slice(0, 200), referencia: String(domicilio.referencia || '').trim().slice(0, 120), recargo: zd.precio, traslado: zd.dur };
   /* Invita a un amigo: si reservó con el link/cupón de otro cliente y es su primera cita, queda anotado quién lo trajo */
   const rcid = q.cupon?.refDe;

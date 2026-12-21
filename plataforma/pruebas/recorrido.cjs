@@ -28,7 +28,7 @@ async function nueva(br, bypassCSP = false) {
   if (RELOJ) await ctx.clock.install({ time: RELOJ });
   const p = await ctx.newPage(); p.errs = [];
   p.on('pageerror', e => p.errs.push('JS: ' + e.message));
-  p.on('console', m => { if (m.type() === 'error') p.errs.push('consola: ' + m.text().slice(0, 160)); });
+  p.on('console', m => { if (m.type() === 'error' && !/ERR_TUNNEL_CONNECTION_FAILED|ERR_PROXY_CONNECTION_FAILED|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED/.test(m.text())) p.errs.push('consola: ' + m.text().slice(0, 160)); });
   return p;
 }
 const esperar = (p, ms = 500) => p.waitForTimeout(ms);
@@ -246,6 +246,44 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
       await p.fill('#f-nom', 'Uñas Prueba (ejemplo)'); await p.fill('#f-tel', '61234444'); await tocar(p, '[data-a=reservar]'); await pagar(p);
       const b = await S(p, S => { const t = S.tenant('nails-ejemplo'); const c = S.clients(t.id).find(c => /Uñas Prueba/.test(c.nombre)); const b = c && S.bookings(t.id).find(b => b.cid === c.id); return b && { dz: b.diseno?.nombre, foto: /^data:image\/jpeg/.test(b.referencia?.foto || ''), forma: b.referencia?.forma, largo: b.referencia?.largo }; });
       prueba('la cita guarda el diseño, la foto, la forma y el largo', b && b.dz && b.foto && b.forma && b.largo, JSON.stringify(b));
+      prueba('sin errores', !p.errs.length, p.errs.join(' · ')); }
+
+    console.log('15. Cambiar la hora conserva diseño, foto, domicilio y ficha firmada (Max, 21 dic)');
+    { const p = await nueva(br, true); await p.goto(B + '#/s/nails-ejemplo'); await esperar(p, 1200);
+      await tocar(p, '[data-dz]'); await tocar(p, '.sheet [data-dzok]'); await tocar(p, '[data-pro]:not([data-pro=""])'); await tocar(p, '[data-a=sig]');
+      await tocar(p, '[data-dia]:not(.off)', 1); await tocar(p, '[data-hora]'); await tocar(p, '[data-a=sig]');
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
+      await p.setInputFiles('#f-ref', { name: 'ref.png', mimeType: 'image/png', buffer: png }); await esperar(p, 1200);
+      await tocar(p, '[data-forma]:not(.on)', 1);
+      await p.fill('#f-nom', 'Uñas Cambio (ejemplo)'); await p.fill('#f-tel', '61234445'); await tocar(p, '[data-a=reservar]'); await pagar(p);
+      const b1 = await S(p, S => { const t = S.tenant('nails-ejemplo'); const c = S.clients(t.id).find(c => /Uñas Cambio/.test(c.nombre)); return S.bookings(t.id).find(b => b.cid === c.id); });
+      await p.goto(B + '#/s/nails-ejemplo'); await esperar(p, 1000); await tocar(p, '[data-a=mis]'); await tocar(p, `[data-reag="${b1.id}"]`);
+      await tocar(p, '[data-dia]:not(.off)', 3); await tocar(p, '[data-hora]'); await tocar(p, '[data-a=sig]');
+      prueba('uñas: al cambiar, dice qué cita cambia y el diseño sigue en el total', /Cambias tu cita del/.test(await texto(p)) && /Diseño: .*Total/.test(await texto(p)), (await texto(p)).slice(0, 300));
+      await tocar(p, '[data-a=reservar]'); await pagar(p);
+      const r = await S(p, (S, b) => { const n = S.bookings(b.tid).find(x => x.reagendada === b.id); return n && { dz: n.diseno?.id, foto: !!n.referencia?.foto, forma: n.referencia?.forma, bruto: n.bruto, dur: n.dur }; }, b1);
+      prueba('uñas: la cita nueva conserva diseño, foto, forma, precio y minutos', r && r.dz === b1.diseno.id && r.foto && r.forma === b1.referencia.forma && r.bruto === b1.bruto && r.dur === b1.dur, JSON.stringify([r, b1.diseno, b1.referencia?.forma, b1.bruto, b1.dur]));
+      prueba('sin errores', !p.errs.length, p.errs.join(' · ')); }
+    { const p = await nueva(br, true); await p.goto(B + '#/s/spa-ejemplo'); await esperar(p, 1200);
+      await S(p, S => { const t = S.tenant('spa-ejemplo'); const pl = Object.values(S.PLANTILLAS_FICHA)[0];
+        S.guardar('tenants', { id: t.id, fichas: [{ id: 'f-ej', nombre: pl.nombre, preguntas: pl.preguntas.map(([texto, tipo]) => ({ texto, tipo })), consentimiento: pl.consentimiento || 'Acepto (ejemplo)' }], domicilio: { activo: true, zonas: [{ nombre: 'Zona Ejemplo', recargo: 5, traslado: 0 }] } }); });
+      await p.goto(B + '#/s/spa-ejemplo'); await esperar(p, 1200);
+      await tocar(p, '[data-go]'); await tocar(p, '[data-pro]:not([data-pro=""])'); await tocar(p, '[data-a=sig]');
+      await tocar(p, '[data-dia]:not(.off)', 1); await tocar(p, '[data-hora]'); await tocar(p, '[data-a=sig]');
+      await p.locator('text=A domicilio').first().click(); await esperar(p, 600);
+      await p.fill('#f-dir', 'Calle de ejemplo 123, casa 4');
+      for (const r of await p.locator('input[type=radio][value=No]').all()) await r.check();
+      await p.locator('#fi-firma').scrollIntoViewIfNeeded(); await esperar(p, 300); const cv = await p.locator('#fi-firma').boundingBox(); await p.mouse.move(cv.x + 20, cv.y + 20); await p.mouse.down(); for (let i = 1; i < 12; i++) await p.mouse.move(cv.x + 20 + i * 15, cv.y + 20 + (i % 3) * 12); await p.mouse.up(); await esperar(p, 300);
+      await p.check('#fi-ok');
+      await p.fill('#f-nom', 'Ficha Cambio (ejemplo)'); await p.fill('#f-tel', '61234446'); await tocar(p, '[data-a=reservar]'); await esperar(p, 600); await pagar(p);
+      const b1 = await S(p, S => { const t = S.tenant('spa-ejemplo'); const c = S.clients(t.id).find(c => /Ficha Cambio/.test(c.nombre)); return c && S.bookings(t.id).find(b => b.cid === c.id); });
+      prueba('spa: la cita guarda domicilio y ficha firmada', b1 && b1.domicilio?.direccion && b1.ficha?.firma, b1 ? JSON.stringify({ dom: b1.domicilio, ficha: !!b1.ficha }) : (await texto(p)).slice(0, 1600));
+      if (b1) { await p.goto(B + '#/s/spa-ejemplo'); await esperar(p, 1000); await tocar(p, '[data-a=mis]'); await tocar(p, `[data-reag="${b1.id}"]`);
+        await tocar(p, '[data-dia]:not(.off)', 3); await tocar(p, '[data-hora]'); await tocar(p, '[data-a=sig]');
+        prueba('spa: al cambiar no pide firmar otra vez', !(await p.locator('#fi-firma').count()));
+        await tocar(p, '[data-a=reservar]'); await pagar(p);
+        const r = await S(p, (S, b) => { const n = S.bookings(b.tid).find(x => x.reagendada === b.id); return n && { dir: n.domicilio?.direccion, firma: !!n.ficha?.firma, bruto: n.bruto, vieja: S.booking(b.id).estado }; }, b1);
+        prueba('spa: la cita nueva conserva domicilio (con recargo) y la ficha', r && r.dir === b1.domicilio.direccion && r.firma && r.bruto === b1.bruto && r.vieja === 'cancelada', JSON.stringify(r)); }
       prueba('sin errores', !p.errs.length, p.errs.join(' · ')); }
   } finally { await br.close(); srv.kill(); }
   console.log(`\n${ok} bien · ${mal} mal`); process.exit(mal ? 1 : 0);

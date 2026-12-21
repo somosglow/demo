@@ -220,7 +220,7 @@ export function render(el, [slug]) {
     const ya = st.reag ? (S.booking(st.reag)?.pago?.pagado || 0) : 0; const ab = ya ? null : abonoDe(t, c.total, y.tel); const dep = ab?.obligatorio ? ab.monto : 0; const confia = (t.demo || PG.abonoReal(t)) && !!S.abonoConf(t) && !ab && !ya; const paga = ab && (ab.obligatorio || st.abonar);
     const pais = y.pais || S.pais().tel;
     PG.calentar(t); if (PG.abonoEnLinea(t)) CK.precargar(); if (PG.yappyEnLinea(t)) CK.precargarYappy();
-    shell(`<h2 class="in" style="margin:18px 0 14px">${L('Confirma tu cita')}</h2>
+    shell(`<h2 class="in" style="margin:18px 0 14px">${L('Confirma tu cita')}</h2>${st.reag && S.booking(st.reag) ? `<div class="card flat in xs" style="margin:-6px 0 12px">🔁 Cambias tu cita del <b>${fechaL(S.parse(S.booking(st.reag).inicio))}, ${h12(S.booking(st.reag).inicio.slice(11, 16))}</b>. Esa hora se libera cuando confirmes la nueva.</div>` : ''}
       <div class="card glass tilt in2"><div class="row pop"><div class="av r" style="--c:${m.color}">${esc(ini(m.nombre))}</div><div class="g"><div class="b">${fechaL(S.parse(st.fecha + 'T00:00'))}</div><div class="mut sm">${h12(st.hora)} · ${durL(c.dur)} · con ${esc(m.nombre)}</div><div class="xs mut">${esc(suc()?.nombre || '')}</div></div></div>
         <hr>${c.lineas.map(l => `<div class="row sp sm" style="margin:6px 0"><span>${esc(l.nombre)}${l.oferta ? ` <span class="pill br" style="font-size:10px">${esc(l.oferta)}</span>` : ''}</span><span>${S.money(l.base)}</span></div>`).join('')}
         ${c.extras.map(e => `<div class="row sp sm" style="margin:6px 0"><span class="mut">+ ${esc(e.nombre)}</span><span>${S.money(e.precio)}</span></div>`).join('')}
@@ -233,7 +233,7 @@ export function render(el, [slug]) {
       <div class="in3" style="margin-top:14px">
         <div class="field"><label>Tu nombre</label><input id="f-nom" autocomplete="name" value="${esc(y.nombre || '')}" placeholder="Nombre y apellido"></div>
         <div class="field"><label>WhatsApp</label><div class="row"><select id="f-pais" style="width:112px;flex:none">${PAISES.map(([k, f]) => `<option value="${k}" ${k === pais ? 'selected' : ''}>${f} +${k}</option>`).join('')}</select><input id="f-tel" type="tel" inputmode="tel" autocomplete="tel" value="${esc(y.telLocal || '')}" placeholder="6000-0000"></div></div>
-        <div class="field"><label>Nota (opcional)</label><input id="f-nota" placeholder="Ej.: es mi primera vez"></div>
+        <div class="field"><label>Nota (opcional)</label><input id="f-nota" placeholder="Ej.: es mi primera vez" value="${esc(st.reag ? S.booking(st.reag)?.nota || '' : '')}"></div>
       </div>
       ${ab ? `<div class="card flat in4" id="abono"><div class="row"><div class="ico">${ic('lock')}</div><div class="g"><div class="b">${ab.obligatorio ? 'Abono para separar tu cita: ' + S.money(ab.monto) : '¿Quieres separar tu cita con ' + S.money(ab.monto) + '?'}</div><div class="xs mut">Se descuenta de tu total. Si cancelas con ${S.HORAS_CREDITO} horas o más de anticipación, queda como saldo a favor para tu próxima cita.</div></div></div>
         ${ab.obligatorio ? '' : `<div class="grid g2" style="margin-top:12px;gap:8px"><button class="chip ${st.abonar ? 'on' : ''}" data-abono="1" style="justify-content:center">Abonar ${S.money(ab.monto)} ahora</button><button class="chip ${st.abonar ? '' : 'on'}" data-abono="0" style="justify-content:center">Pagar todo en el local</button></div>`}</div><p class="xs mut in4">${esc(t.politica)}</p>`
@@ -276,7 +276,7 @@ export function render(el, [slug]) {
         <p class="xs mut" style="margin:8px 0 0">El recargo de tu zona ya está en tu total. Llegamos a la hora de tu cita.</p>` : ''}</div>`;
   }
   /* Ficha y consentimiento: preguntas del negocio + firma con el dedo. Queda guardado en la cita. */
-  function fichaDe() { const f = S.fichasPara(T(), st.items)[0]; if (!f) return null; if (f.primeraVez && localStorage.getItem(`glow.ficha.${tid}.${f.id}`)) return null; if (!st.ficha || st.ficha.id !== f.id) st.ficha = { id: f.id, respuestas: [], firma: '', nombreFirma: '', acepto: false }; return f; }
+  function fichaDe() { const f = S.fichasPara(T(), st.items)[0]; if (!f) return null; if (f.primeraVez && localStorage.getItem(`glow.ficha.${tid}.${f.id}`)) return null; if (st.reag && S.booking(st.reag)?.ficha?.id === f.id) return null; /* ya la firmó en la cita que está cambiando */ if (!st.ficha || st.ficha.id !== f.id) st.ficha = { id: f.id, respuestas: [], firma: '', nombreFirma: '', acepto: false }; return f; }
   function leerFicha() { if (!st.ficha) return; document.querySelectorAll('[data-fq]').forEach(i => { if (i.type === 'radio') { if (i.checked) st.ficha.respuestas[+i.dataset.fq] = i.value; } else st.ficha.respuestas[+i.dataset.fq] = i.value.trim(); }); const ac = $('#fi-ok'); if (ac) st.ficha.acepto = ac.checked; }
   function fichaCard() {
     const f = fichaDe(); if (!f) return ''; const r = st.ficha.respuestas;
@@ -392,7 +392,10 @@ export function render(el, [slug]) {
     $('#m-salir').onclick = () => { localStorage.removeItem(yoKey); closeSheet(); mis(); };
     const mi = $('#m-inv'); if (mi) mi.onclick = () => { closeSheet(); invita(); };
     $$('[data-can]').forEach(x => x.onclick = () => { if (!dosToques(x, '¿Seguro? Toca otra vez')) return; if (!S.puedeCambiar(S.booking(x.dataset.can))) { toast('Ya no se puede cancelar desde la app: escríbenos', 'x'); return mis(); } S.estado(x.dataset.can, 'cancelada', { nota: 'Cancelada por el cliente' }); toast('Cita cancelada'); closeSheet(); mis(); });
-    $$('[data-reag]').forEach(x => x.onclick = () => { const b = S.booking(x.dataset.reag); Object.assign(st, { items: b.items, extras: b.extras || [], staffId: b.staffId, fecha: null, hora: null, reag: b.id }); closeSheet(); hora(); toast('Elige la nueva hora', 'cal'); });
+    /* Cambiar la hora: la cita nueva conserva el diseño de uñas, la foto de referencia, el domicilio y la ficha ya firmada (Max, 21 dic) */
+    $$('[data-reag]').forEach(x => x.onclick = () => { const b = S.booking(x.dataset.reag); const dz = b.diseno?.id && S.disenos(tid).some(d => d.id === b.diseno.id) ? b.diseno.id : '';
+      Object.assign(st, { items: b.items, extras: (b.extras || []).filter(e => typeof e === 'string'), staffId: b.staffId, fecha: null, hora: null, reag: b.id, diseno: dz, ref: { ...(b.referencia || {}) }, dom: b.domicilio ? { modo: 'casa', zona: b.domicilio.zona, direccion: b.domicilio.direccion || '', referencia: b.domicilio.referencia || '' } : null, ficha: null });
+      closeSheet(); hora(); toast('Elige la nueva hora', 'cal'); });
     $$('[data-rep]').forEach(x => x.onclick = () => { const b = S.booking(x.dataset.rep); Object.assign(st, { items: b.items.filter(S.service), extras: [], staffId: b.staffId, fecha: null, hora: null }); closeSheet(); hora(); });
     $$('[data-pase]').forEach(x => x.onclick = () => { closeSheet(); verPase(x.dataset.pase); });
     $$('[data-pagab]').forEach(x => x.onclick = async () => { const bb = S.bookings(tid).find(z => z.id === x.dataset.pagab); if (!bb) return;
