@@ -17,7 +17,7 @@ export function render(el, [sub]) {
   if (sub === 'prospectos') { let off = null, vivo = true; import('./prospectos.js').then(P => { if (vivo) off = P.render(el, NAV); }); return () => { vivo = false; off && off(); }; }
   const pintar = () => {
     const ts = S.tenants().filter(t => !(N.activa() && t.demo)); const act = ts.filter(t => t.estado === 'activo');
-    const mrr = act.reduce((a, t) => a + (PRECIO[t.plan] || 0), 0);
+    const mrr = act.reduce((a, t) => a + S.mensualidad(t), 0);
     const mes = S.ymd(new Date()).slice(0, 7);
     const citasMes = ts.reduce((a, t) => a + S.bookings(t.id).filter(b => b.inicio.startsWith(mes)).length, 0);
     const app = ts.reduce((a, t) => a + S.bookings(t.id).filter(b => b.inicio.startsWith(mes) && b.origen === 'app').length, 0);
@@ -35,7 +35,7 @@ export function render(el, [sub]) {
       <div class="card flat in2" style="margin-top:12px"><div class="row sp"><div class="sm">Camino a $20,000/mes</div><div class="b sm">${Math.round(mrr / 200)}%</div></div><div style="height:10px;border-radius:9px;background:var(--line);margin-top:10px;overflow:hidden"><div style="height:100%;width:${Math.min(100, mrr / 200)}%;background:var(--grad);border-radius:9px;animation:grow 1.2s both"></div></div><div class="xs mut" style="margin-top:8px">≈ ${Math.ceil((20000 - mrr) / 79)} negocios más en plan Pro para llegar.</div></div>
       <div class="card flat pad0 in3" style="margin-top:12px"><table class="t"><thead><tr><th>Negocio</th><th class="hide-m">Plan</th><th>Instalación</th><th>Citas</th><th>Estado</th><th></th></tr></thead><tbody>
         ${ts.map(t => `<tr><td><div class="row"><div class="av" style="--c:linear-gradient(135deg,${t.color2},${t.color});width:36px;height:36px;font-size:12px">${esc(ini(t.nombre))}</div><div><div class="b">${esc(t.nombre)} ${t.demo ? '<span class="pill warn">ejemplo</span>' : ''}</div><div class="xs mut">${esc(S.TIPOS[t.tipo] || '')} · ${esc(t.zona)}${!t.demo ? ` · código <b style="letter-spacing:.1em" data-inv="${t.id}">${esc(t.invitacion || '…')}</b>` : ''}</div></div></div></td>
-          <td class="hide-m"><span class="pill ${t.plan === 'Pro' ? 'br' : ''}">${t.plan} · $${PRECIO[t.plan]}</span></td><td>${(() => { if (t.demo) return '<span class="xs mut">—</span>'; const v = S.avanceInst(t); return `<button class="pill ${v.hechos === v.total ? 'ok' : v.parado >= 2 ? 'bad' : ''}" data-inst="${t.id}" style="cursor:pointer" title="${esc(v.sig)}">${v.hechos === v.total ? 'En línea' : v.hechos + '/' + v.total + (v.parado >= 2 ? ' · parada ' + v.parado + ' d' : '')}</button>`; })()}</td><td>${S.bookings(t.id).filter(b => b.inicio.startsWith(mes)).length}</td>
+          <td class="hide-m"><span class="pill ${t.plan === 'Pro' ? 'br' : ''}">${t.plan} · $${S.mensualidad(t)}${t.cobro?.precioEspecial ? " (especial)" : ""}</span></td><td>${(() => { if (t.demo) return '<span class="xs mut">—</span>'; const v = S.avanceInst(t); return `<button class="pill ${v.hechos === v.total ? 'ok' : v.parado >= 2 ? 'bad' : ''}" data-inst="${t.id}" style="cursor:pointer" title="${esc(v.sig)}">${v.hechos === v.total ? 'En línea' : v.hechos + '/' + v.total + (v.parado >= 2 ? ' · parada ' + v.parado + ' d' : '')}</button>`; })()}</td><td>${S.bookings(t.id).filter(b => b.inicio.startsWith(mes)).length}</td>
           <td><button class="pill ${t.estado === 'activo' ? 'ok' : 'bad'}" data-est="${t.id}" style="cursor:pointer">${t.estado}</button></td>
           <td><div class="row"><a class="ico" title="App del cliente" href="#/s/${t.slug}">${ic('user', 17)}</a><a class="ico" title="Panel del dueño" href="#/s/${t.slug}/panel">${ic('chart', 17)}</a></div></td></tr>`).join('')}
       </tbody></table></div>
@@ -348,7 +348,7 @@ function cobros(el) {
     const ts = S.tenants().filter(t => t.cobro && !t.demo); const mes = S.ymd(new Date()).slice(0, 7);
     const cobrado = S.pagos().filter(p => p.fecha.startsWith(mes)).reduce((a, p) => a + p.monto, 0);
     const est = ts.map(t => [t, S.estadoCobro(t)]);
-    const porCobrar = est.filter(([, e]) => ['pronto', 'atrasado', 'instalar'].includes(e.k)).reduce((a, [t, e]) => a + (e.k === 'instalar' ? S.cuotaInst(t) : t.cobro?.pagos ? PRECIO[t.plan] : S.primerMes(t)), 0);
+    const porCobrar = est.filter(([, e]) => ['pronto', 'atrasado', 'instalar'].includes(e.k)).reduce((a, [t, e]) => a + (e.k === 'instalar' ? S.cuotaInst(t) : t.cobro?.pagos ? S.mensualidad(t) : S.primerMes(t)), 0);
     const avisos = S.outbox('glow').slice(-8).reverse();
     top(el, 'cobros', `<h1 class="in" style="font-size:32px">Cobros a los salones</h1><p class="mut in">Mensualidades (15 días gratis, sin instalación). Glow les recuerda solo a los dueños 3 días antes, el día del cobro y si se atrasan.</p>
       <div class="grid g3 stagger" style="margin-top:16px"><div class="kpi"><div class="l">Cobrado este mes</div><div class="v grad-t" data-n="${cobrado}" data-pre="$">0</div></div><div class="kpi"><div class="l">Por cobrar</div><div class="v" data-n="${porCobrar}" data-pre="$">0</div></div><div class="kpi"><div class="l">Atrasados</div><div class="v" data-n="${est.filter(([, e]) => e.k === 'atrasado').length}">0</div></div></div>
@@ -400,13 +400,13 @@ function cobros(el) {
   const pago = tid => { const t = S.tenant(tid); const inst = S.cuotaInst(t) > 0 && !t.cobro.instPagada; let met = 'Yappy';
     sheet(`<h2>Registrar pago</h2><p class="mut sm" style="margin:4px 0 12px">${esc(t.nombre)} · plan ${t.plan}</p>
       <div class="field"><label>Concepto</label><select id="pg-c"><option value="instalacion" ${inst ? 'selected' : ''}>Instalación</option><option value="mensualidad" ${inst ? '' : 'selected'}>Mensualidad</option></select></div>
-      <div class="field"><label>Monto</label><input id="pg-m" type="number" inputmode="decimal" value="${inst ? S.cuotaInst(t) : t.cobro?.pagos ? PRECIO[t.plan] : S.primerMes(t)}"></div>
+      <div class="field"><label>Monto</label><input id="pg-m" type="number" inputmode="decimal" value="${inst ? S.cuotaInst(t) : t.cobro?.pagos ? S.mensualidad(t) : S.primerMes(t)}"></div>
       <div class="row wrapx" style="margin:10px 0">${['Yappy', 'Tarjeta', 'Link de pago', 'Transferencia', 'Efectivo'].map(k => `<button class="chip g ${k === met ? 'on' : ''}" data-met="${k}">${k}</button>`).join('')}</div>
       ${t.ref ? `<p class="xs mut">Al registrar la mensualidad se crea la comisión de ${esc(S.aliado(t.ref)?.nombre || t.ref)}: ${S.aliado(t.ref)?.pct ?? S.COMISION_PCT}% del primer mes pagado y ${S.COMISION_REC}% de los siguientes ${S.COMISION_MESES} meses.</p>` : ''}
       <button class="btn w" id="pg-ok" style="margin-top:10px">${ic('check', 16)} Guardar pago</button>
       <a class="btn ghost w" id="pg-link" target="_blank" rel="noopener" style="margin-top:8px">${ic('wa', 16)} Mandarle el link de pago por WhatsApp</a><p class="xs mut c" style="margin-top:6px">El negocio abre el link y paga con tarjeta desde su celular. Cuando pague, el pago se registra solo.</p>`);
     const linkWa = () => { const pp = S.porPagarGlow(t, $('#pg-c').value); $('#pg-link').href = wa(t.tel || '', `Hola, ${t.nombre} 👋 Este es tu link para pagar la ${pp.txt.toLowerCase()} de Glow (${S.money(pp.monto)}). Puedes pagar con tarjeta de crédito o débito: ${S.linkPagoGlow(t, pp.concepto)}`); }; linkWa(); $('#pg-c').addEventListener('change', linkWa);
-    $('#pg-c').onchange = e => $('#pg-m').value = e.target.value === 'instalacion' ? S.cuotaInst(t) : t.cobro?.pagos ? PRECIO[t.plan] : S.primerMes(t);
+    $('#pg-c').onchange = e => $('#pg-m').value = e.target.value === 'instalacion' ? S.cuotaInst(t) : t.cobro?.pagos ? S.mensualidad(t) : S.primerMes(t);
     $$('[data-met]').forEach(x => x.onclick = () => { met = x.dataset.met; $$('[data-met]').forEach(y => y.classList.toggle('on', y === x)); });
     $('#pg-ok').onclick = () => { S.registrarPago(tid, { concepto: $('#pg-c').value, monto: +$('#pg-m').value, metodo: met }); closeSheet(); toast('Pago registrado ✦ (dueño avisado)'); }; };
   const off = S.onChange(pintar); pintar();
