@@ -2,6 +2,7 @@
    La app no puede crear negocios directo en la base (solo los admins); por eso pasa por aquí, que verifica la sesión
    de Firebase del dueño, limpia los datos, fija la prueba de 15 días y lo deja como dueño (miembros/{uid}). */
 import * as DB from './db.js';
+import * as VEN from './ventas.js';
 
 const PROYECTO = env => env.FIREBASE_PROJECT || 'glow-plataforma';
 const JWKS = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
@@ -74,6 +75,7 @@ export async function crear(req, env, deps = {}) {
   await DB.escribir(env, `registros/${u.uid}`, { correo: u.email, negocios: [...(reg?.negocios || []), t.id], ultimo: DB.ahoraPA() });
   await DB.escribir(env, `negocios/glow/outbox/r${t.id}`, { tid: 'glow', canal: 'Panel', para: 'glow', tipo: 'Nuevo salón', estado: 'entregado', fecha: DB.ahoraPA(),
     texto: `🎉 ${t.nombre} (${t.zona || t.tipo}, plan ${t.plan}) creó su app solo y empezó sus 15 días gratis. Dueño: ${u.email || u.uid}${t.ref ? ' · vino con ' + t.ref : ''}.` }).catch(() => {});
+  await VEN.registro(env, { ...t, email: u.email || '' });
   return res({ tid: t.id, slug, invitacion });
 }
 const res = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json' } });

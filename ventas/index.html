@@ -32,7 +32,7 @@ h2{font-size:13px;color:var(--mu);font-weight:500;margin:16px 2px 8px;text-trans
 .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
 .neg{font-weight:600;font-size:16px}.sub{color:var(--mu);font-size:12.5px;margin-top:2px}
 .pill{font-size:11px;padding:3px 9px;border-radius:99px;background:#252E44;white-space:nowrap}
-.pill.nuevo{background:rgba(255,181,71,.18);color:var(--o1)}.pill.cliente{background:rgba(61,214,140,.18);color:var(--ok)}.pill.perdido,.pill.no{background:rgba(255,92,122,.15);color:var(--bad)}
+.pill.nuevo,.pill.app{background:rgba(255,181,71,.18);color:var(--o1)}.pill.capacitación,.pill.instalado{background:rgba(61,214,140,.18);color:var(--ok)}.why{font-size:13px;font-weight:600;margin:6px 0 2px;color:var(--o1)}.pill.cliente{background:rgba(61,214,140,.18);color:var(--ok)}.pill.perdido,.pill.no{background:rgba(255,92,122,.15);color:var(--bad)}
 .when{margin-top:8px;font-size:13.5px}
 .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
 .a{flex:1 1 auto;min-width:64px;text-align:center;text-decoration:none;color:var(--tx);background:#202941;border:1px solid var(--line);border-radius:11px;padding:9px 8px;font-size:13px;font-family:inherit;cursor:pointer}
@@ -74,12 +74,23 @@ nav button.on{color:var(--o1)}
 <script>
 const $=s=>document.querySelector(s);
 const LS={get:(k,d)=>{try{const v=localStorage.getItem("gv_"+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem("gv_"+k,JSON.stringify(v))}catch(e){}}};
-let API=LS.get("api",""),KEY=LS.get("key",""),YO=LS.get("yo","Wander");
+let API=LS.get("api",""),KEY=LS.get("key","");const YO="Wander";
 let DATA={leads:[],config:{}},VIEW="hoy",FIL="activos",abierto=location.hash.slice(1)||null;
 const CAD=[0,2,5,9,14];// días de los 5 toques (ventas/SEGUIMIENTO.md)
 const DEMO_LINK="https://somosglowapp.com/";
-const ESTADOS=["prospecto","nuevo","confirmado","demo hecha","propuesta","cliente","perdido","no contactar"];
-const cerrado=e=>["cliente","perdido","no contactar"].includes(e);
+const ESTADOS=["prospecto","nuevo","confirmado","demo hecha","propuesta","app creada","cliente","capacitación agendada","instalado","perdido","no contactar"];
+const GANADO=["cliente","capacitación agendada","instalado"];
+const cerrado=e=>[...GANADO,"perdido","no contactar"].includes(e);
+const diasDe=x=>x?Math.floor((new Date(hoy()+"T12:00:00")-new Date(String(x).slice(0,10)+"T12:00:00"))/864e5):0;
+// a quién llamar hoy y por qué (orden = prioridad)
+function porQue(l,H){
+  if(l.estado==="cliente")return"💰 Pagó y no ha agendado su capacitación: llámalo y agéndala";
+  if(l.estado==="app creada")return`🎉 Creó su app ${diasDe(l.creado)?"hace "+diasDe(l.creado)+" d":"hoy"}: ayúdalo a terminar y a escoger plan`;
+  if(["demo hecha","propuesta"].includes(l.estado)&&diasDe(l.actualizado)>=2)return"🎯 Vio la demo y no ha comprado: resuelve su duda";
+  if(l.estado==="nuevo"&&l.fecha!==H)return"👋 Agendó y no ha confirmado";
+  if(!cerrado(l.estado)&&l.proximo_toque&&String(l.proximo_toque).slice(0,10)<=H&&l.fecha!==H)return"💬 Le toca seguimiento";
+  return"";
+}
 
 // setup por link: .../ventas/#setup=<url>|<clave>
 if(location.hash.startsWith("#setup=")){const[u,k]=decodeURIComponent(location.hash.slice(7)).split("|");if(u&&k){API=u;KEY=k;LS.set("api",u);LS.set("key",k)}history.replaceState(null,"",location.pathname);abierto=null}
@@ -137,6 +148,7 @@ function tarjeta(l){
   const pc=l.estado==="no contactar"?"no":String(l.estado).split(" ")[0];
   return`<div class="lead ${due?"due":""} ${abierto===l.id?"open":""}" id="L${l.id}">
   <div class="top" onclick="abrir('${l.id}')"><div><div class="neg">${esc(l.negocio)}</div><div class="sub">${esc(l.nombre)} · ${esc(l.tipo)} · ${esc(l.zona)}</div></div><span class="pill ${pc}">${esc(l.estado)}</span></div>
+  ${porQue(l,hoy())?`<div class="why">${porQue(l,hoy())}</div>`:""}
   ${l.fecha?`<div class="when">🗓️ <b>${fl(l.fecha)} · ${h12(l.hora)}</b> · ${esc(l.modo)}</div>`:""}
   ${l.email?`<div class="sub">✉️ ${esc(l.email)}</div>`:""}<div class="sub">Toques: ${l.toques||0}${l.proximo_toque?` · próximo: ${fl(l.proximo_toque)}`:""} · ${esc(l.dueno||"")} · vino de ${esc(l.origen||"—")}</div>
   <div class="acts">
@@ -201,17 +213,16 @@ function pintar(){
   if(VIEW==="recursos")return recursos(m);
   if(VIEW==="nuevo")return nuevoForm(m);
   const act=L.filter(l=>!cerrado(l.estado));
-  const stats=`<div class="stats"><div class="stat"><b>${L.filter(l=>l.fecha===H).length}</b><small>demos hoy</small></div><div class="stat"><b>${act.filter(l=>l.proximo_toque&&String(l.proximo_toque).slice(0,10)<=H).length}</b><small>seguimientos</small></div><div class="stat"><b>${act.length}</b><small>activos</small></div><div class="stat"><b>${L.filter(l=>l.estado==="cliente").length}</b><small>clientes</small></div></div>`;
+  const stats=`<div class="stats"><div class="stat"><b>${L.filter(l=>l.fecha===H).length}</b><small>demos hoy</small></div><div class="stat"><b>${act.filter(l=>l.proximo_toque&&String(l.proximo_toque).slice(0,10)<=H).length}</b><small>seguimientos</small></div><div class="stat"><b>${act.length}</b><small>activos</small></div><div class="stat"><b>${L.filter(l=>GANADO.includes(l.estado)).length}</b><small>clientes</small></div></div>`;
   if(VIEW==="hoy"){
-    const demos=L.filter(l=>l.fecha===H&&!cerrado(l.estado)).sort((a,b)=>String(a.hora).localeCompare(b.hora));
-    const nuevos=L.filter(l=>l.estado==="nuevo"&&l.fecha!==H);
-    const seg=act.filter(l=>l.proximo_toque&&String(l.proximo_toque).slice(0,10)<=H&&l.estado!=="nuevo"&&l.fecha!==H);
-    m.innerHTML=stats+`<h2>Demos de hoy</h2>${demos.map(tarjeta).join("")||'<div class="empty">Sin demos hoy</div>'}
-      <h2>Nuevos sin confirmar</h2>${nuevos.map(tarjeta).join("")||'<div class="empty">Todo confirmado 👌</div>'}
-      <h2>Seguimientos para hoy</h2>${seg.map(tarjeta).join("")||'<div class="empty">Nada pendiente</div>'}`;
+    const reun=L.filter(l=>l.fecha===H&&!["perdido","no contactar","instalado"].includes(l.estado)).sort((a,b)=>String(a.hora).localeCompare(b.hora));
+    const orden=["cliente","app creada","propuesta","demo hecha","nuevo"];
+    const llamar=L.filter(l=>l.fecha!==H&&porQue(l,H)).sort((a,b)=>{const x=orden.indexOf(a.estado),y=orden.indexOf(b.estado);return(x<0?9:x)-(y<0?9:y)});
+    m.innerHTML=stats+`<h2>Reuniones de hoy</h2>${reun.map(tarjeta).join("")||'<div class="empty">Sin demos ni capacitaciones hoy</div>'}
+      <h2>A quién llamar hoy (${llamar.length})</h2>${llamar.map(tarjeta).join("")||'<div class="empty">Nadie pendiente 👌</div>'}`;
   }else if(VIEW==="demos"){
-    const pr=L.filter(l=>l.fecha&&l.fecha>=H&&!cerrado(l.estado)).sort((a,b)=>(a.fecha+a.hora).localeCompare(b.fecha+b.hora));
-    m.innerHTML=stats+`<h2>Próximas demos</h2>`+(pr.map(tarjeta).join("")||'<div class="empty">Aún no hay demos agendadas.<br>Cuando alguien agende en la página te llega el aviso.</div>');
+    const pr=L.filter(l=>l.fecha&&l.fecha>=H&&!["perdido","no contactar","instalado"].includes(l.estado)).sort((a,b)=>(a.fecha+a.hora).localeCompare(b.fecha+b.hora));
+    m.innerHTML=stats+`<h2>Próximas demos y capacitaciones</h2>`+(pr.map(tarjeta).join("")||'<div class="empty">Aún no hay demos agendadas.<br>Cuando alguien agende en la página te llega el aviso.</div>');
   }else{
     const f={activos:l=>!cerrado(l.estado),...Object.fromEntries(ESTADOS.map(e=>[e,l=>l.estado===e]))};
     const lista=L.filter(f[FIL]||f.activos).sort((a,b)=>String(b.creado).localeCompare(String(a.creado)));
@@ -237,23 +248,22 @@ function ajustes(m){
   m.innerHTML=`<div class="box"><b>1. Conexión</b>
   <label>URL de la hoja (Apps Script)</label><input id="sa" value="${esc(API)}" placeholder="https://script.google.com/macros/s/…/exec">
   <label>Clave del equipo</label><input id="sk" value="${esc(KEY)}" type="password">
-  <label>¿Quién eres?</label><select id="sy"><option ${YO==="Juan"?"selected":""}>Juan</option><option ${YO==="Wander"?"selected":""}>Wander</option></select>
   <button class="btn" id="sg">Guardar y conectar</button></div>
   <div class="box"><b>2. Avisos en el celular</b><ol>
   <li>Instala la app gratis <b>ntfy</b> (<a style="color:var(--o1)" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy">Android</a> · <a style="color:var(--o1)" href="https://apps.apple.com/app/ntfy/id1625396347">iPhone</a>) y permite notificaciones.</li>
   <li>Toca <b>+</b> y suscríbete a este tema:<br><code>${topic?esc(topic):"(conéctate primero)"}</code> ${topic?`<button class="ico" onclick="navigator.clipboard.writeText('${esc(topic)}');toast('Copiado')">Copiar</button>`:""}</li>
-  <li>Listo: te suena cada demo nueva, el recordatorio 1 hora antes y el resumen de las 7 AM.</li></ol>
+  <li>Listo: te suena cada demo nueva, cada app creada, cada pago, cada capacitación agendada, el recordatorio 1 hora antes y el resumen de las 7 AM. También te llegan a wandernunez6@gmail.com.</li></ol>
   <button class="btn" id="np">Activar avisos con la app abierta</button></div>
   <div class="box"><b>3. Instalar en el teléfono</b><br>Android (Chrome): menú ⋮ → <b>Agregar a la pantalla principal</b>.<br>iPhone (Safari): botón Compartir → <b>Agregar a inicio</b>.</div>
   <div class="box"><b>Link de Zoom del equipo</b> (se manda solo en las demos por videollamada)
   <input id="sz" value="${esc(DATA.config.zoom||"")}" placeholder="https://zoom.us/j/…"><button class="btn" id="szg">Guardar link</button></div>`;
-  $("#sg").onclick=()=>{API=$("#sa").value.trim();KEY=$("#sk").value.trim();YO=$("#sy").value;LS.set("api",API);LS.set("key",KEY);LS.set("yo",YO);VIEW="hoy";cargar()};
+  $("#sg").onclick=()=>{API=$("#sa").value.trim();KEY=$("#sk").value.trim();LS.set("api",API);LS.set("key",KEY);VIEW="hoy";cargar()};
   $("#np").onclick=async()=>{if(!("Notification"in window))return toast("Este navegador no permite avisos; usa ntfy");const p=await Notification.requestPermission();toast(p==="granted"?"Avisos activados":"Avisos bloqueados")};
   $("#szg").onclick=async()=>{try{await api({action:"config",zoom:$("#sz").value.trim()});toast("Link guardado");cargar(1)}catch(e){toast("Error: "+e.message)}};
 }
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{VIEW=b.dataset.v;pintar();scrollTo(0,0)});
 $("#ref").onclick=()=>cargar();
-$("#who").onclick=()=>{YO=YO==="Juan"?"Wander":"Juan";LS.set("yo",YO);pintar();toast("Ahora eres "+YO)};
+
 setInterval(()=>{if(document.visibilityState==="visible")cargar(1)},60000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")cargar(1)});
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});

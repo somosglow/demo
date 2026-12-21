@@ -15,6 +15,8 @@ workers_dev = true
 [vars]
 # ID de cliente de PayPal (público: va en el navegador de cada cliente). La clave secreta va como secreto PAYPAL_SECRET.
 PAYPAL_ID_PUBLICO = "BAA0XCcYqR6HVPJZ8BOl1EBzPelr7q1TTjposJpaCKG89WK24jOqmABHOGcA2YeSU3wmZWUDQFz0er4374"
+# Glow Ventas (Apps Script): eventos de registro, pago y capacitación + correos. La clave va como secreto VENTAS_CLAVE.
+VENTAS_URL = "https://script.google.com/macros/s/AKfycbw53Kj6yjSGP7bxH1mQsHP_DSMHkise9vzxW_GFCITxDwkmiIdaWBCOIVE7i9s49AI/exec"
 MODELO = "claude-haiku-5-5"
 MODELO_VISION = "claude-sonnet-5-5"   # para leer fotos de listas de precios en el registro
 GOOGLE_WALLET_ISSUER = "3388000000023271502"   # ID de emisor de Google Wallet de Glow (no es secreto)

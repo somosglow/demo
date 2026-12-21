@@ -3,12 +3,14 @@
  *
  * Qué hace solo, 24/7:
  *  1. Guarda cada lead de la página de demos en la hoja "Leads" (la base de datos).
- *  2. Avisa al celular de Juan y Wander (ntfy) al instante.
+ *  2. Avisa al celular y al correo de Wander al instante.
  *  3. Le escribe al cliente (correo siempre; WhatsApp automático cuando se conecte la API del número de Glow):
  *     confirmación al agendar · recordatorio 24 h antes · recordatorio 2 h antes · "¿reagendamos?" si no se conectó ·
- *     propuesta personalizada (con video y link de pago) cuando Juan marca "demo hecha" ·
+ *     propuesta personalizada (con link para crear y pagar su app) cuando Wander marca "demo hecha" ·
  *     seguimientos a los 2, 5 y 9 días si no ha pagado · bienvenida cuando se marca "cliente".
- *  4. Resumen diario 7 AM y recordatorio a Juan 1 h antes de cada demo.
+ *  4. Resumen diario 7 AM y recordatorio a Wander 1 h antes de cada demo.
+ *  5. Eventos del servidor de Glow (accion 'evento'): app creada, pago y capacitación → etapa del lead + correos.
+ *  6. Correos del servidor de Glow (accion 'correo'): salen desde somosglowapp@gmail.com.
  * Reglas: solo escribe a quien llenó el formulario y aceptó recibir mensajes; horario 8 AM–8 PM; nunca a "no contactar"/"perdido";
  * si responden BAJA se marca "no contactar". La IA siempre firma como "Equipo Glow".
  *
@@ -19,11 +21,11 @@
  */
 const HEAD = ['id','creado','origen','nombre','negocio','tipo','zona','whatsapp','email','acepta','modo','equipo',
   'fecha','hora','estado','dueno','ultimo_toque','proximo_toque','toques','notas','reunion','enviados','actualizado'];
-const ESTADOS = ['prospecto','nuevo','confirmado','demo hecha','propuesta','cliente','perdido','no contactar'];
+const ESTADOS = ['prospecto','nuevo','confirmado','demo hecha','propuesta','app creada','cliente','capacitación agendada','instalado','perdido','no contactar'];
 const TZ = 'America/Panama';
 const SHEET_ID = '1sO8vWgdo5J_CBmCvGlhsPXXcra8xSqCfXqGC8dAWnFo'; // hoja "Glow Ventas" en somosglowapp@gmail.com
 function libro() { return SpreadsheetApp.openById(SHEET_ID); }
-const BASE = 'https://somosglow.github.io/demo/';
+const BASE = 'https://somosglowapp.com/';
 
 function P() { return PropertiesService.getScriptProperties(); }
 function cfg(k, d) { const v = P().getProperty(k); return v === null || v === '' ? (d === undefined ? '' : d) : v; }
@@ -86,10 +88,14 @@ function doPost(e) {
     if (b.action === 'nuevo') return out(nuevo(b, b.key === cfg('CLAVE')));
     if (b.action === 'onboarding') return out(onboarding(b));
     if (b.action === 'chat') return out(chat(b));
+    // el servidor de Glow solo puede mandar eventos y correos (clave propia, no la del CRM)
+    if (cfg('SERVIDOR_CLAVE') && b.key === cfg('SERVIDOR_CLAVE')) { if (b.action === 'evento') return out(evento(b)); if (b.action === 'correo') return out(correo(b)); return out({ ok: false, error: 'accion' }); }
     if (b.key !== cfg('CLAVE')) return out({ ok: false, error: 'clave' });
     if (b.action === 'actualizar') return out(actualizar(b));
     if (b.action === 'config') { ['ZOOM','PAGO_URL','VIDEO_URL','WA_JUAN','EMAILS','AUTO'].forEach(k => { if (b[k.toLowerCase()] != null) P().setProperty(k, corto(b[k.toLowerCase()], 400)); }); return out({ ok: true }); }
     if (b.action === 'importar') return out(importar(b));
+    if (b.action === 'evento') return out(evento(b));
+    if (b.action === 'correo') return out(correo(b));
     if (b.action === 'enviar') { const f = filas().find(x => x.id === b.id); if (!f) return out({ ok: false }); contactar(f, b.paso, true); return out({ ok: true }); }
     return out({ ok: false, error: 'accion' });
   } finally { lock.releaseLock(); }
@@ -123,7 +129,7 @@ function nuevo(b, interno) {
   const f = { id: Utilities.getUuid().slice(0, 8), creado: ahora, origen: corto(b.origen, 30), nombre: corto(b.nombre, 80), negocio: corto(b.negocio, 80),
     tipo: corto(b.tipo, 30), zona: corto(b.zona, 80), whatsapp: tel, email, acepta: b.acepta ? 'si' : (interno ? 'manual' : 'no'),
     modo: corto(b.modo, 30), equipo: corto(b.equipo, 20), fecha: corto(b.fecha, 10), hora: corto(b.hora, 5),
-    estado: 'nuevo', dueno: corto(b.dueno || 'Juan', 20), ultimo_toque: '', proximo_toque: b.fecha ? '' : Utilities.formatDate(ahora, TZ, 'yyyy-MM-dd'),
+    estado: 'nuevo', dueno: corto(b.dueno || 'Wander', 20), ultimo_toque: '', proximo_toque: b.fecha ? '' : Utilities.formatDate(ahora, TZ, 'yyyy-MM-dd'),
     toques: 0, notas: corto(b.notas, 500), reunion: corto(b.modo, 30) === 'Videollamada' ? sala(null) : '', enviados: '{}', actualizado: ahora };
   hoja().appendRow(fila(f));
   f._fila = hoja().getLastRow();
@@ -132,7 +138,7 @@ function nuevo(b, interno) {
   return { ok: true, id: f.id };
 }
 
-// Carga la lista de prospectos en frío: estado 'prospecto', sin avisos ni mensajes automáticos (Juan escribe a mano).
+// Carga la lista de prospectos en frío: estado 'prospecto', sin avisos ni mensajes automáticos (Wander escribe a mano).
 function importar(b) {
   const ya = new Set(filas().map(f => String(f.whatsapp).replace(/\D/g, '')));
   const ahora = new Date(); let n = 0, rep = 0;
@@ -142,7 +148,7 @@ function importar(b) {
     if (ya.has(d)) { rep++; return; } ya.add(d);
     const f = { id: Utilities.getUuid().slice(0, 8), creado: ahora, origen: corto(x.origen || 'lista', 30), nombre: corto(x.nombre, 80), negocio: corto(x.negocio, 80),
       tipo: corto(x.tipo, 30), zona: corto(x.zona, 80), whatsapp: tel, email: '', acepta: 'no', modo: '', equipo: '', fecha: '', hora: '',
-      estado: 'prospecto', dueno: corto(x.dueno || 'Juan', 20), ultimo_toque: '', proximo_toque: corto(x.proximo_toque, 10), toques: 0,
+      estado: 'prospecto', dueno: corto(x.dueno || 'Wander', 20), ultimo_toque: '', proximo_toque: corto(x.proximo_toque, 10), toques: 0,
       notas: corto(x.notas, 500), reunion: '', enviados: '{}', actualizado: ahora };
     hoja().appendRow(fila(f)); n++;
   });
@@ -162,6 +168,53 @@ function actualizar(b) {
   return { ok: true };
 }
 
+// ---------- eventos y correos del servidor de Glow (llegan con la clave) ----------
+// evento: { tipo: 'registro' | 'pago' | 'capacitacion', tid, negocio, nombre, email, whatsapp, plan, monto, concepto, fecha, hora, modo, link }
+function evento(b) {
+  const dig = x => String(x || '').replace(/\D/g, '').slice(-8), mail = corto(b.email, 120).trim().toLowerCase();
+  let f = filas().find(x => (b.tid && String(x.notas || '').indexOf('tid:' + b.tid) >= 0) || (mail && String(x.email).toLowerCase() === mail) || (b.whatsapp && dig(x.whatsapp) && dig(x.whatsapp) === dig(b.whatsapp)));
+  const ahora = new Date(), marca = Utilities.formatDate(ahora, TZ, 'dd/MM HH:mm');
+  if (!f) {
+    f = { id: Utilities.getUuid().slice(0, 8), creado: ahora, origen: 'app', nombre: corto(b.nombre, 80), negocio: corto(b.negocio, 80), tipo: corto(b.tipoNegocio, 30), zona: corto(b.zona, 80),
+      whatsapp: corto(b.whatsapp, 20), email: mail, acepta: 'si', modo: '', equipo: '', fecha: '', hora: '', estado: 'app creada', dueno: 'Wander', ultimo_toque: '', proximo_toque: '',
+      toques: 0, notas: 'tid:' + corto(b.tid, 40), reunion: '', enviados: '{}', actualizado: ahora };
+    hoja().appendRow(fila(f)); f._fila = hoja().getLastRow();
+  } else if (b.tid && String(f.notas || '').indexOf('tid:' + b.tid) < 0) set(f, 'notas', corto((f.notas ? f.notas + '\n' : '') + 'tid:' + b.tid, 3000));
+  const nota = t => set(f, 'notas', corto((f.notas ? f.notas + '\n' : '') + marca + ' ' + t, 3000));
+  const n = String(b.nombre || f.nombre || '').split(' ')[0] || 'hola';
+  if (b.tipo === 'registro') {
+    if (!['cliente', 'capacitación agendada', 'instalado'].includes(f.estado)) set(f, 'estado', 'app creada');
+    set(f, 'proximo_toque', Utilities.formatDate(new Date(ahora.getTime() + 864e5), TZ, 'yyyy-MM-dd')); nota(`Creó su app (plan ${b.plan || '—'})`);
+    avisar(`🎉 ${f.negocio} creó su app`, `Plan ${b.plan || '—'} · ${b.email || ''} ${b.whatsapp || ''}\nLlámalo mañana si no ha agendado su capacitación.`, 'high', f.id);
+  }
+  if (b.tipo === 'pago') {
+    if (!['capacitación agendada', 'instalado'].includes(f.estado)) set(f, 'estado', 'cliente');
+    set(f, 'proximo_toque', ''); nota(`Pagó ${b.concepto || ''} $${b.monto || ''}`);
+    avisar(`💰 ${f.negocio} pagó $${b.monto}`, `${b.concepto || 'Pago'} · plan ${b.plan || '—'}`, 'high', f.id);
+  }
+  if (b.tipo === 'capacitacion') {
+    set(f, 'estado', 'capacitación agendada'); set(f, 'fecha', corto(b.fecha, 10)); set(f, 'hora', corto(b.hora, 5)); set(f, 'modo', corto(b.modo || 'Videollamada', 30));
+    if (!f.reunion && String(b.modo || 'Video').indexOf('local') < 0) set(f, 'reunion', sala(f.id));
+    nota(`Agendó capacitación ${fechaLarga(b.fecha)} ${h12(b.hora)}`);
+    const lugar = String(b.modo || '').indexOf('local') >= 0 ? 'Vamos a tu local.' : `Entras aquí: ${f.reunion}`;
+    const m = { corto: 'capacitación agendada', asunto: `✅ Tu capacitación de Glow quedó para el ${fechaLarga(b.fecha)}`,
+      texto: `Hola ${n} 👋\n\nTu capacitación de Glow para ${f.negocio} quedó para el ${fechaLarga(b.fecha)} a las ${h12(b.hora)}.\n${lugar}\n\nAhí te dejamos todo configurado y te enseñamos a usarlo. Si quieres, también te contamos la instalación Express o Completa.\n\nSi necesitas cambiar la hora, responde este correo.\n\nEquipo Glow ✨` };
+    if (f.email) try { GmailApp.sendEmail(f.email, m.asunto, m.texto + PIE_TXT, { name: 'Glow', htmlBody: html(m), replyTo: 'somosglowapp@gmail.com' }); } catch (x) {}
+    avisar(`📅 Capacitación: ${f.negocio}`, `${fechaLarga(b.fecha)} ${h12(b.hora)} · ${b.modo || 'Videollamada'}\nOfrécele la instalación Express ($99) o Completa ($249).`, 'high', f.id);
+    const e = enviados(f); delete e.rec24; delete e.rec2; delete e.noshow; set(f, 'enviados', JSON.stringify(e));
+  }
+  set(f, 'actualizado', ahora);
+  return { ok: true, id: f.id };
+}
+// correo: { para: [..], asunto, html } — correos del servidor de Glow (recibos, avisos) desde somosglowapp@gmail.com
+function correo(b) {
+  const para = (b.para || []).map(x => corto(x, 120).trim()).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).slice(0, 5);
+  if (!para.length) return { ok: false, error: 'para' };
+  const htmlBody = String(b.html || '').slice(0, 60000), texto = htmlBody.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  GmailApp.sendEmail(para.join(','), corto(b.asunto, 200), texto, { name: 'Glow', htmlBody, replyTo: 'somosglowapp@gmail.com' });
+  return { ok: true };
+}
+
 // ---------- onboarding (cliente que ya pagó llena los datos de su app) ----------
 const OB = ['fecha','lead','negocio','nombre','whatsapp','email','direccion','instagram','colores','eslogan','servicios','horario','equipo','reglas','extra','estado'];
 function onboarding(b) {
@@ -178,10 +231,10 @@ function onboarding(b) {
 
 // ---------- asistente virtual 24/7 (IA). Se activa poniendo AI_KEY (llave de la API de Anthropic) en las propiedades ----------
 const AI_SISTEMA = `Eres el asistente virtual de Glow en su página web (Panamá). Respondes en español, cálido, claro y corto (máximo 5 líneas).
-Glow: app de citas con la marca de cada negocio (logo, colores, servicios, precios) para barberías, salones, spas, uñas y estéticas. Incluye: reserva en 3 toques sin registrarse, recordatorios automáticos, tarjeta de fidelidad (12 sellos, 2 de regalo), perfil de Google optimizado, QR y material para el local, agenda para el equipo, instalación y capacitación hechas por el equipo de Glow.
-Planes: Esencial $35/mes o $350/año (2 meses gratis). Pro $79/mes o $790/año, en PREVENTA (asistente IA de WhatsApp, recordatorios por WhatsApp, depósitos Yappy/tarjeta, reseñas en Google, campañas de reactivación, reportes, multi-sucursal, soporte prioritario; se activa por partes cuando cada función esté probada y no se cobra la diferencia hasta entonces). Fundadores (primeros 10 negocios): instalación $175 en vez de $350 y mensualidad congelada en $35. Pagos con tarjeta, Yappy o transferencia; factura electrónica por correo.
-Demo gratis de 20 minutos (videollamada, llamada o en el local) que se agenda en https://somosglow.github.io/demo/ . WhatsApp de Glow: +507 6130-5139. En la demo atiende Juan, del equipo.
-Reglas: si preguntan, di con naturalidad que eres un asistente virtual. No inventes cifras de resultados, fechas de entrega, condiciones de contrato ni funciones que no estén aquí; si no sabes algo, ofrece que Juan lo responda por WhatsApp. Siempre que tenga sentido, invita a agendar la demo. No pidas datos de pago ni contraseñas. Nunca menciones "WM".`;
+Glow: app de citas con la marca de cada negocio para barberías, salones, spas, uñas, estéticas, masajes, tatuajes, estudios de clases e independientes. Reserva en 3 toques sin registrarse, recordatorios por WhatsApp, tarjeta de fidelidad, reseñas en Google, caja, clases con cupos, fichas firmadas, servicio a domicilio.
+Planes mensuales sin contrato, 15 días gratis: Personal $25 (1 profesional), Básico $49 (hasta 5), Pro $79 (hasta 12 y asistente con IA que agenda solo por WhatsApp, Instagram y Facebook), Business $119 (varias sucursales). Anual = 10 meses. Instalación opcional: por su cuenta gratis, Express $99 por videollamada, Completa $249 en el local. Promo: 25% en el primer mes de Pro y Business para registros hasta el 28 de febrero de 2027.
+Para empezar: crea tu app en https://somosglowapp.com/crear (5 minutos). Si prefiere hablar antes, demo gratis de 20 minutos en https://somosglowapp.com . En la demo atiende Wander.
+Reglas: si preguntan, di con naturalidad que eres un asistente virtual. No inventes cifras de resultados, fechas de entrega ni funciones que no estén aquí; si no sabes algo, ofrece que Wander lo responda. No compares con otras apps. No pidas datos de pago ni contraseñas. Nunca menciones "WM".`;
 function chat(b) {
   const key = cfg('AI_KEY'); if (!key) return { ok: false, error: 'sin IA' };
   const c = CacheService.getScriptCache(), n = Number(c.get('chat') || 0); if (n > 300) return { ok: false, error: 'limite' }; c.put('chat', String(n + 1), 3600);
@@ -209,7 +262,7 @@ function automatizacion() {
   filas().forEach(f => {
     if (['no contactar','perdido'].includes(f.estado)) return;
     const e = enviados(f), d = demoDate(f), min = d ? (d - ahora) / 60000 : null;
-    // aviso interno a Juan 1 h antes
+    // aviso interno a Wander 1 h antes
     if (d && min > 0 && min <= 60 && !c.get('j' + f.id)) { c.put('j' + f.id, '1', 21600);
       avisar(`⏰ En ${Math.round(min)} min: demo con ${f.negocio}`, `${f.modo} · ${f.nombre} · ${f.whatsapp}`, 'high', f.id); }
     if (!enHorario() && !(d && min > 0 && min <= 150)) return;   // fuera de horario solo el recordatorio de 2 h
@@ -247,7 +300,7 @@ function mensajes(f) {
   const n = String(f.nombre || '').split(' ')[0] || 'hola', neg = f.negocio, cuando = f.fecha ? `${fechaLarga(f.fecha)} a las ${h12(f.hora)}` : '';
   const z = f.reunion || sala(f.id), video = String(f.modo).indexOf('Video') >= 0;
   const lugar = video ? (z ? `Entras aquí: ${z}` : 'Te enviamos el link de la videollamada antes de empezar.') :
-    String(f.modo).indexOf('Visita') >= 0 ? 'Juan te visita en tu local; si cambia algo, responde este mensaje.' : 'Juan te llama a este número.';
+    String(f.modo).indexOf('Visita') >= 0 ? 'Wander te visita en tu local; si cambia algo, responde este mensaje.' : 'Wander te llama a este número.';
   const prop = `${BASE}propuesta/?id=${f.id}`, reag = `${BASE}?o=reagendar&negocio=${encodeURIComponent(neg)}`;
   return {
     confirmacion: { corto: 'confirmación de demo', asunto: `✅ Tu demo de Glow para ${neg} quedó agendada`,
@@ -259,18 +312,37 @@ function mensajes(f) {
     noshow: { corto: '¿reagendamos?', asunto: `¿Reagendamos tu demo de Glow?`,
       texto: `Hola ${n}, parece que hoy no pudimos conectarnos para la demo de ${neg}. ¡Pasa! Elige otro día y hora aquí: ${reag}\n\nEquipo Glow ✨` },
     propuesta: { corto: 'propuesta', asunto: `Tu propuesta de Glow para ${neg}`,
-      texto: `Hola ${n}, ¡gracias por tu tiempo en la demo! 🙏\n\nAquí está tu propuesta personalizada para ${neg}, con el video, lo que incluye y cómo apartar tu cupo de fundador:\n${prop}\n\nPrecio fundador: $175 de instalación (normal $350) + $35/mes congelado. Cualquier duda, responde este mensaje y Juan te ayuda.\n\nEquipo Glow ✨` },
+      texto: `Hola ${n}, ¡gracias por tu tiempo en la demo! 🙏
+
+Aquí está tu propuesta para ${neg}: ${prop}
+
+Para empezar hoy, crea tu app en 5 minutos y escoge tu plan: ${BASE}crear
+Tienes 15 días gratis y, si te registras antes del 28 de febrero, 25% de descuento en tu primer mes de Pro o Business. Al terminar, agendas tu capacitación.
+
+Cualquier duda, responde este correo y Wander te ayuda.
+
+Equipo Glow ✨` },
     seg1: { corto: 'seguimiento 1', asunto: `¿Pudiste ver la propuesta de ${neg}?`,
       texto: `Hola ${n}, ¿pudiste ver la propuesta de Glow para ${neg}? Si tienes alguna duda, te la resolvemos en 2 minutos.\n${prop}\n\nEquipo Glow ✨` },
-    seg2: { corto: 'seguimiento 2', asunto: `Los cupos de fundador de Glow se están llenando`,
-      texto: `Hola ${n}, te escribimos porque los cupos de precio fundador de Glow son pocos y queremos guardarte uno para ${neg}. Si quieres, lo dejamos listo esta semana: ${prop}\n\nEquipo Glow ✨` },
+    seg2: { corto: 'seguimiento 2', asunto: `${n}, ¿te ayudo a dejar lista la app de ${neg}?`,
+      texto: `Hola ${n}, si quieres te ayudo a dejar lista la app de ${neg} esta semana. La creas aquí en 5 minutos con 15 días gratis: ${BASE}crear
+O respóndeme y lo hacemos juntos por videollamada.
+
+Equipo Glow ✨` },
     seg3: { corto: 'último seguimiento', asunto: `Último mensaje sobre Glow para ${neg}`,
       texto: `Hola ${n}, no te queremos llenar de mensajes 🙏 Si más adelante quieres tu app de citas para ${neg}, aquí estamos: ${prop}\n¡Mucho éxito!\n\nEquipo Glow ✨` },
     bienvenida: { corto: 'bienvenida', asunto: `¡Bienvenido a Glow, ${neg}! 🎉`,
-      texto: `Hola ${n}, ¡bienvenido a Glow! Ya eres parte de nuestros negocios fundadores.\n\nPrimer paso (5 minutos): llena aquí los datos de tu app (servicios, precios, horario y equipo): ${BASE}onboarding/?id=${f.id}&negocio=${encodeURIComponent(neg)}\nDespués Juan te escribe para coordinar la entrega y la capacitación de tu equipo. Tu factura electrónica te llega a este correo.\n\nEquipo Glow ✨` },
+      texto: `Hola ${n}, ¡bienvenido a Glow!
+
+Si todavía no lo hiciste, agenda tu capacitación desde tu panel (Mi plan Glow). Ahí te dejamos todo configurado y te enseñamos a usarlo.
+Tu panel: ${BASE}glow
+
+Cualquier duda, responde este correo.
+
+Equipo Glow ✨` },
   };
 }
-const PIE_TXT = '\n\n—\nRecibes este mensaje porque agendaste una demo en Glow. Si no quieres recibir más mensajes, responde BAJA.';
+const PIE_TXT = '\n\n—\nRecibes este mensaje porque pediste información o creaste tu app en Glow. Si no quieres recibir más mensajes, responde BAJA.';
 function html(m) {
   const t = m.texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/(https?:\/\/\S+)/g, '<a href="$1" style="color:#FF7A59">$1</a>').replace(/\n/g, '<br>');
   return `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#1b1f2a"><div style="background:#0F1420;padding:18px;border-radius:14px 14px 0 0;text-align:center"><span style="color:#FFB547;font-size:24px;font-weight:bold">Glow ✨</span></div><div style="padding:20px;border:1px solid #eee;border-top:0;border-radius:0 0 14px 14px;line-height:1.6">${t}<p style="color:#999;font-size:12px;margin-top:24px">Recibes este mensaje porque agendaste una demo en Glow. Si no quieres recibir más mensajes, responde BAJA.</p></div></div>`;
@@ -304,7 +376,7 @@ function avisar(titulo, texto, prioridad, id) {
   try { UrlFetchApp.fetch('https://ntfy.sh/', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     payload: JSON.stringify({ topic: cfg('TOPIC'), title: titulo, message: texto, priority: prioridad === 'high' ? 4 : 3, tags: ['sparkles'], click: app,
       actions: [{ action: 'view', label: 'Abrir Glow Ventas', url: app }] }) }); } catch (x) {}
-  const emails = cfg('EMAILS'); if (emails) try { MailApp.sendEmail(emails, titulo, texto + '\n\n' + app); } catch (x) {}
+  const emails = cfg('EMAILS', 'wandernunez6@gmail.com'); if (emails) try { MailApp.sendEmail(emails, titulo, texto + '\n\n' + app); } catch (x) {}
 }
 function resumenDiario() {
   const hoy = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'), L = filas();

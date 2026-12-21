@@ -3,6 +3,7 @@
    - Pago a Glow (instalación o mensualidad): al dueño del negocio y a Glow.
    Sin el secreto RESEND_API_KEY no se envía nada (solo queda en el registro). Remitente: CORREO_DE (dominio verificado en Resend).
    Esto es un comprobante de pago, no la factura electrónica de la DGI (esa la emite el facturador/PAC). */
+import * as VEN from './ventas.js';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const plata = n => '$' + Number(n || 0).toFixed(2);
 export const correoValido = c => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(c || ''));
@@ -20,7 +21,9 @@ ${pie ? `<p style="font-size:13px;color:#7a746c;margin-top:16px">${esc(pie)}</p>
 /** Envía un correo. Devuelve true si salió. */
 export async function enviar(env, { para, asunto, html }, fetcher = fetch) {
   const lista = [].concat(para).filter(correoValido); if (!lista.length) return false;
-  if (!env.RESEND_API_KEY) { console.log(`[correo sin activar] ${asunto} → ${lista.length} destinatario(s)`); return false; }
+  if (!env.RESEND_API_KEY) { // plan B: Gmail de Glow por el Apps Script de ventas
+    if (VEN.activo(env)) return VEN.correo(env, { para: lista, asunto, html }, fetcher);
+    console.log(`[correo sin activar] ${asunto} → ${lista.length} destinatario(s)`); return false; }
   const r = await fetcher('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' },
     body: JSON.stringify({ from: env.CORREO_DE || 'Glow <pagos@somosglow.app>', to: lista, subject: asunto, html }) });
   if (!r.ok) console.error('correo', r.status, await r.text().catch(() => ''));

@@ -1,5 +1,6 @@
 import * as S from './store.js';
 import { esc, ic, toast } from './ui.js';
+import * as PG from './pagos.js';
 
 /* Selector de día y hora para la capacitación, al terminar el pago (link de pago y Mi plan Glow). */
 const DIA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
@@ -21,7 +22,9 @@ export function bind(root, tid, onListo) {
     root.querySelector('#cap-ok').disabled = true; };
   root.querySelectorAll('[data-capd]').forEach(b => { b.classList.toggle('on', b.dataset.capd === fecha); b.onclick = () => { fecha = b.dataset.capd; root.querySelectorAll('[data-capd]').forEach(x => x.classList.toggle('on', x === b)); horas(); }; });
   root.querySelector('#cap-h').addEventListener('click', e => { const b = e.target.closest('[data-caph]'); if (!b) return; hora = b.dataset.caph; root.querySelectorAll('[data-caph]').forEach(x => x.classList.toggle('on', x === b)); root.querySelector('#cap-ok').disabled = false; });
-  root.querySelector('#cap-ok').onclick = () => { if (!fecha || !hora) return; S.agendarCapacitacion(tid, { fecha, hora }); toast('Capacitación agendada ✦ Te llega la confirmación por WhatsApp', 'cal');
+  root.querySelector('#cap-ok').onclick = () => { if (!fecha || !hora) return; S.agendarCapacitacion(tid, { fecha, hora }); toast('Capacitación agendada ✦ Te llega la confirmación por correo', 'cal');
+    // el servidor confirma por correo y le avisa a Wander (espera a que la nube guarde la fecha)
+    if (PG.real(S.tenant(tid))) setTimeout(() => fetch(PG.servidor() + '/negocios/capacitacion', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tid }) }).catch(() => {}), 5000);
     const c = S.tenant(tid).capacitacion; root.querySelector('#cap').innerHTML = resumen(c); onListo && onListo(c); };
   horas();
 }

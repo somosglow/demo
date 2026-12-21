@@ -10,6 +10,7 @@ import * as DB from './db.js';
 import * as PF from './pagos.js';
 import * as TP from './tilopay.js';
 import * as CO from './correo.js';
+import * as VEN from './ventas.js';
 
 /* ---------- Lógica pura (probada en cobros.test.mjs) ---------- */
 export const PRECIOS = { Personal: 25, 'Básico': 49, Pro: 79, Business: 119 };
@@ -87,6 +88,7 @@ export async function registrar(env, n, { concepto, monto, metodo, codOper, guar
   if (guardar) c = { ...c, auto: true, cancelada: null, token: 'tilopay', tarjeta: ultimos ? 'Tarjeta •••• ' + String(ultimos).slice(-4) : 'Tarjeta guardada' }; // token: solo indica que hay tarjeta; la real está en privado/cobro
   await DB.escribir(env, `negocios/glow/pagos/${p.id}`, p);
   await DB.escribir(env, `negocios/${n.id}`, { cobro: c, ...(n.estado === 'pausado' && concepto === 'mensualidad' ? { estado: 'activo' } : {}) });
+  await VEN.pago(env, n, p);
   await CO.enviar(env, { para: [n.email, env.CORREO_GLOW].filter(Boolean), ...CO.pagoGlow({ ...n, cobro: c }, p) }).catch(e => console.error('correo', e.message));
   if (n.tel) await outbox(env, `negocios/${n.id}/outbox`, { tid: n.id, canal: 'WhatsApp', para: 'dueno', tipo: 'Comprobante Glow', tel: n.tel, texto: textoComprobante({ ...n, cobro: c }, p), estado: 'pendiente', fecha });
   return p;
