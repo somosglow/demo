@@ -3,6 +3,9 @@
   <url><loc>https://somosglowapp.com/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
   <url><loc>https://somosglowapp.com/crear/</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://somosglowapp.com/negocios/</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://somosglowapp.com/prueba-glow/</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://somosglowapp.com/king-coronado/</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://somosglowapp.com/king-via/</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://somosglowapp.com/wanda-coronado/</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://somosglowapp.com/wanda-vistaalegre/</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://somosglowapp.com/presentacion/</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
 </urlset>
