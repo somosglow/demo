@@ -1,4 +1,4 @@
-# Revisa cada hora que el servidor de Glow esté sano (recordatorios, envíos y cobros). Si falla, GitHub te manda un correo.
+# Revisa cada hora que el servidor de Glow esté sano (recordatorios, envíos, cobros, página y links). Si falla, GitHub te manda un correo.
 name: Salud de Glow
 on:
   schedule: [{ cron: '17 * * * *' }]

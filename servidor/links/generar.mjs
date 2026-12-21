@@ -1,4 +1,4 @@
-// Corrida: inicial
+// Corrida: 2
 // Crea una página real para el link corto de cada negocio (somosglowapp.com/<slug>/), con su nombre para que se vea bien
 // al compartirlo por WhatsApp e Instagram y para que Google lo encuentre. Lleva al cliente a la app de reservas.
 // Lee solo datos públicos del negocio (nombre, slug, frase, zona, tipo). Corre a diario y al cambiar este archivo.
@@ -41,7 +41,7 @@ const ahora = [];
 for (const [ruta, n, destino, idx] of fijas) { fs.mkdirSync(ruta, { recursive: true }); fs.writeFileSync(`${ruta}/index.html`, pagina(n, ruta, destino, idx)); ahora.push(ruta); }
 for (const n of negocios) {
   const slug = String(n.slug || '').toLowerCase(); if (!n.nombre || n.demo || !/^[a-z0-9][a-z0-9-]{1,60}$/.test(slug) || RESERVADOS.has(slug)) continue;
-  const indexar = n.publico !== false && n.estado !== 'pausado';
+  const indexar = n.estado !== 'pausado' && !slug.startsWith('prueba'); // el link de reservas de cada negocio sí va a Google (publico solo decide el directorio de Glow)
   fs.mkdirSync(slug, { recursive: true }); fs.writeFileSync(`${slug}/index.html`, pagina({ ...n, slug }, slug, `${app}#/s/${slug}`, indexar)); ahora.push(slug); hechas++;
   if (indexar) sitemap.push(`https://somosglowapp.com/${slug}/`);
 }
