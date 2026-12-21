@@ -6,14 +6,18 @@
 import * as DB from './db.js';
 
 /* El ID de cliente es público (va al navegador); la clave secreta jamás. Si alguien las cruzó al cargarlas, no se publica nada. */
-export const idPublico = env => configurado(env) && env.PAYPAL_CLIENT_ID !== env.PAYPAL_SECRET && /^(A|B)[\w-]{40,}$/.test(env.PAYPAL_CLIENT_ID) && !/^E/.test(env.PAYPAL_CLIENT_ID) ? env.PAYPAL_CLIENT_ID : '';
+const cid = env => String(env.PAYPAL_CLIENT_ID || '').replace(/\s+/g, ''), sec = env => String(env.PAYPAL_SECRET || '').replace(/\s+/g, '');
+const idValido = env => cid(env) !== sec(env) && /^[AB][\w-]{40,}$/.test(cid(env));
+export const idPublico = env => configurado(env) && idValido(env) ? cid(env) : '';
+/** Para el diagnóstico (sin mostrar valores): 'ok', 'falta' o 'cruzadas'. */
+export const estado = env => !configurado(env) ? 'falta' : idValido(env) ? 'ok' : 'cruzadas';
 export const configurado = env => !!(env.PAYPAL_CLIENT_ID && env.PAYPAL_SECRET);
 const base = env => env.PAYPAL_ENV === 'sandbox' ? 'https://api-m.sandbox.paypal.com' : 'https://api-m.paypal.com';
 const dinero = n => (Math.round(Number(n) * 100) / 100).toFixed(2);
 const json = (o, s = 200, cors = {}) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...cors } });
 
 async function token(env) {
-  const r = await fetch(base(env) + '/v1/oauth2/token', { method: 'POST', headers: { authorization: 'Basic ' + btoa(env.PAYPAL_CLIENT_ID + ':' + env.PAYPAL_SECRET), 'content-type': 'application/x-www-form-urlencoded' }, body: 'grant_type=client_credentials' });
+  const r = await fetch(base(env) + '/v1/oauth2/token', { method: 'POST', headers: { authorization: 'Basic ' + btoa(cid(env) + ':' + sec(env)), 'content-type': 'application/x-www-form-urlencoded' }, body: 'grant_type=client_credentials' });
   const j = await r.json().catch(() => ({})); if (!r.ok || !j.access_token) throw new Error('PayPal no respondió. Intenta con tarjeta o Yappy.'); return j.access_token;
 }
 const pp = async (env, ruta, body) => { const r = await fetch(base(env) + ruta, { method: 'POST', headers: { authorization: 'Bearer ' + await token(env), 'content-type': 'application/json', prefer: 'return=representation' }, body: JSON.stringify(body || {}) }); return { ok: r.ok, status: r.status, j: await r.json().catch(() => ({})) }; };
