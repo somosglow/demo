@@ -38,7 +38,7 @@ function setup() {
   const hh = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
   ['fecha','hora','whatsapp','proximo_toque','id'].forEach(k => { const c = hh.indexOf(k); if (c >= 0) sh.getRange(1, c + 1, sh.getMaxRows(), 1).setNumberFormat('@'); });
   const p = P(), def = { CLAVE: Utilities.getUuid().slice(0, 8), TOPIC: 'glow-ventas-' + Utilities.getUuid().replace(/-/g, '').slice(0, 16),
-    ZOOM: '', PAGO_URL: '', VIDEO_URL: '', WA_JUAN: '', WA_TOKEN: '', WA_PHONE_ID: '', APP: BASE + 'ventas/', EMAILS: '', AUTO: 'si' };
+    ZOOM: '', PAGO_URL: '', VIDEO_URL: '', WA_GLOW: '', WA_TOKEN: '', WA_PHONE_ID: '', APP: BASE + 'ventas/', EMAILS: '', AUTO: 'si' };
   Object.keys(def).forEach(k => { if (p.getProperty(k) === null) p.setProperty(k, def[k]); });
   ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('resumenDiario').timeBased().atHour(7).everyDays(1).inTimezone(TZ).create();
@@ -73,7 +73,7 @@ function doGet(e) {
   if (q.action === 'propuesta') {           // página pública de propuesta: solo datos no sensibles
     const f = filas().find(x => x.id === q.id); if (!f) return out({ ok: false });
     return out({ ok: true, negocio: f.negocio, nombre: String(f.nombre).split(' ')[0], tipo: f.tipo, zona: f.zona, equipo: f.equipo, fecha: f.fecha, hora: f.hora, modo: f.modo,
-      pago: cfg('PAGO_URL'), video: cfg('VIDEO_URL'), wa: cfg('WA_JUAN') });
+      pago: cfg('PAGO_URL'), video: cfg('VIDEO_URL'), wa: cfg('WA_GLOW') || cfg('WA_JUAN') });
   }
   if (q.action === 'cupos') return out({ ok: true, tomados: filas().filter(x => x.estado === 'cliente').length });
   if (q.key !== cfg('CLAVE')) return out({ ok: false, error: 'clave' });
@@ -92,7 +92,7 @@ function doPost(e) {
     if (cfg('SERVIDOR_CLAVE') && b.key === cfg('SERVIDOR_CLAVE')) { if (b.action === 'evento') return out(evento(b)); if (b.action === 'correo') return out(correo(b)); return out({ ok: false, error: 'accion' }); }
     if (b.key !== cfg('CLAVE')) return out({ ok: false, error: 'clave' });
     if (b.action === 'actualizar') return out(actualizar(b));
-    if (b.action === 'config') { ['ZOOM','PAGO_URL','VIDEO_URL','WA_JUAN','EMAILS','AUTO'].forEach(k => { if (b[k.toLowerCase()] != null) P().setProperty(k, corto(b[k.toLowerCase()], 400)); }); return out({ ok: true }); }
+    if (b.action === 'config') { ['ZOOM','PAGO_URL','VIDEO_URL','WA_GLOW','EMAILS','AUTO'].forEach(k => { if (b[k.toLowerCase()] != null) P().setProperty(k, corto(b[k.toLowerCase()], 400)); }); return out({ ok: true }); }
     if (b.action === 'importar') return out(importar(b));
     if (b.action === 'evento') return out(evento(b));
     if (b.action === 'correo') return out(correo(b));
