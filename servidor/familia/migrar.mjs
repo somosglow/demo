@@ -54,7 +54,7 @@ for (const [secreto, viejo, tid] of PARES) {
     porUid[c._id] = id; if (c.name) porNombre[String(c.name).trim().toLowerCase()] = id; nc++;
   }
   // citas (cada servicio de la app vieja era una cita aparte; aquí igual)
-  let nb = 0, sinCliente = 0, saltadas = 0;
+  let nb = 0, sinCliente = 0, saltadas = 0, sinSvc = 0, sinPro = 0, futuras = 0;
   for (const a of citas) {
     const estado = ESTADO[a.status]; if (!estado || !a.date || a.start == null) { saltadas++; continue; } // bloqueos y almuerzos no se copian
     let cid = porUid[a.clientUid] || porNombre[String(a.client || '').trim().toLowerCase()];
@@ -67,7 +67,7 @@ for (const [secreto, viejo, tid] of PARES) {
       total: precio, bruto: precio, descuento: 0, cupon: '', estado, origen: 'app anterior', nota: [s ? '' : 'Servicio: ' + (a.svc || '?'), equipo.has(m) ? '' : 'Profesional: ' + (a.stylist || '?')].filter(Boolean).join(' · '),
       sucursal: 'principal', pago: { deposito: 0, pagado: 0, metodo: '' }, creado: iso(a.updatedAt) || a.date + 'T00:00', codigo: 'M' + h(a._id, 5).toUpperCase(), avisos: { migrado: true }, migrado: true,
       ...(a.date < '2027-01-01' ? { auto: { rec24: 1, antes: 1 } } : {}) }); // hasta el 31 de dic los recordatorios los manda la app vieja
-    nb++;
+    nb++; if (!s) sinSvc++; if (!equipo.has(m)) sinPro++; if (a.date >= new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10) && estado === 'confirmada') futuras++;
   }
-  console.log(`${t.nombre}: ${nc} clientes, ${nb} citas copiadas (${sinCliente} clientes creados desde citas, ${saltadas} bloqueos o almuerzos sin copiar)`);
+  console.log(`${t.nombre}: ${nc} clientes, ${nb} citas copiadas (${sinCliente} clientes creados desde citas, ${saltadas} bloqueos o almuerzos sin copiar) · próximas confirmadas: ${futuras} · sin servicio reconocido: ${sinSvc} · con profesional que ya no está: ${sinPro}`);
 }
