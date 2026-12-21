@@ -3,6 +3,8 @@ import { esc, ic, toast } from './ui.js';
 import * as PG from './pagos.js';
 
 /* Selector de día y hora para la capacitación, al terminar el pago (link de pago y Mi plan Glow). */
+/** Link fijo de videollamada de Glow (Google Meet de somosglowapp@gmail.com) para demos y capacitaciones. */
+export const MEET = 'https://meet.google.com/men-wcwc-job';
 const DIA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 const h12 = h => { const [a, b] = h.split(':').map(Number); return `${a % 12 || 12}:${String(b).padStart(2, '0')} ${a < 12 ? 'a. m.' : 'p. m.'}`; };
 
@@ -29,4 +31,4 @@ export function bind(root, tid, onListo) {
   horas();
 }
 
-export const resumen = c => c ? `<div class="row" style="gap:10px;align-items:center">${ic('cal', 22)}<div><div class="b sm">Capacitación: ${esc(S.fechaTxt(c.fecha))}, ${h12(c.hora)}</div><div class="xs mut">${esc(c.modo)} · te llega el recordatorio por WhatsApp</div></div></div>` : '';
+export const resumen = c => c ? `<div class="row" style="gap:10px;align-items:center">${ic('cal', 22)}<div><div class="b sm">Capacitación: ${esc(S.fechaTxt(c.fecha))}, ${h12(c.hora)}</div><div class="xs mut">${esc(c.modo)} · te llega la confirmación por correo</div>${c.modo === 'Videollamada' ? `<a class="xs" style="color:var(--brand);font-weight:600" href="${MEET}" target="_blank" rel="noopener">Entrar a la videollamada (Google Meet)</a>` : ''}</div></div>` : '';
