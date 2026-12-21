@@ -196,7 +196,7 @@ export function render(el, [slug]) {
 
   /* ================= DÍA Y HORA ================= */
   function hora() {
-    st.paso = 2; const hoy = new Date(); const exd = S.extrasDe(tid).filter(e => st.extras.includes(e.id)).reduce((a, e) => a + (e.dur || 0), 0) + durDiseno();
+    st.paso = 2; const hoy = new Date(); const dz = domSel(); const exd = S.extrasDe(tid).filter(e => st.extras.includes(e.id)).reduce((a, e) => a + (e.dur || 0), 0) + durDiseno() + (dz ? +(S.zonaDom(T(), dz.zona)?.traslado || 0) : 0);
     const pros = prosSuc().map(m => m.id);
     const sl = d => S.slots(tid, st.items, st.staffId, d, 15, exd).filter(x => pros.includes(x.staffId));
     const dias = Array.from({ length: 28 }, (_, i) => S.addDays(hoy, i));
@@ -204,7 +204,7 @@ export function render(el, [slug]) {
     const ss = sl(S.parse(st.fecha + 'T00:00'));
     const grupos = [['Mañana', 0, 720], ['Tarde', 720, 1080], ['Noche', 1080, 1440]].map(([n, a, b]) => [n, ss.filter(s => S.toMin(s.hora) >= a && S.toMin(s.hora) < b)]).filter(g => g[1].length);
     const f0 = S.parse(st.fecha + 'T00:00');
-    shell(`<h2 class="in" style="margin:18px 0 12px">${L('¿Cuándo?')}</h2>
+    shell(`${domHora()}<h2 class="in" style="margin:18px 0 12px">${L('¿Cuándo?')}</h2>
       <div class="xs mut" style="margin-bottom:6px;text-transform:capitalize">${MESES[f0.getMonth()]} ${f0.getFullYear()}</div>
       <div class="days in2">${dias.map(d => { const k = S.ymd(d); const n = sl(d).length; return `<div class="day ${k === st.fecha ? 'on' : ''} ${n ? '' : 'off'}" data-dia="${k}"><small>${DIAS[d.getDay()]}</small><b>${d.getDate()}</b>${n ? `<i class="lv" style="${n < 6 ? 'background:var(--warn)' : ''}"></i>` : ''}</div>`; }).join('')}</div>
       ${grupos.length ? grupos.map(([n, g]) => `<div class="in3" style="margin-top:16px"><div class="row sp"><h3>${n}</h3><span class="xs mut">${g.length} libres</span></div><div class="slots stagger" style="margin-top:10px">${g.map(s => `<div class="slot ${st.hora === s.hora ? 'on' : ''}" data-hora="${s.hora}|${s.staffId}">${h12(s.hora)}${s.cupos != null ? `<small class="xs" style="display:block;opacity:.75">${s.cupos === 1 ? 'último cupo' : s.cupos + ' cupos'}${st.staffId ? '' : ' · ' + esc(S.member(s.staffId)?.nombre?.split(' ')[0] || '')}</small>` : ''}</div>`).join('')}</div></div>`).join('')
@@ -265,6 +265,13 @@ export function render(el, [slug]) {
   }
   /* A domicilio: el cliente escoge en el local o en su casa, la zona (con su recargo) y escribe su dirección */
   function domSel() { const d = S.domicilioDe(T()); if (!d) return null; if (!st.dom) st.dom = { modo: d.solo ? 'casa' : 'local', zona: d.zonas.length === 1 ? d.zonas[0].nombre : '', direccion: '', referencia: '' }; return st.dom.modo === 'casa' && st.dom.zona ? st.dom : null; }
+  /* Antes de escoger la hora: ¿en el local o a domicilio? (el traslado cambia qué horas caben) */
+  function domHora() {
+    const d = S.domicilioDe(T()); if (!d || S.esClase(st.items[0])) return ''; domSel(); const o = st.dom;
+    return `<div class="card flat in" style="margin-top:14px"><div class="b sm">🏠 ${d.solo ? '¿En qué zona estás?' : '¿Dónde quieres tu cita?'}</div>
+      ${d.solo ? '' : `<div class="grid g2" style="margin-top:8px;gap:8px"><button class="chip ${o.modo === 'local' ? 'on' : ''}" data-dom="local" style="justify-content:center">En el local</button><button class="chip ${o.modo === 'casa' ? 'on' : ''}" data-dom="casa" style="justify-content:center">A domicilio</button></div>`}
+      ${o.modo === 'casa' ? `<div class="row wrapx" style="gap:6px;margin-top:8px">${d.zonas.map(z => `<button class="chip ${o.zona === z.nombre ? 'on' : ''}" data-dzona="${esc(z.nombre)}">${esc(z.nombre)}${+z.recargo ? ' · +' + S.money(z.recargo) : ''}</button>`).join('')}</div>${o.zona ? '' : '<p class="xs mut" style="margin:6px 0 0">Escoge tu zona para ver las horas con el traslado incluido.</p>'}` : ''}</div>`;
+  }
   function leerDom() { if (!st.dom) return; const a = $('#f-dir'), r = $('#f-dref'); if (a) st.dom.direccion = a.value.trim(); if (r) st.dom.referencia = r.value.trim(); }
   function domCard() {
     const d = S.domicilioDe(T()); if (!d) return ''; domSel(); const o = st.dom;
@@ -564,6 +571,7 @@ export function render(el, [slug]) {
     const a = e.target.closest('[data-promo],[data-ir],[data-cual],[data-a],[data-svc],[data-cat],[data-pro],[data-dia],[data-hora],[data-ex],[data-suc],[data-of],[data-verpro],[data-mem],[data-gal],[data-dz],[data-forma],[data-largo],[data-abono],[data-dom],[data-dzona]'); if (!a) return; vibrar(8);
     if (a.dataset.abono !== undefined) { st.abonar = a.dataset.abono === '1'; a.parentElement.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === a)); const ab = abonoDe(T(), q().total, yo().tel); const bt = $('#btn-res'); if (bt && ab) bt.innerHTML = st.abonar ? ic('lock', 17) + ' Abonar ' + S.money(ab.monto) + ' y reservar' : ic('check', 18) + ' ' + L('Confirmar reserva'); return; }
     if (a.dataset.dom || a.dataset.dzona !== undefined) { leerRef(); leerDom(); leerFicha(); const g = id => $(id)?.value, nom = g('#f-nom'), tl = g('#f-tel'), nt = g('#f-nota'); if (a.dataset.dom) st.dom.modo = a.dataset.dom; else st.dom.zona = a.dataset.dzona;
+      if (st.paso === 2) { st.hora = null; const y2 = scrollY; hora(); scrollTo(0, y2); return; }
       const y = scrollY; confirmar(); scrollTo(0, y); if (nom != null) $('#f-nom').value = nom; if (tl != null) $('#f-tel').value = tl; if (nt != null) $('#f-nota').value = nt; return; }
     if (a.dataset.dz) return verDiseno(a.dataset.dz);
     if (a.dataset.forma || a.dataset.largo) { const k = a.dataset.forma ? 'forma' : 'largo', v = a.dataset[k]; st.ref[k] = st.ref[k] === v ? '' : v; a.parentElement.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === a && !!st.ref[k])); return; }
