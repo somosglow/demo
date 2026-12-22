@@ -39,7 +39,7 @@ export function render(el, [sub]) {
           <td><button class="pill ${t.estado === 'activo' ? 'ok' : 'bad'}" data-est="${t.id}" style="cursor:pointer">${t.estado}</button></td>
           <td><div class="row"><a class="ico" title="App del cliente" href="#/s/${t.slug}">${ic('user', 17)}</a><a class="ico" title="Panel del dueño" href="#/s/${t.slug}/panel">${ic('chart', 17)}</a></div></td></tr>`).join('')}
       </tbody></table></div>
-      <div class="row" style="margin-top:16px;justify-content:space-between;flex-wrap:wrap"><p class="xs dim">Versión demo: los negocios viven en este navegador. En la versión real, cada uno queda en la base de datos de Glow con seguridad por negocio.</p><button class="btn ghost sm" data-a="reset">Reiniciar datos de ejemplo</button></div>
+      ${N.activa() ? '' : `<div class="row" style="margin-top:16px;justify-content:space-between;flex-wrap:wrap"><p class="xs dim">Versión demo: los negocios viven en este navegador. En la versión real, cada uno queda en la base de datos de Glow con seguridad por negocio.</p><button class="btn ghost sm" data-a="reset">Reiniciar datos de ejemplo</button></div>`}
     </main>`;
     tilt(el); contar(el);
     // el código de invitación vive en privado/acceso: el equipo de Glow lo trae aparte
@@ -98,6 +98,7 @@ function nuevo(el) {
   // leer fotos con IA solo se ofrece si el servidor tiene la clave (si no, el botón no aparece)
   let ia = false; import('./pagos.js').then(PG => fetch(PG.servidor() + '/negocios/funciones')).then(r => r.json()).then(j => { if (j.ia) { ia = true; if (paso === 2 || paso === 4) pinta(); } }).catch(() => {});
   if (publico) try { const b = JSON.parse(localStorage.getItem('glow.borrador') || 'null'); if (b && Date.now() - b.t < 14 * 864e5 && b.d?.nombre) { Object.assign(d, b.d); paso = Math.min(4, b.paso || 0); setTimeout(() => toast('Seguimos donde te quedaste ✨', 'check'), 400); } } catch (e) {}
+  const pq = publico && new URLSearchParams(location.search).get('plan'); if (pq && S.PLANES.some(P => P.k === pq)) d.plan = pq; // plan escogido en la página
   const pasos = ['Tu negocio', 'Tu estilo', 'Servicios y precios', 'Equipo y plan', 'Tus clientes'];
   const pinta = () => {
     setBrand({ color: d.color, color2: d.color2 });
@@ -108,12 +109,12 @@ function nuevo(el) {
     tilt(el); enlazar(); guardarBorrador();
     if (paso === 0 && !d.nombre) setTimeout(() => $('#d-n')?.focus(), 300);
   };
-  const ICT = { barberia: '💈', unas: '💅', salon: '💇‍♀️', spa: '🧖‍♀️', estetica: '✨' };
+  const ICT = { barberia: '💈', unas: '💅', salon: '💇‍♀️', spa: '🧖‍♀️', estetica: '✨', pestanas: '👁️', facial: '🫧', tatuajes: '🖋️', dental: '🦷', fisio: '💪', otro: '📅' };
   const ZONAS = ['San Francisco', 'Obarrio', 'Bella Vista', 'El Cangrejo', 'Costa del Este', 'Punta Pacífica', 'Albrook', 'Condado del Rey', 'Clayton', 'Vía España', 'Vía Argentina', 'Los Pueblos', 'Brisas del Golf', 'San Miguelito', 'Villa Lucre', 'Juan Díaz', 'Tocumen', 'Pedregal', 'Arraiján', 'Vista Alegre', 'La Chorrera', 'Coronado', 'Chame', 'David', 'Santiago', 'Colón', 'Penonomé', 'Las Tablas', 'Chitré', 'Boquete'];
   const sub = n => `<p class="xs mut in" style="margin:2px 0 0">Paso ${n} de 5 · ${['toma menos de 10 minutos', 'todo se puede cambiar después', 'lo puedes ajustar después', 'casi listo', 'último paso'][n - 1]}</p>`;
   const p0 = () => `<h1 class="in" style="font-size:32px;margin:18px 0 0">Empecemos por lo básico</h1>${sub(1)}
     <div class="in2" style="margin-top:18px"><div class="field"><label>Nombre de tu negocio</label><input id="d-n" value="${esc(d.nombre)}" placeholder="Ej.: Barbería Los Reyes" autocomplete="organization" enterkeyhint="next"></div>
-    <label>¿Qué tipo de negocio es?</label><div class="grid g2" style="margin-bottom:14px">${Object.entries(S.TIPOS).map(([k, v]) => `<button class="chip ${d.tipo === k ? 'on' : ''}" data-tipo="${k}" style="justify-content:flex-start;padding:12px 14px;gap:8px"><span style="font-size:20px">${ICT[k] || '✨'}</span>${v}</button>`).join('')}</div>
+    <label>¿Qué tipo de negocio es?</label><div class="grid g2" style="margin-bottom:14px">${Object.entries(S.TIPOS).map(([k, v]) => `<button class="chip ${d.tipo === k ? 'on' : ''}" data-tipo="${k}" style="justify-content:flex-start;padding:12px 12px;gap:8px;white-space:normal;text-align:left;line-height:1.2;min-height:52px"><span style="font-size:20px">${ICT[k] || '✨'}</span>${v}</button>`).join('')}</div>
     <div class="field"><label>País</label><select id="d-pa">${Object.entries(S.PAISES).map(([k, p]) => `<option value="${k}" ${k === d.pais ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select></div>
     <div class="field"><label>¿Dónde queda?</label><input id="d-z" list="d-zl" value="${esc(d.zona)}" placeholder="${d.pais === 'PA' ? 'Ej.: San Francisco' : 'Ciudad y barrio'}" autocomplete="address-level2" enterkeyhint="next"><datalist id="d-zl">${d.pais === 'PA' ? ZONAS.map(z => `<option value="${z}, Panamá">`).join('') : ''}</datalist></div>
     <div class="field"><label>WhatsApp del negocio</label><input id="d-t" type="tel" inputmode="tel" value="${esc(d.tel)}" placeholder="6000-0000" autocomplete="tel-national" maxlength="16" enterkeyhint="done"><div class="xs mut" style="margin-top:4px">Aquí te avisamos de cada cita nueva.</div></div></div>`;
@@ -300,7 +301,7 @@ function nuevo(el) {
 
 /* ===== Panel de anuncios de Glow: 2 cupos por semana para cada tipo de negocio ===== */
 const PLANES_AD = { Semana: 15, Quincena: 25, Mes: 45 };
-const TIPOS_AD = [['barberia', 'Barberías', '✂️'], ['salon', 'Salones', '💇'], ['unas', 'Uñas', '💅'], ['spa', 'Spa', '🌿'], ['estetica', 'Estética', '✨']];
+const TIPOS_AD = [['barberia', 'Barberías', '✂️'], ['salon', 'Salones', '💇'], ['unas', 'Uñas', '💅'], ['spa', 'Spa', '🌿'], ['estetica', 'Estética', '✨'], ['pestanas', 'Cejas y pestañas', '👁️'], ['facial', 'Faciales', '🫧'], ['tatuajes', 'Tatuajes', '🖋️']];
 function anuncios(el) {
   const pintar = () => {
     let ads = {}; try { ads = JSON.parse(localStorage.getItem('glow.ads') || '{}'); } catch (e) {}

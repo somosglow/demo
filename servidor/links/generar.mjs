@@ -1,4 +1,4 @@
-// Corrida: 2
+// Corrida: 3
 // Crea una página real para el link corto de cada negocio (somosglowapp.com/<slug>/), con su nombre para que se vea bien
 // al compartirlo por WhatsApp e Instagram y para que Google lo encuentre. Lleva al cliente a la app de reservas.
 // Lee solo datos públicos del negocio (nombre, slug, frase, zona, tipo). Corre a diario y al cambiar este archivo.
@@ -13,12 +13,13 @@ const tk = (await (await fetch('https://oauth2.googleapis.com/token', { method: 
 const base = `https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents`;
 const val = v => v == null ? null : 'stringValue' in v ? v.stringValue : 'booleanValue' in v ? v.booleanValue : 'integerValue' in v ? +v.integerValue : null;
 let negocios = [], pt = '';
-do { const j = await (await fetch(`${base}/negocios?pageSize=300&mask.fieldPaths=slug&mask.fieldPaths=nombre&mask.fieldPaths=lema&mask.fieldPaths=zona&mask.fieldPaths=tipo&mask.fieldPaths=demo&mask.fieldPaths=publico&mask.fieldPaths=estado${pt ? '&pageToken=' + pt : ''}`, { headers: { authorization: 'Bearer ' + tk } })).json();
+do { const r = await fetch(`${base}/negocios?pageSize=300&mask.fieldPaths=slug&mask.fieldPaths=nombre&mask.fieldPaths=lema&mask.fieldPaths=zona&mask.fieldPaths=tipo&mask.fieldPaths=demo&mask.fieldPaths=publico&mask.fieldPaths=estado${pt ? '&pageToken=' + pt : ''}`, { headers: { authorization: 'Bearer ' + tk } }); const j = await r.json(); if (!r.ok) throw new Error('La base no respondió (' + r.status + '). No se toca ningún link.');
   negocios.push(...(j.documents || []).map(d => Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, val(v)])))); pt = j.nextPageToken || ''; } while (pt);
 
-const RESERVADOS = new Set(['app', 'asistente', 'glow-demo', 'onboarding', 'plataforma', 'presentacion', 'propuesta', 'ventas', 'servidor', 'glow', 'crear', 'negocios', 'aliado', 'salud', 'assets', 'img']);
+if (!negocios.length) throw new Error('La base respondió sin negocios. Por seguridad no se borra ningún link.');
+const RESERVADOS = new Set(['app', 'asistente', 'glow-demo', 'onboarding', 'plataforma', 'presentacion', 'propuesta', 'ventas', 'servidor', 'glow', 'crear', 'negocios', 'aliado', 'salud', 'assets', 'img', 'privacidad', 'terminos', 'eliminar-datos', 'panel', 'equipo', 'recepcion', 'admin', 'login', 'api', 'www']);
 const esc = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const TIPO = { barberia: 'Barbería', salon: 'Salón de belleza', spa: 'Spa', unas: 'Salón de uñas', estetica: 'Estética', pestanas: 'Cejas y pestañas' };
+const TIPO = { barberia: 'Barbería', salon: 'Salón de belleza', spa: 'Spa', unas: 'Salón de uñas', estetica: 'Estética', pestanas: 'Cejas y pestañas', facial: 'Faciales', tatuajes: 'Tatuajes y piercing', dental: 'Clínica dental', fisio: 'Fisioterapia' };
 const pagina = (n, ruta, destino, indexar) => {
   const titulo = ruta === 'glow' ? 'Glow App · Panel' : `${n.nombre} · Reserva tu cita`;
   const desc = n.desc || `Reserva tu cita en ${n.nombre}${n.zona ? ', ' + n.zona : ''} en segundos, sin registrarte. ${n.lema || ''}`.trim();
@@ -32,7 +33,7 @@ ${n.slug ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'h
 `;
 };
 const app = '/plataforma/?nube=1';
-const fijas = [['glow', { nombre: 'Glow App' }, app + '#/glow', false], ['crear', { nombre: 'Crea la app de tu negocio', desc: 'Crea gratis la app de citas de tu salón, barbería, spa o salón de uñas. 14 días gratis.' }, app + '#/crear', true], ['negocios', { nombre: 'Negocios con Glow', desc: 'Salones, barberías, spas y salones de uñas en Panamá donde puedes reservar en línea.' }, app + '#/negocios', true]];
+const fijas = [['glow', { nombre: 'Glow App' }, app + '#/glow', false], ['crear', { nombre: 'Crea la app de tu negocio', desc: 'Crea gratis la app de citas de tu salón, barbería, spa o salón de uñas. 15 días gratis.' }, app + '#/crear', true], ['negocios', { nombre: 'Negocios con Glow', desc: 'Salones, barberías, spas y salones de uñas en Panamá donde puedes reservar en línea.' }, app + '#/negocios', true]];
 const sitemap = ['https://somosglowapp.com/', 'https://somosglowapp.com/crear/', 'https://somosglowapp.com/negocios/'];
 let hechas = 0;
 // Borra las páginas de negocios que ya no existen (solo las que creó este script)

@@ -84,7 +84,9 @@ export async function abrirCliente(tid) {
   if (modo === 'cliente:' + tid || (modo || '').startsWith('panel:' + tid)) return; limpiarSubs(); modo = 'cliente:' + tid;
   subs.push(fb.onSnapshot(fb.doc(fs, 'negocios', tid), d => { if (d.exists()) S._remoto('tenants', [limpio({ id: d.id, ...d.data() })]); }));
   PUBLICAS.forEach(c => oir(fb.collection(fs, 'negocios', tid, c), c, tid));
-  subs.push(fb.onSnapshot(fb.collection(fs, 'negocios', tid, 'ocupado'), snap => {
+  // solo desde ayer: el historial no hace falta para reservar y leerlo completo en cada visita agotaba la cuota de la base
+  const desde = new Date(Date.now() - 36 * 3600e3).toISOString().slice(0, 10);
+  subs.push(fb.onSnapshot(fb.query(fb.collection(fs, 'negocios', tid, 'ocupado'), fb.where('inicio', '>=', desde)), snap => {
     const mias = new Set(S._col('bookings').filter(b => b.tid === tid && b.cid).map(b => b.id));
     S._remoto('bookings', snap.docs.filter(d => !mias.has(d.id)).map(d => ({ id: d.id, tid, ...d.data() }))); // sin reemplazar: no borra las citas propias del cliente
   }));

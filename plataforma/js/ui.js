@@ -149,7 +149,7 @@ export const estrellas = (n, size = 16) => `<span style="color:#F5A623;font-size
 export const avatar = (o, cls = '', estilo = '') => o?.foto ? `<div class="av ${cls}" style="${estilo};background:url(${o.foto}) center/cover"></div>` : `<div class="av ${cls}" style="--c:${o?.color || 'var(--grad)'};${estilo}">${esc(ini(o?.nombre))}</div>`;
 
 /* tarjeta de fidelidad personalizada: cada sello es el logo del negocio (o sus iniciales, o un ícono), con el fondo que elija el dueño */
-export const ICONO_TIPO = { barberia: '✂️', unas: '💅', spa: '🌿', salon: '💇', estetica: '✨' };
+export const ICONO_TIPO = { barberia: '✂️', unas: '💅', spa: '🌿', salon: '💇', estetica: '✨', pestanas: '👁️', facial: '🧖', tatuajes: '🖋️', dental: '🦷', fisio: '💪', otro: '📅' };
 export function selloHtml(t) {
   const f = t.fidelidad || {}; const k = f.sello || 'logo';
   if (k === 'logo' && t.logo) return `<span class="sl-img" style="background-image:url(${t.logo})"></span>`;
@@ -166,7 +166,7 @@ export const DISENOS = {
   lujo: { n: 'Negro y oro', d: 'Art déco de lujo, sellos hexagonales' },
   simple: { n: 'Simple', d: 'Tus colores, oscuro, claro o tu portada' },
 };
-export const DISENO_TIPO = { barberia: 'barber', unas: 'holo', spa: 'botanico', salon: 'marmol', estetica: 'lujo' };
+export const DISENO_TIPO = { barberia: 'barber', unas: 'holo', spa: 'botanico', salon: 'marmol', estetica: 'lujo', pestanas: 'holo', facial: 'botanico', tatuajes: 'lujo' };
 const DECO = {
   barber: '<i class="dz-pole"></i><svg class="dz-stitch" viewBox="0 0 100 60" preserveAspectRatio="none"><rect x="1.5" y="1.5" width="97" height="57" rx="5" fill="none" stroke="rgba(214,170,98,.45)" stroke-width=".5" stroke-dasharray="1.6 1.2" vector-effect="non-scaling-stroke"/></svg>',
   neon: '<i class="dz-grid"></i><i class="dz-glow"></i>',

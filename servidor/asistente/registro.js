@@ -24,8 +24,10 @@ export async function verificarToken(env, token, { fetcher = fetch, ahora = Date
   return { uid: c.sub, email: c.email || '', proveedor };
 }
 
+// Rutas propias de Glow: ningún negocio puede quedarse con ellas (iguales a las de servidor/links/generar.mjs)
+const RESERVADOS = new Set(['app', 'asistente', 'glow-demo', 'onboarding', 'plataforma', 'presentacion', 'propuesta', 'ventas', 'servidor', 'glow', 'crear', 'negocios', 'aliado', 'salud', 'assets', 'img', 'privacidad', 'terminos', 'eliminar-datos', 'panel', 'equipo', 'recepcion', 'admin', 'login', 'api', 'www']);
 const ID = /^[\w-]{3,40}$/; const SLUG = /^[a-z0-9][a-z0-9-]{1,39}$/;
-const PLANES = ['Personal', 'Básico', 'Pro', 'Business']; const TIPOS = ['barberia', 'unas', 'salon', 'spa', 'estetica'];
+const PLANES = ['Personal', 'Básico', 'Pro', 'Business']; const TIPOS = ['barberia', 'unas', 'salon', 'spa', 'estetica', 'pestanas', 'facial', 'tatuajes', 'dental', 'fisio', 'otro']; // los mismos de store.js → TIPOS
 const SUBCOLS = { services: 80, staff: 30, products: 60, coupons: 10, packages: 20, clients: 1500 };
 const ymd = d => d.toISOString().slice(0, 10);
 const masDias = (f, n) => { const d = new Date(f + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return ymd(d); };
@@ -60,7 +62,7 @@ export async function crear(req, env, deps = {}) {
   // el enlace (slug) tiene que ser único: si está tomado le agregamos números
   let slug = t.slug;
   for (let i = 0; i < 6; i++) {
-    const usado = (await DB.consulta(env, '', 'negocios', 'slug', slug)).length > 0;
+    const usado = RESERVADOS.has(slug) || (await DB.consulta(env, '', 'negocios', 'slug', slug)).length > 0;
     if (!usado) { try { await DB.escribir(env, `slugs/${slug}`, { tid: t.id, uid: u.uid, fecha: DB.ahoraPA() }, { soloSiNuevo: true }); break; } catch (e) {} }
     slug = `${t.slug.slice(0, 34)}-${Math.floor(100 + Math.random() * 900)}`; if (i === 5) return res({ error: 'No pudimos reservar tu enlace. Prueba con otro nombre.' }, 409);
   }
@@ -72,9 +74,9 @@ export async function crear(req, env, deps = {}) {
   const docs = d.docs || {}; const escrituras = [];
   for (const [col, max] of Object.entries(SUBCOLS)) for (const x of (Array.isArray(docs[col]) ? docs[col] : []).slice(0, max)) {
     if (!x || !ID.test(x.id || '')) continue;
-    escrituras.push(() => DB.escribir(env, `negocios/${t.id}/${col}/${x.id}`, limpio({ ...x, tid: t.id })));
+    escrituras.push([`negocios/${t.id}/${col}/${x.id}`, limpio({ ...x, tid: t.id })]);
   }
-  for (let i = 0; i < escrituras.length; i += 20) await Promise.all(escrituras.slice(i, i + 20).map(f => f().catch(e => console.warn('registro', e.message))));
+  if (escrituras.length) await DB.escribirLote(env, escrituras);
   await DB.escribir(env, `registros/${u.uid}`, { correo: u.email, negocios: [...(reg?.negocios || []), t.id], ultimo: DB.ahoraPA() });
   await DB.escribir(env, `negocios/glow/outbox/r${t.id}`, { tid: 'glow', canal: 'Panel', para: 'glow', tipo: 'Nuevo salón', estado: 'entregado', fecha: DB.ahoraPA(),
     texto: `🎉 ${t.nombre} (${t.zona || t.tipo}, plan ${t.plan}) creó su app solo y empezó sus 15 días gratis. Dueño: ${u.email || u.uid}${t.ref ? ' · vino con ' + t.ref : ''}${t.fuente ? ' · fuente: ' + [t.fuente.source, t.fuente.medium, t.fuente.content].filter(Boolean).join('/') : ''}.` }).catch(() => {});

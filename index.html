@@ -281,16 +281,16 @@ h1,h2,h3,.disp{font-family:var(--disp);letter-spacing:-.02em}
 /* planes */
 #pn2{padding-top:90px}
 #pn2:before{content:"Planes y precios";display:block;font-family:var(--disp);font-weight:800;font-size:clamp(32px,4.4vw,54px);letter-spacing:-.02em;margin-bottom:24px}
-.plans{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.plans{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
 .plans>.tog,.plans>h3,.plans>.porque,.plans>.showcta{grid-column:1/-1}
-@media(max-width:820px){.plans{grid-template-columns:1fr}}
-.plan{background:var(--night);border:1px solid var(--line);border-radius:24px;padding:26px 22px 20px;margin:0}
+@media(max-width:820px){.plans{grid-template-columns:minmax(0,1fr)}}
+.plan{min-width:0;background:var(--night);border:1px solid var(--line);border-radius:24px;padding:26px 22px 20px;margin:0}
 .plan.best{border:1.5px solid var(--amber);box-shadow:0 30px 80px -40px rgba(255,181,71,.5)}
 .plan h3{font-size:26px}
 .pr b{font-family:var(--disp);font-size:54px;letter-spacing:-.03em}
 .plans>h3{font-size:30px!important;text-align:left!important;margin-top:30px!important}
 .porque{grid-template-columns:1fr 1fr}
-@media(max-width:820px){.porque{grid-template-columns:1fr}}
+@media(max-width:820px){.porque{grid-template-columns:minmax(0,1fr)}}
 .porque .pq{background:var(--night)!important;border-radius:22px!important;padding:20px 22px!important}
 .porque h4{font-family:var(--disp);font-size:20px!important}
 .porque ul{font-size:14.5px!important}
@@ -317,7 +317,8 @@ h1,h2,h3,.disp{font-family:var(--disp);letter-spacing:-.02em}
 #pn3{max-width:640px;margin:0 auto;padding-top:90px}
 #pn3:before{content:"Agenda tu demo gratis";display:block;font-family:var(--disp);font-weight:800;font-size:clamp(32px,4.4vw,54px);letter-spacing:-.02em;line-height:1.02;margin-bottom:10px}
 #pn3 .card{background:var(--night);border:1px solid var(--line);border-radius:26px}
-.faq details{border-bottom:1px solid var(--line);padding:6px 0}
+.faq details{border-bottom:1px solid var(--line);padding:6px 16px}
+.hero{overflow-x:clip}
 footer{margin-top:60px}
 
 
@@ -345,7 +346,6 @@ footer{margin-top:60px}
 @media(max-width:760px){.pie{grid-template-columns:1fr 1fr}}
 @media(prefers-reduced-motion:reduce){.rig,.rig.intro,.rig.intro .card3{animation:none!important;transition:none!important}.vs .bar i{transition:none}}
 </style>
-<script>try{var q=new URLSearchParams(location.search);if(q.get('utm_source')||q.get('utm_medium')||q.get('utm_content')){localStorage.setItem('glowFuente',JSON.stringify({source:q.get('utm_source')||'',medium:q.get('utm_medium')||'',content:q.get('utm_content')||'',campaign:q.get('utm_campaign')||'',fecha:new Date().toISOString().slice(0,10)}))}}catch(e){}</script>
 </head>
 <body>
 <div class="glow-bg"></div>
@@ -354,7 +354,7 @@ footer{margin-top:60px}
   <div class="top" id="top">
     <img src="logo.png" alt="Glow">
     <nav aria-label="Secciones"><a href="#funciones" data-s="funciones">Qué hace</a><a href="#como" data-s="como">Cómo empezamos</a><a href="#seguridad" data-s="seguridad">Seguridad</a><a href="#pn2" data-s="pn2">Precios</a><a href="#preguntas" data-s="preguntas">Preguntas</a></nav>
-    <a class="go" href="#pn3">Agendar demo</a>
+    <a class="go" href="plataforma/?nube=1#/crear">Crear mi app</a>
   </div>
 
   <section class="hero" aria-label="Glow">
@@ -373,7 +373,8 @@ footer{margin-top:60px}
           <button type="button" aria-label="Azul" aria-pressed="false" style="--c1:#8FD0FF;--c2:#2F7BF6" data-c="#8FD0FF,#2F7BF6"></button>
         </div>
       </div>
-      <div class="acts"><a class="b1" href="#pn3">Agendar mi demo gratis</a><a class="b2" href="#pn2">Ver precios</a></div>
+      <div class="acts"><a class="b1" href="plataforma/?nube=1#/crear">Crear mi app gratis</a><a class="b2" href="#pn2">Ver precios</a></div>
+      <p style="font-size:13.5px;opacity:.75;margin:10px 0 0">15 días gratis. Verificas tu tarjeta con $1, que se descuenta de tu primer mes. ¿Prefieres verla antes? <a href="#pn3" style="color:var(--amber)">Agenda una demo</a>.</p>
       <p class="fine">Empezamos el 1 de enero, desde Panamá. La demo dura 20 minutos y es sin compromiso.</p>
     </div>
 
@@ -498,22 +499,22 @@ footer{margin-top:60px}
     <div class="plan"><span class="pb gray">Para independientes</span><h3>Personal</h3><div class="pr"><b data-m="$25" data-a="$250">$25</b><span data-m="/mes" data-a="/año">/mes</span></div>
       <div class="inst"><small data-m="15 días gratis · sin instalación" data-a="15 días gratis · 2 meses gratis al año">15 días gratis · sin instalación</small></div>
       <ul><li>1 profesional: tú</li><li>Tu app y tu link de reservas, con tu nombre y tus colores</li><li>Reservas las 24 horas, recordatorios y confirmaciones automáticas, con hasta 150 mensajes de WhatsApp al mes</li><li>Tarjeta de fidelidad y reseñas en Google</li><li>Soporte por WhatsApp con una persona en Panamá</li></ul>
-      <button class="pick" data-plan="Personal">Elegir Personal</button><a class="vertodo" href="#comparar">Ver todo lo que incluye el plan Personal</a>
+      <a class="pick" style="display:block;text-align:center;text-decoration:none" href="plataforma/?nube=1&plan=Personal#/crear">Empezar con Personal</a><a class="vertodo" href="#comparar">Ver todo lo que incluye el plan Personal</a>
     </div>
     <div class="plan best"><span class="pb">Para que tu local funcione solo</span><h3>Básico</h3><div class="pr"><b data-m="$49" data-a="$490">$49</b><span data-m="/mes" data-a="/año">/mes</span></div>
       <div class="inst"><small data-m="15 días gratis · sin instalación" data-a="15 días gratis · 2 meses gratis al año">15 días gratis · sin instalación</small></div>
       <ul><li>Hasta 5 profesionales</li><li>Todo lo de Personal</li><li>Agenda por profesional, recepción, panel de cada profesional y caja</li><li>Hasta 300 mensajes de WhatsApp al mes</li><li>Promociones, cupones y tarjetas de regalo</li><li>Abono de $5 para separar la cita, opcional u obligatorio, pagado con tarjeta o Yappy directo a tu cuenta</li><li>Invita a un amigo: tus clientes te traen clientes</li><li>Reporte del mes con todo lo que Glow hizo por tu negocio</li></ul>
-      <button class="pick" data-plan="Básico">Elegir Básico</button><a class="vertodo" href="#comparar">Ver todo lo que incluye el plan Básico</a>
+      <a class="pick" style="display:block;text-align:center;text-decoration:none" href="plataforma/?nube=1&plan=Básico#/crear">Empezar con Básico</a><a class="vertodo" href="#comparar">Ver todo lo que incluye el plan Básico</a>
     </div>
     <div class="plan pro"><span class="pb pro">Para que tu negocio venda solo</span><h3>Pro</h3><div class="pr"><b data-m="$79" data-a="$790">$79</b><span data-m="/mes" data-a="/año">/mes</span></div>
       <div class="inst"><small data-m="15 días gratis · sin instalación" data-a="15 días gratis · 2 meses gratis al año">15 días gratis · sin instalación</small></div>
       <ul><li>Hasta 12 profesionales</li><li>Todo lo de Básico</li><li>Asistente con IA que responde, agenda, cambia y cancela citas por WhatsApp, Instagram y Facebook, las 24 horas</li><li>Mensajes desde el número de WhatsApp de tu negocio</li><li>Hasta 800 recordatorios al mes y 100 mensajes de campaña (cumpleaños, "ya te toca", te extrañamos)</li><li>Abono fijo o por porcentaje, a todos o solo a clientes nuevos y a quien ya faltó</li><li>Paquetes y membresías</li><li>Reportes por profesional, servicio y canal</li></ul>
-      <button class="pick pro" data-plan="Pro">Elegir Pro</button><a class="vertodo" href="#comparar">Ver todo lo que incluye el plan Pro</a>
+      <a class="pick pro" style="display:block;text-align:center;text-decoration:none" href="plataforma/?nube=1&plan=Pro#/crear">Empezar con Pro</a><a class="vertodo" href="#comparar">Ver todo lo que incluye el plan Pro</a>
     </div>
     <div class="plan pro"><span class="pb pro">Para varias sucursales</span><h3>Business</h3><div class="pr"><b data-m="$119" data-a="$1190">$119</b><span data-m="/mes" data-a="/año">/mes</span></div>
       <div class="inst"><small data-m="15 días gratis · sin instalación" data-a="15 días gratis · 2 meses gratis al año">15 días gratis · sin instalación</small></div>
       <ul><li>Profesionales ilimitados</li><li>Todo lo de Pro</li><li>Hasta 3 sucursales en un solo panel</li><li>Hasta 2.000 recordatorios y 400 mensajes de campaña al mes</li><li>Inventario y reportes por sucursal</li><li>Soporte prioritario y revisión de resultados cada mes</li></ul>
-      <button class="pick pro" data-plan="Business">Elegir Business</button><a class="vertodo" href="#comparar">Ver todo lo que incluye el plan Business</a>
+      <a class="pick pro" style="display:block;text-align:center;text-decoration:none" href="plataforma/?nube=1&plan=Business#/crear">Empezar con Business</a><a class="vertodo" href="#comparar">Ver todo lo que incluye el plan Business</a>
     </div>
     <div class="extras"><h4>Sin instalación ni contrato</h4><ul><li><span><b>Lo creas tú en menos de 10 minutos</b> · guía paso a paso dentro de tu panel y videos cortos</span><b>Gratis</b></li><li><span><b>Te ayudamos por WhatsApp</b> · una persona en Panamá te acompaña si te trabas</span><b>Gratis</b></li><li><span><b>Pruébalo con tus clientes reales</b> · 15 días gratis antes del primer cobro; cancelas con un toque</span><b>Gratis</b></li></ul></div>
     <div class="extras"><h4>Extras, solo si los necesitas</h4><ul><li><span>500 recordatorios más por WhatsApp</span><b>$9</b></li><li><span>100 mensajes de campaña más</span><b>$12</b></li><li><span>Sucursal adicional en Business</span><b>$25/mes</b></li><li><span>Subir de plan</span><b>pagas solo la diferencia</b></li></ul></div>
@@ -655,7 +656,7 @@ footer{margin-top:60px}
     <nav aria-label="Legal"><b>Legal</b><a href="plataforma/#/terminos">Términos del servicio</a><a href="plataforma/#/privacidad">Privacidad</a><a href="plataforma/">Entrar a mi panel</a></nav>
     <p class="copy">© 2026 GLOW APP · Panamá</p>
   </footer>
-</div><script src="landing.js?v=1" defer></script>
+</div><script src="landing.js?v=2" defer></script>
 <script src="asistente/asistente.js" defer></script>
 </body>
 </html>

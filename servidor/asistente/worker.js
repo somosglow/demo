@@ -13,6 +13,7 @@ import * as VEN from './ventas.js';
 import * as GLOW from './glow.js';
 import { PAISES, confPais, formatear } from '../../plataforma/js/paises.js';
 import { generar as generarRecordatorios } from './recordatorios.js';
+import { campanas } from './campanas.js';
 
 const GRAPH = 'https://graph.facebook.com/v21.0';
 
@@ -96,26 +97,29 @@ export default {
   // Cada 5 minutos: manda los avisos de WhatsApp pendientes (en ensayo mientras ENVIO_REAL no sea "1").
   async scheduled(evento, env, ctx) {
     // primero se generan los recordatorios que tocan (24 h y un rato antes) y luego se envía toda la cola
-    ctx.waitUntil(SAL.latido(env, 'cron').then(() => generarRecordatorios(env)).then(() => SAL.latido(env, 'okRecordatorios')).catch(e => SAL.falla(env, 'recordatorios', e)).then(() => enviarPendientes(env)).then(() => SAL.latido(env, 'okEnvios')).catch(e => SAL.falla(env, 'envios', e)));
+    ctx.waitUntil(SAL.latido(env, 'cron').then(() => generarRecordatorios(env)).then(() => SAL.latido(env, 'okRecordatorios')).catch(e => SAL.falla(env, 'recordatorios', e)).then(() => campanas(env)).then(() => SAL.latido(env, 'okCampanas')).catch(e => SAL.falla(env, 'campanas', e)).then(() => enviarPendientes(env)).then(() => SAL.latido(env, 'okEnvios')).catch(e => SAL.falla(env, 'envios', e)));
     // Cobro automático de mensualidades: una vez al día, 8:00 a. m. de Panamá (13:00 UTC).
+    ctx.waitUntil(PAG.liberarSinPagar(env).catch(e => console.error('liberar', e.message)));
     ctx.waitUntil(GLOW.suscribir(env).catch(e => console.error('glow suscribir', e)));
     const d = new Date(evento.scheduledTime || Date.now()); if (d.getUTCHours() === 13 && d.getUTCMinutes() < 5) ctx.waitUntil(COB.cobrosDelDia(env).then(() => SAL.latido(env, 'cobros')).catch(e => SAL.falla(env, 'cobros', e)));
   },
 };
 
 /* ---------- leer mensajes de los 3 canales ---------- */
-function entrantes(data) {
+export function entrantes(data) {
   const out = [];
   if (data.object === 'whatsapp_business_account') {
     for (const e of data.entry || []) for (const c of e.changes || []) {
       const v = c.value || {}; const nombres = Object.fromEntries((v.contacts || []).map(x => [x.wa_id, x.profile?.name]));
-      for (const m of v.messages || []) if (m.type === 'text') out.push({ canal: 'whatsapp', cuenta: v.metadata?.phone_number_id, de: m.from, nombre: nombres[m.from] || '', texto: m.text.body, id: m.id });
+      for (const m of v.messages || []) { const x = GLOW.leerWA(m); if (x) out.push({ canal: 'whatsapp', cuenta: v.metadata?.phone_number_id, de: m.from, nombre: nombres[m.from] || '', ...x, id: m.id }); }
     }
   }
   if (data.object === 'page' || data.object === 'instagram') {
     const canal = data.object === 'page' ? 'facebook' : 'instagram';
     for (const e of data.entry || []) for (const m of e.messaging || []) {
-      if (m.message?.text && !m.message.is_echo) out.push({ canal, cuenta: e.id, de: m.sender.id, nombre: '', texto: m.message.text, id: m.message.mid });
+      if (!m.message || m.message.is_echo) continue;
+      if (m.message.text) out.push({ canal, cuenta: e.id, de: m.sender.id, nombre: '', texto: m.message.text, id: m.message.mid });
+      else if ((m.message.attachments || []).some(a => a.type === 'audio')) out.push({ canal, cuenta: e.id, de: m.sender.id, nombre: '', texto: GLOW.NOTA_VOZ, voz: true, id: m.message.mid });
     }
   }
   return out;
@@ -123,17 +127,18 @@ function entrantes(data) {
 
 async function procesar(data, env) {
   await GLOW.procesar(env, data).catch(e => console.error('glow', e)); // mensajes a la cuenta propia de Glow
-  for (const m of entrantes(data)) {
+  for (const m of entrantes(data)) await responder(m, env).catch(e => console.error('asistente', m.canal, e.message)); // un mensaje con error no frena a los demás
+}
+async function responder(m, env) {
     const negocio = await DB.negocioPorCuenta(env, m.canal, m.cuenta);
-    if (!negocio) continue;
-    if (!['Pro', 'Business', 'Negocio'].includes(negocio.plan) || negocio.asistente?.activo === false) continue; // Personal y Básico: lo atiende el dueño
-    if (await DB.yaProcesado(env, m.id)) continue; // Meta a veces reenvía el mismo mensaje
+    if (!negocio) return;
+    if (!['Pro', 'Business', 'Negocio'].includes(negocio.plan) || negocio.asistente?.activo === false) return; // Personal y Básico: lo atiende el dueño
+    if (await DB.yaProcesado(env, m.id)) return; // Meta a veces reenvía el mismo mensaje
     const chat = await DB.chat(env, negocio.id, m.canal, m.de, m.nombre);
     await DB.guardarMensaje(env, chat, 'cliente', m.texto);
-    if (chat.estado === 'humano') continue; // una persona del equipo tomó la conversación
-    const respuesta = await pensar(env, negocio, chat, m);
+    if (chat.estado === 'humano') return; // una persona del equipo tomó la conversación
+    const respuesta = m.voz ? GLOW.RESPUESTA_VOZ : await pensar(env, negocio, chat, m);
     if (respuesta) { await enviar(env, negocio, m, respuesta); await DB.guardarMensaje(env, chat, 'ia', respuesta); }
-  }
 }
 
 /* ---------- el cerebro: Claude con herramientas ---------- */
@@ -171,7 +176,7 @@ async function pensar(env, negocio, chat, m) {
       method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({ model: env.MODELO, max_tokens: 600, system: sistema(negocio, m), tools: HERRAMIENTAS, messages: mensajes }),
     });
-    if (!r.ok) { console.error('claude', r.status, await r.text()); return 'Uy, tuve un problema. Te paso con una persona del equipo 🙏'; }
+    if (!r.ok) { console.error('claude', r.status, await r.text()); await DB.pasarAPersona(env, negocio.id, chat, 'El asistente no pudo responder. Contéstale tú.').catch(() => {}); return 'Uy, tuve un problema. Te paso con una persona del equipo 🙏'; }
     const res = await r.json();
     mensajes.push({ role: 'assistant', content: res.content });
     if (res.stop_reason !== 'tool_use') return res.content.filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
@@ -182,6 +187,7 @@ async function pensar(env, negocio, chat, m) {
     }
     mensajes.push({ role: 'user', content: resultados });
   }
+  await DB.pasarAPersona(env, negocio.id, chat, 'El asistente no pudo terminar la solicitud. Contéstale tú.').catch(() => {});
   return 'Te paso con una persona del equipo para terminar de ayudarte 🙌';
 }
 const unirTurnos = h => h.reduce((a, x) => { const u = a[a.length - 1]; if (u && u.role === x.role) u.content += '\n' + x.content; else a.push({ ...x }); return a; }, []).filter((x, i, a) => !(i === 0 && x.role === 'assistant'));
@@ -200,7 +206,7 @@ async function usar(env, n, chat, m, nombre, inp) {
     case 'horas_libres': return (await DB.horasLibres(env, n.id, inp.servicio_id, inp.fecha, inp.profesional_id)).slice(0, 12);
     case 'crear_cita': return DB.crearCita(env, n, { ...inp, origen: m.canal, nota: 'Agendada por el asistente' });
     case 'buscar_mi_cita': return miCita(env, n, m, inp);
-    case 'cancelar_cita': { const r = await miCita(env, n, m, inp); if (!r.encontrada || r.cita_id !== inp.cita_id) return { error: 'Esa cita no es de este cliente. Búscala primero con buscar_mi_cita.' }; if (DB.dentroDeVentana(n, r.inicio)) return { error: `Faltan menos de ${n.cancelHoras ?? 4} h para la cita: no la canceles; usa pasar_a_persona.` }; return DB.cancelarCita(env, n.id, inp.cita_id); }
+    case 'cancelar_cita': { const r = await miCita(env, n, m, inp); if (!r.encontrada || r.cita_id !== inp.cita_id) return { error: 'Esa cita no es de este cliente. Búscala primero con buscar_mi_cita.' }; if (DB.dentroDeVentana(n, r.inicio, DB.ahoraEn(DB.tzDe(n)))) return { error: `Faltan menos de ${n.cancelHoras ?? 4} h para la cita: no la canceles; usa pasar_a_persona.` }; return DB.cancelarCita(env, n.id, inp.cita_id); }
     case 'pasar_a_persona': await DB.pasarAPersona(env, n.id, chat, inp.motivo); return { ok: true, nota: 'Avísale al cliente que una persona le responde pronto.' };
   }
   return { error: 'herramienta desconocida' };

@@ -77,7 +77,9 @@ export async function pfRecurrente(env, { tid, monto, email = '' }) {
   const g = await DB.leer(env, `negocios/${tid}/privado/cobro`); if (!g?.token) return { ok: false, mensaje: 'Sin tarjeta guardada' };
   const orden = TP.nuevaOrden('rc', tid);
   try { const r = await TP.cobrarGuardada(cred, { monto, orden, email, token: g.token }); return { ok: r.ok, codOper: r.id || orden, mensaje: r.mensaje }; }
-  catch (e) { return { ok: false, codOper: orden, mensaje: e.message }; }
+  catch (e) { // sin respuesta de Tilopay: antes de darlo por rechazado, preguntamos si el cobro sí pasó
+    const v = await pfConsultar(env, orden).catch(() => null);
+    return v?.aprobada && TP.montoCuadra(v.monto, monto) ? { ok: true, codOper: v.id || orden, mensaje: '' } : { ok: false, codOper: orden, mensaje: e.message }; }
 }
 /** Consulta una orden en Tilopay para no confiar en lo que llega al aviso. Devuelve { aprobada, monto, orden }. */
 export const pfConsultar = async (env, orden) => { const c = PF.credGlow(env); return c ? TP.asegurarCaptura(c, await TP.consultar(c, orden)) : { aprobada: false, monto: 0, orden }; };
@@ -140,9 +142,12 @@ async function avisosPrueba(env, negocios, hoy) {
   }
 }
 
+/** Llave única de un cobro automático: cambia cuando se paga (avanza la fecha) o cuando se rechaza (sube el intento). */
+export const claveCobro = n => `cobro_${n.id}_${n.cobro?.proximo || ''}_${n.cobro?.fallos || 0}`;
 /** Corre cada día a las 8 a. m. de Panamá. */
 export async function cobrosDelDia(env) {
   const hoy = DB.hoyPA(); const real = env.COBRO_REAL === '1'; const negocios = await DB.lista(env, 'negocios');
+  const fallos = [];
   await avisosPrueba(env, negocios, hoy).catch(e => console.error('prueba', e.message));
   // Suscripción cancelada: al terminar el mes pagado se pausa la reserva en línea (sin cobrar) y se le avisa al dueño una vez.
   for (const n of negocios.filter(x => terminaSuscripcion(x, hoy))) {
@@ -154,12 +159,18 @@ export async function cobrosDelDia(env) {
   for (const n of negocios.filter(x => tocaCobrar(x, hoy))) {
     const monto = montoMensual(n);
     if (!real) { console.log(`[ensayo cobro] ${n.nombre}: cobraría ${monto} a su tarjeta guardada`); continue; }
+    try {
+    // Candado: este cobro (negocio + fecha que toca + intento) se hace UNA sola vez. Si una corrida anterior cobró y no pudo guardar el pago,
+    // no se vuelve a cobrar: se avisa para revisarlo a mano en Tilopay.
+    if (await DB.yaProcesado(env, claveCobro(n))) { await outbox(env, 'negocios/glow/outbox', { canal: 'Panel', estado: 'entregado', tipo: 'Revisar cobro', texto: `${n.nombre}: el cobro de $${monto} del ${n.cobro.proximo} quedó sin confirmar. Revisa en Tilopay si pasó antes de cobrar de nuevo.`, fecha: DB.ahoraPA() }); fallos.push(`${n.nombre}: cobro sin confirmar, revísalo en Tilopay`); continue; }
     const r = await pfRecurrente(env, { tid: n.id, monto, email: n.email || '' });
-    if (r.sinSoporte) { console.log(`[cobro] ${n.nombre}: cobro automático no activado; recibe su link de pago`); continue; }
+    if (r.sinSoporte) { console.log(`[cobro] ${n.nombre}: cobro automático no activado; recibe su link de pago`); await DB.borrarDoc(env, 'procesados/' + encodeURIComponent(claveCobro(n))); continue; }
     if (r.ok) { await registrar(env, n, { concepto: 'mensualidad', monto, metodo: 'Tarjeta (automático)', codOper: r.codOper, guardar: true }); continue; }
     const f = trasFallo(n.cobro, hoy);
     await DB.escribir(env, `negocios/${n.id}`, { cobro: f.cobro, ...(f.pausar ? { estado: 'pausado' } : {}) });
     if (n.tel) await outbox(env, `negocios/${n.id}/outbox`, { tid: n.id, canal: 'WhatsApp', para: 'dueno', tipo: 'Cobro rechazado', tel: n.tel, texto: textoFallo(n, monto, f), estado: 'pendiente', fecha: DB.ahoraPA() });
     await outbox(env, 'negocios/glow/outbox', { canal: 'Panel', estado: 'entregado', tipo: 'Cobro rechazado', texto: `${n.nombre}: tarjeta rechazada (${r.mensaje}). Intento ${f.fallos}${f.pausar ? ' · cuenta en pausa' : ''}.`, fecha: DB.ahoraPA() });
+    } catch (e) { console.error('cobro', n.id, e.message); fallos.push(`${n.nombre}: ${e.message}`); } // un negocio con problema no frena a los demás
   }
+  if (fallos.length) throw new Error(fallos.join(' · ').slice(0, 280));
 }

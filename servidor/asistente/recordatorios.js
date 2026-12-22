@@ -40,28 +40,54 @@ export function variables(t, b, { cliente, profesional, servicios, link }) {
   return v;
 }
 
-/** Lo llama el Cron Trigger cada 5 minutos, antes de enviar la cola. */
-export async function generar(env) {
-  const app = env.APP_URL || 'https://somosglowapp.com/plataforma/?nube=1'; let total = 0;
-  for (const t of await DB.negociosReales(env)) {
-    // cada negocio en su propia hora local (multipaís)
-    const ahora = DB.ahoraEn(DB.tzDe(t)); const hoy = ahora.slice(0, 10); const manana = new Date(Date.parse(hoy + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
-    const pasado = new Date(Date.parse(manana + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
-    // solo las citas de hoy y mañana (antes se leía toda la colección cada 5 minutos y se agotaba la cuota gratis)
-    const citas = (await DB.rango(env, `negocios/${t.id}`, 'bookings', 'inicio', hoy, pasado)).filter(b => b.estado === 'confirmada' && [hoy, manana].includes(String(b.inicio).slice(0, 10)));
-    const toca = porEnviar(t, citas, ahora); if (!toca.length) continue;
-    const [svs, eq] = await Promise.all([DB.lista(env, `negocios/${t.id}/services`), DB.lista(env, `negocios/${t.id}/staff`)]);
-    const servicios = Object.fromEntries(svs.map(s => [s.id, s])); const link = `https://somosglowapp.com/${t.slug}`;
-    for (const { b, k } of toca) {
-      const cliente = b.cid ? await DB.leer(env, `negocios/${t.id}/clients/${b.cid}`) : null; if (!cliente?.tel) continue;
-      const v = variables(t, b, { cliente, profesional: eq.find(m => m.id === b.staffId), servicios, link });
-      const f = flujo(k); const id = `r${k === 'rec24' ? '24' : 'an'}_${b.id}`.replace(/[^\w-]/g, '').slice(0, 60);
-      await DB.escribir(env, `negocios/${t.id}/bookings/${b.id}`, { auto: { ...(b.auto || {}), [k === 'rec24' ? 'rec24' : 'antes']: 1 } });
-      await DB.escribir(env, `negocios/${t.id}/outbox/${id}`, { tid: t.id, flujo: k, tipo: f?.n || 'Recordatorio', canal: 'WhatsApp', para: 'cliente', grupo: f?.g || 'Citas', cid: cliente.id, bid: b.id, tel: cliente.tel,
-        texto: rellenar(texto(t, k), v), estado: 'pendiente', fecha: ahora, origen: 'servidor' }, { soloSiNuevo: true }).catch(() => {}); // el id fijo evita duplicados
-      total++;
-    }
+/** Suma minutos a una fecha "de pared". */
+export const mas = (f, n) => new Date((minutos(f) + n) * 60000).toISOString().slice(0, 16);
+const antesDe = t => Math.max(30, +(t.avisos?.antes || 120));
+/**
+ * Qué rangos de citas hay que leer. En cada corrida (5 min) solo las que acaban de entrar en su ventana de aviso (con 20 min de
+ * margen por si una corrida falla); en la revisión completa (cada 3 horas) todas las de las próximas 24 h. Así no se agota la cuota.
+ */
+export function rangos(negocios, completa, ahoraDe = t => DB.ahoraEn(DB.tzDe(t))) {
+  if (!negocios.length) return [];
+  const hs = negocios.map(ahoraDe).sort(); const lo = hs[0], hi = hs[hs.length - 1]; const an = negocios.map(antesDe);
+  if (completa) return [[lo, mas(hi, 1441)]];
+  return [[mas(lo, Math.min(...an) - 20), mas(hi, Math.max(...an) + 1)], [mas(lo, 1420), mas(hi, 1441)]];
+}
+async function citasPorNegocio(env, negocios, completa) {
+  const rs = rangos(negocios, completa); const por = {};
+  const poner = (tid, bs) => bs.forEach(b => { ((por[tid] ||= {})[b.id] = b); });
+  try { for (const [a, z] of rs) (await DB.grupo(env, 'bookings', 'inicio', [['GREATER_THAN_OR_EQUAL', a], ['LESS_THAN', z]])).forEach(b => poner(b._tid, [b])); }
+  catch (e) { if (e.status !== 400) throw e; // falta el índice de grupo: negocio por negocio
+    for (const t of negocios) for (const [a, z] of rs) poner(t.id, await DB.rango(env, `negocios/${t.id}`, 'bookings', 'inicio', a, z)); }
+  return tid => Object.values(por[tid] || {});
+}
+
+/** Lo llama el Cron Trigger cada 5 minutos, antes de enviar la cola. Si un negocio falla, los demás siguen. */
+export async function generar(env, reloj = new Date()) {
+  let total = 0; const fallos = []; const negocios = await DB.negociosReales(env); if (!negocios.length) return 0;
+  const citasDe = await citasPorNegocio(env, negocios, reloj.getUTCHours() % 3 === 0 && reloj.getUTCMinutes() < 5);
+  for (const t of negocios) {
+    try { total += await delNegocio(env, t, citasDe(t.id)); } catch (e) { console.error('recordatorios', t.id, e.message); fallos.push(`${t.id}: ${e.message}`); }
   }
   if (total) console.log('recordatorios', total);
+  if (fallos.length) throw new Error(`${fallos.length} negocio(s) sin recordatorios. ${fallos[0]}`);
+  return total;
+}
+async function delNegocio(env, t, citas) {
+  const ahora = DB.ahoraEn(DB.tzDe(t)); // cada negocio en su propia hora local (multipaís)
+  const toca = porEnviar(t, citas, ahora); if (!toca.length) return 0; let total = 0;
+  const [svs, eq] = await Promise.all([DB.lista(env, `negocios/${t.id}/services`), DB.lista(env, `negocios/${t.id}/staff`)]);
+  const servicios = Object.fromEntries(svs.map(s => [s.id, s])); const link = `https://somosglowapp.com/${t.slug}`;
+  for (const { b, k } of toca) {
+    const cliente = b.cid ? await DB.leer(env, `negocios/${t.id}/clients/${b.cid}`) : null; if (!cliente?.tel) continue;
+    const v = variables(t, b, { cliente, profesional: eq.find(m => m.id === b.staffId), servicios, link });
+    const f = flujo(k); const id = `r${k === 'rec24' ? '24' : 'an'}_${b.id}`.replace(/[^\w-]/g, '').slice(0, 60);
+    // primero el aviso (su id fijo evita duplicados) y después la marca: si algo falla a la mitad, el recordatorio no se pierde
+    try { await DB.escribir(env, `negocios/${t.id}/outbox/${id}`, { tid: t.id, flujo: k, tipo: f?.n || 'Recordatorio', canal: 'WhatsApp', para: 'cliente', grupo: f?.g || 'Citas', cid: cliente.id, bid: b.id, tel: cliente.tel,
+      texto: rellenar(texto(t, k), v), estado: 'pendiente', fecha: ahora, origen: 'servidor' }, { soloSiNuevo: true }); }
+    catch (e) { if (![400, 409].includes(e.status)) throw e; } // ya existía
+    await DB.escribir(env, `negocios/${t.id}/bookings/${b.id}`, { auto: { ...(b.auto || {}), [k === 'rec24' ? 'rec24' : 'antes']: 1 } });
+    total++;
+  }
   return total;
 }

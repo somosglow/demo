@@ -23,7 +23,7 @@ GOOGLE_WALLET_ISSUER = "3388000000023271502"   # ID de emisor de Google Wallet d
 FIREBASE_PROJECT = "glow-plataforma"
 # Envío de avisos (envios.js). ENVIO_REAL = "1" solo cuando Wander lo apruebe; mientras tanto es un ensayo que no envía nada.
 ENVIO_REAL = "1"
-# Solo estos negocios (id o slug, separados por comas) envían de verdad. Aprobado por Wander para King cuando esté en Glow.
+# Solo estos negocios (id o slug, separados por comas) envían de verdad. "*" = todos los activos; "*,-slug" = todos menos ese. Aprobado por Wander para King cuando esté en Glow.
 ENVIO_NEGOCIOS = ""
 GLOW_WA_PHONE_ID = ""   # phone_number_id del número de Glow en WhatsApp Cloud API (no es secreto)
 WA_PLANTILLA = ""       # nombre de la plantilla aprobada en Meta, cuerpo sugerido: "Aviso de {{1}}: {{2}}"

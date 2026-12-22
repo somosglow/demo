@@ -60,9 +60,29 @@ export async function guardarCita(req, env) {
   const { tid, cita, cliente } = await req.json().catch(() => ({}));
   if (!/^[\w-]{3,40}$/.test(tid || '') || !/^[\w-]{3,40}$/.test(cita?.id || '')) return json({ error: 'faltan datos' }, 400);
   const n = await DB.leer(env, `negocios/${tid}`); if (!n || n.demo) return json({ error: 'no existe' }, 404);
-  if (await DB.leer(env, `negocios/${tid}/bookings/${cita.id}`)) return json({ ok: true, ya: true });
-  const b = await citaDesdeApp(env, n, cita.id, cita, { conAbono: false, cliente });
+  const ya = await DB.leer(env, `negocios/${tid}/bookings/${cita.id}`); if (ya) { await apartar(env, tid, ya); return json({ ok: true, ya: true }); }
+  const b = await citaDesdeApp(env, n, cita.id, cita, { conAbono: false, cliente }); await apartar(env, tid, b);
   return b ? json({ ok: true }) : json({ error: 'cita inválida' }, 422);
+}
+/* Citas con abono obligatorio: la hora queda apartada 35 minutos mientras el cliente paga. Si no paga, el servidor la libera
+   (antes solo se liberaba si el dueño tenía su panel abierto). */
+const APARTADA_MIN = 35;
+async function apartar(env, tid, b) {
+  if (b?.estado !== 'pendiente' || !b.pago?.pendiente || b.pago?.pagado > 0) return;
+  await DB.escribir(env, `porpagar/${tid}_${b.id}`, { tid, bid: b.id, vence: Date.now() + APARTADA_MIN * 60000 }, { soloSiNuevo: true }).catch(() => {});
+}
+/** Lo llama el Cron Trigger: cancela las que vencieron sin pago. */
+export async function liberarSinPagar(env) {
+  let n = 0;
+  for (const x of (await DB.lista(env, 'porpagar')).filter(x => x.vence < Date.now()).slice(0, 5)) {
+    const b = await DB.leer(env, `negocios/${x.tid}/bookings/${x.bid}`);
+    if (b?.estado === 'pendiente' && b.pago?.pendiente && !(b.pago?.pagado > 0)) {
+      await DB.escribir(env, `negocios/${x.tid}/bookings/${x.bid}`, { estado: 'cancelada', nota: 'Abono no pagado a tiempo' });
+      await DB.escribir(env, `negocios/${x.tid}/ocupado/${x.bid}`, { estado: 'cancelada' }); n++;
+    }
+    await DB.borrarDoc(env, `porpagar/${x.tid}_${x.bid}`);
+  }
+  return n;
 }
 /** POST /diag { donde, codigo, detalle }: errores de la app del cliente (para ver qué falla en cada celular). Solo va al registro. */
 export async function diag(req) {

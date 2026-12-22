@@ -47,11 +47,11 @@ export const FLUJOS = [
     t: 'Hola {nombre} ⏳ Tu cupón {cupon} de «{promo}» vence el {vence}. Reserva tu hora en {negocio} 👉 {link}' },
 
   { k: 'tetoca', n: '«Te toca tu cita»', g: 'Recuperar clientes', para: 'cliente', cuando: 'Días después de su última visita (lo eliges abajo), si no tiene cita',
-    t: 'Hola {nombre} ✂️ ¡Ya te toca! Aparta tu hora en {negocio} en 10 segundos 👉 {link}' },
+    t: 'Hola {nombre} 👋 ¡Ya te toca! Aparta tu hora en {negocio} en 10 segundos 👉 {link}' },
   { k: 'extranamos', n: 'Te extrañamos', g: 'Recuperar clientes', para: 'cliente', cuando: '45 días sin venir',
-    t: 'Hola {nombre} 👋 ¡Te extrañamos en {negocio}! Esta semana tienes 10% con el código VUELVE10. Reserva aquí 👉 {link}' },
+    t: 'Hola {nombre} 👋 ¡Te extrañamos en {negocio}! Aparta tu próxima cita en segundos aquí 👉 {link}' },
   { k: 'cumple', n: 'Feliz cumpleaños', g: 'Recuperar clientes', para: 'cliente', cuando: 'El día de su cumpleaños',
-    t: '¡Feliz cumpleaños, {nombre}! 🎉 En {negocio} te regalamos un detalle en tu próxima visita este mes. Reserva 👉 {link}' },
+    t: '¡Feliz cumpleaños, {nombre}! 🎉 En {negocio} queremos celebrarlo contigo. Aparta tu cita aquí 👉 {link}' },
 
   { k: 'nueva_cita_equipo', n: 'Nueva cita', g: 'Para tu equipo', para: 'equipo', canal: 'Equipo', cuando: 'Cuando le reservan una cita',
     t: '📅 Nueva cita: {cliente} · {servicio} · {fecha} a las {hora}.' },

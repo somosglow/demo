@@ -1,3 +1,5 @@
+/* De dónde viene la visita (reel, comentario, anuncio). Va aquí y no en el HTML porque la política de seguridad bloquea scripts dentro de la página. */
+(function(){try{var q=new URLSearchParams(location.search);if(q.get('utm_source')||q.get('utm_medium')||q.get('utm_content')){localStorage.setItem('glowFuente',JSON.stringify({source:q.get('utm_source')||'',medium:q.get('utm_medium')||'',content:q.get('utm_content')||'',campaign:q.get('utm_campaign')||'',fecha:new Date().toISOString().slice(0,10)}))}}catch(e){}})();
 /* Glow · página principal. Todo el código de la página vive aquí (sin JavaScript en el HTML) para poder usar
    una política de seguridad estricta (Content-Security-Policy: script-src 'self'). */
 /* Seguridad (clickjacking): la página no se deja mostrar dentro de otra. */

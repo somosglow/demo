@@ -1,0 +1,135 @@
+// Pruebas de punta a punta del servidor con una base de datos de mentira (en memoria): recordatorios, envíos, cobros, registro y chats.
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { generateKeyPairSync } from 'node:crypto';
+import * as DB from './db.js';
+
+const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const SA = JSON.stringify({ client_email: 'x@y', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) });
+const RAIZ = 'projects/glow-plataforma/databases/(default)/documents/';
+const deV = v => 'mapValue' in v ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, deV(x)])) : 'arrayValue' in v ? (v.arrayValue.values || []).map(deV) : 'integerValue' in v ? +v.integerValue : Object.values(v)[0];
+const aV = v => v == null ? { nullValue: null } : typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { doubleValue: v } : typeof v === 'string' ? { stringValue: v } : Array.isArray(v) ? { arrayValue: { values: v.map(aV) } } : { mapValue: { fields: campos(v) } };
+const campos = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, aV(v)]));
+
+/** base: { 'negocios/a': {...} }. op: { sinIndice, roto: /regex de rutas que fallan/, wa, tilopay } */
+function mundo(base, op = {}) {
+  const m = new Map(Object.entries(base)); const log = { http: 0, leidos: 0, wa: [], cobros: 0 };
+  const R = (o, status = 200) => new Response(JSON.stringify(o), { status });
+  const D = (k, v) => ({ name: RAIZ + k, fields: campos(v) });
+  const cumple = (v, w) => { if (!w) return true; if (w.compositeFilter) return w.compositeFilter.filters.every(f => cumple(v, f)); const { field, op: o, value } = w.fieldFilter; const x = field.fieldPath.split('.').reduce((a, k) => a?.[k], v), y = deV(value);
+    return o === 'EQUAL' ? x === y : o === 'IN' ? y.includes(x) : x == null ? false : o === 'GREATER_THAN_OR_EQUAL' ? x >= y : x < y; };
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, o = {}) => {
+    url = String(url); log.http++;
+    if (url.includes('oauth2')) return R({ access_token: 't' });
+    if (url.includes('graph.facebook')) { log.wa.push(JSON.parse(o.body)); return R({ messages: [{ id: 'wamid' }] }); }
+    if (!url.includes('firestore')) return op.tilopay ? op.tilopay(url, o, log) : R({});
+    let p = decodeURIComponent(url.split('/documents')[1].split('?')[0]).replace(/^\//, ''); const q = new URLSearchParams(url.split('?')[1] || '');
+    if (op.roto && op.roto.test(p)) return R({ error: { message: 'Quota exceeded.' } }, 429);
+    if (p.endsWith(':commit')) { JSON.parse(o.body).writes.forEach(w => { const k = w.update.name.replace(RAIZ, ''); m.set(k, { ...(m.get(k) || {}), ...deV({ mapValue: { fields: w.update.fields } }) }); }); return R({}); }
+    if (p.endsWith(':runQuery')) { const s = JSON.parse(o.body).structuredQuery, f = s.from[0], padre = p.replace(/:runQuery$/, '');
+      if (f.allDescendants && op.sinIndice) return R({ error: { message: 'The query requires an index' } }, 400);
+      const r = [...m].filter(([k, v]) => { const t = k.split('/'); return t[t.length - 2] === f.collectionId && (f.allDescendants || k.split('/').slice(0, -2).join('/') === padre) && cumple(v, s.where); });
+      log.leidos += r.length || 1; return R(r.map(([k, v]) => ({ document: D(k, v) }))); }
+    if (o.method === 'DELETE') { m.delete(p); return R({}); }
+    if (o.method === 'PATCH') { if (q.get('currentDocument.exists') === 'false' && m.has(p)) return R({ error: { message: 'existe' } }, 409); m.set(p, { ...(m.get(p) || {}), ...deV({ mapValue: { fields: JSON.parse(o.body).fields } }) }); return R({}); }
+    if (p.split('/').length % 2) { const r = [...m].filter(([k]) => k.startsWith(p + '/') && k.split('/').length === p.split('/').length + 1); log.leidos += r.length; return R({ documents: r.map(([k, v]) => D(k, v)) }); }
+    log.leidos++; return m.has(p) ? R(D(p, m.get(p))) : R({}, 404);
+  };
+  return { m, log, fin: () => { globalThis.fetch = real; } };
+}
+const env = (x = {}) => ({ FIREBASE_SERVICE_ACCOUNT: SA, ...x });
+const en = min => DB.ahoraPA(new Date(Date.now() + min * 60000));
+let nmod = 0; const fresco = f => import(`${f}?v=${++nmod}`);
+// DB guarda la lista de negocios 60 s: cada prueba adelanta el reloj para no heredarla
+const salto = () => { const r = Date.now; const n = ++salto.n * 120e3; Date.now = () => r() + n; return () => { Date.now = r; }; }; salto.n = 0;
+
+const salon = (id, x = {}) => ({ [`negocios/${id}`]: { id, nombre: 'Salón ' + id, slug: id, plan: 'Pro', ...x }, [`negocios/${id}/services/s1`]: { nombre: 'Corte', dur: 30, precio: 10 }, [`negocios/${id}/staff/m1`]: { nombre: 'Ana Ríos' },
+  [`negocios/${id}/clients/c1`]: { nombre: 'Luis Vega', tel: '6123-4567' }, [`negocios/${id}/bookings/b1`]: { cid: 'c1', items: ['s1'], staffId: 'm1', inicio: en(110), estado: 'confirmada', codigo: 'GL-1', creado: en(-3000) } });
+
+for (const sinIndice of [false, true]) test(`recordatorios: un negocio con error no frena a los demás (${sinIndice ? 'sin' : 'con'} índice de grupo)`, async () => {
+  const volver = salto(); const w = mundo({ ...salon('aaa'), ...salon('bbb') }, { sinIndice, roto: /^negocios\/aaa\/services/ });
+  try {
+    const { generar } = await fresco('./recordatorios.js');
+    await assert.rejects(generar(env()), /1 negocio/);
+    assert.ok(w.m.get('negocios/bbb/outbox/ran_b1')?.texto, 'el segundo negocio sí generó su recordatorio');
+    assert.equal(w.m.get('negocios/bbb/bookings/b1').auto.antes, 1);
+    assert.equal(w.m.get('negocios/aaa/bookings/b1').auto, undefined, 'el que falló queda para la próxima corrida');
+  } finally { w.fin(); volver(); }
+});
+
+test('recordatorios: si el aviso no se pudo guardar, la cita no queda marcada (no se pierde)', async () => {
+  const volver = salto(); const w = mundo(salon('ccc'), { roto: /^negocios\/ccc\/outbox/ });
+  try { const { generar } = await fresco('./recordatorios.js'); await assert.rejects(generar(env())); assert.equal(w.m.get('negocios/ccc/bookings/b1').auto, undefined); } finally { w.fin(); volver(); }
+});
+
+test('escala: 60 negocios caben en las 50 peticiones por corrida', async () => {
+  const volver = salto(); const b = {}; for (let i = 0; i < 60; i++) { Object.assign(b, salon('n' + i)); b[`negocios/n${i}/bookings/b1`].inicio = en(600); }
+  const w = mundo(b); try { const { generar } = await fresco('./recordatorios.js'); const { enviarPendientes } = await fresco('./envios.js'); const antes = w.log.http;
+    await generar(env()); await enviarPendientes(env({ ENVIO_REAL: '1' })); assert.ok(w.log.http - antes < 20, 'peticiones: ' + (w.log.http - antes)); } finally { w.fin(); volver(); }
+});
+
+test('envíos: aparta el mensaje antes de mandarlo; si la base falla no se manda', async () => {
+  const cola = { 'negocios/ddd/outbox/o1': { tid: 'ddd', canal: 'WhatsApp', estado: 'pendiente', tel: '6123-4567', texto: 'hola', fecha: en(0) } };
+  const E = env({ ENVIO_REAL: '1', ENVIO_NEGOCIOS: 'ddd', GLOW_WA_PHONE_ID: '1', GLOW_WA_TOKEN: 't', WA_PLANTILLA: 'aviso' });
+  let volver = salto(); let w = mundo({ ...salon('ddd'), ...cola });
+  try { const { enviarPendientes } = await fresco('./envios.js'); await enviarPendientes(E); assert.equal(w.log.wa.length, 1); assert.equal(w.m.get('negocios/ddd/outbox/o1').estado, 'enviado'); await enviarPendientes(E); assert.equal(w.log.wa.length, 1, 'no repite'); } finally { w.fin(); volver(); }
+  volver = salto(); w = mundo({ ...salon('ddd'), ...cola }, { roto: /outbox\/o1/ });
+  try { const { enviarPendientes } = await fresco('./envios.js'); await assert.rejects(enviarPendientes(E)); assert.equal(w.log.wa.length, 0); } finally { w.fin(); volver(); }
+});
+
+const consulta = b => new Response(JSON.stringify({ response: [{ orderNumber: b.orderNumber, amount: '49.00', code: '1', response: '1', auth: '123', capture: 'Captured', status: 'approved', description: 'Aprobada', id: '9' }] }));
+test('cobros: el mismo mes nunca se cobra dos veces aunque falle guardar el pago', async () => {
+  const cob = { auto: true, token: 'tilopay', proximo: '2020-01-01', pagos: 1 };
+  const w = mundo({ 'negocios/eee': { id: 'eee', nombre: 'E', plan: 'Básico', cobro: cob }, 'negocios/eee/privado/cobro': { token: 'tarjeta-guardada' } }, { roto: /^negocios\/glow\/pagos/,
+    tilopay: (url, o, log) => { const J = x => new Response(JSON.stringify(x)); if (/login/i.test(url)) return J({ access_token: 't' });
+      if (/processRecurrentPayment/.test(url)) { log.cobros++; return J({ response: '1', tilopayTransaction: '9' }); } return consulta(JSON.parse(o.body || '{}')); } });
+  try { const C = await fresco('./cobros.js'); const E = env({ COBRO_REAL: '1', TILOPAY_KEY: 'k', TILOPAY_USER: 'u', TILOPAY_PASS: 'p' });
+    await assert.rejects(C.cobrosDelDia(E)); const n = w.log.cobros; assert.ok(n >= 1, 'se intentó cobrar'); await assert.rejects(C.cobrosDelDia(E), /sin confirmar/); assert.equal(w.log.cobros, n);
+    assert.notEqual(C.claveCobro({ id: 'a', cobro: { proximo: 'x', fallos: 0 } }), C.claveCobro({ id: 'a', cobro: { proximo: 'x', fallos: 1 } }));
+  } finally { w.fin(); }
+});
+
+test('cliente por teléfono: lo encuentra en cualquier formato y sin leer toda la lista', async () => {
+  const b = {}; for (let i = 0; i < 500; i++) b[`negocios/f/clients/x${i}`] = { nombre: 'X', tel: '+507 6' + String(1000000 + i) }; b['negocios/f/clients/yo'] = { nombre: 'Yo', tel: '+507 6123-4567' };
+  const w = mundo(b); try { for (const t of ['50761234567', '61234567', '+507 6123-4567', '6123 4567']) assert.equal((await DB.clientePorTel(env(), { id: 'f' }, t))?.nombre, 'Yo', t); assert.ok(w.log.leidos < 10); assert.equal(await DB.clientePorTel(env(), { id: 'f' }, '69999999'), null); } finally { w.fin(); }
+});
+
+test('registro: 80 servicios y 1.500 clientes se guardan completos en pocas peticiones', async () => {
+  const w = mundo({}); try { const { crear } = await fresco('./registro.js');
+    const docs = { services: Array.from({ length: 80 }, (_, i) => ({ id: 'serv' + i, nombre: 'S' + i })), clients: Array.from({ length: 1500 }, (_, i) => ({ id: 'cli' + i, nombre: 'C' + i, tel: '6' + i })), staff: [{ id: 'staf1', nombre: 'Ana', horario: { 1: [['09:00', '18:00']] } }] };
+    const r = await crear(new Request('https://x', { method: 'POST', body: JSON.stringify({ token: 't', acepto: { version: '1' }, tenant: { id: 'nuevo1', slug: 'nuevo', nombre: 'Nuevo' }, docs }) }), env(), { verificar: async () => ({ uid: 'u1', email: 'a@b.co' }) });
+    assert.equal(r.status, 200); const de = c => [...w.m.keys()].filter(k => k.startsWith(`negocios/nuevo1/${c}/`)).length; assert.equal(de('services'), 80); assert.equal(de('clients'), 1500); assert.ok(w.log.http < 40, 'peticiones: ' + w.log.http);
+    assert.deepEqual((await DB.leer(env(), 'negocios/nuevo1/staff/staf1')).horario, { 1: [['09:00', '18:00']] });
+  } finally { w.fin(); }
+});
+
+test('mensajes: botones y notas de voz de WhatsApp e Instagram no se quedan sin respuesta', async () => {
+  const { entrantes } = await import('./worker.js'); const { leerWA, deGlow } = await import('./glow.js');
+  const wa = msgs => ({ object: 'whatsapp_business_account', entry: [{ changes: [{ value: { metadata: { phone_number_id: '9' }, messages: msgs } }] }] });
+  const r = entrantes(wa([{ from: '1', id: 'a', type: 'button', button: { text: 'Confirmar' } }, { from: '1', id: 'b', type: 'audio', audio: {} }, { from: '1', id: 'c', type: 'sticker' }]));
+  assert.deepEqual(r.map(x => [x.texto, !!x.voz]), [['Confirmar', false], ['[nota de voz]', true]]); assert.equal(leerWA({ type: 'reaction' }), null);
+  assert.equal(deGlow({ GLOW_FB_PAGE_ID: '7' }, { object: 'page', entry: [{ id: '7', messaging: [{ sender: { id: '2' }, message: { mid: 'x', attachments: [{ type: 'audio' }] } }] }] }).mensajes[0].voz, true);
+});
+
+test('campañas: salen solas, respetan permisos y no se repiten', async () => {
+  const D = n => new Date(Date.now() - 5 * 3600e3 + n * 864e5).toISOString().slice(0, 10); const { delNegocio, tocaHoy } = await fresco('./campanas.js');
+  const cita = (cid, n, x = {}) => ({ cid, items: ['s1'], inicio: D(n) + 'T10:00', estado: 'completada', codigo: 'K' + cid, ...x });
+  const c = (nombre, x = {}) => ({ nombre, tel: '61234567', ...x });
+  const w = mundo({ 'negocios/g/services/s1': { nombre: 'Corte' }, 'negocios/g/clients/a': c('Ana Ríos'), 'negocios/g/clients/b': c('Beto'), 'negocios/g/clients/n': c('No', { promos: false }), 'negocios/g/clients/v': c('Vuelve'), 'negocios/g/clients/x': c('Extra'),
+    'negocios/g/clients/k': c('Cumple', { cumple: '1990' + D(0).slice(4) }), 'negocios/g/bookings/1': cita('a', -21), 'negocios/g/bookings/2': cita('n', -21), 'negocios/g/bookings/3': cita('v', -21), 'negocios/g/bookings/4': cita('v', 3, { estado: 'confirmada' }),
+    'negocios/g/bookings/5': cita('x', -45), 'negocios/g/bookings/6': cita('b', -3), 'negocios/g/vouchers/q': { cid: 'a', estado: 'activo', vence: D(2), codigo: 'CP1', pid: 'p1' }, 'negocios/g/promos/p1': { titulo: '2x1' } });
+  const t = { id: 'g', slug: 'glam', nombre: 'Glam', plan: 'Pro' }; const o = () => [...w.m].filter(([k]) => k.startsWith('negocios/g/outbox/')).map(([, v]) => v.flujo + ':' + v.cid).sort();
+  try { await delNegocio(env(), t, D(0) + 'T10:30'); assert.deepEqual(o(), ['cumple:k', 'cupon_vence:a', 'extranamos:x', 'resena_2:b', 'tetoca:a']);
+    assert.match([...w.m.values()].find(v => v.flujo === 'tetoca').texto, /Hola Ana.*Glam.*somosglowapp\.com\/glam/s); assert.equal(w.m.get(`topes/g_${D(0).slice(0, 7)}_camp`).n, 4);
+    await delNegocio(env(), t, D(0) + 'T11:30'); assert.equal(o().length, 5, 'no repite');
+  } finally { w.fin(); }
+  const E = { ENVIO_NEGOCIOS: '*,-otro' }; assert.ok(tocaHoy(t, {}, E, '2027-01-05T10:00')); assert.ok(!tocaHoy(t, { g: '2027-01-05' }, E, '2027-01-05T10:00')); assert.ok(!tocaHoy(t, {}, E, '2027-01-05T21:00'));
+  assert.ok(!tocaHoy({ ...t, slug: 'otro' }, {}, E, '2027-01-05T10:00')); assert.ok(!tocaHoy({ ...t, plan: 'Básico' }, {}, E, '2027-01-05T10:00')); assert.ok(!tocaHoy(t, {}, {}, '2027-01-05T10:00'));
+});
+
+test('abono sin pagar: la hora se libera sola y la pagada se respeta', async () => {
+  const P = (id, pago, x = {}) => ({ [`negocios/h/bookings/${id}`]: { estado: 'pendiente', pago: { pendiente: true, pagado: 0, ...pago }, ...x }, [`negocios/h/ocupado/${id}`]: { estado: 'pendiente' }, [`porpagar/h_${id}`]: { tid: 'h', bid: id, vence: Date.now() - 1 } });
+  const w = mundo({ ...P('b1', {}), ...P('b2', { pagado: 5, pendiente: false }, { estado: 'confirmada' }), 'porpagar/h_b3': { tid: 'h', bid: 'b3', vence: Date.now() + 1e6 } });
+  try { const { liberarSinPagar } = await import('./pagos.js'); assert.equal(await liberarSinPagar(env()), 1); assert.equal(w.m.get('negocios/h/bookings/b1').estado, 'cancelada'); assert.equal(w.m.get('negocios/h/ocupado/b1').estado, 'cancelada');
+    assert.equal(w.m.get('negocios/h/bookings/b2').estado, 'confirmada'); assert.deepEqual([...w.m.keys()].filter(k => k.startsWith('porpagar')), ['porpagar/h_b3']); } finally { w.fin(); }
+});

@@ -87,7 +87,7 @@ export const servicios = async (env, tid, n = null) => (await lista(env, `negoci
 
 /* Horas libres: horario del negocio (o del profesional) menos las citas ocupadas, cada 15 minutos, hora de Panamá. */
 export async function horasLibres(env, tid, sid, fecha, staffId) {
-  const [n, s, equipo, ocup, svcs] = await Promise.all([leer(env, `negocios/${tid}`), leer(env, `negocios/${tid}/services/${sid}`), lista(env, `negocios/${tid}/staff`), lista(env, `negocios/${tid}/ocupado`), lista(env, `negocios/${tid}/services`)]);
+  const [n, s, equipo, ocup, svcs] = await Promise.all([leer(env, `negocios/${tid}`), leer(env, `negocios/${tid}/services/${sid}`), lista(env, `negocios/${tid}/staff`), rango(env, `negocios/${tid}`, 'ocupado', 'inicio', fecha, fecha + '~'), lista(env, `negocios/${tid}/services`)]);
   if (!s) throw new Error('Ese servicio no existe');
   if (s.clase?.cupo) throw new Error('Las clases con cupos se reservan desde el link del negocio');
   const sv = id => svcs.find(x => x.id === id); const deDia = ocup.filter(o => (o.inicio || '').startsWith(fecha) && !['cancelada', 'no-show'].includes(o.estado));
@@ -112,11 +112,28 @@ export async function horasLibres(env, tid, sid, fecha, staffId) {
   return out.sort((x, y) => x.hora.localeCompare(y.hora));
 }
 
+/* Busca un cliente por su teléfono sin leer toda la lista (un salón puede tener miles de clientes y cada lectura cuenta).
+   En Panamá se prueban las formas en que se guarda un número de 8 dígitos; en otros países, si no aparece, se revisa la lista. */
+export function formasTel(tel) {
+  const d = dig(tel); if (d.length < 8) return [];
+  const g = d.slice(0, 4) + '-' + d.slice(4), e = d.slice(0, 4) + ' ' + d.slice(4);
+  return [d, g, e].flatMap(x => [x, '507' + x, '+507' + x, '507 ' + x, '+507 ' + x, '(507) ' + x, '+507-' + x]);
+}
+export async function clientePorTel(env, n, tel) {
+  if (dig(tel).length < 7) return null;
+  const formas = [...new Set([String(tel).trim(), ...formasTel(tel)])].slice(0, 30);
+  const j = await api(env, `${base(env)}/negocios/${n.id}:runQuery`, { method: 'POST', body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'clients' }],
+    where: { fieldFilter: { field: { fieldPath: 'tel' }, op: 'IN', value: aFS(formas) } }, limit: 5 } }) });
+  const c = (j || []).filter(x => x.document).map(x => doc(x.document))[0]; if (c) return c;
+  if (!n.pais || n.pais === 'PA') return null;
+  return (await lista(env, `negocios/${n.id}/clients`)).find(x => dig(x.tel) === dig(tel)) || null;
+}
+
 export async function crearCita(env, n, { servicio_id, profesional_id, inicio, nombre, telefono, origen, nota }) {
   const libres = await horasLibres(env, n.id, servicio_id, inicio.slice(0, 10), profesional_id);
   if (!libres.some(h => h.hora === inicio.slice(11, 16))) return { error: 'Esa hora ya no está libre. Ofrece otras.' };
   const s = await leer(env, `negocios/${n.id}/services/${servicio_id}`);
-  let c = (await lista(env, `negocios/${n.id}/clients`)).find(x => dig(x.tel) === dig(telefono));
+  let c = await clientePorTel(env, n, telefono);
   if (!c) { c = { id: uid('c'), tid: n.id, nombre, tel: telefono, email: '', creado: ahora(), sellos: 0, notas: '', cumple: '', origen }; await escribir(env, `negocios/${n.id}/clients/${c.id}`, c); }
   const codigo = String(n.slug || 'GL').slice(0, 2).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
   const b = { id: uid('b'), tid: n.id, cid: c.id, items: [servicio_id], extras: [], staffId: profesional_id, inicio, dur: s.dur, total: s.precio, estado: 'confirmada', origen, nota, codigo, creado: ahora(), sucursal: 'principal' };
@@ -127,7 +144,7 @@ export async function crearCita(env, n, { servicio_id, profesional_id, inicio, n
 }
 export async function proximaCita(env, tid, tel) {
   const neg = await leer(env, `negocios/${tid}`).catch(() => null);
-  const c = (await lista(env, `negocios/${tid}/clients`)).find(x => dig(x.tel) === dig(tel)); if (!c) return { encontrada: false };
+  const c = await clientePorTel(env, neg || { id: tid }, tel); if (!c) return { encontrada: false };
   const b = (await consulta(env, `negocios/${tid}`, 'bookings', 'cid', c.id)).filter(x => x.estado === 'confirmada' && x.inicio >= ahoraEn(tzDe(neg))).sort((x, y) => x.inicio.localeCompare(y.inicio))[0];
   return b ? { encontrada: true, cita_id: b.id, inicio: b.inicio, servicio_id: b.items[0], profesional_id: b.staffId, codigo: b.codigo } : { encontrada: false };
 }
@@ -162,6 +179,28 @@ export async function rango(env, padre, col, campo, desde, hasta) {
   const j = await api(env, `${base(env)}${padre ? '/' + padre : ''}:runQuery`, { method: 'POST', body: JSON.stringify({ structuredQuery: { from: [{ collectionId: col }],
     where: { compositeFilter: { op: 'AND', filters: [f('GREATER_THAN_OR_EQUAL', desde), f('LESS_THAN', hasta)] } } } }) });
   return (j || []).filter(x => x.document).map(x => doc(x.document));
+}
+/** Igual que rango/consulta pero en TODOS los negocios de una vez (una sola petición aunque haya 100 salones). Necesita el índice
+    de grupo (servidor/seguridad/indices.mjs). Cada documento trae `_tid`, el negocio al que pertenece. */
+export async function grupo(env, col, campo, filtros) {
+  const fs = filtros.map(([op, v]) => ({ fieldFilter: { field: { fieldPath: campo }, op, value: aFS(v) } }));
+  const j = await api(env, `${base(env)}:runQuery`, { method: 'POST', body: JSON.stringify({ structuredQuery: { from: [{ collectionId: col, allDescendants: true }], where: fs.length === 1 ? fs[0] : { compositeFilter: { op: 'AND', filters: fs } } } }) });
+  return (j || []).filter(x => x.document).map(x => ({ ...doc(x.document), _tid: (x.document.name.match(/\/negocios\/([^/]+)\//) || [])[1] || '' }));
+}
+/** Documentos cuyo campo está en una lista de valores (de 30 en 30, el máximo de Firestore). */
+export async function enLista(env, padre, col, campo, valores) {
+  const out = []; for (let i = 0; i < valores.length; i += 30) { const j = await api(env, `${base(env)}/${padre}:runQuery`, { method: 'POST', body: JSON.stringify({ structuredQuery: { from: [{ collectionId: col }], where: { fieldFilter: { field: { fieldPath: campo }, op: 'IN', value: aFS(valores.slice(i, i + 30)) } } } }) });
+    out.push(...(j || []).filter(x => x.document).map(x => doc(x.document))); }
+  return out;
+}
+/** Escribe muchos documentos en pocas peticiones (Cloudflare limita las peticiones por visita y antes se podían perder servicios o clientes). */
+export async function escribirLote(env, docs) {
+  const raiz = base(env).replace('https://firestore.googleapis.com/v1/', '');
+  for (let i = 0; i < docs.length; i += 200) {
+    const writes = docs.slice(i, i + 200).map(([ruta, datos]) => { const d = empacar(JSON.parse(JSON.stringify(datos)));
+      return { update: { name: `${raiz}/${ruta}`, fields: Object.fromEntries(Object.entries(d).map(([k, x]) => [k, aFS(x)])) }, updateMask: { fieldPaths: Object.keys(d).map(k => '`' + k + '`') } }; });
+    await api(env, `${base(env)}:commit`, { method: 'POST', body: JSON.stringify({ writes }) });
+  }
 }
 export const outboxPendiente = async (env, tid) => (await consulta(env, `negocios/${tid}`, 'outbox', 'estado', 'pendiente')).filter(m => (m.canal || 'WhatsApp') === 'WhatsApp');
 export const marcarEnvio = (env, tid, id, datos) => escribir(env, `negocios/${tid}/outbox/${id}`, datos);

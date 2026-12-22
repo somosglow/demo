@@ -13,7 +13,7 @@ export function render(el, [cod]) {
     let pin = '';
     el.innerHTML = `<main class="wrap c" style="padding-top:50px;max-width:420px"><img src="img/glow-logo-dark.png" style="height:30px" alt="Glow"><h1 style="font-size:28px;margin:18px 0 4px">${esc(a0.nombre)}</h1><p class="mut">Aliado oficial de Glow · escribe tu PIN</p>
       <div class="row" id="pins" style="justify-content:center;gap:14px;margin:18px 0">${[0, 1, 2, 3].map(() => '<i style="width:14px;height:14px;border-radius:50%;border:1.5px solid var(--line2);display:block"></i>').join('')}</div>
-      <div class="grid g3" style="max-width:280px;margin:0 auto;gap:10px">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map(k => k ? `<button class="btn ghost" style="height:58px;font-size:22px" data-k="${k}">${k}</button>` : '<span></span>').join('')}</div>
+      <div class="grid teclado" style="max-width:280px;margin:0 auto;gap:10px">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map(k => k ? `<button class="btn ghost" style="height:58px;font-size:22px" data-k="${k}">${k}</button>` : '<span></span>').join('')}</div>
       ${a0.demo ? `<p class="xs dim" style="margin-top:16px">Demo: el PIN es ${a0.pin}</p>` : ''}</main>`;
     el.onclick = e => { const k = e.target.closest('[data-k]'); if (!k) return; vibrar(10); pin = k.dataset.k === '⌫' ? pin.slice(0, -1) : (pin + k.dataset.k).slice(0, 4);
       $$('#pins i').forEach((d, i) => d.style.background = i < pin.length ? 'var(--brand)' : '');

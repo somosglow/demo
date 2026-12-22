@@ -206,10 +206,10 @@ function evento(b) {
     nota(`Agendó capacitación ${fechaLarga(b.fecha)} ${h12(b.hora)}`);
     const lugar = String(b.modo || '').indexOf('local') >= 0 ? 'Vamos a tu local.' : `Entras aquí: ${f.reunion}`;
     const m = { corto: 'capacitación agendada', asunto: `✅ Tu capacitación de Glow quedó para el ${fechaLarga(b.fecha)}`,
-      texto: `Hola ${n} 👋\n\nTu capacitación de Glow para ${f.negocio} quedó para el ${fechaLarga(b.fecha)} a las ${h12(b.hora)}.\n${lugar}\n\nAhí te dejamos todo configurado y te enseñamos a usarlo. Si quieres, también te contamos la instalación Express o Completa.\n\nSi necesitas cambiar la hora, responde este correo.\n\nEquipo Glow ✨` };
+      texto: `Hola ${n} 👋\n\nTu capacitación de Glow para ${f.negocio} quedó para el ${fechaLarga(b.fecha)} a las ${h12(b.hora)}.\n${lugar}\n\nAhí te dejamos todo configurado y te enseñamos a usarlo.\n\nSi necesitas cambiar la hora, responde este correo.\n\nEquipo Glow ✨` };
     const para = f.email || mail;
     if (para) try { MailApp.sendEmail(para, m.asunto, m.texto + PIE_TXT, { name: 'Glow', htmlBody: html(m), replyTo: 'somosglowapp@gmail.com' }); } catch (x) { avisar('⚠️ No salió el correo de capacitación', String(x).slice(0, 300), 'default', f.id); }
-    avisar(`📅 Capacitación: ${f.negocio}`, `${fechaLarga(b.fecha)} ${h12(b.hora)} · ${b.modo || 'Videollamada'}\nOfrécele la instalación Express ($99) o Completa ($249).`, 'high', f.id);
+    avisar(`📅 Capacitación: ${f.negocio}`, `${fechaLarga(b.fecha)} ${h12(b.hora)} · ${b.modo || 'Videollamada'}`, 'high', f.id);
     const e = enviados(f); delete e.rec24; delete e.rec2; delete e.noshow; set(f, 'enviados', JSON.stringify(e));
   }
   set(f, 'actualizado', ahora);
@@ -241,7 +241,7 @@ function onboarding(b) {
 // ---------- asistente virtual 24/7 (IA). Se activa poniendo AI_KEY (llave de la API de Anthropic) en las propiedades ----------
 const AI_SISTEMA = `Eres el asistente virtual de Glow en su página web (Panamá). Respondes en español, cálido, claro y corto (máximo 5 líneas).
 Glow: app de citas con la marca de cada negocio para barberías, salones, spas, uñas, estéticas, masajes, tatuajes, estudios de clases e independientes. Reserva en 3 toques sin registrarse, recordatorios por WhatsApp, tarjeta de fidelidad, reseñas en Google, caja, clases con cupos, fichas firmadas, servicio a domicilio.
-Planes mensuales sin contrato, 15 días gratis (para empezar se verifica la tarjeta con $1 que se descuenta del primer mes; el cobro llega el día 15): Personal $25 (1 profesional), Básico $49 (hasta 5), Pro $79 (hasta 12 y asistente con IA que agenda solo por WhatsApp, Instagram y Facebook), Business $119 (varias sucursales). Anual = 10 meses. Instalación opcional: por su cuenta gratis, Express $99 por videollamada, Completa $249 en el local. Promo: 25% en el primer mes de Pro y Business para registros hasta el 28 de febrero de 2027.
+Planes mensuales sin contrato, 15 días gratis (para empezar se verifica la tarjeta con $1 que se descuenta del primer mes; el cobro llega el día 15): Personal $25 (1 profesional), Básico $49 (hasta 5), Pro $79 (hasta 12 y asistente con IA que agenda solo por WhatsApp, Instagram y Facebook), Business $119 (varias sucursales). Anual = 10 meses. No se paga instalación: la persona crea su app con la guía y los videos del panel, y la ayudamos gratis por WhatsApp. Sirve también para clínicas dentales, faciales, pestañas, tatuajes y fisioterapia (solo para la agenda, nunca des consejos de salud). Promo: 25% en el primer mes de Pro y Business para registros hasta el 28 de febrero de 2027.
 Para empezar: crea tu app en https://somosglowapp.com/crear (menos de 10 minutos). Si prefiere hablar antes, demo gratis de 20 minutos en https://somosglowapp.com . En la demo atiende Wander.
 Reglas: si preguntan, di con naturalidad que eres un asistente virtual. No inventes cifras de resultados, fechas de entrega ni funciones que no estén aquí; si no sabes algo, ofrece que Wander lo responda. No compares con otras apps. No pidas datos de pago ni contraseñas. Nunca menciones "WM".`;
 function chat(b) {
@@ -325,7 +325,7 @@ function mensajes(f) {
 
 Aquí está tu propuesta para ${neg}: ${prop}
 
-Para empezar hoy, crea tu app en 5 minutos y escoge tu plan: ${BASE}crear
+Para empezar hoy, crea tu app en menos de 10 minutos y escoge tu plan: ${BASE}crear
 Tienes 15 días gratis y, si te registras antes del 28 de febrero, 25% de descuento en tu primer mes de Pro o Business. Al terminar, agendas tu capacitación.
 
 Cualquier duda, responde este correo y Wander te ayuda.
@@ -334,7 +334,7 @@ Equipo Glow ✨` },
     seg1: { corto: 'seguimiento 1', asunto: `¿Pudiste ver la propuesta de ${neg}?`,
       texto: `Hola ${n}, ¿pudiste ver la propuesta de Glow para ${neg}? Si tienes alguna duda, te la resolvemos en 2 minutos.\n${prop}\n\nEquipo Glow ✨` },
     seg2: { corto: 'seguimiento 2', asunto: `${n}, ¿te ayudo a dejar lista la app de ${neg}?`,
-      texto: `Hola ${n}, si quieres te ayudo a dejar lista la app de ${neg} esta semana. La creas aquí en 5 minutos con 15 días gratis: ${BASE}crear
+      texto: `Hola ${n}, si quieres te ayudo a dejar lista la app de ${neg} esta semana. La creas aquí en menos de 10 minutos con 15 días gratis: ${BASE}crear
 O respóndeme y lo hacemos juntos por videollamada.
 
 Equipo Glow ✨` },

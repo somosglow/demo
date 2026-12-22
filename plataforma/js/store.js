@@ -264,7 +264,10 @@ function revisar(tid, ahora) {
   const t = tenant(tid);
   const a = t.avisos || {}; const hoy = ymd(ahora);
   const marca = (col, id, k, val = 1) => { const o = db[col].find(x => x.id === id); put(col, { id, auto: { ...(o?.auto || {}), [k]: val } }); };
-  bookings(tid).filter(b => b.estado === 'confirmada').forEach(b => {
+  /* En los negocios reales los recordatorios y las campañas los hace el servidor (recordatorios.js y campanas.js), aunque el panel esté cerrado.
+     Aquí solo corren en la demo: si los hicieran los dos, el cliente recibiría el mensaje repetido. */
+  const enServidor = !!_nube.hook && !t.demo;
+  if (!enServidor) bookings(tid).filter(b => b.estado === 'confirmada').forEach(b => {
     const c = client(b.cid); if (!c) return; const min = (parse(b.inicio) - ahora) / 60000; const au = b.auto || {}; const av = b.avisos || {};
     if (min > 0 && min <= 1440 && !au.rec24 && !av.h24 && b.creado < iso(addDays(ahora, -0.04))) { disparar(tid, 'rec24', { b }); marca('bookings', b.id, 'rec24'); }
     if (min > 0 && min <= (a.antes || 120) && !au.antes && !av.antes) { disparar(tid, 'rec_antes', { b }); marca('bookings', b.id, 'antes'); }
@@ -272,12 +275,12 @@ function revisar(tid, ahora) {
   /* mensajes de marketing (reseñas y recuperar clientes) con tope diario para cuidar el número de WhatsApp */
   const tope = t.autoTope || 25; let usados = outbox(tid).filter(m => ['Recuperar clientes'].includes(m.grupo) || m.flujo === 'resena_2').filter(m => m.fecha.startsWith(hoy)).length;
   const revisadas = new Set(reviews(tid).map(r => r.bid));
-  bookings(tid).filter(b => b.estado === 'completada' && !(b.auto || {}).resena2).forEach(b => {
+  if (!enServidor) bookings(tid).filter(b => b.estado === 'completada' && !(b.auto || {}).resena2).forEach(b => {
     const dias = (ahora - parse(b.inicio)) / 864e5; if (dias < 2) return;
     if (dias <= 4 && !revisadas.has(b.id)) { if (usados >= tope) return; if (disparar(tid, 'resena_2', { b })) usados++; }
     marca('bookings', b.id, 'resena2');
   });
-  vouchers(tid).filter(v => v.estado === 'activo' && v.vence && !(v.auto || {}).vence).forEach(v => {
+  if (!enServidor) vouchers(tid).filter(v => v.estado === 'activo' && v.vence && !(v.auto || {}).vence).forEach(v => {
     const dias = (parse(v.vence + 'T23:59') - ahora) / 864e5; const lim = v.tipo === 'premio' ? 7 : 3; if (dias > lim || dias < 0) return;
     const c = client(v.cid); const p = v.pid ? promo(v.pid) : null;
     disparar(tid, v.tipo === 'premio' ? 'premio_vence' : 'cupon_vence', { c, v: { cupon: v.codigo, vence: fechaTxt(v.vence), promo: p?.titulo || '', premio: v.titulo || t.fidelidad?.premio } }); marca('vouchers', v.id, 'vence');
@@ -286,7 +289,7 @@ function revisar(tid, ahora) {
   const ult = {}; bookings(tid).forEach(b => { if (b.estado === 'completada' && (!ult[b.cid] || b.inicio > ult[b.cid])) ult[b.cid] = b.inicio; });
   const futuro = new Set(bookings(tid).filter(b => b.estado === 'confirmada' && b.inicio >= iso(ahora)).map(b => b.cid));
   const ciclo = a.tetoca || 21; const mmdd = hoy.slice(5);
-  clients(tid).forEach(c => {
+  if (!enServidor) clients(tid).forEach(c => {
     if (usados >= tope) return; const au = c.auto || {};
     if ((c.cumple || '').slice(5) === mmdd && au.cumple !== hoy.slice(0, 4)) { if (disparar(tid, 'cumple', { c })) usados++; marca('clients', c.id, 'cumple', hoy.slice(0, 4)); return; }
     const u = ult[c.id]; if (!u || futuro.has(c.id)) return; const dias = (ahora - parse(u)) / 864e5;
@@ -713,6 +716,12 @@ const PLANTILLAS = {
   salon: { cats: ['Corte', 'Color', 'Tratamientos', 'Peinados'], s: [['Corte', 'Corte de dama', 45, 25], ['Corte', 'Corte de caballero', 30, 12], ['Color', 'Tinte completo', 120, 60], ['Color', 'Mechas / balayage', 180, 120], ['Tratamientos', 'Keratina', 150, 90], ['Tratamientos', 'Hidratación profunda', 45, 30], ['Peinados', 'Blower', 45, 20], ['Peinados', 'Peinado de evento', 60, 40]] },
   spa: { cats: ['Masajes', 'Faciales', 'Cuerpo'], s: [['Masajes', 'Masaje relajante 60 min', 60, 55], ['Masajes', 'Masaje descontracturante', 60, 65], ['Masajes', 'Piedras calientes', 75, 75], ['Faciales', 'Limpieza facial profunda', 60, 50], ['Faciales', 'Hidrafacial', 50, 85], ['Cuerpo', 'Exfoliación corporal', 45, 40]] },
   estetica: { cats: ['Cejas', 'Pestañas', 'Depilación'], s: [['Cejas', 'Diseño de cejas', 30, 15], ['Cejas', 'Laminado de cejas', 45, 35], ['Pestañas', 'Lifting de pestañas', 60, 40], ['Pestañas', 'Extensiones clásicas', 120, 60], ['Depilación', 'Depilación de axilas', 15, 10], ['Depilación', 'Piernas completas', 45, 30]] },
+  pestanas: { s: [['Pestañas', 'Extensiones clásicas', 120, 60], ['Pestañas', 'Volumen', 150, 80], ['Pestañas', 'Retoque', 75, 35], ['Pestañas', 'Lifting de pestañas', 60, 40], ['Cejas', 'Diseño de cejas', 30, 15], ['Cejas', 'Laminado de cejas', 45, 35], ['Cejas', 'Henna', 40, 20]] },
+  facial: { s: [['Faciales', 'Limpieza facial profunda', 60, 50], ['Faciales', 'Hidratación facial', 50, 45], ['Faciales', 'Facial para acné', 60, 55], ['Faciales', 'Facial antiedad', 60, 65], ['Extras', 'Mascarilla LED', 20, 20], ['Consulta', 'Evaluación de piel', 30, 20]] },
+  tatuajes: { s: [['Consulta', 'Consulta y diseño', 30, 20], ['Tatuajes', 'Tatuaje pequeño', 60, 60], ['Tatuajes', 'Tatuaje mediano', 180, 150], ['Tatuajes', 'Sesión de medio día', 240, 250], ['Tatuajes', 'Retoque', 60, 40], ['Piercing', 'Piercing', 30, 30]] },
+  dental: { s: [['Consulta', 'Evaluación dental', 30, 25], ['Consulta', 'Control', 30, 25], ['Citas', 'Limpieza dental', 45, 45], ['Citas', 'Resina', 60, 60], ['Citas', 'Blanqueamiento', 60, 150], ['Citas', 'Control de ortodoncia', 30, 40]] },
+  fisio: { s: [['Consulta', 'Evaluación inicial', 60, 45], ['Sesiones', 'Sesión de fisioterapia', 60, 40], ['Sesiones', 'Masaje deportivo', 60, 50], ['Sesiones', 'Control', 30, 25]] },
+  otro: { s: [['Servicios', 'Cita de 30 minutos', 30, 20], ['Servicios', 'Cita de 1 hora', 60, 35]] },
 };
 const MEMB = {
   barberia: [['Club Corte', 30, '2 cortes al mes + 10% en productos'], ['Club Corte + Barba', 45, '2 cortes + 2 barbas al mes, prioridad de agenda'], ['Club VIP', 75, 'Cortes y barbas ilimitados (1 por semana) + bebida']],
@@ -726,7 +735,9 @@ export const ZONAS = { 'san francisco': [8.993, -79.505], 'costa del este': [9.0
 export function geoDe(t) { if (t.geo) return t.geo; const z = (t.zona || '').toLowerCase(); const k = Object.keys(ZONAS).find(k => z.includes(k)); const g = ZONAS[k || 'panamá']; return [g[0] + (Math.random() - .5) * .004, g[1] + (Math.random() - .5) * .004]; }
 /** distancia en km entre dos puntos [lat, lon] */
 export function km(a, b) { const R = 6371, r = x => x * Math.PI / 180; const dLa = r(b[0] - a[0]), dLo = r(b[1] - a[1]); const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
-export const TIPOS = { barberia: 'Barbería', unas: 'Uñas', salon: 'Salón de belleza', spa: 'Spa', estetica: 'Estética' };
+export const TIPOS = { barberia: 'Barbería', salon: 'Salón de belleza', unas: 'Uñas', pestanas: 'Cejas y pestañas', spa: 'Spa y masajes', facial: 'Faciales', estetica: 'Estética', tatuajes: 'Tatuajes y piercing', dental: 'Clínica dental', fisio: 'Fisioterapia', otro: 'Otro con cita' };
+/** Negocios de salud: solo agenda (sin productos, paquetes ni promos de ejemplo). */
+export const ES_SALUD = ['dental', 'fisio'];
 const HOR = (a = '09:00', b = '19:00', dom = false) => ({ 0: dom ? [['10:00', '15:00']] : [], 1: [[a, b]], 2: [[a, b]], 3: [[a, b]], 4: [[a, b]], 5: [[a, b]], 6: [['09:00', '17:00']] });
 
 const EXTRAS = {
@@ -741,7 +752,7 @@ const PRODUCTOS = {
   salon: [['Shampoo sin sal', 18, 15], ['Mascarilla reparadora', 22, 9], ['Protector térmico', 16, 11], ['Sérum de puntas', 20, 4]],
   spa: [['Aceite de masaje', 18, 10], ['Vela aromática', 15, 8], ['Crema corporal', 20, 12]],
   estetica: [['Sérum de pestañas', 28, 7], ['Gel de cejas', 12, 10], ['Desmaquillante', 14, 9]] };
-export const estiloDe = tipo => ({ barberia: 'elegante', spa: 'natural', unas: 'vibrante', salon: 'clasico', estetica: 'natural' }[tipo] || 'claro');
+export const estiloDe = tipo => ({ barberia: 'elegante', spa: 'natural', unas: 'vibrante', salon: 'clasico', estetica: 'natural', pestanas: 'vibrante', facial: 'natural', tatuajes: 'elegante' }[tipo] || 'claro');
 export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#FF7A59', color2 = '#FFB547', tel = '', equipo = ['Ana', 'Luis'], plan = 'Básico', demo = false, inst = 'propia', servicios = null, estilo = '', ref = '', pais = 'PA' }) {
   const tid = uid('t'); const cp = confPais({ pais }); const invitacion = Math.random().toString(36).slice(2, 8).toUpperCase();
   let slug = nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'negocio';
@@ -753,9 +764,9 @@ export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#F
     fidelidad: { meta: 12, premio: 'Servicio gratis', regalo: 2, sello: 'logo', fondo: 'marca' }, referidos: { activo: true, pct: 10, sellos: 1 }, avisos: { h24: true, antes: 120, gracias: true, tetoca: 21 },
     sucursales: [{ id: 'principal', nombre: zona ? zona.split(',')[0] : 'Principal', dir: zona }], fila: true, idiomas: ['es', 'en'],
     cierres: [{ fecha: `${anio}-12-25`, motivo: 'Navidad' }, { fecha: `${anio + 1}-01-01`, motivo: 'Año Nuevo' }],
-    extras: (EXTRAS[tipo] || EXTRAS.barberia).map(([n, p, d]) => ({ id: uid('e'), nombre: n, precio: p, dur: d })),
+    extras: (EXTRAS[tipo] || []).map(([n, p, d]) => ({ id: uid('e'), nombre: n, precio: p, dur: d })),
     membresias: (MEMB[tipo] || []).map(([n, p, i]) => ({ id: uid('mb'), nombre: n, precio: p, incluye: i, activa: true })),
-    lema: { barberia: 'Tu corte, a tu hora.', unas: 'Uñas perfectas, sin esperar.', salon: 'Tu estilo, a tu hora.', spa: 'Tu momento de calma.', estetica: 'Mírate increíble.' }[tipo] || 'Reserva en segundos.' };
+    lema: { barberia: 'Tu corte, a tu hora.', unas: 'Uñas perfectas, sin esperar.', salon: 'Tu estilo, a tu hora.', spa: 'Tu momento de calma.', estetica: 'Mírate increíble.', pestanas: 'Despierta lista.', facial: 'Tu piel, en buenas manos.', tatuajes: 'Tu idea, en tu piel.', dental: 'Tu cita, sin llamadas.', fisio: 'Tu cita, sin llamadas.' }[tipo] || 'Reserva en segundos.' };
   t.geo = geoDe(t);
   db.tenants.push(t);
   const P = PLANTILLAS[tipo] || PLANTILLAS.barberia;
@@ -763,9 +774,9 @@ export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#F
   const sids = lista.map(([cat, n, dur, precio]) => { const s = { id: uid('s'), tid, cat, nombre: n, dur, precio, desde: false, precios: {} }; db.services.push(s); return s.id; });
   const colores = ['#FF7A59', '#7C5CFF', '#2EC5FF', '#3DDC97', '#FFB547', '#FF5C8A'];
   equipo.filter(Boolean).forEach((n, i) => db.staff.push({ id: uid('m'), tid, nombre: n, rol: i === 0 ? 'Dueño(a) · ' + (TIPOS[tipo] || '') : 'Profesional', color: colores[i % colores.length], pin: demo ? String(1111 * ((i % 9) + 1)).slice(0, 4) : String(1000 + Math.floor(Math.random() * 9000)), servicios: null, comision: 40, bloqueos: [], libres: [], sucursal: 'principal', bio: '', estadoFila: 'disponible' }));
-  (PRODUCTOS[tipo] || PRODUCTOS.barberia).forEach(([n, p, st]) => db.products.push({ id: uid('p'), tid, nombre: n, precio: p, stock: st, minimo: 5, costo: +(p * 0.45).toFixed(2), vendidos: 0 }));
-  db.coupons.push({ id: uid('u'), tid, codigo: 'BIENVENIDA10', tipo: 'pct', valor: 10, activo: true, usos: 0, max: 0, vence: '', nota: 'Primera visita' });
-  db.packages.push({ id: uid('k'), tid, nombre: '5 visitas de ' + (db.services.find(x => x.id === sids[0])?.nombre || 'servicio'), servicio: sids[0], sesiones: 5, precio: +((db.services.find(x => x.id === sids[0])?.precio || 10) * 4.5).toFixed(2), dias: 120, activo: true });
+  (PRODUCTOS[tipo] || []).forEach(([n, p, st]) => db.products.push({ id: uid('p'), tid, nombre: n, precio: p, stock: st, minimo: 5, costo: +(p * 0.45).toFixed(2), vendidos: 0 }));
+  if (!ES_SALUD.includes(tipo)) db.coupons.push({ id: uid('u'), tid, codigo: 'BIENVENIDA10', tipo: 'pct', valor: 10, activo: true, usos: 0, max: 0, vence: '', nota: 'Primera visita' });
+  if (![...ES_SALUD, 'tatuajes'].includes(tipo)) db.packages.push({ id: uid('k'), tid, nombre: '5 visitas de ' + (db.services.find(x => x.id === sids[0])?.nombre || 'servicio'), servicio: sids[0], sesiones: 5, precio: +((db.services.find(x => x.id === sids[0])?.precio || 10) * 4.5).toFixed(2), dias: 120, activo: true });
   if (!demo) { msg('glow', { canal: 'Panel', estado: 'entregado', tipo: 'Nuevo salón', texto: `${nombre} (${zona || tipo}) creó su app${t.ref ? ' con el link de ' + (aliado(t.ref)?.nombre || t.ref) : ''} y empezó sus ${PRUEBA_DIAS} días gratis.` });
     if (t.ref && aliado(t.ref)) msg('aliado:' + aliado(t.ref).codigo, { canal: 'WhatsApp', para: 'aliado', tipo: 'Nuevo registro', texto: `🙌 ${nombre} creó su app con tu link. Cuando pague su primer mes, tu comisión queda confirmada.` }); }
   save(); return t;
