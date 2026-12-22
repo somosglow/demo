@@ -82,7 +82,7 @@ async function ir() {
 /* Multipaís: moneda e impuesto del negocio que se está viendo (en el panel de Glow y la página general, dólares). */
 let slugPais = null;
 function fijarPais(hq) { const m = hq.match(/^#\/s\/([^/?]+)/); slugPais = m ? decodeURIComponent(m[1]).toLowerCase() : null; aplicarPais(); }
-function aplicarPais() { try { const t = slugPais && S.tenants().find(x => x.slug === slugPais); S.usarPais(t || null); } catch (e) {} }
+function aplicarPais() { try { const t = slugPais && S.tenant(slugPais); S.usarPais(t || null); } catch (e) {} }
 S.onChange(aplicarPais);
 import('./ui.js').then(U => U.usarRiesgo && U.usarRiesgo(S.riesgo)).catch(() => {});
 let versionNueva = false; addEventListener('hashchange', () => versionNueva && !document.querySelector('.sheet') ? location.reload() : ir()); ir();

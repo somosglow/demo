@@ -157,6 +157,9 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
     { const p = await nueva(br, true); await panel(p); await S(p, S => { const t = S.tenant('barberia-ejemplo'); S.guardar('clients', { id: 'c-guardado', tid: t.id, nombre: 'Guardado Rápido', tel: '+507 6000-1111', sellos: 0 }); }); await p.reload(); await esperar(p, 900);
       prueba('salir justo después de guardar no pierde el cambio', await S(p, S => !!S.client('c-guardado'))); }
 
+    { const p = await nueva(br, true); await p.goto(B); await esperar(p, 900);
+      prueba('un negocio real gana sobre un ejemplo con el mismo enlace', await S(p, S => { S._remoto('tenants', [{ id: 'real-1', slug: 'wanda-coronado', nombre: 'Real' }]); return S.tenant('wanda-coronado').id === 'real-1' && !!S.tenant('barberia-ejemplo').demo; })); }
+
     console.log('10. Cambiar la hora de una cita (Mis citas)');
     for (const slug of ['barberia-ejemplo', 'spa-ejemplo']) {
       const p = await nueva(br, true); await p.goto(B + '#/s/' + slug); await esperar(p, 1200);

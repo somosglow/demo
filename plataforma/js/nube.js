@@ -52,9 +52,9 @@ export async function unirse(tid, codigo) { await fb.setDoc(fb.doc(fs, 'negocios
 
 /* ---------- buscar el negocio por su enlace ---------- */
 export async function tidPorSlug(slug) {
-  const local = S.tenant(slug); if (local) return local.id;
+  const local = S.tenant(slug); if (local && !local.demo) return local.id; // un ejemplo con el mismo enlace no tapa al negocio real
   const q = await fb.getDocs(fb.query(fb.collection(fs, 'negocios'), fb.where('slug', '==', slug)));
-  if (q.empty) return null; const d = q.docs[0]; S._remoto('tenants', [limpio({ id: d.id, ...d.data() })]); return d.id;
+  if (q.empty) return local?.id || null; const d = q.docs[0]; S._remoto('tenants', [limpio({ id: d.id, ...d.data() })]); return d.id;
 }
 
 /* ---------- suscripciones ---------- */

@@ -57,7 +57,8 @@ export const reset = () => { localStorage.removeItem(KEY); db = load(); save(); 
 
 /* ---------- lectura ---------- */
 export const tenants = () => db.tenants;
-export const tenant = slugOrId => db.tenants.find(t => t.slug === slugOrId || t.id === slugOrId);
+/* Un negocio real siempre gana sobre un ejemplo que tenga el mismo enlace. */
+export const tenant = slugOrId => { const t = db.tenants.find(x => x.slug === slugOrId || x.id === slugOrId); return t?.demo && t.slug === slugOrId ? db.tenants.find(x => x.slug === slugOrId && !x.demo) || t : t; };
 /* Índices en memoria: cada lista y cada "buscar por id" se calcula una vez y se reutiliza hasta que algo cambia. */
 const memo = new Map();
 const cache = (k, col, f) => { const a = db[col], m = memo.get(k); if (m && m.v === ver && m.a === a && m.n === a.length) return m.r; const r = f(a); memo.set(k, { v: ver, a, n: a.length, r }); return r; };
