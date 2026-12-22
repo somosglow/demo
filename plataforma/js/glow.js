@@ -276,7 +276,7 @@ function nuevo(el) {
     if (e.target.id === 'd-clfoto' && e.target.files?.length) {
       const lbl = e.target.closest('label'); const g = lbl.querySelector('.g'); const antes = g.innerHTML; g.innerHTML = '<b>Leyendo tu lista…</b><span class="xs mut" style="display:block">Toma unos segundos</span>';
       try { const fs = [...e.target.files].slice(0, 6); const imagenes = await Promise.all(fs.map(f => leerImagen(f, fs.length > 3 ? 1300 : 1600, 0.8))); const PG = await import('./pagos.js');
-        const r = await fetch(PG.servidor() + '/negocios/leer-clientes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ imagenes }) }); const j = await r.json().catch(() => ({}));
+        const r = await fetch(PG.servidor() + '/negocios/leer-clientes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ imagenes, token: await N.idToken().catch(() => '') }) }); const j = await r.json().catch(() => ({}));
         if (j.error === 'sin-ia') throw new Error('La lectura de fotos se activa muy pronto. Por ahora usa otra opción.');
         if (!r.ok || !j.clientes?.length) throw new Error(j.error || 'No pudimos leer la foto.');
         agregarCl(j.clientes.map(c => [c.nombre, c.tel])); } catch (err) { g.innerHTML = antes; toast(err.message, 'x'); }
@@ -288,7 +288,7 @@ function nuevo(el) {
     try {
       const imagenes = await Promise.all(archivos.map(f => leerImagen(f, archivos.length > 3 ? 1300 : 1600, 0.8)));
       const PG = await import('./pagos.js');
-      const r = await fetch(PG.servidor() + '/negocios/leer-precios', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ imagenes, tipo: d.tipo }) });
+      const r = await fetch(PG.servidor() + '/negocios/leer-precios', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ imagenes, tipo: d.tipo, token: await N.idToken().catch(() => '') }) });
       const j = await r.json().catch(() => ({}));
       if (j.error === 'sin-ia') throw new Error('La lectura de fotos se activa muy pronto. Por ahora escríbelos abajo.');
       if (!r.ok || !j.servicios?.length) throw new Error(j.error || 'No pudimos leer la foto. Intenta con otra o escríbelos abajo.');

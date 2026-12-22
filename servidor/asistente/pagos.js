@@ -115,7 +115,7 @@ async function prepararAbono(req, env, { tid, bid, cita }, via = 'tilopay') {
   const falta = Math.min(Number(b.pago?.deposito || 0), Number(b.total || 0)) - Number(b.pago?.pagado || 0);
   if (!(falta >= 1)) return { error: 'Esta cita no tiene abono pendiente', status: 409 };
   if (!c && b.cid && b.cid !== cid) c = await DB.leer(env, `negocios/${tid}/clients/${b.cid}`);
-  await DB.escribir(env, `negocios/${tid}/bookings/${bid}`, { pago: { ...(b.pago || {}), orden, ordenEn: DB.ahoraPA(), via, ordenMonto: falta, estadoEnLinea: 'esperando' } }); // la orden queda guardada antes de cobrar
+  await DB.escribir(env, `negocios/${tid}/bookings/${bid}`, { pago: { ...(b.pago || {}), orden, ordenEn: DB.ahoraPA(), via, ordenMonto: falta, estadoEnLinea: 'esperando', previas: b.pago?.orden && b.pago.orden !== orden && b.pago.ordenMonto ? [{ orden: b.pago.orden, monto: b.pago.ordenMonto }, ...(b.pago.previas || [])].slice(0, PREVIAS) : (b.pago?.previas || []) } }); // la orden queda guardada antes de cobrar
   const retorno = `${new URL(req.url).origin}/pagos/retorno?t=abono&tid=${tid}&bid=${bid}`;
   return { cred, n, b, c, falta, orden, retorno, cliente: { nombre: c?.nombre || cita?.nombreCliente || '', tel: c?.tel || '', email: c?.email } };
 }
@@ -135,7 +135,8 @@ export async function abono(req, env) {
 export async function sdk(req, env, { montoMensual, cuotaInstalacion }) {
   const d = await req.json().catch(() => ({}));
   if (d.tipo === 'glow') {
-    const g = await prepararGlow(req, env, { ...d, guardar: !!d.suscribir && d.c !== 'instalacion' }, { montoMensual, cuotaInstalacion }); // suscripción: Tilopay guarda la tarjeta (subscription=1) para cobrar cada mes if (g.error) return json({ error: g.error }, g.status);
+    const g = await prepararGlow(req, env, { ...d, guardar: !!d.suscribir && d.c !== 'instalacion' }, { montoMensual, cuotaInstalacion }); // suscripción: Tilopay guarda la tarjeta (subscription=1) para cobrar cada mes
+    if (g.error) return json({ error: g.error }, g.status);
     const token = await TP.tokenSdk(g.cred);
     return json({ token, ...TP.datosSdk({ monto: g.monto, orden: g.orden, retorno: g.retorno, webhook: g.webhook, cliente: g.cliente, emailRespaldo: `negocio-${g.n.id}@somosglow.app` }) });
   }
@@ -165,11 +166,11 @@ export async function yappyIpn(req, env) {
   const [n, b, cred] = await Promise.all([DB.leer(env, `negocios/${tid}`), DB.leer(env, `negocios/${tid}/bookings/${bid}`), credYappy(env, tid)]);
   if (!n || !b || !cred) return no('no existe', 404);
   if (!(await YP.ipnValido(cred, q))) return no('firma');
-  if (String(q.orderId) !== String(b.pago?.orden || '')) return no('orden');
+  const laOrden = [{ orden: b.pago?.orden, monto: b.pago?.ordenMonto }, ...(b.pago?.previas || [])].find(o => o.orden && String(o.orden) === String(q.orderId)); if (!laOrden) return no('orden');
   const ok = json => new Response(JSON.stringify(json), { headers: { 'content-type': 'application/json' } });
   if (q.status !== 'E') { await DB.escribir(env, `negocios/${tid}/bookings/${bid}`, { pago: { ...(b.pago || {}), estadoEnLinea: YP.ESTADOS[q.status] || 'fallido' } }); return ok({ success: true }); }
   if (await DB.yaProcesado(env, 'ya_' + tid + '_' + q.orderId)) return ok({ success: true, confirmation: q.orderId });
-  const monto = Number(b.pago?.ordenMonto || 0);
+  const monto = Number(laOrden.monto || 0);
   const pago = { ...(b.pago || {}), pagado: Number(b.pago?.pagado || 0) + monto, metodo: 'Yappy', idYappy: String(q.confirmationNumber || q.orderId).slice(0, 40), pagadoEn: DB.ahoraPA(), enLinea: true, estadoEnLinea: 'pagado', pendiente: false };
   await DB.escribir(env, `negocios/${tid}/bookings/${bid}`, { pago, ...(b.estado === 'pendiente' ? { estado: 'confirmada' } : {}) });
   const c = b.cid ? await DB.leer(env, `negocios/${tid}/clients/${b.cid}`) : null; const ref = q.orderId.slice(-12);
@@ -259,7 +260,7 @@ export async function glowYappy(req, env, { montoMensual, cuotaInstalacion }) {
   const monto = concepto === 'instalacion' ? cuotaInstalacion(n) : montoMensual(n);
   if (!(monto >= 1)) return json({ error: 'No hay nada por pagar' }, 409);
   const orden = YP.nuevaOrden();
-  await DB.escribir(env, `negocios/${tid}/privado/cobroPendiente`, { orden, concepto, monto, via: 'yappy', guardar: false, estadoEnLinea: 'esperando', fecha: DB.ahoraPA() });
+  await DB.escribir(env, `negocios/${tid}/privado/cobroPendiente`, { orden, concepto, monto, via: 'yappy', guardar: false, estadoEnLinea: 'esperando', fecha: DB.ahoraPA(), previas: await previasGlow(env, tid) });
   try {
     const o = await YP.crearOrden(cred, { monto, orden, tel: d.tel, ipnUrl: `${new URL(req.url).origin}/pagos/yappy/ipn-glow/${tid}` });
     return json({ ...o, orden, monto: TP.dinero(monto) });
@@ -271,8 +272,9 @@ export async function glowYappyIpn(req, env, { registrarGlow, esperadoGlow }) {
   const res = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json' } });
   if (!/^[\w-]{3,40}$/.test(tid)) return res({ success: false }, 400);
   const cred = credYappyGlow(env);
-  const [n, pend] = await Promise.all([DB.leer(env, `negocios/${tid}`), DB.leer(env, `negocios/${tid}/privado/cobroPendiente`)]);
-  if (!n || !pend || !cred || pend.via !== 'yappy' || !(await YP.ipnValido(cred, q)) || String(q.orderId) !== String(pend.orden || '')) { console.warn('yappy ipn glow rechazado', tid, q.orderId); return res({ success: false }, 400); }
+  const [n, todas] = await Promise.all([DB.leer(env, `negocios/${tid}`), DB.leer(env, `negocios/${tid}/privado/cobroPendiente`)]);
+  const pend = conPrevias(todas).find(o => o.via === 'yappy' && String(o.orden) === String(q.orderId));
+  if (!n || !pend || !cred || !(await YP.ipnValido(cred, q))) { console.warn('yappy ipn glow rechazado', tid, q.orderId); return res({ success: false }, 400); }
   if (q.status !== 'E') { await DB.escribir(env, `negocios/${tid}/privado/cobroPendiente`, { estadoEnLinea: YP.ESTADOS[q.status] || 'fallido' }); return res({ success: true }); }
   if (await DB.yaProcesado(env, 'yg_' + tid + '_' + q.orderId)) return res({ success: true, confirmation: q.orderId });
   if (!montoCuadra(Number(pend.monto), esperadoGlow(n, pend.concepto))) console.warn('yappy glow: el precio cambió entre la orden y el pago', tid, pend.monto);
@@ -297,6 +299,10 @@ export async function calentar(req, env) {
   return json({ ok: true }, 200, { 'cache-control': 'no-store' });
 }
 
+/* Órdenes anteriores que siguen abiertas: si alguien abre el pago dos veces y paga la primera, el pago también cuenta. */
+export const PREVIAS = 4;
+export const conPrevias = p => p?.orden ? [p, ...(p.previas || [])] : [];
+const previasGlow = async (env, tid) => conPrevias(await DB.leer(env, `negocios/${tid}/privado/cobroPendiente`)).slice(0, PREVIAS).map(({ orden, concepto, monto, via, guardar }) => ({ orden, concepto, monto, via: via || 'tilopay', guardar: !!guardar }));
 async function prepararGlow(req, env, { tid, c, guardar }, { montoMensual, cuotaInstalacion }) {
   const n = /^[\w-]{3,40}$/.test(tid || '') ? await DB.leer(env, `negocios/${tid}`) : null; if (!n) return { error: 'no existe', status: 404 };
   const cred = credGlow(env); if (!cred) return { error: 'Glow todavía no tiene Tilopay conectado', status: 409 };
@@ -305,7 +311,7 @@ async function prepararGlow(req, env, { tid, c, guardar }, { montoMensual, cuota
   const monto = concepto === 'instalacion' ? cuotaInstalacion(n) : concepto === 'verificacion' ? 1 : montoMensual(n);
   if (!(monto >= 1)) return { error: 'No hay nada por pagar', status: 409 };
   const orden = TP.nuevaOrden('gl', tid);
-  await DB.escribir(env, `negocios/${tid}/privado/cobroPendiente`, { orden, concepto, monto, guardar: !!guardar, fecha: DB.ahoraPA() });
+  await DB.escribir(env, `negocios/${tid}/privado/cobroPendiente`, { orden, concepto, monto, via: 'tilopay', guardar: !!guardar, fecha: DB.ahoraPA(), previas: await previasGlow(env, tid) });
   const o = new URL(req.url).origin;
   return { n, cred, concepto, monto, orden, retorno: `${o}/pagos/retorno?t=glow&tid=${tid}`, webhook: `${o}/cobros/aviso?tid=${tid}`,
     cliente: { nombre: n.dueno || n.nombre, tel: n.tel, email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(n.email || '') ? n.email : `negocio-${tid}@somosglow.app` } };
@@ -327,10 +333,12 @@ export async function retorno(req, env, { registrarGlow, esperadoGlow }) {
   if (t === 'abono') {
     const bid = q.get('bid') || ''; const b = /^[\w-]{3,40}$/.test(bid) ? await DB.leer(env, `negocios/${tid}/bookings/${bid}`) : null; const cred = await credNegocio(env, tid);
     if (!b || !cred || !b.pago?.orden) return volver('pago=no');
-    const v = await TP.asegurarCaptura(cred, await TP.consultar(cred, b.pago.orden)); const esperado = Math.min(Number(b.pago?.deposito || 0), Number(b.total || 0)) - Number(b.pago?.pagado || 0);
+    const esperado = Math.min(Number(b.pago?.deposito || 0), Number(b.total || 0)) - Number(b.pago?.pagado || 0);
+    let v = null, orden = b.pago.orden; // la última orden y, si no está pagada, las anteriores (abrió el pago dos veces)
+    for (const o of [b.pago.orden, ...(b.pago.previas || []).map(x => x.orden)]) { const x = await TP.asegurarCaptura(cred, await TP.consultar(cred, o)); v ||= x; if (x.aprobada && !(await DB.leer(env, `procesados/${encodeURIComponent('tpa_' + o)}`) && esperado >= 1)) { v = x; orden = o; break; } }
     const motivo = encodeURIComponent(String(q.get('description') || '').replace(/[<>]/g, '').slice(0, 140)); // lo que dijo Tilopay o el banco
     if (!v.aprobada || !montoCuadra(v.monto, Math.max(0, esperado))) return volver(`cita=${b.codigo}&pago=no${motivo ? '&motivo=' + motivo : ''}`);
-    if (await DB.yaProcesado(env, 'tpa_' + b.pago.orden)) return volver(`cita=${b.codigo}&pago=ok`); // ya se registró (recargó la página)
+    if (await DB.yaProcesado(env, 'tpa_' + orden)) return volver(`cita=${b.codigo}&pago=ok`); // ya se registró (recargó la página)
     const pago = { ...(b.pago || {}), pagado: Number(b.pago?.pagado || 0) + v.monto, metodo: 'Tilopay', idTilopay: v.id, pagadoEn: DB.ahoraPA(), enLinea: true, prueba: v.entorno === 'Test' };
     await DB.escribir(env, `negocios/${tid}/bookings/${bid}`, { pago, ...(b.estado === 'pendiente' ? { estado: 'confirmada' } : {}) });
     const c = b.cid ? await DB.leer(env, `negocios/${tid}/clients/${b.cid}`) : null; const ref = b.pago.orden.replace(/\W/g, '').slice(-12);
@@ -345,10 +353,11 @@ export async function retorno(req, env, { registrarGlow, esperadoGlow }) {
     return volver(`cita=${b.codigo}&pago=ok`);
   }
   if (t === 'glow') {
-    const pend = await DB.leer(env, `negocios/${tid}/privado/cobroPendiente`); const cred = credGlow(env);
-    if (!pend?.orden || !cred) return volver('pago=no');
-    const v = await TP.asegurarCaptura(cred, await TP.consultar(cred, pend.orden));
-    if (!v.aprobada || !montoCuadra(v.monto, esperadoGlow(n, pend.concepto))) return volver('pago=no');
+    const todas = await DB.leer(env, `negocios/${tid}/privado/cobroPendiente`); const cred = credGlow(env);
+    if (!todas?.orden || !cred) return volver('pago=no');
+    let v = null, pend = null; // la última orden y, si no está pagada, las anteriores que quedaron abiertas
+    for (const o of conPrevias(todas).filter(o => o.via !== 'yappy')) { const x = await TP.asegurarCaptura(cred, await TP.consultar(cred, o.orden)); if (x.aprobada && montoCuadra(x.monto, esperadoGlow(n, o.concepto) || o.monto) || x.aprobada && montoCuadra(x.monto, o.monto)) { v = x; pend = o; break; } }
+    if (!v) return volver('pago=no');
     if (await DB.yaProcesado(env, 'tp_' + pend.orden)) return volver('pago=ok');
     const crd = q.get('crd') || '';
     if (pend.guardar && TP.tokenValido(crd)) await DB.escribir(env, `negocios/${tid}/privado/cobro`, { token: crd, ultimos: v.ultimos || '', desde: DB.ahoraPA() }); // tarjeta para la mensualidad: solo la lee el servidor

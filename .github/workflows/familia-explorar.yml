@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
     paths: ['servidor/familia/explorar.mjs', '.github/workflows/familia-explorar.yml']
+permissions: { contents: read }
 jobs:
   explorar:
     runs-on: ubuntu-latest

@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
     paths: ['servidor/familia/migrar.mjs', '.github/workflows/familia-migrar.yml']
+permissions: { contents: read }
 jobs:
   copiar:
     runs-on: ubuntu-latest

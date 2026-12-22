@@ -2,6 +2,7 @@ name: Prueba ventas
 on:
   push:
     paths: ['servidor/ventas-prueba/**']
+permissions: { contents: read }
 jobs:
   probar:
     runs-on: ubuntu-latest

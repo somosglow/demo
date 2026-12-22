@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
     paths: ['servidor/familia/**', '.github/workflows/familia.yml']
+permissions: { contents: read }
 jobs:
   subir:
     runs-on: ubuntu-latest

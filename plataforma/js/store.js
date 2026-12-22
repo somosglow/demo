@@ -754,7 +754,7 @@ const PRODUCTOS = {
   estetica: [['Sérum de pestañas', 28, 7], ['Gel de cejas', 12, 10], ['Desmaquillante', 14, 9]] };
 export const estiloDe = tipo => ({ barberia: 'elegante', spa: 'natural', unas: 'vibrante', salon: 'clasico', estetica: 'natural', pestanas: 'vibrante', facial: 'natural', tatuajes: 'elegante' }[tipo] || 'claro');
 export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#FF7A59', color2 = '#FFB547', tel = '', equipo = ['Ana', 'Luis'], plan = 'Básico', demo = false, inst = 'propia', servicios = null, estilo = '', ref = '', pais = 'PA' }) {
-  const tid = uid('t'); const cp = confPais({ pais }); const invitacion = Math.random().toString(36).slice(2, 8).toUpperCase();
+  const tid = uid('t'); const cp = confPais({ pais }); const invitacion = [...crypto.getRandomValues(new Uint8Array(6))].map(x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
   let slug = nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'negocio';
   while (tenant(slug)) slug += '-' + Math.floor(Math.random() * 9);
   const anio = new Date().getFullYear();

@@ -108,9 +108,11 @@ export async function aviso(req, env) {
   const url = new URL(req.url); const cuerpo = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
   const tid = url.searchParams.get('tid') || cuerpo.tid || '';
   if (!/^[\w-]{3,40}$/.test(tid)) return new Response('faltan datos', { status: 400 });
-  const [n, pend] = await Promise.all([DB.leer(env, `negocios/${tid}`), DB.leer(env, `negocios/${tid}/privado/cobroPendiente`)]);
-  if (!n || !pend?.orden) return new Response('sin orden', { status: 404 });
-  const v = await pfConsultar(env, pend.orden); if (!v.aprobada || !TP.montoCuadra(v.monto, esperado(n, pend.concepto))) return new Response('no aprobada', { status: 402 });
+  const [n, todas] = await Promise.all([DB.leer(env, `negocios/${tid}`), DB.leer(env, `negocios/${tid}/privado/cobroPendiente`)]);
+  if (!n || !todas?.orden) return new Response('sin orden', { status: 404 });
+  let v = null, pend = null; // la última orden y, si no está pagada, las anteriores que quedaron abiertas
+  for (const o of PF.conPrevias(todas).filter(o => o.via !== 'yappy')) { const x = await pfConsultar(env, o.orden); if (x.aprobada && (TP.montoCuadra(x.monto, esperado(n, o.concepto)) || TP.montoCuadra(x.monto, o.monto))) { v = x; pend = o; break; } }
+  if (!v) return new Response('no aprobada', { status: 402 });
   if (await DB.yaProcesado(env, 'tp_' + pend.orden)) return new Response('ok'); // el mismo pago dos veces no registra dos pagos
   const p = await registrar(env, n, { concepto: pend.concepto, monto: v.monto, metodo: 'Tilopay', codOper: v.id || pend.orden, guardar: !!pend.guardar });
   return new Response(JSON.stringify({ ok: true, pago: p.id }), { headers: { 'content-type': 'application/json' } });

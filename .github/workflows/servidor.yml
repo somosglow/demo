@@ -12,6 +12,7 @@ on:
     branches: [main]
     paths: ['servidor/asistente/**', 'plataforma/js/flujos.js', '.github/workflows/servidor.yml']
 concurrency: servidor
+permissions: { contents: read }
 jobs:
   publicar:
     runs-on: ubuntu-latest

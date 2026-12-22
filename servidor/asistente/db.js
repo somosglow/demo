@@ -211,6 +211,13 @@ export async function enLista(env, padre, col, campo, valores) {
     out.push(...(j || []).filter(x => x.document).map(x => doc(x.document))); }
   return out;
 }
+/** Lee muchos documentos por su ruta en una sola petición. Devuelve { ruta: documento }. */
+export async function leerVarios(env, rutas) {
+  const raiz = base(env).replace('https://firestore.googleapis.com/v1/', ''), out = {}; const unicas = [...new Set(rutas)];
+  for (let i = 0; i < unicas.length; i += 300) { const j = await api(env, `${base(env)}:batchGet`, { method: 'POST', body: JSON.stringify({ documents: unicas.slice(i, i + 300).map(r => `${raiz}/${r}`) }) });
+    (j || []).filter(x => x.found).forEach(x => { out[x.found.name.slice(raiz.length + 1)] = doc(x.found); }); }
+  return out;
+}
 /** Escribe muchos documentos en pocas peticiones (Cloudflare limita las peticiones por visita y antes se podían perder servicios o clientes). */
 export async function escribirLote(env, docs) {
   const raiz = base(env).replace('https://firestore.googleapis.com/v1/', '');

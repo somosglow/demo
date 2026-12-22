@@ -891,3 +891,18 @@ table.t tr:hover td{background:color-mix(in srgb,var(--brand) 4%,transparent)}
 /* Max 2-dic: en celular las tiras de categorías y reseñas salían 2–4 px de la pantalla (margen negativo mayor que el relleno). */
 @media(max-width:900px){.ex .ex-marq,.ex .ex-cats2{margin-left:calc(-1 * clamp(16px,4vw,40px));margin-right:calc(-1 * clamp(16px,4vw,40px))}.ex .ex-cats2{padding-left:clamp(16px,4vw,40px);padding-right:clamp(16px,4vw,40px)}}
 .cargando{width:28px;height:28px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--brand);animation:girar .9s linear infinite}@keyframes girar{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.cargando{animation:none}}
+
+/* ===== Pasos de la reserva: entran desde el lado al que vas ===== */
+.cl-main.va{animation:pasoVa .38s cubic-bezier(.2,.8,.2,1) both}.cl-main.vuelve{animation:pasoVuelve .38s cubic-bezier(.2,.8,.2,1) both}
+@keyframes pasoVa{from{opacity:0;transform:translateX(34px)}}@keyframes pasoVuelve{from{opacity:0;transform:translateX(-34px)}}
+/* ===== Reserva exprés ===== */
+.xp{margin-top:14px;padding:16px;border-radius:22px;background:var(--card);border:1.5px solid color-mix(in srgb,var(--brand) 45%,var(--line));box-shadow:0 16px 40px -22px var(--brand)}
+.xp-top{display:flex;align-items:center;gap:12px}.xp-ic{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;flex:none;background:var(--grad);color:var(--ink)}
+.xp-p{font-size:20px;text-align:right;line-height:1.1}.xp-p small{display:block}.xp-hs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.xp-hs button{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;padding:10px 4px;border-radius:15px;background:var(--grad);color:var(--ink);transition:transform .15s,box-shadow .2s;box-shadow:0 10px 20px -14px var(--brand)}
+.xp-hs button small{display:block;font-size:11.5px;font-weight:600;opacity:.8}.xp-hs button b{font-size:15.5px;white-space:nowrap}
+.xp-hs button:active{transform:scale(.95)}.xp-hs button:focus-visible,.xp-mas:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.xp-mas{all:unset;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;width:100%;margin-top:12px;font-size:12.5px;color:var(--mut)}
+/* ===== Mientras carga: silueta de la app en vez de pantalla en blanco ===== */
+.sk{max-width:560px;margin:0 auto;padding:18px}.sk i{display:block;border-radius:18px;background:linear-gradient(100deg,rgba(127,127,140,.13) 30%,rgba(127,127,140,.26) 50%,rgba(127,127,140,.13) 70%);background-size:220% 100%;animation:sk 1.3s linear infinite;margin-bottom:12px}
+@keyframes sk{from{background-position:120% 0}to{background-position:-100% 0}}

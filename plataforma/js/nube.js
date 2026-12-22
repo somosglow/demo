@@ -62,10 +62,24 @@ function limpiarSubs() { subs.forEach(f => { try { f(); } catch (e) {} }); subs 
 /* Firestore no acepta listas dentro de listas (por ejemplo, el horario [["09:00","18:00"]]): se guardan como texto y se recuperan al leer. */
 const empacar = v => Array.isArray(v) ? (v.some(Array.isArray) ? { _na: JSON.stringify(v) } : v.map(empacar)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, empacar(x)])) : v;
 const desempacar = v => Array.isArray(v) ? v.map(desempacar) : v && typeof v === 'object' ? (typeof v._na === 'string' && Object.keys(v).length === 1 ? JSON.parse(v._na) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, desempacar(x)]))) : v;
-const limpio = o => { const x = desempacar({ ...o }); delete x._autor; return x; };
+/* Todo lo que llega de la nube pasa por aquí antes de pintarse. Los textos se escapan con esc() al mostrarlos; esto cubre lo que va dentro de
+   estilos y atributos (imágenes, colores, identificadores y estados), para que nadie meta código por ahí. */
+const IMG = /^(data:image\/(png|jpe?g|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+|https:\/\/[^\s"'()<>\\]+|img\/[\w./-]+)$/;
+const FOTOS = ['logo', 'portada', 'foto', 'firma', 'fotoAntes', 'fotoDespues'], COLORES = ['color', 'color2'];
+const CODIGOS = ['tid', 'cid', 'bid', 'pid', 'sid', 'staffId', 'slug', 'codigo', 'estado', 'origen', 'metodo', 'inicio', 'creado', 'fecha', 'vence', 'sucursal', 'tipo', 'plan', 'canal', 'para', 'flujo', 'cumple', 'hora', 'tel'];
+export function sano(x, prof = 0) {
+  if (Array.isArray(x)) return x.map(v => prof < 6 ? sano(v, prof + 1) : v); if (!x || typeof x !== 'object') return x;
+  for (const k of Object.keys(x)) { const v = x[k];
+    if (typeof v === 'string') { if (FOTOS.includes(k)) { if (v && !IMG.test(v)) x[k] = ''; } else if (COLORES.includes(k)) { if (!/^#[0-9a-f]{3,8}$/i.test(v)) x[k] = '#FF7A59'; } else if (CODIGOS.includes(k) && /[<>"'`]/.test(v)) x[k] = v.replace(/[<>"'`]/g, ''); }
+    else if (k === 'galeria' && Array.isArray(v)) x[k] = v.filter(g => typeof g !== 'string' || IMG.test(g)).map(g => sano(g, prof + 1));
+    else if (v && typeof v === 'object' && prof < 6) x[k] = sano(v, prof + 1); }
+  return x;
+}
+const limpio = o => { const x = sano(desempacar({ ...o })); delete x._autor; return x; };
+const idSano = d => /^[\w.:-]{1,120}$/.test(d.id);
 function oir(ref, col, tid, mapa = d => d) {
   subs.push(fb.onSnapshot(ref, snap => {
-    const docs = snap.docs.map(d => mapa(limpio({ id: d.id, ...d.data() }))).filter(Boolean);
+    const docs = snap.docs.filter(idSano).map(d => mapa(limpio({ id: d.id, ...d.data() }))).filter(Boolean);
     S._remoto(col, docs, { reemplazarTid: tid });
   }, e => console.warn('nube', col, e.code || e.message)));
 }
@@ -75,9 +89,10 @@ export async function abrirNegocio(tid) {
   const t = await fb.getDoc(fb.doc(fs, 'negocios', tid));
   if (!t.exists() && S.tenant(tid)) await subirTodo(tid); // primera vez: sube lo que ya está en este equipo
   subs.push(fb.onSnapshot(fb.doc(fs, 'negocios', tid), d => { if (d.exists()) S._remoto('tenants', [limpio({ id: d.id, ...d.data() })]); }));
-  let pins = {};
+  let pins = {}, equipo = {}; // PIN, comisión, teléfono y correo del equipo viven en privado (la ficha pública solo lleva lo que ve el cliente)
+  subs.push(fb.onSnapshot(fb.doc(fs, 'negocios', tid, 'privado', 'equipo'), d => { equipo = d.exists() ? sano(d.data()) : {}; S._remoto('staff', S._col('staff').filter(m => m.tid === tid && equipo[m.id]).map(m => ({ id: m.id, ...equipo[m.id] }))); }));
   subs.push(fb.onSnapshot(fb.doc(fs, 'negocios', tid, 'privado', 'pins'), d => { pins = d.exists() ? d.data() : {}; S._remoto('staff', S._col('staff').filter(m => m.tid === tid && pins[m.id]).map(m => ({ id: m.id, pin: pins[m.id] }))); }));
-  S.COLECCIONES.filter(c => c !== 'tenants' && !DE_GLOW.includes(c)).forEach(c => oir(fb.collection(fs, 'negocios', tid, c), c, tid, c === 'staff' ? m => (pins[m.id] ? { ...m, pin: pins[m.id] } : m) : undefined));
+  S.COLECCIONES.filter(c => c !== 'tenants' && !DE_GLOW.includes(c)).forEach(c => oir(fb.collection(fs, 'negocios', tid, c), c, tid, c === 'staff' ? m => ({ ...m, ...(equipo[m.id] || {}), ...(pins[m.id] ? { pin: pins[m.id] } : {}) }) : undefined));
 }
 /** App del cliente: lo público del negocio y las horas ocupadas (sin datos de otros clientes). */
 export async function abrirCliente(tid) {
@@ -88,7 +103,7 @@ export async function abrirCliente(tid) {
   const desde = new Date(Date.now() - 36 * 3600e3).toISOString().slice(0, 10);
   subs.push(fb.onSnapshot(fb.query(fb.collection(fs, 'negocios', tid, 'ocupado'), fb.where('inicio', '>=', desde)), snap => {
     const mias = new Set(S._col('bookings').filter(b => b.tid === tid && b.cid).map(b => b.id));
-    S._remoto('bookings', snap.docs.filter(d => !mias.has(d.id)).map(d => ({ id: d.id, tid, ...d.data() }))); // sin reemplazar: no borra las citas propias del cliente
+    S._remoto('bookings', snap.docs.filter(d => idSano(d) && !mias.has(d.id)).map(d => ({ id: d.id, tid, ...sano(d.data()) }))); // sin reemplazar: no borra las citas propias del cliente
   }));
 }
 /** Panel de Glow (solo administradores): todos los negocios y los cobros, aliados y comisiones de Glow. */
@@ -136,7 +151,8 @@ export async function vaciar() {
 }
 function escribir(b, col, o) {
   const d = empacar(JSON.parse(JSON.stringify(o))); if (usuario?.isAnonymous) d._autor = usuario.uid;
-  if (col === 'staff') { const pin = d.pin; delete d.pin; if (pin != null) b.set(fb.doc(fs, 'negocios', o.tid, 'privado', 'pins'), { [o.id]: String(pin) }, { merge: true }); }
+  if (col === 'staff') { const pin = d.pin; delete d.pin; if (pin != null) b.set(fb.doc(fs, 'negocios', o.tid, 'privado', 'pins'), { [o.id]: String(pin) }, { merge: true });
+    const priv = {}; ['comision', 'tel', 'email'].forEach(k => { if (d[k] != null) priv[k] = d[k]; delete d[k]; }); if (Object.keys(priv).length && !usuario?.isAnonymous) b.set(fb.doc(fs, 'negocios', o.tid, 'privado', 'equipo'), { [o.id]: priv }, { merge: true }); }
   if (col === 'tenants') { d.publico = d.demo ? false : d.publico !== false;
     // la ficha del negocio es pública: el código de invitación y el correo del dueño van aparte, en privado/acceso
     const inv = d.invitacion; ['invitacion', 'duenoCorreo'].forEach(k => delete d[k]);

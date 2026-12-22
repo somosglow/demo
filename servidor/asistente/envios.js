@@ -53,45 +53,49 @@ async function pendientes(env, negocios) {
 /** ¿Este negocio ya envía WhatsApp de verdad? ENVIO_NEGOCIOS = lista de ids o slugs, o "*" para todos los activos ("*,-slug" = todos menos ese). */
 export const permitido = (env, n) => { const l = String(env.ENVIO_NEGOCIOS || '').split(',').map(x => x.trim()).filter(Boolean); return !l.includes('-' + n.slug) && (l.includes(n.id) || l.includes(n.slug) || l.includes('*')); };
 
-/** Lo que llama el Cron Trigger. Devuelve un resumen por negocio (también sale en los logs del Worker). Si un negocio falla, los demás siguen. */
+/** Lo que llama el Cron Trigger. Devuelve un resumen por negocio (también sale en los logs del Worker).
+    Junta la cola de todos los negocios: lee todo en un par de peticiones, aparta los mensajes, los manda y guarda el resultado de una vez. */
 export async function enviarPendientes(env) {
-  const real = env.ENVIO_REAL === '1'; const resumen = [], fallos = []; const c = { errores: 0 };
-  const negocios = await DB.negociosReales(env); const cola = await pendientes(env, negocios);
+  const real = env.ENVIO_REAL === '1'; const resumen = [], fallos = []; let quedan = +(env.TOPE_ENVIOS || 30); // mensajes por corrida; el resto sale 5 minutos después
+  const negocios = await DB.negociosReales(env); const cola = await pendientes(env, negocios); const activos = [], cambios = [];
   for (const n of negocios) {
-    try { const r = await delNegocio(env, n, await cola(n), { real, c }); if (r) resumen.push(r); }
-    catch (e) { console.error('envios', n.id, e.message); fallos.push(`${n.id}: ${e.message}`); }
+    try {
+      let pend = await cola(n); if (!pend.length) continue;
+      // Avisos viejos (más de 12 h en cola, p. ej. mientras el envío estaba apagado) no se mandan tarde: quedan "vencido".
+      const limite = new Date(Date.parse(DB.ahoraEn(DB.tzDe(n)) + ':00Z') - 12 * 3600e3).toISOString().slice(0, 16); const viejo = m => m.fecha && String(m.fecha).slice(0, 16) < limite;
+      if (real) pend.filter(viejo).forEach(m => cambios.push([`negocios/${n.id}/outbox/${m.id}`, { estado: 'vencido' }]));
+      pend = pend.filter(m => !viejo(m)); if (!pend.length) continue;
+      if (real && permitido(env, n)) activos.push({ n, pend, hoy: DB.hoyEn(DB.tzDe(n)) }); else resumen.push({ negocio: n.id, total: pend.length, real: false, por: {} }); // ensayo: no se toca nada
+    } catch (e) { console.error('envios', n.id, e.message); fallos.push(`${n.id}: ${e.message}`); }
   }
-  if (real) await DB.escribir(env, 'sistema/salud', { erroresWhatsApp: c.errores }).catch(() => {});
+  const docs = activos.length ? await DB.leerVarios(env, activos.flatMap(({ n, hoy }) => [`negocios/${n.id}/privado/canales`, `topes/${n.id}_${hoy}`])) : {}; const van = [];
+  for (const { n, pend, hoy } of activos) {
+    try {
+      const canales = docs[`negocios/${n.id}/privado/canales`] || {}, topes = Object.fromEntries(Object.entries(docs[`topes/${n.id}_${hoy}`] || {}).filter(([k]) => /^t\d+$/.test(k)).map(([k, v]) => [k.slice(1), +v || 0]));
+      const propio = canales.whatsapp?.token && n.cuentas?.whatsapp; const phoneId = propio ? n.cuentas.whatsapp : env.GLOW_WA_PHONE_ID, token = propio ? canales.whatsapp.token : env.GLOW_WA_TOKEN;
+      const plantilla = canales.whatsapp?.plantilla || env.WA_PLANTILLA || '';
+      const ventana = plantilla ? new Set() : await DB.ventana24h(env, n.id); // con plantilla aprobada no hace falta: sirve dentro y fuera de las 24 h
+      const plan = planear(pend, { enviadosHoy: topes, ventana, plantilla, codigo: codigoTel(n) });
+      const r = { negocio: n.id, total: plan.length, real: true, por: {} }; plan.forEach(p => { r.por[p.accion] = (r.por[p.accion] || 0) + 1; }); resumen.push(r);
+      if (!phoneId || !token) { r.sinNumero = true; continue; } // sin número configurado: no se toca nada
+      for (const { m, accion } of plan) { const ruta = `negocios/${n.id}/outbox/${m.id}`;
+        if (accion !== 'texto' && accion !== 'plantilla') cambios.push([ruta, { estado: accion }]);
+        else if (quedan-- > 0) { van.push({ n, m, accion, ruta, phoneId, token, plantilla, propio, topes, hoy, para: paraWA(m.tel, codigoTel(n)) }); cambios.push([ruta, { estado: 'enviando' }]); } }
+    } catch (e) { console.error('envios', n.id, e.message); fallos.push(`${n.id}: ${e.message}`); }
+  }
+  // se apartan todos antes de enviar: si la base falla, no se manda (así nadie recibe el mismo mensaje cada 5 minutos)
+  if (cambios.length) await DB.escribirLote(env, cambios);
+  const fin = [], cuentas = {}; let errores = 0;
+  for (const x of van) {
+    let res, j = {};
+    try { res = await fetch(`${GRAPH}/${x.phoneId}/messages`, { method: 'POST', headers: { authorization: `Bearer ${x.token}`, 'content-type': 'application/json' }, body: JSON.stringify(cuerpoWA(x.accion, x.para, x.m.texto, { plantilla: x.plantilla, negocio: x.n.nombre })) }); j = await res.json().catch(() => ({})); } catch (e) { j = { error: { message: e.message } }; }
+    if (res?.ok) { fin.push([x.ruta, { estado: 'enviado', wa: { id: j.messages?.[0]?.id || '', modo: x.accion, desde: x.propio ? 'negocio' : 'glow', fecha: DB.ahoraPA() } }]);
+      const c = (cuentas[`topes/${x.n.id}_${x.hoy}`] ||= { tid: x.n.id, dia: x.hoy }); c['t' + x.para] = (c['t' + x.para] ?? (x.topes[x.para] || 0)) + 1; }
+    else { errores++; fin.push([x.ruta, { estado: 'error', wa: { error: String(j.error?.message || res?.status).slice(0, 200), fecha: DB.ahoraPA() } }]); }
+  }
+  if (real) fin.push(['sistema/salud', { erroresWhatsApp: errores }]);
+  if (fin.length) await DB.escribirLote(env, fin);
   console.log('envios', real ? 'REAL' : 'ensayo', JSON.stringify(resumen));
   if (fallos.length) throw new Error(`${fallos.length} negocio(s) sin envíos. ${fallos[0]}`);
   return resumen;
-}
-async function delNegocio(env, n, pend, { real, c }) {
-  if (!pend.length) return null;
-  // Avisos viejos (más de 12 h en cola, p. ej. mientras el envío estaba apagado) no se mandan tarde: quedan "vencido".
-  const limite = new Date(Date.parse(DB.ahoraEn(DB.tzDe(n)) + ':00Z') - 12 * 3600e3).toISOString().slice(0, 16);
-  const viejos = pend.filter(m => m.fecha && String(m.fecha).slice(0, 16) < limite); pend = pend.filter(m => !viejos.includes(m));
-  if (real) for (const m of viejos) await DB.marcarEnvio(env, n.id, m.id, { estado: 'vencido' });
-  if (!pend.length) return null;
-  n.canales = await DB.canales(env, n.id);
-  const hoy = DB.hoyEn(DB.tzDe(n)); const topes = await DB.topesDelDia(env, n.id, hoy);
-  const ventana = await DB.ventana24h(env, n.id);
-  const propio = n.canales?.whatsapp?.token && n.cuentas?.whatsapp;
-  const phoneId = propio ? n.cuentas.whatsapp : env.GLOW_WA_PHONE_ID; const token = propio ? n.canales.whatsapp.token : env.GLOW_WA_TOKEN;
-  const plantilla = n.canales?.whatsapp?.plantilla || env.WA_PLANTILLA || '';
-  const plan = planear(pend, { enviadosHoy: topes, ventana, plantilla, codigo: codigoTel(n) });
-  const r = { negocio: n.id, total: plan.length, por: {} }; plan.forEach(p => { r.por[p.accion] = (r.por[p.accion] || 0) + 1; });
-  r.real = real && permitido(env, n);
-  if (!r.real || !phoneId || !token) return r; // ensayo, o sin número configurado: no se toca nada
-  for (const { m, accion } of plan) {
-    if (accion !== 'texto' && accion !== 'plantilla') { await DB.marcarEnvio(env, n.id, m.id, { estado: accion }); continue; }
-    const para = paraWA(m.tel, codigoTel(n));
-    // se aparta antes de enviar: si la base falla, no se manda (así nadie recibe el mismo mensaje cada 5 minutos)
-    await DB.marcarEnvio(env, n.id, m.id, { estado: 'enviando' });
-    let res, j = {}; try { res = await fetch(`${GRAPH}/${phoneId}/messages`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify(cuerpoWA(accion, para, m.texto, { plantilla, negocio: n.nombre })) }); j = await res.json().catch(() => ({})); } catch (e) { j = { error: { message: e.message } }; }
-    if (res?.ok) { await DB.marcarEnvio(env, n.id, m.id, { estado: 'enviado', wa: { id: j.messages?.[0]?.id || '', modo: accion, desde: propio ? 'negocio' : 'glow', fecha: DB.ahoraPA() } }); await DB.sumarTope(env, n.id, hoy, para); }
-    else { c.errores++; await DB.marcarEnvio(env, n.id, m.id, { estado: 'error', wa: { error: String(j.error?.message || res?.status).slice(0, 200), fecha: DB.ahoraPA() } }); }
-  }
-  return r;
 }

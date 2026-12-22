@@ -28,16 +28,23 @@ export async function verificarToken(env, token, { fetcher = fetch, ahora = Date
 const RESERVADOS = new Set(['app', 'asistente', 'glow-demo', 'onboarding', 'plataforma', 'presentacion', 'propuesta', 'ventas', 'servidor', 'glow', 'crear', 'negocios', 'aliado', 'salud', 'assets', 'img', 'privacidad', 'terminos', 'eliminar-datos', 'panel', 'equipo', 'recepcion', 'admin', 'login', 'api', 'www']);
 const ID = /^[\w-]{3,40}$/; const SLUG = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const PLANES = ['Personal', 'Básico', 'Pro', 'Business']; const TIPOS = ['barberia', 'unas', 'salon', 'spa', 'estetica', 'pestanas', 'facial', 'tatuajes', 'dental', 'fisio', 'otro']; // los mismos de store.js → TIPOS
+export const PRIVADO_EQUIPO = ['pin', 'comision', 'tel', 'email'];
 const SUBCOLS = { services: 80, staff: 30, products: 60, coupons: 10, packages: 20, clients: 1500 };
 const ymd = d => d.toISOString().slice(0, 10);
 const masDias = (f, n) => { const d = new Date(f + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return ymd(d); };
 const limpio = o => JSON.parse(JSON.stringify(o, (k, v) => typeof v === 'string' ? v.slice(0, k === 'logo' || k === 'portada' ? 400000 : 2000) : v));
 
+/** Código al azar imposible de adivinar (criptográfico, sin letras que se confunden). */
+export const codigoSeguro = n => [...crypto.getRandomValues(new Uint8Array(n))].map(x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
+/* Imágenes y colores: solo formatos conocidos (nada que pueda meter código en la página). */
+const IMG = /^(data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+|https:\/\/[^\s"'()<>\\]+)$/, COLOR = /^#[0-9a-f]{3,8}$/i;
 /** Arma el negocio a guardar: lo que manda la app, con lo sensible fijado por el servidor. */
 export function prepararNegocio(t, { uid, email, hoy, invitacion }) {
   if (!t || !ID.test(t.id || '') || !SLUG.test(t.slug || '') || !(String(t.nombre || '').trim().length >= 2)) throw new Error('Faltan datos del negocio');
   const prueba = masDias(hoy, 15);
   const { invitacion: _i, duenoCorreo: _c, ...resto } = t;
+  for (const k of ['logo', 'portada']) if (resto[k] && !IMG.test(resto[k])) resto[k] = '';
+  if (resto.color && !COLOR.test(resto.color)) resto.color = '#FF7A59'; if (resto.color2 && !COLOR.test(resto.color2)) resto.color2 = '#FFB547';
   return limpio({ ...resto, nombre: String(t.nombre).trim().slice(0, 60), plan: PLANES.includes(t.plan) ? t.plan : 'Básico', tipo: TIPOS.includes(t.tipo) ? t.tipo : 'salon',
     demo: false, prueba: false, publico: true, estado: 'activo', creado: new Date().toISOString(), duenoUid: uid, origen: 'registro',
     ref: String(t.ref || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20),
@@ -52,7 +59,7 @@ export async function crear(req, env, deps = {}) {
   let u; try { u = await (deps.verificar || verificarToken)(env, d.token); } catch (e) { return res({ error: e.message }, 401); }
   const reg = await DB.leer(env, `registros/${u.uid}`);
   if ((reg?.negocios || []).length >= 3) return res({ error: 'Ya registraste 3 negocios con esta cuenta. Escríbenos para agregar más.' }, 429);
-  const hoy = DB.hoyPA(); const invitacion = Math.random().toString(36).slice(2, 8).toUpperCase();
+  const hoy = DB.hoyPA(); const invitacion = codigoSeguro(6);
   let t; try { t = prepararNegocio(d.tenant, { uid: u.uid, email: u.email, hoy, invitacion }); } catch (e) { return res({ error: e.message }, 400); }
   t.terminos = { version: String(d.acepto.version).slice(0, 20), fecha: new Date().toISOString() };
   // de dónde vino (reel, comentario, anuncio): utm guardados por la página al entrar
@@ -71,11 +78,14 @@ export async function crear(req, env, deps = {}) {
   // código de invitación y datos del dueño: fuera de la ficha pública
   await DB.escribir(env, `negocios/${t.id}/privado/acceso`, { invitacion, duenoCorreo: u.email || '', terminos: { ...t.terminos, correo: u.email || '' } });
   await DB.escribir(env, `negocios/${t.id}/miembros/${u.uid}`, { codigo: invitacion, correo: u.email, rol: 'dueno', desde: new Date().toISOString() });
-  const docs = d.docs || {}; const escrituras = [];
+  const docs = d.docs || {}; const escrituras = [], equipo = {}, pins = {}; // PIN, comisión y teléfono del equipo: solo en privado
   for (const [col, max] of Object.entries(SUBCOLS)) for (const x of (Array.isArray(docs[col]) ? docs[col] : []).slice(0, max)) {
     if (!x || !ID.test(x.id || '')) continue;
-    escrituras.push([`negocios/${t.id}/${col}/${x.id}`, limpio({ ...x, tid: t.id })]);
+    const y = limpio({ ...x, tid: t.id });
+    if (col === 'staff') { const { pin, ...priv } = Object.fromEntries(PRIVADO_EQUIPO.filter(k => y[k] != null).map(k => [k, y[k]])); PRIVADO_EQUIPO.forEach(k => delete y[k]); equipo[x.id] = priv; if (pin != null) pins[x.id] = String(pin); }
+    escrituras.push([`negocios/${t.id}/${col}/${x.id}`, y]);
   }
+  if (Object.keys(equipo).length) escrituras.push([`negocios/${t.id}/privado/equipo`, equipo]); if (Object.keys(pins).length) escrituras.push([`negocios/${t.id}/privado/pins`, pins]);
   if (escrituras.length) await DB.escribirLote(env, escrituras);
   await DB.escribir(env, `registros/${u.uid}`, { correo: u.email, negocios: [...(reg?.negocios || []), t.id], ultimo: DB.ahoraPA() });
   await DB.escribir(env, `negocios/glow/outbox/r${t.id}`, { tid: 'glow', canal: 'Panel', para: 'glow', tipo: 'Nuevo salón', estado: 'entregado', fecha: DB.ahoraPA(),
@@ -115,6 +125,7 @@ export async function leerPrecios(req, env, fetcher = fetch, modo = 'precios') {
   if (!fotos.length || fotos.some(m => !m)) return res({ error: 'Foto inválida' }, 400);
   if (fotos.reduce((a, m) => a + m[2].length, 0) > 12_000_000) return res({ error: 'Las fotos son muy pesadas' }, 413);
   if (!env.ANTHROPIC_API_KEY) return res({ error: 'sin-ia' }, 503);
+  if (env.FIREBASE_SERVICE_ACCOUNT) try { await verificarToken(env, d.token); } catch (e) { return res({ error: 'Inicia sesión para leer fotos con IA' }, 401); } // solo dueños con cuenta: la IA cuesta
   const r = await fetcher('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({ model: env.MODELO_VISION || env.MODELO || 'claude-sonnet-5-5', max_tokens: modo === 'clientes' ? 8000 : 4000, messages: [{ role: 'user', content: [
       ...fotos.map(m => ({ type: 'image', source: { type: 'base64', media_type: m[1], data: m[2] } })),

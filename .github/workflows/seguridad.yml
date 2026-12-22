@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
     paths: ['plataforma/firestore.rules', 'servidor/seguridad/**', '.github/workflows/seguridad.yml']
+permissions: { contents: read }
 jobs:
   reglas:
     runs-on: ubuntu-latest

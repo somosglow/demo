@@ -25,7 +25,8 @@ function mundo(base, op = {}) {
     if (!url.includes('firestore')) return op.tilopay ? op.tilopay(url, o, log) : R({});
     let p = decodeURIComponent(url.split('/documents')[1].split('?')[0]).replace(/^\//, ''); const q = new URLSearchParams(url.split('?')[1] || '');
     if (op.roto && op.roto.test(p)) return R({ error: { message: 'Quota exceeded.' } }, 429);
-    if (p.endsWith(':commit')) { JSON.parse(o.body).writes.forEach(w => { const k = w.update.name.replace(RAIZ, ''); m.set(k, { ...(m.get(k) || {}), ...deV({ mapValue: { fields: w.update.fields } }) }); }); return R({}); }
+    if (p.endsWith(':batchGet')) return R(JSON.parse(o.body).documents.map(d => d.replace(RAIZ, '')).map(k => m.has(k) ? { found: D(k, m.get(k)) } : { missing: k }));
+    if (p.endsWith(':commit')) { if (op.roto && JSON.parse(o.body).writes.some(w => op.roto.test(w.update.name.replace(RAIZ, '')))) return R({ error: { message: 'Quota exceeded.' } }, 429); JSON.parse(o.body).writes.forEach(w => { const k = w.update.name.replace(RAIZ, ''); m.set(k, { ...(m.get(k) || {}), ...deV({ mapValue: { fields: w.update.fields } }) }); }); return R({}); }
     if (p.endsWith(':runQuery')) { const s = JSON.parse(o.body).structuredQuery, f = s.from[0], padre = p.replace(/:runQuery$/, '');
       if (f.allDescendants && op.sinIndice) return R({ error: { message: 'The query requires an index' } }, 400);
       const r = [...m].filter(([k, v]) => { const t = k.split('/'); return t[t.length - 2] === f.collectionId && (f.allDescendants || k.split('/').slice(0, -2).join('/') === padre) && cumple(v, s.where); });
@@ -47,7 +48,7 @@ const salon = (id, x = {}) => ({ [`negocios/${id}`]: { id, nombre: 'Salón ' + i
   [`negocios/${id}/clients/c1`]: { nombre: 'Luis Vega', tel: '6123-4567' }, [`negocios/${id}/bookings/b1`]: { cid: 'c1', items: ['s1'], staffId: 'm1', inicio: en(110), estado: 'confirmada', codigo: 'GL-1', creado: en(-3000) } });
 
 for (const sinIndice of [false, true]) test(`recordatorios: un negocio con error no frena a los demás (${sinIndice ? 'sin' : 'con'} índice de grupo)`, async () => {
-  const volver = salto(); const w = mundo({ ...salon('aaa'), ...salon('bbb') }, { sinIndice, roto: /^negocios\/aaa\/services/ });
+  const volver = salto(); const w = mundo({ ...salon('aaa'), ...salon('bbb') }, { sinIndice, roto: /^negocios\/aaa\/outbox/ });
   try {
     const { generar } = await fresco('./recordatorios.js');
     await assert.rejects(generar(env()), /1 negocio/);
@@ -64,8 +65,8 @@ test('recordatorios: si el aviso no se pudo guardar, la cita no queda marcada (n
 
 test('escala: 60 negocios caben en las 50 peticiones por corrida', async () => {
   const volver = salto(); const b = {}; for (let i = 0; i < 60; i++) { Object.assign(b, salon('n' + i)); b[`negocios/n${i}/bookings/b1`].inicio = en(600); }
-  const w = mundo(b); try { const { generar } = await fresco('./recordatorios.js'); const { enviarPendientes } = await fresco('./envios.js'); const antes = w.log.http;
-    await generar(env()); await enviarPendientes(env({ ENVIO_REAL: '1' })); assert.ok(w.log.http - antes < 20, 'peticiones: ' + (w.log.http - antes)); } finally { w.fin(); volver(); }
+  const w = mundo(b); try { const { generar } = await fresco('./recordatorios.js'); const { enviarPendientes } = await import('./envios.js'); const antes = w.log.http;
+    assert.equal(await generar(env(), new Date('2027-01-05T03:01:00Z')), 60, 'salen los 60'); await enviarPendientes(env({ ENVIO_REAL: '1', ENVIO_NEGOCIOS: '*', GLOW_WA_PHONE_ID: '1', GLOW_WA_TOKEN: 't', WA_PLANTILLA: 'aviso' })); assert.equal(w.log.wa.length, 30, 'manda 30 y deja el resto para la siguiente'); assert.ok(w.log.http - antes <= 45, 'peticiones: ' + (w.log.http - antes)); } finally { w.fin(); volver(); }
 });
 
 test('envíos: aparta el mensaje antes de mandarlo; si la base falla no se manda', async () => {
@@ -142,4 +143,19 @@ test('dos personas a la misma hora en el mismo segundo: solo una se la lleva', a
     assert.equal(await pide('otro', '15:30'), false, 'ya ocupada'); assert.equal(await pide('otro', '15:30', { excl: 'z' }), true, 'cambiar su propia cita'); assert.equal(await pide('otro', '17:00'), true, 'cancelada libera');
     const [q] = [r.indexOf(true)]; assert.equal(await pide('cl' + q, '10:00'), true, 'la misma persona puede reintentar');
   } finally { w.fin(); }
+});
+
+test('pago a Glow: si abrió el pago dos veces y pagó el primero, también cuenta (y una sola vez)', async () => {
+  const pagada = 'gl1-vieja'; const w = mundo({ 'negocios/pag1': { id: 'pag1', nombre: 'P', plan: 'Básico', cobro: { pagos: 0, proximo: '2027-01-16' } }, 'negocios/pag1/privado/cobroPendiente': { orden: 'gl2-nueva', concepto: 'mensualidad', monto: 49, via: 'tilopay', previas: [{ orden: pagada, concepto: 'mensualidad', monto: 49, via: 'tilopay' }] } },
+    { tilopay: (url, o) => { if (/login/i.test(url)) return new Response(JSON.stringify({ access_token: 't' })); const b = JSON.parse(o.body || '{}'); return b.orderNumber === pagada ? consulta(b) : new Response(JSON.stringify({ response: [] })); } });
+  try { const C = await fresco('./cobros.js'); const E = env({ TILOPAY_KEY: 'k', TILOPAY_USER: 'u', TILOPAY_PASS: 'p' }); const pide = () => C.aviso(new Request('https://x/cobros/aviso?tid=pag1', { method: 'POST', body: '{}' }), E);
+    assert.equal((await pide()).status, 200); assert.equal(w.m.get('negocios/pag1').cobro.pagos, 1); await pide(); assert.equal(w.m.get('negocios/pag1').cobro.pagos, 1);
+  } finally { w.fin(); }
+});
+
+test('registro: comisión, teléfono y PIN del equipo no quedan en la ficha pública; logos y colores raros se descartan', async () => {
+  const w = mundo({}); try { const { crear, codigoSeguro } = await fresco('./registro.js'); assert.match(codigoSeguro(6), /^[A-Z2-9]{6}$/);
+    await crear(new Request('https://x', { method: 'POST', body: JSON.stringify({ token: 't', acepto: { version: '1' }, tenant: { id: 'seg1', slug: 'seg', nombre: 'Seg', logo: 'x) "><script>', color: 'red;}' }, docs: { staff: [{ id: 'm01', nombre: 'Ana', comision: 45, tel: '6000-0000', pin: '1234' }] } }) }), env(), { verificar: async () => ({ uid: 'u1', email: 'a@b.co' }) });
+    const m = w.m.get('negocios/seg1/staff/m01'); assert.deepEqual(['comision', 'tel', 'pin'].filter(k => k in m), []); assert.equal(w.m.get('negocios/seg1/privado/equipo').m01.comision, 45); assert.equal(w.m.get('negocios/seg1/privado/pins').m01, '1234');
+    assert.equal(w.m.get('negocios/seg1').logo, ''); assert.equal(w.m.get('negocios/seg1').color, '#FF7A59'); } finally { w.fin(); }
 });

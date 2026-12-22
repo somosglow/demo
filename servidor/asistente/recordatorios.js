@@ -62,32 +62,33 @@ async function citasPorNegocio(env, negocios, completa) {
   return tid => Object.values(por[tid] || {});
 }
 
-/** Lo llama el Cron Trigger cada 5 minutos, antes de enviar la cola. Si un negocio falla, los demás siguen. */
+/** Lo llama el Cron Trigger cada 5 minutos, antes de enviar la cola.
+    Junta los recordatorios de todos los negocios y usa unas 4 peticiones en total (Cloudflare limita las peticiones por corrida).
+    El aviso y la marca de la cita se guardan juntos: o quedan los dos o ninguno. Si un negocio falla, los demás siguen. */
 export async function generar(env, reloj = new Date()) {
-  let total = 0; const fallos = []; const negocios = await DB.negociosReales(env); if (!negocios.length) return 0;
+  const fallos = []; const negocios = await DB.negociosReales(env); if (!negocios.length) return 0;
   const citasDe = await citasPorNegocio(env, negocios, reloj.getUTCHours() % 3 === 0 && reloj.getUTCMinutes() < 5);
-  for (const t of negocios) {
-    try { total += await delNegocio(env, t, citasDe(t.id)); } catch (e) { console.error('recordatorios', t.id, e.message); fallos.push(`${t.id}: ${e.message}`); }
-  }
+  const toca = negocios.map(t => { const ahora = DB.ahoraEn(DB.tzDe(t)); return { t, ahora, lista: porEnviar(t, citasDe(t.id), ahora).filter(x => x.b.cid) }; }).filter(x => x.lista.length); if (!toca.length) return 0;
+  const P = t => `negocios/${t.id}`;
+  const docs = await DB.leerVarios(env, toca.flatMap(({ t, lista }) => lista.flatMap(({ b }) => [`${P(t)}/clients/${b.cid}`, ...(b.staffId ? [`${P(t)}/staff/${b.staffId}`] : []), ...(b.items || []).map(i => `${P(t)}/services/${i}`)])));
+  const lotes = [];
+  for (const { t, ahora, lista } of toca) try {
+    const link = `https://somosglowapp.com/${t.slug}`; const lote = [];
+    for (const { b, k } of lista) {
+      const cliente = docs[`${P(t)}/clients/${b.cid}`]; if (!cliente?.tel) continue;
+      const servicios = Object.fromEntries((b.items || []).map(i => [i, docs[`${P(t)}/services/${i}`]]));
+      const v = variables(t, b, { cliente, profesional: docs[`${P(t)}/staff/${b.staffId}`], servicios, link });
+      const f = flujo(k); const id = `r${k === 'rec24' ? '24' : 'an'}_${b.id}`.replace(/[^\w-]/g, '').slice(0, 60);
+      lote.push([`${P(t)}/outbox/${id}`, { tid: t.id, flujo: k, tipo: f?.n || 'Recordatorio', canal: 'WhatsApp', para: 'cliente', grupo: f?.g || 'Citas', cid: cliente.id, bid: b.id, tel: cliente.tel, texto: rellenar(texto(t, k), v), estado: 'pendiente', fecha: ahora, origen: 'servidor' }],
+        [`${P(t)}/bookings/${b.id}`, { auto: { ...(b.auto || {}), [k === 'rec24' ? 'rec24' : 'antes']: 1 } }]);
+    }
+    if (lote.length) lotes.push([t.id, lote]);
+  } catch (e) { console.error('recordatorios', t.id, e.message); fallos.push(`${t.id}: ${e.message}`); }
+  let total = lotes.reduce((a, [, l]) => a + l.length / 2, 0);
+  if (total) try { await DB.escribirLote(env, lotes.flatMap(([, l]) => l)); }
+  catch (e) { // algo no se pudo guardar: negocio por negocio, para que uno solo no frene a todos
+    for (const [id, l] of lotes) try { await DB.escribirLote(env, l); } catch (x) { total -= l.length / 2; fallos.push(`${id}: ${x.message}`); } }
   if (total) console.log('recordatorios', total);
   if (fallos.length) throw new Error(`${fallos.length} negocio(s) sin recordatorios. ${fallos[0]}`);
-  return total;
-}
-async function delNegocio(env, t, citas) {
-  const ahora = DB.ahoraEn(DB.tzDe(t)); // cada negocio en su propia hora local (multipaís)
-  const toca = porEnviar(t, citas, ahora); if (!toca.length) return 0; let total = 0;
-  const [svs, eq] = await Promise.all([DB.lista(env, `negocios/${t.id}/services`), DB.lista(env, `negocios/${t.id}/staff`)]);
-  const servicios = Object.fromEntries(svs.map(s => [s.id, s])); const link = `https://somosglowapp.com/${t.slug}`;
-  for (const { b, k } of toca) {
-    const cliente = b.cid ? await DB.leer(env, `negocios/${t.id}/clients/${b.cid}`) : null; if (!cliente?.tel) continue;
-    const v = variables(t, b, { cliente, profesional: eq.find(m => m.id === b.staffId), servicios, link });
-    const f = flujo(k); const id = `r${k === 'rec24' ? '24' : 'an'}_${b.id}`.replace(/[^\w-]/g, '').slice(0, 60);
-    // primero el aviso (su id fijo evita duplicados) y después la marca: si algo falla a la mitad, el recordatorio no se pierde
-    try { await DB.escribir(env, `negocios/${t.id}/outbox/${id}`, { tid: t.id, flujo: k, tipo: f?.n || 'Recordatorio', canal: 'WhatsApp', para: 'cliente', grupo: f?.g || 'Citas', cid: cliente.id, bid: b.id, tel: cliente.tel,
-      texto: rellenar(texto(t, k), v), estado: 'pendiente', fecha: ahora, origen: 'servidor' }, { soloSiNuevo: true }); }
-    catch (e) { if (![400, 409].includes(e.status)) throw e; } // ya existía
-    await DB.escribir(env, `negocios/${t.id}/bookings/${b.id}`, { auto: { ...(b.auto || {}), [k === 'rec24' ? 'rec24' : 'antes']: 1 } });
-    total++;
-  }
   return total;
 }

@@ -25,6 +25,18 @@ for (const n of await DB.lista(env, 'negocios')) {
   movidos++;
 }
 console.log(`Invitaciones movidas a privado: ${movidos} negocio(s)`);
+/* Comisión, teléfono, correo y PIN del equipo: fuera de la ficha pública (la lee cualquiera) → privado/equipo y privado/pins. */
+let equipos = 0;
+for (const n of await DB.lista(env, 'negocios')) { if (!n?.id || n.id === 'glow') continue; const priv = {}, pins = {}, limpiar = [];
+  for (const m of await DB.lista(env, `negocios/${n.id}/staff`)) { const ks = ['comision', 'tel', 'email', 'pin'].filter(k => k in m); if (!ks.length) continue; limpiar.push([m.id, ks]);
+    priv[m.id] = Object.fromEntries(ks.filter(k => k !== 'pin' && m[k] != null).map(k => [k, m[k]])); if (m.pin != null) pins[m.id] = String(m.pin); }
+  if (!limpiar.length) continue;
+  const ya = (await DB.leer(env, `negocios/${n.id}/privado/equipo`)) || {}, yaP = (await DB.leer(env, `negocios/${n.id}/privado/pins`)) || {};
+  await DB.escribir(env, `negocios/${n.id}/privado/equipo`, Object.fromEntries(Object.entries(priv).map(([k, v]) => [k, { ...v, ...(ya[k] || {}) }])));
+  const np = Object.fromEntries(Object.entries(pins).filter(([k]) => !yaP[k])); if (Object.keys(np).length) await DB.escribir(env, `negocios/${n.id}/privado/pins`, np);
+  for (const [id, ks] of limpiar) await DB.borrarCampos(env, `negocios/${n.id}/staff/${id}`, ks);
+  equipos++; }
+console.log(`Datos privados del equipo movidos: ${equipos} negocio(s)`);
 
 /* ---------- token con permiso para las reglas ---------- */
 const b64 = o => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
@@ -47,6 +59,7 @@ const gt = (ruta, data) => ({ function: 'get', args: [{ exactValue: D + ruta }],
 const neg = { nombre: 'Salón A', plan: 'Pro', estado: 'activo', cobro: { proximo: '2027-01-16', pagos: 0, auto: false, prueba: '2027-01-16' } };
 const dueno = [ex('/admins/u1', false), ex('/negocios/t1/miembros/u1', true)];
 const extraño = [ex('/admins/u2', false), ex('/negocios/t1/miembros/u2', false)];
+const cita = { tid: 't1', cid: 'c1', items: ['s1'], staffId: 'm1', inicio: '2027-01-05T10:00', dur: 30, total: 10, bruto: 10, descuento: 0, estado: 'confirmada', pago: { pagado: 0 }, _autor: 'a1' };
 const casos = [
   ['Cualquiera ve la ficha pública del negocio', 'ALLOW', { path: D + '/negocios/t1', method: 'get' }, neg, []],
   ['Un extraño NO se une con un código inventado', 'DENY', { auth: auth('u2'), path: D + '/negocios/t1/miembros/u2', method: 'create', resource: { data: { codigo: 'HACK00', rol: 'dueno' } } }, null, [...extraño, ex('/negocios/t1/privado/acceso', true), gt('/negocios/t1/privado/acceso', { invitacion: 'REAL12' })]],
@@ -62,6 +75,13 @@ const casos = [
   ['El dueño NO pone un código en la ficha pública', 'DENY', { auth: auth('u1'), path: D + '/negocios/t1', method: 'update', resource: { data: { ...neg, invitacion: 'ABC123' } } }, neg, dueno],
   ['Un extraño NO cambia un negocio ajeno', 'DENY', { auth: auth('u2'), path: D + '/negocios/t1', method: 'update', resource: { data: { ...neg, nombre: 'X' } } }, neg, extraño],
   ['Un extraño NO lee los clientes de otro negocio', 'DENY', { auth: auth('u2'), path: D + '/negocios/t1/clients/c1', method: 'get' }, { nombre: 'Ana', tel: '6000-0000', _autor: 'a9' }, extraño],
+  ['Un cliente reserva normal', 'ALLOW', { auth: auth('a1', true), path: D + '/negocios/t1/bookings/b123', method: 'create', resource: { data: cita } }, null, []],
+  ['Un cliente NO bloquea la agenda con una cita de mil horas', 'DENY', { auth: auth('a1', true), path: D + '/negocios/t1/bookings/b123', method: 'create', resource: { data: { ...cita, dur: 60000 } } }, null, []],
+  ['Un cliente NO crea una cita ya pagada', 'DENY', { auth: auth('a1', true), path: D + '/negocios/t1/bookings/b123', method: 'create', resource: { data: { ...cita, pago: { pagado: 50 } } } }, null, []],
+  ['Un cliente NO confirma sin pagar una cita que espera su abono', 'DENY', { auth: auth('a1', true), path: D + '/negocios/t1/bookings/b123', method: 'update', resource: { data: { ...cita, estado: 'confirmada' } } }, { ...cita, estado: 'pendiente' }, []],
+  ['Un cliente cancela su cita', 'ALLOW', { auth: auth('a1', true), path: D + '/negocios/t1/bookings/b123', method: 'update', resource: { data: { ...cita, estado: 'cancelada' } } }, { ...cita, estado: 'pendiente' }, []],
+  ['Un cliente avisa que llegó', 'ALLOW', { auth: auth('a1', true), path: D + '/negocios/t1/bookings/b123', method: 'update', resource: { data: { ...cita, estado: 'llegó' } } }, cita, []],
+  ['Nadie toca el candado de horas', 'DENY', { auth: auth('u1'), path: D + '/candados/t1_m1_2027-01-05', method: 'create', resource: { data: { l: [] } } }, null, []],
 ];
 // el estado "suspendido": el dueño intenta volver a activo
 casos[10][2].resource.data.estado = 'activo';

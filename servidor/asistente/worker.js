@@ -98,7 +98,7 @@ export default {
   // Cada 5 minutos: manda los avisos de WhatsApp pendientes (en ensayo mientras ENVIO_REAL no sea "1").
   async scheduled(evento, env, ctx) {
     // primero se generan los recordatorios que tocan (24 h y un rato antes) y luego se envía toda la cola
-    ctx.waitUntil(SAL.latido(env, 'cron').then(() => generarRecordatorios(env)).then(() => SAL.latido(env, 'okRecordatorios')).catch(e => SAL.falla(env, 'recordatorios', e)).then(() => campanas(env)).then(() => SAL.latido(env, 'okCampanas')).catch(e => SAL.falla(env, 'campanas', e)).then(() => enviarPendientes(env)).then(() => SAL.latido(env, 'okEnvios')).catch(e => SAL.falla(env, 'envios', e)));
+    ctx.waitUntil(SAL.latido(env, 'cron').then(() => generarRecordatorios(env)).then(() => SAL.latido(env, 'okRecordatorios')).catch(e => SAL.falla(env, 'recordatorios', e)).then(() => enviarPendientes(env)).then(() => SAL.latido(env, 'okEnvios')).catch(e => SAL.falla(env, 'envios', e)).then(() => campanas(env)).then(() => SAL.latido(env, 'okCampanas')).catch(e => SAL.falla(env, 'campanas', e)));
     // Cobro automático de mensualidades: una vez al día, 8:00 a. m. de Panamá (13:00 UTC).
     ctx.waitUntil(PAG.liberarSinPagar(env).catch(e => console.error('liberar', e.message)));
     ctx.waitUntil(GLOW.suscribir(env).catch(e => console.error('glow suscribir', e)));
