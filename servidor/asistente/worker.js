@@ -47,7 +47,7 @@ export default {
       if (PAG.demasiados(req, 6)) return new Response(JSON.stringify({ error: 'Demasiados intentos. Espera un minuto.' }), { status: 429, headers: { 'content-type': 'application/json', ...PAG.cors() } });
       return WA.conectar(req, env, PAG.cors()).catch(e => { console.error('whatsapp', e); return new Response(JSON.stringify({ error: 'Error conectando WhatsApp' }), { status: 500, headers: { 'content-type': 'application/json', ...PAG.cors() } }); });
     }
-    if (url.pathname.startsWith('/pagos/') || ['/cobros/enlace', '/citas/guardar', '/diag', '/negocios/crear', '/negocios/capacitacion', '/negocios/leer-precios', '/negocios/leer-clientes'].includes(url.pathname)) {
+    if (url.pathname.startsWith('/pagos/') || ['/cobros/enlace', '/citas/guardar', '/citas/apartar', '/diag', '/negocios/crear', '/negocios/capacitacion', '/negocios/leer-precios', '/negocios/leer-clientes'].includes(url.pathname)) {
       const origenOk = PAG.fijarOrigen(req, env);
       if (req.method === 'OPTIONS') return new Response(null, { status: origenOk ? 204 : 403, headers: PAG.cors() });
       if (req.method === 'POST' && !origenOk) return new Response('origen no permitido', { status: 403 });
@@ -74,6 +74,7 @@ export default {
       if (url.pathname === '/pagos/probar' && req.method === 'POST') return PAG.probar(req).catch(falla);
       if (url.pathname === '/pagos/calentar') return PAG.calentar(req, env).catch(falla);
       if (url.pathname === '/citas/guardar' && req.method === 'POST') return PAG.guardarCita(req, env).catch(falla);
+      if (url.pathname === '/citas/apartar' && req.method === 'POST') return PAG.apartarCita(req, env).catch(falla);
       if (url.pathname === '/diag' && req.method === 'POST') return PAG.diag(req).catch(falla);
       if (url.pathname === '/cobros/enlace' && req.method === 'POST') return PAG.enlaceGlow(req, env, { montoMensual: COB.montoMensual, cuotaInstalacion: COB.cuotaInstalacion }).catch(falla);
       if (url.pathname === '/pagos/retorno') return PAG.retorno(req, env, { registrarGlow: COB.registrar, esperadoGlow: COB.esperado }).catch(e => { console.error('pagos', e); return new Response('Hubo un problema confirmando tu pago. Escríbenos y lo revisamos.', { status: 500 }); });

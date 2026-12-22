@@ -12,9 +12,9 @@ const campos = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, aV(
 
 /** base: { 'negocios/a': {...} }. op: { sinIndice, roto: /regex de rutas que fallan/, wa, tilopay } */
 function mundo(base, op = {}) {
-  const m = new Map(Object.entries(base)); const log = { http: 0, leidos: 0, wa: [], cobros: 0 };
+  const m = new Map(Object.entries(base)); const ver = {}; const log = { http: 0, leidos: 0, wa: [], cobros: 0 };
   const R = (o, status = 200) => new Response(JSON.stringify(o), { status });
-  const D = (k, v) => ({ name: RAIZ + k, fields: campos(v) });
+  const D = (k, v) => ({ name: RAIZ + k, fields: campos(v), updateTime: 'v' + (ver[k] || 0) });
   const cumple = (v, w) => { if (!w) return true; if (w.compositeFilter) return w.compositeFilter.filters.every(f => cumple(v, f)); const { field, op: o, value } = w.fieldFilter; const x = field.fieldPath.split('.').reduce((a, k) => a?.[k], v), y = deV(value);
     return o === 'EQUAL' ? x === y : o === 'IN' ? y.includes(x) : x == null ? false : o === 'GREATER_THAN_OR_EQUAL' ? x >= y : x < y; };
   const real = globalThis.fetch;
@@ -31,7 +31,7 @@ function mundo(base, op = {}) {
       const r = [...m].filter(([k, v]) => { const t = k.split('/'); return t[t.length - 2] === f.collectionId && (f.allDescendants || k.split('/').slice(0, -2).join('/') === padre) && cumple(v, s.where); });
       log.leidos += r.length || 1; return R(r.map(([k, v]) => ({ document: D(k, v) }))); }
     if (o.method === 'DELETE') { m.delete(p); return R({}); }
-    if (o.method === 'PATCH') { if (q.get('currentDocument.exists') === 'false' && m.has(p)) return R({ error: { message: 'existe' } }, 409); m.set(p, { ...(m.get(p) || {}), ...deV({ mapValue: { fields: JSON.parse(o.body).fields } }) }); return R({}); }
+    if (o.method === 'PATCH') { if (q.get('currentDocument.updateTime') && q.get('currentDocument.updateTime') !== 'v' + (ver[p] || 0)) return R({ error: { message: 'cambió' } }, 400); if (q.get('currentDocument.exists') === 'false' && m.has(p)) return R({ error: { message: 'existe' } }, 409); ver[p] = (ver[p] || 0) + 1; m.set(p, { ...(m.get(p) || {}), ...deV({ mapValue: { fields: JSON.parse(o.body).fields } }) }); return R({}); }
     if (p.split('/').length % 2) { const r = [...m].filter(([k]) => k.startsWith(p + '/') && k.split('/').length === p.split('/').length + 1); log.leidos += r.length; return R({ documents: r.map(([k, v]) => D(k, v)) }); }
     log.leidos++; return m.has(p) ? R(D(p, m.get(p))) : R({}, 404);
   };
@@ -132,4 +132,14 @@ test('abono sin pagar: la hora se libera sola y la pagada se respeta', async () 
   const w = mundo({ ...P('b1', {}), ...P('b2', { pagado: 5, pendiente: false }, { estado: 'confirmada' }), 'porpagar/h_b3': { tid: 'h', bid: 'b3', vence: Date.now() + 1e6 } });
   try { const { liberarSinPagar } = await import('./pagos.js'); assert.equal(await liberarSinPagar(env()), 1); assert.equal(w.m.get('negocios/h/bookings/b1').estado, 'cancelada'); assert.equal(w.m.get('negocios/h/ocupado/b1').estado, 'cancelada');
     assert.equal(w.m.get('negocios/h/bookings/b2').estado, 'confirmada'); assert.deepEqual([...w.m.keys()].filter(k => k.startsWith('porpagar')), ['porpagar/h_b3']); } finally { w.fin(); }
+});
+
+test('dos personas a la misma hora en el mismo segundo: solo una se la lleva', async () => {
+  const w = mundo({ 'negocios/k/ocupado/z': { staffId: 'm1', inicio: '2027-01-05T15:00', dur: 60, estado: 'confirmada' }, 'negocios/k/ocupado/y': { staffId: 'm1', inicio: '2027-01-05T17:00', dur: 60, estado: 'cancelada' } });
+  const pide = (id, h, x = {}) => DB.apartarHora(env(), 'k', { id, staffId: 'm1', inicio: '2027-01-05T' + h, dur: 40, ...x });
+  try { const r = await Promise.all(Array.from({ length: 5 }, (_, i) => pide('cl' + i, '10:00'))); assert.equal(r.filter(Boolean).length, 1);
+    assert.equal(await pide('otro', '10:30'), false, 'se cruza'); assert.equal(await pide('otro', '10:40'), true, 'empieza justo al terminar'); assert.equal(await pide('otro', '10:00', { staffId: 'm2' }), true, 'otro profesional');
+    assert.equal(await pide('otro', '15:30'), false, 'ya ocupada'); assert.equal(await pide('otro', '15:30', { excl: 'z' }), true, 'cambiar su propia cita'); assert.equal(await pide('otro', '17:00'), true, 'cancelada libera');
+    const [q] = [r.indexOf(true)]; assert.equal(await pide('cl' + q, '10:00'), true, 'la misma persona puede reintentar');
+  } finally { w.fin(); }
 });

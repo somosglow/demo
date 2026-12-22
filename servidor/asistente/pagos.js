@@ -84,6 +84,12 @@ export async function liberarSinPagar(env) {
   }
   return n;
 }
+/** POST /citas/apartar { tid, quien, staffId, inicio, dur, excl }: la app lo pide justo antes de confirmar. { libre: true|false } */
+export async function apartarCita(req, env) {
+  const d = await req.json().catch(() => ({})); const ID = /^[\w-]{3,40}$/; const dur = Math.round(+d.dur);
+  if (!ID.test(d.tid || '') || !ID.test(d.quien || '') || !ID.test(d.staffId || '') || !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(d.inicio || '') || !(dur >= 5 && dur <= 720)) return json({ error: 'faltan datos' }, 400);
+  return json({ libre: await DB.apartarHora(env, d.tid, { id: d.quien, staffId: d.staffId, inicio: d.inicio, dur, excl: ID.test(d.excl || '') ? d.excl : '' }) });
+}
 /** POST /diag { donde, codigo, detalle }: errores de la app del cliente (para ver qué falla en cada celular). Solo va al registro. */
 export async function diag(req) {
   const d = await req.json().catch(() => ({}));

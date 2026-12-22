@@ -317,6 +317,12 @@ export function render(el, [slug]) {
     if (S.domicilioDe(T()) && st.dom?.modo === 'casa') { if (!st.dom.zona) return toast('Escoge tu zona', 'pin'); if ((st.dom.direccion || '').length < 6) return toast('Escribe tu dirección', 'pin'); }
     const tel = '+' + pais + ' ' + local; const promos = !!$('#f-promo')?.checked; localStorage.setItem(yoKey, JSON.stringify({ nombre, tel, telLocal: local, pais, promos }));
     const t = T(); const c = q(); const ya = st.reag ? (S.booking(st.reag)?.pago?.pagado || 0) : 0; /* al cambiar la hora, el abono ya pagado viaja a la nueva cita: no se cobra otra vez */ const ab = ya ? null : abonoDe(t, c.total, tel); const dep = ab && (ab.obligatorio || st.abonar) ? ab.monto : 0;
+    /* Candado en el servidor: si otra persona confirmó esta hora hace un segundo, se avisa y se escoge otra. */
+    if (!S.esClase(st.items[0])) {
+      if (st.apartando) return; st.apartando = true; if (!t.demo) toast('Apartando tu hora…', 'cal');
+      const esMia = await PG.apartar(t, { staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, dur: c.dur, excl: st.reag }); st.apartando = false;
+      if (!esMia) { toast('Esa hora se acaba de ocupar. Elige otra, por favor.', 'x'); st.hora = null; hora(); return; }
+    }
     const hacer = (metodo) => {
       try {
         const b = S.crearCita(tid, { items: st.items, extras: st.extras, staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, cliente: { nombre, tel, promos, consentimiento: S.iso(new Date()) }, nota, deposito: dep, metodo, origen: 'app', cupon: st.cupon, sucursal: st.suc, diseno: S.pideDiseno(T(), st.items) ? st.diseno : '', referencia: S.pideDiseno(T(), st.items) ? st.ref : null, domicilio: dom, ficha, reemplaza: st.reag });

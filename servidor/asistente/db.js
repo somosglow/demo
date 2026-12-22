@@ -129,10 +129,28 @@ export async function clientePorTel(env, n, tel) {
   return (await lista(env, `negocios/${n.id}/clients`)).find(x => dig(x.tel) === dig(tel)) || null;
 }
 
+/* Candado de horas: evita que dos personas tomen la misma hora en el mismo segundo.
+   Un documento por profesional y día (candados/{tid}_{staff}_{dia}) guarda quién está confirmando qué hora durante 60 s. Se escribe solo si nadie
+   lo cambió mientras tanto (updateTime) y después se revisan las horas ya ocupadas. true = la hora es tuya; false = alguien la tomó. */
+const activaOc = o => !['cancelada', 'no-show'].includes(o.estado);
+export async function apartarHora(env, tid, { id, staffId, inicio, dur, excl = '' }) {
+  const dia = inicio.slice(0, 10), a = toMin(inicio.slice(11, 16)), b = a + dur; const url = `${base(env)}/candados/${tid}_${staffId}_${dia}`; let mio = false;
+  for (let i = 0; i < 5 && !mio; i++) {
+    const crudo = await api(env, url); const l = (doc(crudo)?.l || []).filter(x => x.hasta > Date.now() && x.id !== id);
+    if (l.some(x => a < x.b && b > x.a)) return false;
+    const cond = crudo ? 'currentDocument.updateTime=' + encodeURIComponent(crudo.updateTime) : 'currentDocument.exists=false';
+    try { await api(env, `${url}?updateMask.fieldPaths=l&${cond}`, { method: 'PATCH', body: JSON.stringify({ fields: { l: aFS([...l, { id, a, b, hasta: Date.now() + 60e3 }]) } }) }); mio = true; }
+    catch (e) { if (![400, 409, 412].includes(e.status)) throw e; } // otra persona escribió primero: se vuelve a mirar
+  }
+  if (!mio) return false;
+  return !(await rango(env, `negocios/${tid}`, 'ocupado', 'inicio', dia, dia + '~')).some(o => o.staffId === staffId && o.id !== excl && o.id !== id && activaOc(o) && a < toMin(o.inicio.slice(11, 16)) + (o.dur || 30) && b > toMin(o.inicio.slice(11, 16)));
+}
+
 export async function crearCita(env, n, { servicio_id, profesional_id, inicio, nombre, telefono, origen, nota }) {
   const libres = await horasLibres(env, n.id, servicio_id, inicio.slice(0, 10), profesional_id);
   if (!libres.some(h => h.hora === inicio.slice(11, 16))) return { error: 'Esa hora ya no está libre. Ofrece otras.' };
   const s = await leer(env, `negocios/${n.id}/services/${servicio_id}`);
+  if (!(await apartarHora(env, n.id, { id: uid('ia'), staffId: profesional_id, inicio: inicio.slice(0, 16), dur: s.dur || 30 }))) return { error: 'Esa hora se acaba de ocupar. Ofrece otras.' };
   let c = await clientePorTel(env, n, telefono);
   if (!c) { c = { id: uid('c'), tid: n.id, nombre, tel: telefono, email: '', creado: ahora(), sellos: 0, notas: '', cumple: '', origen }; await escribir(env, `negocios/${n.id}/clients/${c.id}`, c); }
   const codigo = String(n.slug || 'GL').slice(0, 2).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
