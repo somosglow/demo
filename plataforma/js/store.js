@@ -783,19 +783,20 @@ export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#F
     fidelidad: { meta: 12, premio: 'Servicio gratis', regalo: 2, sello: 'logo', fondo: 'marca' }, referidos: { activo: true, pct: 10, sellos: 1 }, avisos: { h24: true, antes: 120, gracias: true, tetoca: 21 },
     sucursales: [{ id: 'principal', nombre: zona ? zona.split(',')[0] : 'Principal', dir: zona }], fila: true, idiomas: ['es', 'en'],
     cierres: [{ fecha: `${anio}-12-25`, motivo: 'Navidad' }, { fecha: `${anio + 1}-01-01`, motivo: 'Año Nuevo' }],
-    extras: (EXTRAS[tipo] || []).map(([n, p, d]) => ({ id: uid('e'), nombre: n, precio: p, dur: d })),
-    membresias: (MEMB[tipo] || []).map(([n, p, i]) => ({ id: uid('mb'), nombre: n, precio: p, incluye: i, activa: true })),
+    /* En un negocio real nada se vende sin que el dueño lo encienda: extras y productos los agrega él; membresías, paquete y cupón quedan como sugerencias apagadas. */
+    extras: (demo ? EXTRAS[tipo] || [] : []).map(([n, p, d]) => ({ id: uid('e'), nombre: n, precio: p, dur: d })),
+    membresias: (MEMB[tipo] || []).map(([n, p, i]) => ({ id: uid('mb'), nombre: n, precio: p, incluye: i, activa: !!demo })),
     lema: { barberia: 'Tu corte, a tu hora.', unas: 'Uñas perfectas, sin esperar.', salon: 'Tu estilo, a tu hora.', spa: 'Tu momento de calma.', estetica: 'Mírate increíble.', pestanas: 'Despierta lista.', facial: 'Tu piel, en buenas manos.', tatuajes: 'Tu idea, en tu piel.', dental: 'Tu cita, sin llamadas.', fisio: 'Tu cita, sin llamadas.' }[tipo] || 'Reserva en segundos.' };
-  t.geo = geoDe(t);
+  t.geo = geoDe(t); t.geoAprox = true; // centro del barrio: sirve para el mapa general, no para llevar a un cliente
   db.tenants.push(t);
   const P = PLANTILLAS[tipo] || PLANTILLAS.barberia;
   const lista = servicios && servicios.length ? servicios.map(x => [x.cat || 'Servicios', x.nombre, +x.dur || 30, +x.precio || 0]) : P.s;
   const sids = lista.map(([cat, n, dur, precio]) => { const s = { id: uid('s'), tid, cat, nombre: n, dur, precio, desde: false, precios: {} }; db.services.push(s); return s.id; });
   const colores = ['#FF7A59', '#7C5CFF', '#2EC5FF', '#3DDC97', '#FFB547', '#FF5C8A'];
   equipo.filter(Boolean).forEach((n, i) => db.staff.push({ id: uid('m'), tid, nombre: n, rol: i === 0 ? 'Dueño(a) · ' + (TIPOS[tipo] || '') : 'Profesional', color: colores[i % colores.length], pin: demo ? String(1111 * ((i % 9) + 1)).slice(0, 4) : String(1000 + Math.floor(Math.random() * 9000)), servicios: null, comision: 40, bloqueos: [], libres: [], sucursal: 'principal', bio: '', estadoFila: 'disponible' }));
-  (PRODUCTOS[tipo] || []).forEach(([n, p, st]) => db.products.push({ id: uid('p'), tid, nombre: n, precio: p, stock: st, minimo: 5, costo: +(p * 0.45).toFixed(2), vendidos: 0 }));
-  if (!ES_SALUD.includes(tipo)) db.coupons.push({ id: uid('u'), tid, codigo: 'BIENVENIDA10', tipo: 'pct', valor: 10, activo: true, usos: 0, max: 0, vence: '', nota: 'Primera visita' });
-  if (![...ES_SALUD, 'tatuajes'].includes(tipo)) db.packages.push({ id: uid('k'), tid, nombre: '5 visitas de ' + (db.services.find(x => x.id === sids[0])?.nombre || 'servicio'), servicio: sids[0], sesiones: 5, precio: +((db.services.find(x => x.id === sids[0])?.precio || 10) * 4.5).toFixed(2), dias: 120, activo: true });
+  if (demo) (PRODUCTOS[tipo] || []).forEach(([n, p, st]) => db.products.push({ id: uid('p'), tid, nombre: n, precio: p, stock: st, minimo: 5, costo: +(p * 0.45).toFixed(2), vendidos: 0 }));
+  if (!ES_SALUD.includes(tipo)) db.coupons.push({ id: uid('u'), tid, codigo: 'BIENVENIDA10', tipo: 'pct', valor: 10, activo: !!demo, usos: 0, max: 0, vence: '', nota: 'Primera visita' });
+  if (![...ES_SALUD, 'tatuajes'].includes(tipo)) db.packages.push({ id: uid('k'), tid, nombre: '5 visitas de ' + (db.services.find(x => x.id === sids[0])?.nombre || 'servicio'), servicio: sids[0], sesiones: 5, precio: +((db.services.find(x => x.id === sids[0])?.precio || 10) * 4.5).toFixed(2), dias: 120, activo: !!demo });
   if (!demo) { msg('glow', { canal: 'Panel', estado: 'entregado', tipo: 'Nuevo salón', texto: `${nombre} (${zona || tipo}) creó su app${t.ref ? ' con el link de ' + (aliado(t.ref)?.nombre || t.ref) : ''} y empezó sus ${PRUEBA_DIAS} días gratis.` });
     if (t.ref && aliado(t.ref)) msg('aliado:' + aliado(t.ref).codigo, { canal: 'WhatsApp', para: 'aliado', tipo: 'Nuevo registro', texto: `🙌 ${nombre} creó su app con tu link. Cuando pague su primer mes, tu comisión queda confirmada.` }); }
   save(); return t;

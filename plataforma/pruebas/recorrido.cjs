@@ -160,6 +160,13 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
     { const p = await nueva(br, true); await p.goto(B); await esperar(p, 900);
       prueba('un negocio real gana sobre un ejemplo con el mismo enlace', await S(p, S => { S._remoto('tenants', [{ id: 'real-1', slug: 'wanda-coronado', nombre: 'Real' }]); return S.tenant('wanda-coronado').id === 'real-1' && !!S.tenant('barberia-ejemplo').demo; })); }
 
+    { const p = await nueva(br, true); await p.context().grantPermissions(['geolocation']); await p.context().setGeolocation({ latitude: 8.98765, longitude: -79.51234, accuracy: 12 }); await p.goto(B); await esperar(p, 900);
+      const slug = await S(p, S => { const t = S.crearNegocio({ nombre: 'Local Nuevo', tipo: 'barberia', zona: 'San Francisco, Panamá', color: '#FF7A59', color2: '#FFB547', equipo: ['Ana'], plan: 'Básico' }); sessionStorage.setItem('glow.dueno.' + t.id, 1); return t.slug; });
+      const inv = await S(p, (S, g) => { const t = S.tenant(g); return S.products(t.id).length + S.packages(t.id).filter(k => k.activo).length + S.coupons(t.id).filter(k => k.activo).length + t.membresias.filter(m => m.activa).length + t.extras.length; }, slug); prueba('negocio nuevo no vende nada que el dueño no puso', inv === 0, String(inv));
+      await p.goto(B + '#/s/' + slug); await esperar(p, 1000); prueba('negocio nuevo sin ubicación exacta: no manda Waze a un punto inventado', !(await p.locator('a[href*="waze.com/ul?ll"]').count()));
+      await p.goto(B + '#/s/' + slug + '/panel/ajustes'); await esperar(p, 1000); await tocar(p, '[data-a=ubicar]'); await esperar(p, 600);
+      await p.goto(B + '#/s/' + slug); await esperar(p, 1000); prueba('con la ubicación guardada, Waze lleva a la puerta', !!(await p.locator('a[href*="ll=8.98765,-79.51234"]').count()), p.errs.join(' ')); }
+
     console.log('10. Cambiar la hora de una cita (Mis citas)');
     for (const slug of ['barberia-ejemplo', 'spa-ejemplo']) {
       const p = await nueva(br, true); await p.goto(B + '#/s/' + slug); await esperar(p, 1200);
