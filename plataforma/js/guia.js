@@ -59,6 +59,7 @@ export function render(el) {
     el.innerHTML = `<header class="top"><div class="wrap in-top"><a class="ico" href="#/">${ic('back')}</a><div class="g b">Guía de uso</div><img src="img/glow-logo-dark.png" style="height:22px" alt="Glow"></div></header>
     <main class="wrap" style="padding-bottom:60px">
       <div class="scroll-x" style="margin:16px -18px">${Object.entries(G).map(([kk, v]) => `<button class="chip ${k === kk ? 'on' : ''}" data-k="${kk}">${ic(v.i, 15)} ${v.t}</button>`).join('')}</div>
+      <a class="btn w" href="#/videos" style="margin-bottom:14px">${ic('play', 15)} Aprende en 8 videos cortos</a>
       <p class="mut">${g.d}</p>
       <div class="card glass tilt in" style="margin-top:14px;min-height:300px;display:flex;flex-direction:column">
         <div class="pop"><div class="row sp"><span class="pill br">Paso ${i + 1} de ${g.p.length}</span><div class="steps" style="width:120px">${g.p.map((_, j) => `<i class="${j <= i ? 'on' : ''}"></i>`).join('')}</div></div>

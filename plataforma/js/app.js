@@ -18,6 +18,7 @@ const rutas = [
   [/^#\/s\/([^/]+)\/recepcion\/?$/, () => import('./recepcion.js')],
   [/^#\/s\/([^/]+)\/accesos\/?$/, () => import('./accesos.js')],
   [/^#\/guia\/?$/, () => import('./guia.js')],
+  [/^#\/videos\/?$/, () => import('./videos.js')],
   [/^#\/aliado\/([A-Za-z0-9]+)\/?$/, () => import('./aliado.js')],
   [/^#\/unete\/([A-Za-z0-9]+)\/?$/, () => import('./unete.js')],
   [/^#\/pagar\/([^/?]+)\/?(?:\?.*)?$/, () => import('./pagar.js')],
