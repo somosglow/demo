@@ -2,6 +2,9 @@
 name: Copiar King y Wanda a Glow
 on:
   workflow_dispatch:
+  schedule: # prueba con la familia: copia fresca cada mañana (6:10 a. m. de Panamá) y copia final el 31 al cerrar (8:40 p. m.)
+    - cron: '10 11 26-31 12 *'
+    - cron: '40 1 1 1 *'
   push:
     branches: [main]
     paths: ['servidor/familia/migrar.mjs'] # solo este archivo: cambiar el workflow no dispara la copia
@@ -14,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: | # desde el 2 de enero de 2027 no hace nada: pisaría citas nuevas con las viejas
-          if [ "$(date +%s)" -gt 1798891200 ]; then echo 'La copia ya terminó'; exit 0; fi
+          if [ "$(date +%Y)" -gt 2027 ] || [ "$(date +%s)" -gt 1798891200 ]; then echo 'La copia ya terminó'; exit 0; fi
           node servidor/familia/migrar.mjs
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

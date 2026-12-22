@@ -29,6 +29,8 @@ GLOW_WA_PHONE_ID = ""   # phone_number_id del número de Glow en WhatsApp Cloud 
 WA_PLANTILLA = ""       # nombre de la plantilla aprobada en Meta, cuerpo sugerido: "Aviso de {{1}}: {{2}}"
 # Cobro automático (cobros.js): encendido con aprobación de Wander el 19 dic 2026 (suscripciones tipo Netflix). "0" lo vuelve ensayo.
 COBRO_REAL = "1"
+# Correos a quien creó su app y no la activó (día 1, 3 y 7). Aprobado por Wander el 22 dic 2026.
+AVISO_ACTIVACION = "1"
 APP_URL = "https://somosglowapp.com/plataforma/?nube=1"   # a dónde vuelve el cliente después de pagar
 APP_ORIGENES = "https://somosglowapp.com,https://www.somosglowapp.com,https://somosglow.github.io"   # quién puede llamar a /pagos y /whatsapp desde el navegador
 FIREBASE_API_KEY = "AIzaSyCl2o3JH7IY__3DtsHfe4mUfzniBODYdJk"   # clave pública web de Firebase (para verificar sesiones)

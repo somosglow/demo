@@ -14,6 +14,8 @@ const PARES = [ // [secreto, salón viejo, negocio en Glow]
   ['WANDA_FIREBASE_SA', 'wanda', 'wandacoronado'],
   ['WANDA_FIREBASE_SA', 'va', 'wandavistaalegre'],
 ];
+/** ¿La cita ya avanzó en Glow y la app vieja no lo sabe? Entonces no se pisa. */
+const respetar = (ya, viejo) => !!ya && ['confirmada', 'pendiente'].includes(viejo) && (!['confirmada', 'pendiente'].includes(ya.estado) || Number(ya.pago?.pagado || 0) > 0);
 const ESTADO = { confirmada: 'confirmada', pendiente: 'pendiente', atendida: 'completada', cancelada: 'cancelada', noshow: 'no-show', 'no-show': 'no-show' };
 const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const iso = ms => { const d = new Date(Number(ms) - 5 * 3600e3); return isNaN(d) ? '' : d.toISOString().slice(0, 16); }; // hora de Panamá
@@ -54,6 +56,8 @@ for (const [secreto, viejo, tid] of PARES) {
     porUid[c._id] = id; if (c.name) porNombre[String(c.name).trim().toLowerCase()] = id; nc++;
   }
   // citas (cada servicio de la app vieja era una cita aparte; aquí igual)
+  /* Prueba en paralelo (26–31 dic): la app vieja manda, menos en lo que el salón ya marcó en Glow (llegó, atendida, cobrada…) y la vieja todavía tiene pendiente. */
+  const enGlow = new Map((await DB.lista(GLOW, `negocios/${tid}/bookings`)).map(b => [b.id, b])); let respetadas = 0;
   let nb = 0, sinCliente = 0, saltadas = 0, sinSvc = 0, sinPro = 0, futuras = 0;
   for (const a of citas) {
     const estado = ESTADO[a.status]; if (!estado || !a.date || a.start == null) { saltadas++; continue; } // bloqueos y almuerzos no se copian
@@ -63,11 +67,12 @@ for (const [secreto, viejo, tid] of PARES) {
       porNombre[String(a.client || '?').trim().toLowerCase()] = cid; }
     const s = svc.get(sid(tid, String(a.svc || ''))); const m = mid(tid, 'principal' + a.stylist);
     const id = 'b' + h(tid + '/' + a._id, 10); const precio = Number(s?.precio || 0);
+    const ya = enGlow.get(id); if (respetar(ya, estado)) { respetadas++; nb++; continue; }
     await DB.escribir(GLOW, `negocios/${tid}/bookings/${id}`, { id, tid, cid, items: s ? [s.id] : [], extras: [], staffId: equipo.has(m) ? m : '', inicio: `${a.date}T${hm(Number(a.start))}`, dur: Number(a.dur || s?.dur || 30),
       total: precio, bruto: precio, descuento: 0, cupon: '', estado, origen: 'app anterior', nota: [s ? '' : 'Servicio: ' + (a.svc || '?'), equipo.has(m) ? '' : 'Profesional: ' + (a.stylist || '?')].filter(Boolean).join(' · '),
       sucursal: 'principal', pago: { deposito: 0, pagado: 0, metodo: '' }, creado: iso(a.updatedAt) || a.date + 'T00:00', codigo: 'M' + h(a._id, 5).toUpperCase(), avisos: { migrado: true }, migrado: true,
       ...(a.date < '2027-01-01' ? { auto: { rec24: 1, antes: 1 } } : {}) }); // hasta el 31 de dic los recordatorios los manda la app vieja
     nb++; if (!s) sinSvc++; if (!equipo.has(m)) sinPro++; if (a.date >= new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10) && estado === 'confirmada') futuras++;
   }
-  console.log(`${t.nombre}: ${nc} clientes, ${nb} citas copiadas (${sinCliente} clientes creados desde citas, ${saltadas} bloqueos o almuerzos sin copiar) · próximas confirmadas: ${futuras} · sin servicio reconocido: ${sinSvc} · con profesional que ya no está: ${sinPro}`);
+  console.log(`${t.nombre}: ${nc} clientes, ${nb} citas copiadas (${sinCliente} clientes creados desde citas, ${saltadas} bloqueos o almuerzos sin copiar) · próximas confirmadas: ${futuras} · marcadas en Glow y respetadas: ${respetadas} · sin servicio reconocido: ${sinSvc} · con profesional que ya no está: ${sinPro}`);
 }
