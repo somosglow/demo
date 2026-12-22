@@ -9,7 +9,7 @@ const DIAS = [0, 2, 5, 9, 14]; // toques 1 a 5
 const PASO = { // qué toca después de cada estado y en cuántos días
   'Respondió': ['Mandarle su propuesta y ofrecer la demo', 0], 'Propuesta enviada': ['Preguntar si quiere agendar la demo', 2],
   'Demo agendada': ['Dar la demo', 0], 'Demo hecha': ['Seguimiento para cerrar el plan', 2], 'En prueba gratis': ['Ayudarle a compartir su link (día 1 y día 3)', 1],
-  'Configurando': ['Revisar si ya terminó su guía de 10 minutos', 1], 'Sin respuesta': ['Último intento, una sola vez', 60],
+  'Configurando': ['Revisar si ya terminó su guía de menos de 10 minutos', 1], 'Sin respuesta': ['Último intento, una sola vez', 60],
 };
 const WANDER = '50761305139';
 const hoy = () => S.ymd(new Date());
@@ -35,8 +35,8 @@ export function mensajeEtapa(p) {
     'Respondió': `¡Qué bueno saber de ustedes! 🙌 Aquí está la app de ${neg} con sus precios y lo que incluye: ${l} ¿Les parece si se las enseño en 20 minutos? Pueden escoger el día ahí mismo.`,
     'Propuesta enviada': `¿Pudieron ver la propuesta de ${neg}? ${l} Si quieren, les agendo 20 minutos esta semana para enseñarles cómo funcionaría con su equipo.`,
     'Demo agendada': `¡Listo! Nos vemos en la demo de ${neg}. Les enseño la app con su nombre, cómo reservan sus clientes y cómo llegan los recordatorios. Si necesitan cambiar la hora, me avisan por aquí.`,
-    'Demo hecha': `Gracias por su tiempo hoy 🧡 Resumen para ${neg}:\n• Planes: Personal $25 (1 profesional), Básico $49, Pro $79 (asistente que agenda solo por WhatsApp, Instagram y Facebook) o Business $119 (varias sucursales).\n• 15 días gratis, sin instalación y sin contrato de permanencia.\n• La crean ustedes en 10 minutos con la guía, y los acompaño por WhatsApp.\nMe confirman el plan y arrancamos hoy: ${l}`,
-    'En prueba gratis': `¡Bienvenidos a Glow! 🎉 ${neg} ya tiene sus 15 días gratis. Sigan la guía de su panel (10 minutos) y compartan su link en Instagram y WhatsApp: entre más lo compartan, más citas les llegan solas. Cualquier duda, escríbanme aquí.`,
+    'Demo hecha': `Gracias por su tiempo hoy 🧡 Resumen para ${neg}:\n• Planes: Personal $25 (1 profesional), Básico $49, Pro $79 (asistente que agenda solo por WhatsApp, Instagram y Facebook) o Business $119 (varias sucursales).\n• 15 días gratis, sin instalación y sin contrato de permanencia.\n• La crean ustedes en menos de 10 minutos con la guía, y los acompaño por WhatsApp.\nMe confirman el plan y arrancamos hoy: ${l}`,
+    'En prueba gratis': `¡Bienvenidos a Glow! 🎉 ${neg} ya tiene sus 15 días gratis. Sigan la guía de su panel (menos de 10 minutos) y compartan su link en Instagram y WhatsApp: entre más lo compartan, más citas les llegan solas. Cualquier duda, escríbanme aquí.`,
     'Sin respuesta': `Hola de nuevo, ${neg} 👋 Hace un tiempo les escribí sobre su app de citas. Si ahora es buen momento, aquí la pueden ver: ${l}`,
   }[p.estado] || '';
 }

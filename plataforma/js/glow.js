@@ -110,7 +110,7 @@ function nuevo(el) {
   };
   const ICT = { barberia: '💈', unas: '💅', salon: '💇‍♀️', spa: '🧖‍♀️', estetica: '✨' };
   const ZONAS = ['San Francisco', 'Obarrio', 'Bella Vista', 'El Cangrejo', 'Costa del Este', 'Punta Pacífica', 'Albrook', 'Condado del Rey', 'Clayton', 'Vía España', 'Vía Argentina', 'Los Pueblos', 'Brisas del Golf', 'San Miguelito', 'Villa Lucre', 'Juan Díaz', 'Tocumen', 'Pedregal', 'Arraiján', 'Vista Alegre', 'La Chorrera', 'Coronado', 'Chame', 'David', 'Santiago', 'Colón', 'Penonomé', 'Las Tablas', 'Chitré', 'Boquete'];
-  const sub = n => `<p class="xs mut in" style="margin:2px 0 0">Paso ${n} de 5 · ${['toma menos de 5 minutos', 'todo se puede cambiar después', 'lo puedes ajustar después', 'casi listo', 'último paso'][n - 1]}</p>`;
+  const sub = n => `<p class="xs mut in" style="margin:2px 0 0">Paso ${n} de 5 · ${['toma menos de 10 minutos', 'todo se puede cambiar después', 'lo puedes ajustar después', 'casi listo', 'último paso'][n - 1]}</p>`;
   const p0 = () => `<h1 class="in" style="font-size:32px;margin:18px 0 0">Empecemos por lo básico</h1>${sub(1)}
     <div class="in2" style="margin-top:18px"><div class="field"><label>Nombre de tu negocio</label><input id="d-n" value="${esc(d.nombre)}" placeholder="Ej.: Barbería Los Reyes" autocomplete="organization" enterkeyhint="next"></div>
     <label>¿Qué tipo de negocio es?</label><div class="grid g2" style="margin-bottom:14px">${Object.entries(S.TIPOS).map(([k, v]) => `<button class="chip ${d.tipo === k ? 'on' : ''}" data-tipo="${k}" style="justify-content:flex-start;padding:12px 14px;gap:8px"><span style="font-size:20px">${ICT[k] || '✨'}</span>${v}</button>`).join('')}</div>
@@ -177,7 +177,7 @@ function nuevo(el) {
   const p3 = () => `<h1 class="in" style="font-size:30px;margin:18px 0 0">¿Quién atiende?</h1>${sub(4)}<p class="mut in" style="margin-top:8px">Cuántos trabajan, cómo se llaman y qué hace cada uno. Así tus clientes escogen con quién y solo ven los servicios que esa persona hace.</p>
     ${equipoHTML()}
     <label class="in3">Plan de Glow</label><div class="col in3">${S.PLANES.map(P => `<button class="card ${d.plan === P.k ? 'glass' : 'flat'}" data-plan="${P.k}" style="cursor:pointer;text-align:left;${d.plan === P.k ? 'border:2px solid var(--brand)' : ''}"><div class="row sp"><div class="b">${P.k}</div><div style="font-size:22px;font-weight:800">$${P.p}<span class="xs mut">/mes</span></div></div><div class="xs mut">${P.d} · ${P.pros ? 'hasta ' + P.pros + ' profesional' + (P.pros > 1 ? 'es' : '') : 'profesionales ilimitados'}</div></button>`).join('')}</div>
-    <div class="card flat in3 sm" style="margin-top:14px"><b>15 días gratis, sin instalación.</b> Lo configuras tú con la guía en 10 minutos y te ayudamos gratis por WhatsApp.</div>`;
+    <div class="card flat in3 sm" style="margin-top:14px"><b>15 días gratis, sin instalación.</b> Lo configuras tú con la guía en menos de 10 minutos y te ayudamos gratis por WhatsApp.</div>`;
   const lineasCl = () => d.clientes.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const hayContactos = () => 'contacts' in navigator && 'ContactsManager' in window;
   const p4 = () => { const n = lineasCl().length; const op = (k, icono, t, sub, extra = '') => `<label class="card flat" data-cl="${k}" style="cursor:pointer;display:flex;gap:12px;align-items:center;padding:14px;margin:0">${extra}<span class="ico" style="flex:none;width:42px;height:42px">${icono}</span><span class="g"><b>${t}</b><span class="xs mut" style="display:block">${sub}</span></span></label>`;

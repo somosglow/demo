@@ -39,7 +39,7 @@ async function guardia(hq) {
     await N.abrirNegocio(tid); return true;
   }
   if (/^#\/crear/.test(hq)) { // registro público: primero la cuenta del dueño, luego arma su app
-    if (!N.user() || N.esAnonimo()) { if (N.esAnonimo()) await N.salir(); A.login(app, { titulo: 'Crea tu app gratis', modo: 'crear', texto: 'Tu cuenta para entrar a tu panel. Luego armas tu app en 10 minutos: 15 días gratis (solo verificas tu tarjeta con $1) y sin instalación.', listo: otra }); return false; }
+    if (!N.user() || N.esAnonimo()) { if (N.esAnonimo()) await N.salir(); A.login(app, { titulo: 'Crea tu app gratis', modo: 'crear', texto: 'Tu cuenta para entrar a tu panel. Luego armas tu app en menos de 10 minutos: 15 días gratis (solo verificas tu tarjeta con $1) y sin instalación.', listo: otra }); return false; }
     return true;
   }
   const ma = hq.match(/^#\/aliado\/([A-Za-z0-9]+)/);
