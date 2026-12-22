@@ -44,4 +44,5 @@ export function unirse(el, { tid, nombre, listo, unir = c => N.unirse(tid, c), v
   };
 }
 
-export function aviso(el, titulo, texto) { caja(el, `<h1 class="in" style="font-size:26px;margin:24px 0 6px">${esc(titulo)}</h1><p class="mut">${esc(texto)}</p><p style="margin-top:18px"><a class="btn ghost" href="#/">Ir al inicio</a></p>`); }
+export function aviso(el, titulo, texto) { caja(el, `<h1 class="in" style="font-size:26px;margin:24px 0 6px">${esc(titulo)}</h1><p class="mut">${esc(texto)}</p><p style="margin-top:18px"><a class="btn ghost" href="#/">Ir al inicio</a></p>${N.user()?.email ? `<p class="sm" style="margin-top:14px"><a href="#" id="us">Usar otra cuenta</a> · ${esc(N.user().email)}</p>` : ''}`);
+  const o = $('#us', el); if (o) o.onclick = async e => { e.preventDefault(); await N.salir(); location.reload(); }; }
