@@ -86,6 +86,9 @@ let slugPais = null;
 function fijarPais(hq) { const m = hq.match(/^#\/s\/([^/?]+)/); slugPais = m ? decodeURIComponent(m[1]).toLowerCase() : null; aplicarPais(); }
 function aplicarPais() { try { const t = slugPais && S.tenant(slugPais); S.usarPais(t || null); } catch (e) {} }
 S.onChange(aplicarPais);
+import('./wallet.js');
+/* En la página de un negocio, "Agregar a inicio" guarda esa página y no la portada de Glow. */
+const mani = document.querySelector('link[rel=manifest]'); const inicioDe = () => { const s = /^#\/s\/[^/?]+\/?(\?|$)/.test(location.hash); if (s) mani?.remove(); else if (mani && !mani.isConnected) document.head.append(mani); }; addEventListener('hashchange', inicioDe); inicioDe();
 import('./ui.js').then(U => U.usarRiesgo && U.usarRiesgo(S.riesgo)).catch(() => {});
 let versionNueva = false; addEventListener('hashchange', () => versionNueva && !document.querySelector('.sheet') ? location.reload() : ir()); ir();
 /* Enlaces que solo bajan a una sección de la misma pantalla (sin cambiar de ruta). */

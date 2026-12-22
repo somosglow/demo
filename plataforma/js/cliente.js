@@ -5,6 +5,7 @@ import { quieto, $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, MESES, toast, she
 import qrcode from '../vendor/qrcode.mjs';
 import * as N from './nube.js';
 import { objeto3d } from './tres.js';
+import { botonGuardar } from './wallet.js';
 
 const PAISES = [['507', '🇵🇦'], ['1', '🇺🇸'], ['57', '🇨🇴'], ['58', '🇻🇪'], ['506', '🇨🇷'], ['52', '🇲🇽'], ['593', '🇪🇨'], ['51', '🇵🇪'], ['56', '🇨🇱'], ['54', '🇦🇷'], ['55', '🇧🇷'], ['502', '🇬🇹'], ['503', '🇸🇻'], ['504', '🇭🇳'], ['505', '🇳🇮'], ['591', '🇧🇴'], ['595', '🇵🇾'], ['598', '🇺🇾'], ['34', '🇪🇸'], ['53', '🇨🇺']];
 const T_EN = { 'Reservar cita': 'Book now', 'Servicios': 'Services', 'Nuestro equipo': 'Our team', 'Ofertas': 'Deals', 'Lo que dicen': 'Reviews', 'Productos': 'Products', 'Regala': 'Gift', 'Sin cita': 'Walk-in', 'Mis citas': 'My bookings', '¿Con quién?': 'Who?', '¿Cuándo?': 'When?', 'Confirma tu cita': 'Confirm', 'Continuar': 'Continue', 'Todos': 'All', 'Elegir profesional': 'Choose professional', 'Elegir hora': 'Choose time', 'Confirmar reserva': 'Confirm booking', 'Horario y ubicación': 'Hours & location', 'Invita y gana': 'Invite & earn', 'Membresías': 'Memberships' };
@@ -148,7 +149,7 @@ export function render(el, [slug]) {
       ${S.daSellos(t) ? `<div class="card glass" style="margin-top:22px"><div class="row sp"><div><div class="xs mut">Programa de fidelidad</div><h3>${esc(t.fidelidad?.premio || 'Premio')} al completar ${t.fidelidad?.meta || 12} visitas</h3></div><div class="ic-g">${ic('gift', 30)}</div></div>
         ${(t.fidelidad?.regalo ?? 2) > 0 && !miCliente()?.bienvenida ? `<div class="pill br" style="margin-top:8px">${t.fidelidad?.regalo ?? 2} sellos de regalo en tu primera reserva</div>` : ''}<div class="row" style="gap:6px;margin-top:10px">${Array.from({ length: Math.min(5, t.fidelidad?.meta || 12) }, (_, i) => `<div class="fs ${i < 2 ? 'on' : ''}" style="width:34px;color:var(--mut);--sc:${t.color}">${i < 2 ? selloHtml(t) : ''}</div>`).join('')}<span class="xs mut">…</span></div>
         <div class="grid g2" style="margin-top:10px"><div class="sm"><b>Cómo ganas:</b> 1 sello por cada visita.</div><div class="sm"><b>Cómo canjeas:</b> al llenar tu tarjeta, tu premio se aplica solo en tu próxima cita.</div></div>
-        <div class="row" style="margin-top:12px"><button class="btn sm g" data-a="tarjeta">${ic('gift', 15)} Ver mi tarjeta</button><button class="btn dark sm g" data-a="wallet"> Apple Wallet</button></div></div>` : ''}
+        <div class="row" style="margin-top:12px"><button class="btn sm g" data-a="tarjeta">${ic('gift', 15)} Ver mi tarjeta</button></div></div>` : ''}
       ${mem.length ? `<div style="margin-top:24px"><h2>${L('Membresías')}</h2><p class="mut sm" style="margin:4px 0 12px">Paga al mes y ven cuando quieras. Cancela cuando quieras.</p><div class="scroll-x">${mem.map((m, i) => `<div class="card ${i === 1 ? 'glass' : 'flat'}" style="min-width:230px"><div class="row sp"><div class="b">${esc(m.nombre)}</div>${i === 1 ? '<span class="pill br">Popular</span>' : ''}</div><div style="font-size:28px;font-weight:800;margin:6px 0">${S.money(m.precio)}<span class="xs mut">/mes</span></div><div class="sm mut">${esc(m.incluye)}</div><button class="btn sm w" style="margin-top:12px" data-mem="${m.id}">Quiero esta</button></div>`).join('')}</div></div>` : ''}
       <div class="grid g2" style="margin-top:22px">
         ${S.tiene(t, 'promos') ? '' : '<!--'}<div class="card flat tilt" data-a="regalo" style="cursor:pointer"><div class="pop"><div class="ic-g">${ic('gift', 28)}</div><div class="b" style="margin-top:6px">${L('Regala')} ${esc(t.nombre)}</div><div class="xs mut">Tarjeta de regalo digital</div></div></div>${S.tiene(t, 'promos') ? '' : '-->'}
@@ -401,12 +402,7 @@ export function render(el, [slug]) {
       <button class="btn w in4" style="margin-top:16px" data-a="inicio">Volver al inicio</button>`, '', false);
     scrollTo(0, 0); confetti([t.color2, t.color, '#0F1420']);
     /* Guardar en Google Wallet: el pase de la cita y la tarjeta de fidelidad (solo si Glow lo tiene activado) */
-    if (PG.real(t)) PG.walletDisponible().then(w => {
-      if (!w.google) return;
-      const boton = (url, txt) => `<a class="btn w" href="${url}" target="_blank" rel="noopener" style="margin-top:12px;background:#000;color:#fff;border-color:#000">${ic('wallet', 17)} ${txt}</a>`;
-      $('#ls-wallet') && ($('#ls-wallet').innerHTML = boton(PG.walletUrl({ tid, bid: b.id }), 'Guardar cita en Google Wallet'));
-      $('#ls-fid') && ($('#ls-fid').innerHTML = boton(PG.walletUrl({ tid, cid: c.id }), 'Guardar tarjeta en Google Wallet'));
-    });
+    botonGuardar($('#ls-wallet'), t, { bid: b.id }); botonGuardar($('#ls-fid'), t, { cid: c.id });
   }
   function pase(b) {
     const t = T(); const m = S.member(b.staffId); const f = S.parse(b.inicio); const hoy = b.inicio.slice(0, 10) === S.ymd(new Date());
@@ -571,26 +567,11 @@ export function render(el, [slug]) {
     sheet(`<div class="tilt">${tarjetaFid(t, { nombre: c ? c.nombre : 'Tu nombre aquí', n: c ? n : 0, regalo: reg, qr: c ? `<div class="c" style="margin-top:14px"><div class="qr" style="padding:8px">${qrSvg('GLOW-FID-' + c.id, 110)}</div><div class="xs" style="opacity:.85;margin-top:6px">Muéstralo en caja para sumar tu sello</div></div>` : '' })}</div>
       ${!c && (t.fidelidad?.regalo ?? 2) > 0 ? `<div class="reg-banner" style="margin-top:12px"><span class="ic-g">${ic('gift', 28)}</span><div class="sm"><b>Te regalamos ${t.fidelidad?.regalo ?? 2} sellos</b> en tu primera reserva desde la app.</div></div>` : ''}
       <p class="xs mut c" style="margin:10px 0 0">Cómo ganas: 1 sello por visita. Al llenarla, tu premio (${esc(t.fidelidad?.premio || 'premio')}) se aplica solo.</p>
-      <div class="grid g2" style="margin-top:12px"><button class="wallet-btn" data-w><span style="font-size:22px"></span><span style="text-align:left"><small>Agregar a</small>Apple Wallet</span></button><button class="wallet-btn" data-gw style="background:#fff;color:#1f1f1f;border:1px solid #dadce0"><span style="font-size:18px;font-weight:800;color:#4285F4">G</span><span style="text-align:left"><small>Agregar a</small>Google Wallet</span></button></div>
+      <div id="tj-w" style="margin-top:12px"></div>
       <button class="btn ghost w sm" style="margin-top:10px" data-llenar>${ic('spark', 15)} Ver cómo se siente completarla</button>`);
-    const sh = document.querySelector('.sheet'); const parar = animarFid(sh); $('.sheet [data-w]').onclick = () => { parar(); wallet('apple'); }; $('.sheet [data-gw]').onclick = () => { parar(); wallet('google'); };
+    const sh = document.querySelector('.sheet'); const parar = animarFid(sh); botonGuardar($('#tj-w'), t, { cid: c?.id });
     $('.sheet [data-llenar]').onclick = () => { const cont = sh.querySelector('.fid').parentElement; llenarFid(cont, t, c ? c.nombre : 'Tu nombre aquí', c ? (c.sellos || 0) : 0); };
   }
-  function wallet(tipo = 'apple') {
-    const t = T(); const c = miCliente(); const meta = t.fidelidad?.meta || 12; const n = c?.sellos || 0;
-    const bg = `linear-gradient(135deg,${t.color2},${t.color})`;
-    sheet(`<h2>${tipo === 'apple' ? 'Apple Wallet' : 'Google Wallet'}</h2><p class="mut sm">Así se verá tu tarjeta en la Wallet. Los sellos se actualizan solos después de cada visita, y te avisa en la pantalla bloqueada cuando estás cerca del local o tu cita es hoy.</p>
-      <div class="wpass tilt" style="background:${bg};margin:14px auto;max-width:330px"><div class="wh"><div class="row" style="gap:8px">${t.logo ? `<span class="fid-logo" style="width:30px;height:30px;background-image:url(${t.logo})"></span>` : `<span class="fid-logo fid-ini" style="width:30px;height:30px;font-size:12px;--sc:${t.color}">${esc(ini(t.nombre))}</span>`}<b>${esc(t.nombre)}</b></div><div style="text-align:right"><small style="opacity:.75;font-size:9.5px">SELLOS</small><div class="b">${n}/${meta}</div></div></div>
-        <div class="ws" style="grid-template-columns:repeat(${meta > 10 ? 6 : 5},1fr);background:rgba(0,0,0,.12)">${Array.from({ length: meta }, (_, i) => `<div class="fs ${i < n ? 'on' : ''}" style="color:#fff;--sc:${t.color}">${i < n ? selloHtml(t) : ''}</div>`).join('')}</div>
-        <div class="wf"><div><small>Cliente</small>${esc(c ? c.nombre : 'Tu nombre')}</div><div style="text-align:right"><small>Premio</small>${esc(t.fidelidad?.premio || 'Servicio gratis')}</div></div>
-        <div class="c" style="background:#fff;padding:12px"><div style="display:inline-block">${qrSvg('GLOW-FID-' + (c?.id || 'demo'), 92)}</div></div></div>
-      <div id="w-acc"><div class="card flat sm"><b>Muy pronto</b> podrás guardar tu tarjeta en la Wallet de tu celular.</div></div>
-      <button class="btn ghost w" style="margin-top:10px" data-cl>Cerrar</button>`);
-    tilt(document.querySelector('.sheet')); $('.sheet [data-cl]').onclick = closeSheet;
-    if (c && PG.real(t)) PG.walletDisponible().then(w => { if (w.google && $('#w-acc')) $('#w-acc').innerHTML = `<a class="btn w" href="${PG.walletUrl({ tid, cid: c.id })}" target="_blank" rel="noopener" style="background:#000;color:#fff;border-color:#000">Guardar en Google Wallet</a>`; });
-  }
-
-
   /* ================= ASISTENTE 24/7 ================= */
   function chat() {
     const t = T(); const hist = [['ia', `¡Hola! Soy el asistente virtual de ${esc(t.nombre)} ✨ Pregúntame precios, horarios, ofertas o cómo reservar.`]];
@@ -661,7 +642,7 @@ export function render(el, [slug]) {
     if (k === 'inicio') { Object.assign(st, { items: [], extras: [], staffId: null, fecha: null, hora: null, diseno: '', ref: {} }); inicio(); }
     if (k === 'scrollsvc') { $('#svcs')?.scrollIntoView({ behavior: 'smooth' }); toast('Elige uno o varios servicios', 'scissors'); }
     if (k === 'lang') { lang = lang === 'es' ? 'en' : 'es'; localStorage.setItem('glow.lang', lang); inicio(); }
-    if (k === 'tarjeta') tarjeta(); if (k === 'wallet') wallet('apple');
+    if (k === 'tarjeta') tarjeta();
     if (k === 'mipremio') { const v = S.premiosDe(tid, miCliente()?.id)[0]; if (v) abrirPremio(v); }
     if (k === 'misvch') { const vs = misVch(); if (vs.length === 1) verVch(vs[0].id); else { sheet(`<h2>Tus cupones</h2><div class="col" style="margin-top:12px">${vs.map(v => `<button class="svc" data-v="${v.id}"><div class="g"><div class="b">${esc(S.promo(v.pid)?.titulo || v.titulo || 'Promo')}</div><div class="xs mut">${v.codigo}</div></div>${ic('next')}</button>`).join('')}</div>`); $$('.sheet [data-v]').forEach(x => x.onclick = () => verVch(x.dataset.v)); } }
     if (k === 'llamar') { if (!T().tel || T().demo) { e.preventDefault(); toast(T().demo ? 'Demo: aquí se abre la llamada al negocio' : 'Este negocio no tiene teléfono', 'bell'); } }

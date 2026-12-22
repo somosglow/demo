@@ -241,6 +241,15 @@ export async function wallet(req, env) {
   return new Response(null, { status: 302, headers: { location: 'https://pay.google.com/gp/v/save/' + await WL.firmar(env, pase) } });
 }
 
+/** POST /pagos/wallet/actualizar?tid&cid: tras sumar un sello, la tarjeta guardada en Google Wallet se pone al día con lo que diga la base (no acepta datos de afuera). */
+export async function walletActualizar(req, env) {
+  const q = new URL(req.url).searchParams, tid = q.get('tid') || '', cid = q.get('cid') || '';
+  if (!WL.disponible(env) || !/^[\w-]{3,40}$/.test(tid) || !/^[\w-]{3,40}$/.test(cid)) return json({ ok: false }, 400);
+  const [n, c] = await Promise.all([DB.leer(env, `negocios/${tid}`), DB.leer(env, `negocios/${tid}/clients/${cid}`)]); if (!n || !c) return json({ ok: false }, 404);
+  const r = await WL.actualizar(env, WL.paseFidelidad(env.GOOGLE_WALLET_ISSUER, { n, c, url: (env.APP_URL || 'https://somosglowapp.com/plataforma/?nube=1') + '#/s/' + n.slug }));
+  return json({ ok: !r.startsWith('error'), estado: r });
+}
+
 /** GET /pagos/estado?tid&bid → { pagado, estado }: la app pregunta mientras el cliente aprueba en Yappy. */
 export async function estado(req, env) {
   const q = new URL(req.url).searchParams; const tid = q.get('tid') || '', bid = q.get('bid') || '', gid = q.get('gid') || '';

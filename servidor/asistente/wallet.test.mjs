@@ -12,3 +12,12 @@ test('Wallet: pase de cita con QR y fecha en español; JWT firmado RS256 con UTF
   const v = createVerify('RSA-SHA256'); v.update(h + '.' + c); assert.ok(v.verify(publicKey, Buffer.from(f, 'base64url')));
   const cuerpo = JSON.parse(Buffer.from(c, 'base64url').toString()); assert.equal(cuerpo.typ, 'savetowallet'); assert.equal(cuerpo.payload.genericObjects[0].cardTitle.defaultValue.value, 'Salón Peña');
 });
+test('Wallet: la tarjeta lleva el QR que se escanea en caja y se actualiza con los sellos reales', async () => {
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const env = { FIREBASE_SERVICE_ACCOUNT: JSON.stringify({ client_email: 'sa@x', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) }) };
+  const p = WL.paseFidelidad('3388', { n: { id: 't1', nombre: 'Café', color: '#112233', fidelidad: { meta: 10, premio: 'Café gratis' } }, c: { id: 'c9', nombre: 'Ana', sellos: 4 }, url: 'https://x' });
+  const o = p.genericObjects[0]; assert.equal(o.barcode.value, 'GLOW-FID-c9'); assert.match(o.heroImage.sourceUri.uri, /sellos\/10-4\.png$/);
+  let pedido; const f = estado => async (u, op) => u.includes('oauth2') ? Response.json({ access_token: 'x' }) : (pedido = { u, op }, new Response('{}', { status: estado }));
+  assert.equal(await WL.actualizar(env, p, f(200)), 'actualizada'); assert.equal(pedido.op.method, 'PATCH'); assert.ok(pedido.u.endsWith('3388.fid_t1_c9')); assert.equal(JSON.parse(pedido.op.body).textModulesData[0].body, '4 de 10');
+  assert.equal(await WL.actualizar(env, p, f(404)), 'sin guardar'); assert.equal(await WL.actualizar(env, p, f(403)), 'error 403');
+});

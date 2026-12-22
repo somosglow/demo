@@ -1,6 +1,7 @@
 /* Página del cliente para negocios sin citas (cafeterías, tiendas…): su tarjeta de sellos, el menú y dónde queda. */
 import * as S from './store.js';
 import * as N from './nube.js';
+import { botonGuardar } from './wallet.js';
 import qrcode from '../vendor/qrcode.mjs';
 import { $, esc, ic, ini, h12, DIAS, toast, setBrand, vibrar, tarjetaFid, wa } from './ui.js';
 
@@ -19,7 +20,7 @@ export function render(el, [slug]) {
       ${pausa ? `<div class="card flat"><b>Tarjeta en preparación</b><p class="sm mut" style="margin:4px 0 0">${esc(t.nombre)} la abre muy pronto.</p></div>` : c ? `
         ${ps.length ? `<section class="fi-pr"><div class="sm">Tienes un premio</div><h2>${esc(ps[0].titulo)}</h2><p class="sm">Muestra este código en caja.</p><div class="fi-qr">${qrSvg(ps[0].codigo, 132)}</div><div class="b" style="letter-spacing:.06em">${esc(ps[0].codigo)}</div></section>` : ''}
         <section>${tarjetaFid(t, { nombre: c.nombre, n, nuevo: antes >= 0 && n > antes ? n - 1 : -1 })}</section>
-        <section class="fi-id"><div class="fi-qr">${qrSvg('GLOW-FID-' + c.id, 120)}</div><div class="g"><b>Muéstralo en caja</b><p class="sm mut" style="margin:4px 0 0">Te suman un sello por ${esc((f.por || 'cada visita'))}. ${meta - n === 1 ? 'Te falta solo uno.' : `Te faltan ${meta - n}.`}</p></div></section>`
+        <section class="fi-id"><div class="fi-qr">${qrSvg('GLOW-FID-' + c.id, 120)}</div><div class="g"><b>Muéstralo en caja</b><p class="sm mut" style="margin:4px 0 0">Te suman un sello por ${esc((f.por || 'cada visita'))}. ${meta - n === 1 ? 'Te falta solo uno.' : `Te faltan ${meta - n}.`}</p></div></section><div id="fi-w"></div>`
       : `<section>${tarjetaFid(t, { nombre: 'Tu nombre', n: 0 })}</section>
         <section class="card flat"><h2 style="font-size:20px">Abre tu tarjeta</h2><p class="sm mut" style="margin:4px 0 14px">${esc(f.premio || 'Un premio')} al juntar ${meta} sellos.${(f.regalo ?? 1) > 0 ? ` Empiezas con ${f.regalo ?? 1} de regalo.` : ''}</p>
           <div id="fi-g"></div><form id="fi-f"><div class="field"><label for="fi-n">Tu nombre</label><input id="fi-n" autocomplete="name" maxlength="60" value="${esc(yo().nombre || '')}" required></div><div class="field"><label for="fi-t">Tu WhatsApp</label><input id="fi-t" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="6000-0000" value="${esc(yo().telLocal || '')}" required></div>
@@ -29,7 +30,7 @@ export function render(el, [slug]) {
       <section><h2>Horario y ubicación</h2><div class="fi-m">${[1, 2, 3, 4, 5, 6, 0].map(d => `<div class="${new Date().getDay() === d ? 'b' : ''}"><span>${DIAS[d][0].toUpperCase() + DIAS[d].slice(1)}</span><i></i><span>${(h[d] || []).length ? h[d].map(([a, b]) => h12(a) + ' a ' + h12(b)).join(', ') : 'Cerrado'}</span></div>`).join('')}</div>
         <div class="row wrapx" style="margin-top:14px">${dir ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="https://waze.com/ul?${t.geoAprox || !t.geo ? 'q=' + encodeURIComponent(t.nombre + ' ' + dir) : `ll=${t.geo[0]},${t.geo[1]}`}&navigate=yes">${ic('pin', 16)} Cómo llegar</a>` : ''}${t.tel ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="${wa(t.tel, 'Hola ' + t.nombre + ', tengo una pregunta.')}">${ic('wa', 16)} WhatsApp</a>` : ''}</div></section>
       <p class="c xs dim">Tarjeta hecha con <img src="img/glow-logo-dark.png" alt="Glow" style="height:13px;vertical-align:-2px"></p></main>`;
-    if (c && antes >= 0 && n > antes) { vibrar([20, 40, 20]); toast(`Sello sumado: ${n} de ${meta}`, 'check'); } antes = c ? n : -1;
+    if (c && antes >= 0 && n > antes) { vibrar([20, 40, 20]); toast(`Sello sumado: ${n} de ${meta}`, 'check'); } antes = c ? n : -1; if (c) botonGuardar($('#fi-w'), t, { cid: c.id });
     const fm = $('#fi-f'); if (fm) { fm.onsubmit = e => { e.preventDefault(); const nombre = $('#fi-n').value.trim(), local = $('#fi-t').value.trim(); if (nombre.length < 2) return toast('Escribe tu nombre', 'user'); if (local.replace(/\D/g, '').length < 7) return toast('Revisa tu WhatsApp', 'wa');
       const pais = S.pais().tel, tel = '+' + pais + ' ' + local; localStorage.setItem(K, JSON.stringify({ ...yo(), nombre, tel, telLocal: local, pais, promos: $('#fi-p').checked })); S.abrirTarjeta(tid, { nombre, tel, promos: $('#fi-p').checked }); if (N.activa()) N.guardarPerfil({ nombre: N.nombreCuenta() || nombre, tel, pais }); vibrar(20); pinta(); scrollTo(0, 0); };
       if (N.activa() && !t.demo) import('./acceso.js').then(A => { const g = $('#fi-g'); if (!g) return; if (N.user() && !N.esAnonimo()) { if (!$('#fi-n').value) $('#fi-n').value = N.nombreCuenta(); return; }

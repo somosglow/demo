@@ -68,6 +68,7 @@ export default {
       if (url.pathname === '/pagos/paypal/orden' && req.method === 'POST') return PP.orden(req, env, { montoMensual: COB.montoMensual, cuotaInstalacion: COB.cuotaInstalacion, cors: PAG.cors() }).catch(falla);
       if (url.pathname === '/pagos/paypal/capturar' && req.method === 'POST') return PP.capturar(req, env, { registrarGlow: COB.registrar, cors: PAG.cors() }).catch(falla);
       if (url.pathname === '/pagos/yappy/probar' && req.method === 'POST') return PAG.yappyProbar(req).catch(falla);
+      if (url.pathname === '/pagos/wallet/actualizar' && req.method === 'POST') return PAG.walletActualizar(req, env).catch(falla);
       if (url.pathname === '/pagos/wallet') return PAG.wallet(req, env).catch(falla);
       if (url.pathname === '/pagos/estado') return PAG.estado(req, env).catch(falla);
       if (url.pathname === '/pagos/sdk' && req.method === 'POST') return PAG.sdk(req, env, { montoMensual: COB.montoMensual, cuotaInstalacion: COB.cuotaInstalacion }).catch(falla);

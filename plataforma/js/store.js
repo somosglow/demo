@@ -156,7 +156,7 @@ export const diasOferta = o => o?.dias?.length && o.dias.length < 7 ? 'Solo ' + 
 export const activas = tid => bookings(tid).filter(b => !['cancelada'].includes(b.estado));
 
 /* ---------- escritura ---------- */
-function put(col, obj) { const i = db[col].findIndex(x => x.id === obj.id); if (i >= 0) db[col][i] = { ...db[col][i], ...obj }; else db[col].push(obj); const r = i >= 0 ? db[col][i] : db[col][db[col].length - 1]; ver++; if (_nube.hook && !_nube.silencio) { try { _nube.hook(col, r, i < 0); } catch (e) { console.warn('nube', e); } } save(); return r; }
+function put(col, obj) { const i = db[col].findIndex(x => x.id === obj.id); if (i >= 0) db[col][i] = { ...db[col][i], ...obj }; else db[col].push(obj); const r = i >= 0 ? db[col][i] : db[col][db[col].length - 1]; ver++; if (_nube.hook && !_nube.silencio) { try { _nube.hook(col, r, i < 0); } catch (e) { console.warn('nube', e); } if (col === 'clients' && i >= 0 && 'sellos' in obj && typeof dispatchEvent === 'function' && !tenant(r.tid)?.demo) dispatchEvent(new CustomEvent('glow:sellos', { detail: { tid: r.tid, cid: r.id } })); } save(); return r; }
 /* ---------- puente con la nube (js/nube.js) ---------- */
 export const _col = col => db[col];
 export const COLECCIONES = COLS;

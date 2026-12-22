@@ -1079,3 +1079,5 @@ button.switch{border:0;padding:0;cursor:pointer;flex:none}.switch.on{background:
 @media(prefers-reduced-motion:reduce){.o3,.ex-cat-e{animation:none!important}}
 /* para negocios: los oficios en arco */
 .ng-arco{display:flex;overflow:clip;overflow-clip-margin:20px;margin:0 -4px;justify-content:center;gap:clamp(0px,1.4vw,18px);padding:26px 0 6px}.ng-arco span{transform:translateY(calc(var(--i)*var(--i)*5px)) rotate(calc(var(--i)*4deg))}.ng-arco .o3{max-width:100%;width:clamp(36px,9.6vw,120px)!important;height:auto!important;aspect-ratio:1;animation:llega .7s var(--rebote) both;animation-delay:calc((var(--i) + 3)*.06s);transition:transform .5s var(--rebote)}.ng-arco span:hover .o3{transform:translateY(-10px) scale(1.12)}
+/* guardar en el celular */
+.wl-b{background:#17140F!important;color:#fff!important;border:0!important}[data-estilo=elegante] .wl-b{background:#F4F1EA!important;color:#17140F!important}.wl-p{padding-left:22px;line-height:1.7;margin:14px 0}.wl-p li{margin:8px 0}

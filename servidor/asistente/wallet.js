@@ -18,14 +18,31 @@ export function fechaTexto(inicio) {
 }
 export const disponible = env => !!(env.GOOGLE_WALLET_ISSUER && env.FIREBASE_SERVICE_ACCOUNT);
 
-export async function firmar(env, payload) {
+async function firmarCon(env, datos) {
   const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
-  const cuerpo = b64u({ alg: 'RS256', typ: 'JWT' }) + '.' + b64u({ iss: sa.client_email, aud: 'google', typ: 'savetowallet', origins: ['https://somosglowapp.com', 'https://www.somosglowapp.com', 'https://somosglow.github.io'], iat: Math.floor(Date.now() / 1000), payload });
+  const cuerpo = b64u({ alg: 'RS256', typ: 'JWT' }) + '.' + b64u({ iss: sa.client_email, iat: Math.floor(Date.now() / 1000), ...datos });
   const pem = sa.private_key.replace(/-----[^-]+-----/g, '').replace(/\s/g, ''); const der = Uint8Array.from(atob(pem), c => c.charCodeAt(0));
   const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
   const f = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(cuerpo)));
   let bin = ''; f.forEach(b => bin += String.fromCharCode(b));
   return cuerpo + '.' + btoa(bin).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+}
+export const firmar = (env, payload) => firmarCon(env, { aud: 'google', typ: 'savetowallet', origins: ['https://somosglowapp.com', 'https://www.somosglowapp.com', 'https://somosglow.github.io'], payload });
+
+/* Permiso para actualizar pases ya guardados (dura 1 hora; se reutiliza). */
+let tok = null, hasta = 0;
+async function permiso(env, fetcher) {
+  if (tok && Date.now() < hasta) return tok;
+  const jwt = await firmarCon(env, { scope: 'https://www.googleapis.com/auth/wallet_object.issuer', aud: 'https://oauth2.googleapis.com/token', exp: Math.floor(Date.now() / 1000) + 3600 });
+  const j = await (await fetcher('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=' + jwt })).json();
+  if (!j.access_token) throw new Error('wallet: sin permiso'); tok = j.access_token; hasta = Date.now() + 50 * 60 * 1000; return tok;
+}
+/** Pone al día la tarjeta que el cliente ya guardó. Devuelve 'actualizada', 'sin guardar' o 'error NNN'. */
+export async function actualizar(env, pase, fetcher = fetch) {
+  const o = pase.genericObjects[0];
+  const r = await fetcher('https://walletobjects.googleapis.com/walletobjects/v1/genericObject/' + encodeURIComponent(o.id), { method: 'PATCH', headers: { authorization: 'Bearer ' + await permiso(env, fetcher), 'content-type': 'application/json' }, body: JSON.stringify(o) });
+  if (r.ok) return 'actualizada'; if (r.status === 404) return 'sin guardar';
+  console.error('wallet', r.status, (await r.text()).slice(0, 200)); return 'error ' + r.status;
 }
 
 /** Pase de la cita: fecha, hora, servicio, profesional, sucursal y el mismo QR del pase de Glow. */
@@ -41,14 +58,15 @@ export function paseCita(issuer, { n, b, servicios, profesional, url }) {
     linksModuleData: { uris: [{ id: 'ver', uri: url, description: 'Ver o cambiar mi cita' }] },
   }] };
 }
-/** Tarjeta de fidelidad: sellos al momento de guardarla y el link a su tarjeta en Glow. */
+/** Tarjeta de fidelidad: el QR es el mismo que se escanea en caja para sumar el sello; la imagen muestra los sellos. */
 export function paseFidelidad(issuer, { n, c, url }) {
   const meta = Number(n.fidelidad?.meta || 12), sellos = Math.min(meta, Number(c.sellos || 0));
   return { genericClasses: [{ id: `${issuer}.glow_fidelidad` }], genericObjects: [{
     id: `${issuer}.${idSeguro(`fid_${n.id}_${c.id}`)}`, classId: `${issuer}.glow_fidelidad`, state: 'ACTIVE',
     cardTitle: txt(n.nombre, 40), subheader: txt('Tarjeta de fidelidad'), header: txt(c.nombre || 'Cliente', 40), hexBackgroundColor: color(n.color),
     logo: { sourceUri: { uri: ICONO }, contentDescription: txt('Glow') },
-    barcode: { type: 'QR_CODE', value: url, alternateText: `${sellos} de ${meta} sellos` },
+    barcode: { type: 'QR_CODE', value: 'GLOW-FID-' + c.id, alternateText: 'Muéstralo en caja' },
+    ...(meta >= 3 && meta <= 12 ? { heroImage: { sourceUri: { uri: `https://somosglowapp.com/plataforma/img/sellos/${meta}-${sellos}.png` }, contentDescription: txt(`${sellos} de ${meta} sellos`) } } : {}),
     textModulesData: [{ id: 'sellos', header: 'Sellos', body: `${sellos} de ${meta}` }, { id: 'premio', header: 'Premio', body: String(n.fidelidad?.premio || 'Servicio gratis').slice(0, 80) }],
     linksModuleData: { uris: [{ id: 'ver', uri: url, description: 'Ver mi tarjeta y reservar' }] },
   }] };
