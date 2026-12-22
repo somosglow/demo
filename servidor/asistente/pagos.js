@@ -225,6 +225,7 @@ export async function regaloIpn(req, env) {
 export async function wallet(req, env) {
   const q = new URL(req.url).searchParams; const tid = q.get('tid') || '', bid = q.get('bid') || '', cid = q.get('cid') || '';
   if (q.get('estado') != null) return json({ google: WL.disponible(env), apple: false }, 200, { 'cache-control': 'max-age=300' });
+  if (q.get('probar') != null && WL.disponible(env)) return json(await WL.probar(env));
   if (!WL.disponible(env)) return new Response('Google Wallet todavía no está activado en Glow.', { status: 503 });
   if (!/^[\w-]{3,40}$/.test(tid) || !(/^[\w-]{3,40}$/.test(bid) || /^[\w-]{3,40}$/.test(cid))) return new Response('faltan datos', { status: 400 });
   const n = await DB.leer(env, `negocios/${tid}`); if (!n) return new Response('no existe', { status: 404 });

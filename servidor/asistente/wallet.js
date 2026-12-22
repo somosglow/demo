@@ -71,3 +71,9 @@ export function paseFidelidad(issuer, { n, c, url }) {
     linksModuleData: { uris: [{ id: 'ver', uri: url, description: 'Ver mi tarjeta y reservar' }] },
   }] };
 }
+
+/** Comprueba con Google que el emisor responde y que Glow tiene permiso para actualizar pases (devuelve solo el código). */
+export async function probar(env, fetcher = fetch) {
+  const r = await fetcher(`https://walletobjects.googleapis.com/walletobjects/v1/genericClass?issuerId=${env.GOOGLE_WALLET_ISSUER}`, { headers: { authorization: 'Bearer ' + await permiso(env, fetcher) } });
+  const j = await r.json().catch(() => ({})); return { codigo: r.status, clases: (j.resources || []).length, motivo: j.error?.details?.[0]?.reason || j.error?.status || '' };
+}
