@@ -53,6 +53,9 @@ export async function crear(req, env, deps = {}) {
   const hoy = DB.hoyPA(); const invitacion = Math.random().toString(36).slice(2, 8).toUpperCase();
   let t; try { t = prepararNegocio(d.tenant, { uid: u.uid, email: u.email, hoy, invitacion }); } catch (e) { return res({ error: e.message }, 400); }
   t.terminos = { version: String(d.acepto.version).slice(0, 20), fecha: new Date().toISOString() };
+  // de dónde vino (reel, comentario, anuncio): utm guardados por la página al entrar
+  const f = d.fuente && typeof d.fuente === 'object' ? d.fuente : null; const c = v => String(v || '').replace(/[^\w.\-]/g, '').slice(0, 60);
+  if (f && (f.source || f.medium || f.content)) t.fuente = { source: c(f.source), medium: c(f.medium), content: c(f.content), campaign: c(f.campaign), fecha: c(f.fecha) };
   if (await DB.leer(env, `negocios/${t.id}`)) return res({ error: 'Ese negocio ya existe' }, 409);
   // el enlace (slug) tiene que ser único: si está tomado le agregamos números
   let slug = t.slug;
@@ -74,8 +77,8 @@ export async function crear(req, env, deps = {}) {
   for (let i = 0; i < escrituras.length; i += 20) await Promise.all(escrituras.slice(i, i + 20).map(f => f().catch(e => console.warn('registro', e.message))));
   await DB.escribir(env, `registros/${u.uid}`, { correo: u.email, negocios: [...(reg?.negocios || []), t.id], ultimo: DB.ahoraPA() });
   await DB.escribir(env, `negocios/glow/outbox/r${t.id}`, { tid: 'glow', canal: 'Panel', para: 'glow', tipo: 'Nuevo salón', estado: 'entregado', fecha: DB.ahoraPA(),
-    texto: `🎉 ${t.nombre} (${t.zona || t.tipo}, plan ${t.plan}) creó su app solo y empezó sus 15 días gratis. Dueño: ${u.email || u.uid}${t.ref ? ' · vino con ' + t.ref : ''}.` }).catch(() => {});
-  await VEN.registro(env, { ...t, email: u.email || '' });
+    texto: `🎉 ${t.nombre} (${t.zona || t.tipo}, plan ${t.plan}) creó su app solo y empezó sus 15 días gratis. Dueño: ${u.email || u.uid}${t.ref ? ' · vino con ' + t.ref : ''}${t.fuente ? ' · fuente: ' + [t.fuente.source, t.fuente.medium, t.fuente.content].filter(Boolean).join('/') : ''}.` }).catch(() => {});
+  await VEN.registro(env, { ...t, email: u.email || '' }, t.fuente ? { origen: t.fuente.source + (t.fuente.medium ? '/' + t.fuente.medium : ''), fuente: [t.fuente.source, t.fuente.medium, t.fuente.content, t.fuente.campaign].filter(Boolean).join(' · ') } : {});
   return res({ tid: t.id, slug, invitacion });
 }
 const res = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json' } });

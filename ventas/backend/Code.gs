@@ -186,7 +186,7 @@ function evento(b) {
   const n = String(b.nombre || f.nombre || '').split(' ')[0] || 'hola';
   if (b.tipo === 'registro') {
     if (!['cliente', 'capacitación agendada', 'instalado'].includes(f.estado)) set(f, 'estado', 'app creada');
-    set(f, 'proximo_toque', Utilities.formatDate(new Date(ahora.getTime() + 864e5), TZ, 'yyyy-MM-dd')); nota(`Creó su app (plan ${b.plan || '—'})`);
+    set(f, 'proximo_toque', Utilities.formatDate(new Date(ahora.getTime() + 864e5), TZ, 'yyyy-MM-dd')); nota(`Creó su app (plan ${b.plan || '—'})${b.fuente ? ' · vino de ' + corto(b.fuente, 120) : ''}`);
     avisar(`🎉 ${f.negocio} creó su app`, `Plan ${b.plan || '—'} · ${b.email || ''} ${b.whatsapp || ''}\nLlámalo mañana si no ha agendado su capacitación.`, 'high', f.id);
   }
   if (b.tipo === 'interesado') {

@@ -88,7 +88,7 @@ async function registrar(tid) {
   const token = await N.idToken(); if (!token) throw new Error('Inicia sesión con tu correo para crear tu app');
   const docs = Object.fromEntries(['services', 'staff', 'products', 'coupons', 'packages', 'clients'].map(c => [c, S._col(c).filter(x => x.tid === tid)]));
   const PG = await import('./pagos.js');
-  const r = await fetch(PG.servidor() + '/negocios/crear', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, tenant: S.tenant(tid), docs, acepto: { version: TERMINOS } }) });
+  const r = await fetch(PG.servidor() + '/negocios/crear', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, tenant: S.tenant(tid), docs, acepto: { version: TERMINOS }, fuente: (() => { try { return JSON.parse(localStorage.getItem('glowFuente') || 'null'); } catch (e) { return null; } })() }) });
   const j = await r.json().catch(() => ({})); if (!r.ok || !j.tid) throw new Error(j.error || 'No pudimos crear tu app. Intenta de nuevo.'); return j;
 }
 
