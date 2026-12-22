@@ -98,7 +98,7 @@ export async function registrar(env, n, { concepto, monto, metodo, codOper, guar
   await DB.escribir(env, `negocios/glow/pagos/${p.id}`, p);
   await DB.escribir(env, `negocios/${n.id}`, { cobro: c, ...(n.estado === 'pausado' && concepto === 'mensualidad' ? { estado: 'activo' } : {}) });
   await VEN.pago(env, n, p);
-  await CO.enviar(env, { para: [n.email, env.CORREO_GLOW].filter(Boolean), ...CO.pagoGlow({ ...n, cobro: c }, p) }).catch(e => console.error('correo', e.message));
+  await CO.enviar(env, { para: [await CO.delDueno(env, n), env.CORREO_GLOW].filter(Boolean), ...CO.pagoGlow({ ...n, cobro: c }, p) }).catch(e => console.error('correo', e.message));
   if (n.tel) await outbox(env, `negocios/${n.id}/outbox`, { tid: n.id, canal: 'WhatsApp', para: 'dueno', tipo: 'Comprobante Glow', tel: n.tel, texto: textoComprobante({ ...n, cobro: c }, p), estado: 'pendiente', fecha });
   return p;
 }
@@ -129,17 +129,32 @@ Entre más lo compartas, más citas te llegan solas. Si necesitas ayuda, respond
 • ${numeros.citas || 0} citas reservadas solas
 • ${numeros.app || 0} desde tu link, sin que tuvieras que contestar
 • ${numeros.abonos ? '$' + numeros.abonos.toFixed(2) + ' en abonos cobrados' : 'Recordatorios enviados antes de cada cita'}
-Tu prueba termina en 3 días. Para seguir sin interrupción, deja tu tarjeta en tu panel → Mi plan Glow ($${P}/mes, sin contrato).` };
-  if (faltan === 1) return { clave: 'p14', texto: `⏰ Tu prueba gratis de Glow termina mañana. ${n.cobro?.auto ? `Mañana se cobra tu primer mes ($${montoMensual(n)}) a tu tarjeta guardada; no tienes que hacer nada.` : `Deja tu tarjeta en tu panel → Mi plan Glow para que tus clientes sigan reservando sin parar.`}` };
+${n.cobro?.auto ? `Tu prueba termina en 3 días. Ese día se cobra tu primer mes ($${montoMensual(n)}) a tu tarjeta guardada. Si no quieres seguir, cancela antes en tu panel → Mi plan Glow y no se te cobra.` : `Tu prueba termina en 3 días. Para seguir sin interrupción, deja tu tarjeta en tu panel → Mi plan Glow ($${P}/mes, sin contrato).`}` };
+  if (faltan === 1) return { clave: 'p14', texto: `⏰ Tu prueba gratis de Glow termina mañana. ${n.cobro?.auto ? `Mañana se cobra tu primer mes ($${montoMensual(n)}) a tu tarjeta guardada; no tienes que hacer nada. Si no quieres seguir, cancela hoy en Mi plan Glow.` : `Deja tu tarjeta en tu panel → Mi plan Glow para que tus clientes sigan reservando sin parar.`}` };
   return null;
 }
+/** Creó su app pero no activó la prueba: día 1, 3 y 7. Después no se insiste más. */
+export function mensajeActivar(n, faltan) {
+  const base = { 14: ['a1', `Tu app de ${n.nombre} está lista. Falta un paso`, 'Tus servicios y tu página ya están creados. Para que tus clientes puedan reservar, falta verificar tu tarjeta con $1, que se descuenta de tu primer mes.\n\nHoy no se cobra tu plan y cancelas cuando quieras.'],
+    12: ['a3', `¿Te ayudamos a terminar tu app de ${n.nombre}?`, 'Vimos que creaste tu app y todavía no recibe reservas. Si te trabaste en algo o tienes una duda, responde este correo y te ayudamos gratis.\n\nSi solo falta activarla, es verificar tu tarjeta con $1 en Mi plan Glow.'],
+    8: ['a7', `Tu app de ${n.nombre} sigue guardada`, 'No perdiste nada: tus servicios, tu equipo y tu página siguen listos. Cuando quieras abrirla a tus clientes, la activas en un minuto.\n\nEste es nuestro último recordatorio.'] }[faltan];
+  return base ? { clave: base[0], asunto: base[1], texto: base[2] } : null;
+}
 async function avisosPrueba(env, negocios, hoy) {
-  for (const n of negocios.filter(x => !x.demo && x.cobro?.prueba && !x.cobro?.pagos && x.estado !== 'pausado')) {
+  // sin activar: solo por correo, y solo cuando Wander lo encienda (AVISO_ACTIVACION = "1")
+  if (env.AVISO_ACTIVACION === '1') for (const n of negocios.filter(x => !x.demo && x.cobro?.prueba && faltaTarjeta(x) && x.estado !== 'pausado')) {
+    const m = mensajeActivar(n, diasEntre(hoy, n.cobro.prueba)); if (!m || n.cobro.avisosPrueba?.[m.clave]) continue;
+    if (await CO.enviar(env, { para: await CO.delDueno(env, n), asunto: m.asunto, html: CO.avisoHTML({ titulo: m.asunto, texto: m.texto, boton: 'Activar mi app', link: `https://somosglowapp.com/plataforma/?nube=1#/s/${n.slug}/panel/plan` }) }).catch(() => false))
+      await DB.escribir(env, `negocios/${n.id}`, { cobro: { ...n.cobro, avisosPrueba: { ...(n.cobro.avisosPrueba || {}), [m.clave]: hoy } } });
+  }
+  for (const n of negocios.filter(x => !x.demo && x.cobro?.prueba && !x.cobro?.pagos && !faltaTarjeta(x) && !x.cobro?.cancelada && x.estado !== 'pausado')) {
     const faltan = diasEntre(hoy, n.cobro.prueba); if (![12, 3, 1].includes(faltan)) continue;
     let numeros = {};
     if (faltan === 3) { const bs = await DB.lista(env, `negocios/${n.id}/bookings`).catch(() => []); numeros = { citas: bs.length, app: bs.filter(b => b.origen === 'app').length, abonos: bs.reduce((a, b) => a + (b.pago?.enLinea ? Number(b.pago?.pagado || 0) : 0), 0) }; }
-    const m = mensajePrueba(n, faltan, numeros); if (!m || n.cobro?.avisosPrueba?.[m.clave] || !n.tel) continue;
-    await outbox(env, `negocios/${n.id}/outbox`, { tid: n.id, canal: 'WhatsApp', para: 'dueno', tipo: 'Prueba Glow', tel: n.tel, texto: m.texto, estado: 'pendiente', fecha: DB.ahoraPA() });
+    const m = mensajePrueba(n, faltan, numeros); if (!m || n.cobro?.avisosPrueba?.[m.clave]) continue;
+    // también por correo: el dueño tiene que enterarse antes de que se le cobre, aunque WhatsApp no esté conectado
+    await CO.enviar(env, { para: await CO.delDueno(env, n), asunto: { p3: '¿Ya compartiste tu link de citas?', p12: 'Tu prueba de Glow termina en 3 días', p14: 'Tu prueba de Glow termina mañana' }[m.clave], html: CO.avisoHTML({ titulo: n.nombre, texto: m.texto, link: `https://somosglowapp.com/plataforma/?nube=1#/s/${n.slug}/panel/plan` }) }).catch(e => console.error('correo', e.message));
+    if (n.tel) await outbox(env, `negocios/${n.id}/outbox`, { tid: n.id, canal: 'WhatsApp', para: 'dueno', tipo: 'Prueba Glow', tel: n.tel, texto: m.texto, estado: 'pendiente', fecha: DB.ahoraPA() });
     await DB.escribir(env, `negocios/${n.id}`, { cobro: { ...n.cobro, avisosPrueba: { ...(n.cobro.avisosPrueba || {}), [m.clave]: hoy } } });
   }
 }
@@ -171,6 +186,7 @@ export async function cobrosDelDia(env) {
     const f = trasFallo(n.cobro, hoy);
     await DB.escribir(env, `negocios/${n.id}`, { cobro: f.cobro, ...(f.pausar ? { estado: 'pausado' } : {}) });
     if (n.tel) await outbox(env, `negocios/${n.id}/outbox`, { tid: n.id, canal: 'WhatsApp', para: 'dueno', tipo: 'Cobro rechazado', tel: n.tel, texto: textoFallo(n, monto, f), estado: 'pendiente', fecha: DB.ahoraPA() });
+    await CO.enviar(env, { para: await CO.delDueno(env, n), asunto: 'No pudimos cobrar tu plan de Glow', html: CO.avisoHTML({ titulo: 'Tu tarjeta no pasó', texto: textoFallo(n, monto, f), boton: 'Revisar mi tarjeta', link: `https://somosglowapp.com/plataforma/?nube=1#/s/${n.slug}/panel/plan` }) }).catch(e => console.error('correo', e.message));
     await outbox(env, 'negocios/glow/outbox', { canal: 'Panel', estado: 'entregado', tipo: 'Cobro rechazado', texto: `${n.nombre}: tarjeta rechazada (${r.mensaje}). Intento ${f.fallos}${f.pausar ? ' · cuenta en pausa' : ''}.`, fecha: DB.ahoraPA() });
     } catch (e) { console.error('cobro', n.id, e.message); fallos.push(`${n.nombre}: ${e.message}`); } // un negocio con problema no frena a los demás
   }

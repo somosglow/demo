@@ -159,3 +159,17 @@ test('registro: comisión, teléfono y PIN del equipo no quedan en la ficha púb
     const m = w.m.get('negocios/seg1/staff/m01'); assert.deepEqual(['comision', 'tel', 'pin'].filter(k => k in m), []); assert.equal(w.m.get('negocios/seg1/privado/equipo').m01.comision, 45); assert.equal(w.m.get('negocios/seg1/privado/pins').m01, '1234');
     assert.equal(w.m.get('negocios/seg1').logo, ''); assert.equal(w.m.get('negocios/seg1').color, '#FF7A59'); } finally { w.fin(); }
 });
+
+test('prueba gratis: el dueño se entera por correo antes del cobro, y quien no activó solo recibe recordatorio si está encendido', async () => {
+  const C = await import('./cobros.js'); const hoy = DB.hoyPA(), mas = d => new Date(Date.parse(hoy + 'T12:00:00Z') + d * 864e5).toISOString().slice(0, 10);
+  const correos = [];
+  const w = mundo({ 'negocios/a': { id: 'a', slug: 'a', nombre: 'Salón A', plan: 'Básico', estado: 'activo', cobro: { prueba: mas(1), proximo: mas(1), requiereTarjeta: true, verificada: hoy, auto: true, pagos: 0 } }, 'negocios/a/privado/acceso': { duenoCorreo: 'a@a.com' },
+    'negocios/b': { id: 'b', slug: 'b', nombre: 'Salón B', plan: 'Básico', estado: 'activo', cobro: { prueba: mas(12), requiereTarjeta: true, pagos: 0 } }, 'negocios/b/privado/acceso': { duenoCorreo: 'b@b.com' } },
+    { tilopay: (u, o) => { if (u.includes('resend')) correos.push(JSON.parse(o.body)); return new Response('{}'); } });
+  try {
+    const env = { FIREBASE_SERVICE_ACCOUNT: SA, FIREBASE_PROJECT: 'glow-plataforma', RESEND_API_KEY: 'x' };
+    await C.cobrosDelDia(env); assert.deepEqual(correos.map(c => c.to[0]), ['a@a.com']); assert.match(correos[0].html, /cancela hoy/);
+    await C.cobrosDelDia({ ...env, AVISO_ACTIVACION: '1' }); await C.cobrosDelDia({ ...env, AVISO_ACTIVACION: '1' });
+    assert.deepEqual(correos.map(c => c.to[0]), ['a@a.com', 'b@b.com']); // una sola vez cada uno
+  } finally { w.fin(); }
+});

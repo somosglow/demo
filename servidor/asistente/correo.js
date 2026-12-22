@@ -3,6 +3,7 @@
    - Pago a Glow (instalación o mensualidad): al dueño del negocio y a Glow.
    Sin el secreto RESEND_API_KEY no se envía nada (solo queda en el registro). Remitente: CORREO_DE (dominio verificado en Resend).
    Esto es un comprobante de pago, no la factura electrónica de la DGI (esa la emite el facturador/PAC). */
+import * as DB from './db.js';
 import * as VEN from './ventas.js';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const plata = n => '$' + Number(n || 0).toFixed(2);
@@ -17,6 +18,17 @@ export function comprobanteHTML({ titulo, negocio, filas, pie = '' }) {
 ${pie ? `<p style="font-size:13px;color:#7a746c;margin-top:16px">${esc(pie)}</p>` : ''}</div>
 <p style="font-size:12px;color:#9a948c;text-align:center">Pago procesado de forma segura por Tilopay · Glow</p></div></body></html>`;
 }
+
+/** Mensaje sencillo para el dueño de un negocio, con un botón. */
+export function avisoHTML({ titulo, texto, boton = '', link = '' }) {
+  return `<!doctype html><html><body style="margin:0;background:#f6f4f0;font-family:Arial,Helvetica,sans-serif;color:#1d1b18">
+<div style="max-width:480px;margin:0 auto;padding:24px"><div style="background:#fff;border-radius:16px;padding:24px"><h1 style="font-size:22px;line-height:1.25;margin:0 0 14px">${esc(titulo)}</h1>
+<p style="font-size:16px;line-height:1.5;margin:0;white-space:pre-line">${esc(texto)}</p>
+${link ? `<p style="margin:22px 0 0"><a href="${esc(link)}" style="display:inline-block;background:#FF7A59;color:#1d1b18;font-weight:bold;text-decoration:none;padding:14px 22px;border-radius:12px">${esc(boton || 'Abrir mi panel')}</a></p>` : ''}</div>
+<p style="font-size:12px;color:#8a847c;text-align:center">Glow · Te escribimos porque creaste tu app con nosotros. ¿Dudas? Responde este correo.</p></div></body></html>`;
+}
+/** Correo del dueño: el de la ficha o el de la cuenta con la que se registró (guardado en privado). */
+export async function delDueno(env, n) { return n.email || (await DB.leer(env, `negocios/${n.id}/privado/acceso`).catch(() => null))?.duenoCorreo || ''; }
 
 /** Envía un correo. Devuelve true si salió. */
 export async function enviar(env, { para, asunto, html }, fetcher = fetch) {
