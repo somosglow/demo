@@ -12,8 +12,9 @@ export function evaluar(s, ahora = Date.now()) {
   const hace = k => s?.[k] ? (ahora - Date.parse(s[k])) / 6e4 : Infinity; const p = [];
   if (hace('cron') > 20) p.push(`Las tareas automáticas (recordatorios y envíos) no corren desde hace ${isFinite(hace('cron')) ? Math.round(hace('cron')) + ' min' : 'nunca'}.`);
   if (s?.cobros && hace('cobros') > 26 * 60) p.push(`El cobro diario de mensualidades no corre desde hace ${Math.round(hace('cobros') / 60)} h.`);
-  for (const [k, txt] of [['errorEnvios', 'el envío de WhatsApp'], ['errorCobros', 'los cobros'], ['errorRecordatorios', 'los recordatorios']])
-    if (s?.[k] && Date.parse(s[k].fecha) > ahora - 6 * 3600e3) p.push(`Falló ${txt}: ${String(s[k].mensaje || '').slice(0, 160)}`);
+  // un error deja de contar cuando esa misma tarea vuelve a terminar bien
+  for (const [k, txt, ok] of [['errorEnvios', 'el envío de WhatsApp', 'okEnvios'], ['errorCobros', 'los cobros', 'cobros'], ['errorRecordatorios', 'los recordatorios', 'okRecordatorios']])
+    if (s?.[k] && Date.parse(s[k].fecha) > ahora - 6 * 3600e3 && !(s[ok] && Date.parse(s[ok]) > Date.parse(s[k].fecha))) p.push(`Falló ${txt} (${s[k].fecha}): ${String(s[k].mensaje || '').slice(0, 160)}`);
   if ((s?.erroresWhatsApp || 0) >= 5) p.push(`${s.erroresWhatsApp} mensajes de WhatsApp con error en la última corrida.`);
   return p;
 }
