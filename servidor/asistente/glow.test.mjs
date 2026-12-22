@@ -49,3 +49,10 @@ test('comentarios: el DM trae link y pregunta', () => {
   const t = textoComentario({ nombre: 'Ana Pérez' }, 'https://x/crear');
   assert.ok(t.includes('Ana') && t.includes('https://x/crear') && t.includes('15 días') && !/\bWM\b/.test(t));
 });
+test('whatsapp: solo toma mensajes al número de Glow', () => {
+  const d = { object: 'whatsapp_business_account', entry: [{ changes: [
+    { value: { metadata: { phone_number_id: '555' }, messages: [{ id: 'w1', from: '50760000000', type: 'text', text: { body: 'hola' } }] } },
+    { value: { metadata: { phone_number_id: '999' }, messages: [{ id: 'w2', from: '507611', type: 'text', text: { body: 'cita' } }] } } ] }] };
+  assert.equal(deGlow({}, d).mensajes.length, 0);
+  const r = deGlow({ GLOW_WA_PHONE_ID: '555' }, d); assert.equal(r.mensajes.length, 1); assert.equal(r.mensajes[0].canal, 'whatsapp'); assert.equal(r.mensajes[0].de, '50760000000');
+});
