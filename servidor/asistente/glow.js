@@ -33,30 +33,72 @@ const ruta = m => `glow_chats/${m.canal}_${String(m.de).replace(/[^\w-]/g, '')}`
 
 /** Separa del webhook lo que es de Glow. Devuelve { mensajes, ecos } (ecos = Wander contestó a mano). */
 export function deGlow(env, data, meta = {}) {
-  const mensajes = [], ecos = [];
-  if (data.object !== 'page' && data.object !== 'instagram') return { mensajes, ecos };
+  const mensajes = [], ecos = [], comentarios = [];
+  if (data.object !== 'page' && data.object !== 'instagram') return { mensajes, ecos, comentarios };
   const canal = data.object === 'page' ? 'facebook' : 'instagram';
   for (const e of data.entry || []) {
     if (!esGlow(env, e.id, meta)) continue;
+    for (const c of e.changes || []) {
+      const v = c.value || {};
+      // Facebook: field "feed", item "comment", verb "add". Instagram: field "comments".
+      const esFb = c.field === 'feed' && v.item === 'comment' && v.verb === 'add';
+      const esIg = c.field === 'comments';
+      if (!esFb && !esIg) continue;
+      const de = String(esFb ? v.from?.id || '' : v.from?.id || '');
+      if (!de || de === String(e.id)) continue; // comentarios de la propia cuenta no
+      comentarios.push({ canal, cuenta: e.id, de, id: String(esFb ? v.comment_id : v.id), texto: String(esFb ? v.message || '' : v.text || '').slice(0, 500),
+        nombre: String(esFb ? v.from?.name || '' : v.from?.username || ''), post: String(esFb ? v.post_id || '' : v.media?.id || '') });
+    }
     for (const m of e.messaging || []) {
       if (m.message?.is_echo) { if (String(m.message.app_id || '') !== String(env.META_APP_ID || '')) ecos.push({ canal, de: m.recipient?.id }); continue; }
       if (m.message?.text) mensajes.push({ canal, cuenta: e.id, de: m.sender.id, texto: String(m.message.text).slice(0, 1500), id: m.message.mid });
     }
   }
-  return { mensajes, ecos };
+  return { mensajes, ecos, comentarios };
 }
 
 export async function procesar(env, data, deps = {}) {
   if (data.object !== 'page' && data.object !== 'instagram') return;
   const meta = (await DB.leer(env, 'sistema/glow_meta').catch(() => null)) || {};
   if (data.object === 'instagram' && !meta.ig && !env.GLOW_IG_ID && env.GLOW_PAGE_TOKEN) await descubrirIG(env, data, meta);
-  const { mensajes, ecos } = deGlow(env, data, meta);
+  const { mensajes, ecos, comentarios } = deGlow(env, data, meta);
+  for (const c of comentarios) await comentario(env, c, deps).catch(e => console.error('glow comentario', e));
   for (const x of ecos) if (x.de) await DB.escribir(env, ruta(x), { callarHasta: Date.now() + SILENCIO_MS });
   for (const m of mensajes) {
     if (await DB.yaProcesado(env, m.id)) continue;
     const respuesta = await atender(env, m, deps);
     if (respuesta) await (deps.enviar || enviar)(env, m, respuesta);
   }
+}
+
+/* Comentario → DM (lo que antes hacía ManyChat, sin límite de contactos).
+   Si el comentario trae una palabra clave (GLOW_PALABRAS, por defecto "glow, info, precio, demo, quiero"), mandamos UNA respuesta privada
+   por persona y publicación. Cuando la persona contesta el DM, la IA sigue la conversación normal. */
+export const palabras = env => String(env.GLOW_PALABRAS || 'glow,info,precio,precios,demo,quiero,cuanto,cuánto').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+export const tienePalabra = (env, t) => { const n = ' ' + String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ') + ' '; return palabras(env).some(p => n.includes(' ' + p + ' ')); };
+export const textoComentario = (c, link) => `¡Hola${c.nombre ? ' ' + c.nombre.split(' ')[0] : ''}! ✨ Gracias por escribir a Glow, la app de citas con la marca de tu negocio (reservas en 3 toques, recordatorios por WhatsApp y tarjeta de fidelidad).\n\nTienes 15 días gratis. Créala en 5 minutos aquí: ${link}\n\n¿Qué tipo de negocio tienes y cuántos profesionales son? Te digo qué plan te conviene 😊`;
+
+async function comentario(env, c, deps = {}) {
+  if (!tienePalabra(env, c.texto)) return;
+  if (await DB.yaProcesado(env, 'com_' + c.id)) return;
+  // una sola respuesta privada por persona y publicación
+  try { await DB.escribir(env, `procesados/${encodeURIComponent('cp_' + c.de + '_' + c.post)}`, { fecha: Date.now() }, { soloSiNuevo: true }); } catch (e) { return; }
+  const link = `https://somosglowapp.com/crear?utm_source=${c.canal}&utm_medium=comentario&utm_content=${encodeURIComponent(c.post.slice(-20))}`;
+  const texto = textoComentario(c, link);
+  const r = await (deps.responderComentario || responderComentario)(env, c, texto);
+  await DB.escribir(env, `glow_comentarios/${encodeURIComponent(c.id)}`, { canal: c.canal, de: c.de, nombre: c.nombre, texto: c.texto, post: c.post, enviado: !!r?.ok, fecha: Date.now() });
+  // el DM queda en el historial para que la IA tenga el contexto cuando la persona responda (el id del DM es el mismo de la persona en Messenger/IG)
+  if (r?.ok && r.para) await DB.escribir(env, ruta({ canal: c.canal, de: r.para }), { canal: c.canal, de: String(r.para), msgs: [{ de: 'ia', t: texto, f: Date.now() }], origen: 'comentario', post: c.post, actualizado: Date.now() });
+  aviso(env, `💬 ${c.nombre || 'Alguien'} comentó "${c.texto.slice(0, 60)}" en un ${c.canal === 'instagram' ? 'reel' : 'post'}`, r?.ok ? 'Le llegó el DM automático con el link para crear su app.' : 'No se pudo mandar el DM automático: escríbele tú.');
+}
+
+async function responderComentario(env, c, texto) {
+  const tk = await tokenPagina(env);
+  const res = await fetch(`${GRAPH}/${env.GLOW_FB_PAGE_ID}/messages`, { method: 'POST', headers: { authorization: `Bearer ${tk}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ recipient: { comment_id: c.id }, message: { text: texto.slice(0, 1900) } }) });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) console.error('glow respuesta privada', res.status, String(j.error?.message || '').slice(0, 200));
+  return { ok: res.ok, para: j.recipient_id || '' };
 }
 
 /** Guarda el mensaje, decide si la IA contesta y devuelve la respuesta ('' si no toca contestar). */
@@ -168,13 +210,14 @@ async function descubrirIG(env, data, meta) {
 export async function suscribir(env) {
   if (!env.GLOW_PAGE_TOKEN || !env.GLOW_FB_PAGE_ID) return;
   const hecho = await DB.leer(env, 'sistema/glow_meta');
-  if (hecho?.suscrito && hecho?.ig) return;
+  const CAMPOS = 'messages,message_echoes,feed';
+  if (hecho?.suscrito && hecho?.campos === CAMPOS && (hecho?.ig || Date.now() - (hecho?.intento || 0) < 6 * 3600e3)) return;
   if (hecho?.intento && Date.now() - hecho.intento < 600e3) return; // reintenta cada 10 minutos si falló
   const tk = encodeURIComponent(await tokenPagina(env));
-  const r = await fetch(`${GRAPH}/${env.GLOW_FB_PAGE_ID}/subscribed_apps?subscribed_fields=messages,message_echoes&access_token=${tk}`, { method: 'POST' });
+  const r = await fetch(`${GRAPH}/${env.GLOW_FB_PAGE_ID}/subscribed_apps?subscribed_fields=${CAMPOS}&access_token=${tk}`, { method: 'POST' });
   const j = await r.json().catch(() => ({}));
   const p = await (await fetch(`${GRAPH}/${env.GLOW_FB_PAGE_ID}?fields=instagram_business_account&access_token=${tk}`)).json().catch(() => ({}));
-  await DB.escribir(env, 'sistema/glow_meta', { suscrito: !!j.success, ig: String(p.instagram_business_account?.id || ''), intento: Date.now(),
+  await DB.escribir(env, 'sistema/glow_meta', { suscrito: !!j.success, campos: j.success ? CAMPOS : '', ...(p.instagram_business_account?.id ? { ig: String(p.instagram_business_account.id) } : {}), intento: Date.now(),
     error: String(j.error?.message || p.error?.message || '').slice(0, 200) });
 }
 
