@@ -577,7 +577,7 @@ export function render(el, [slug]) {
     const responder = txt => { const s = norm(txt);
       const sv = S.services(tid).find(x => norm(x.nombre).split(/\s+/).some(w => w.length > 3 && s.includes(w)));
       if (/hora|abre|cierra|horario|abierto/.test(s)) return 'Nuestro horario: ' + [1, 2, 3, 4, 5, 6, 0].map(d => `${DIAS[d]} ${(t.horario[d] || []).map(([a, b]) => h12(a) + '–' + h12(b)).join(', ') || 'cerrado'}`).join(' · ');
-      if (sv) return `${sv.nombre}: ${precioTxt(sv)} (+${S.IMP}), dura ${durL(sv.dur)}. Tócalo en la lista de servicios y elige tu hora 👇`;
+      if (sv) return `${sv.nombre}: ${precioTxt(sv)}${S.ITBMS ? ` (+${S.IMP})` : ''}, dura ${durL(sv.dur)}. Tócalo en la lista de servicios y elige tu hora 👇`;
       if (/precio|cuanto|cuesta|vale|costo/.test(s)) return 'Algunos precios: ' + S.services(tid).slice(0, 5).map(x => `${x.nombre} ${precioTxt(x)}`).join(' · ') + '. Todos están en la lista de servicios.';
       if (/oferta|promo|descuento|cupon/.test(s)) { const o = S.offers(tid).filter(o => o.activa); return o.length ? 'Ofertas activas: ' + o.map(x => `${x.titulo} (${x.desc})`).join(' · ') : 'Ahora no hay ofertas, pero si invitas a un amigo ambos ganan 💌'; }
       if (/membres|club|mensual/.test(s)) { const m = (t.membresias || []).filter(x => x.activa); return m.length ? 'Membresías: ' + m.map(x => `${x.nombre} ${S.money(x.precio)}/mes (${x.incluye})`).join(' · ') : 'Por ahora no tenemos membresías.'; }

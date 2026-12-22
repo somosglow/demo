@@ -167,6 +167,10 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
       await p.goto(B + '#/s/' + slug + '/panel/ajustes'); await esperar(p, 1000); await tocar(p, '[data-a=ubicar]'); await esperar(p, 600);
       await p.goto(B + '#/s/' + slug); await esperar(p, 1000); prueba('con la ubicación guardada, Waze lleva a la puerta', !!(await p.locator('a[href*="ll=8.98765,-79.51234"]').count()), p.errs.join(' ')); }
 
+    { const p = await nueva(br, true); await panel(p); const id = await S(p, S => { const t = S.tenant('barberia-ejemplo'); const b = { id: 'b-sinpro', tid: t.id, cid: 'no-existe', items: [S.services(t.id)[0].id], extras: [], staffId: '', inicio: S.iso(new Date()), dur: 30, total: 20, estado: 'confirmada', origen: 'app anterior', codigo: 'MX', creado: S.iso(new Date()), pago: { deposito: 0, pagado: 0 } }; S.guardar('bookings', b); S.guardar('tenants', { id: t.id, impuesto: { nombre: 'ITBMS', tasa: 0 } }); S.usarPais(S.tenant(t.id)); return b.id; });
+      await p.goto(B + '#/s/barberia-ejemplo/panel/caja'); await esperar(p, 900); prueba('sin impuesto aparte, la caja cobra el precio final', (await p.locator(`[data-cob="${id}"]`).innerText()) === '$20');
+      await tocar(p, `[data-cob="${id}"]`); await tocar(p, '#c-ok'); await esperar(p, 600); prueba('una cita copiada sin profesional se puede cobrar', await S(p, (S, i) => S.booking(i).estado === 'completada', id) && !p.errs.length, p.errs.join(' ')); }
+
     console.log('10. Cambiar la hora de una cita (Mis citas)');
     for (const slug of ['barberia-ejemplo', 'spa-ejemplo']) {
       const p = await nueva(br, true); await p.goto(B + '#/s/' + slug); await esperar(p, 1200);

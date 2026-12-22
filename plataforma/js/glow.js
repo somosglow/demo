@@ -94,7 +94,7 @@ async function registrar(tid) {
 
 function nuevo(el) {
   const publico = !location.hash.startsWith('#/glow');
-  const d = { pais: S.paisDelNavegador(), nombre: '', tipo: 'barberia', zona: '', tel: '', equipo: [{ nombre: '', sids: null, comision: 40 }], mismoServ: true, comDistinta: false, comision: 40, color: PALETAS[0][0], color2: PALETAS[0][1], plan: 'Pro', inst: 'propia', logo: '', portada: '', servicios: null, clientes: '', estilo: '' }; let paso = 0;
+  const d = { pais: S.paisDelNavegador(), nombre: '', tipo: 'barberia', zona: '', tel: '', equipo: [{ nombre: '', sids: null, comision: 40 }], impAparte: false, mismoServ: true, comDistinta: false, comision: 40, color: PALETAS[0][0], color2: PALETAS[0][1], plan: 'Pro', inst: 'propia', logo: '', portada: '', servicios: null, clientes: '', estilo: '' }; let paso = 0;
   // leer fotos con IA solo se ofrece si el servidor tiene la clave (si no, el botón no aparece)
   let ia = false; import('./pagos.js').then(PG => fetch(PG.servidor() + '/negocios/funciones')).then(r => r.json()).then(j => { if (j.ia) { ia = true; if (paso === 2 || paso === 4) pinta(); } }).catch(() => {});
   if (publico) try { const b = JSON.parse(localStorage.getItem('glow.borrador') || 'null'); if (b && Date.now() - b.t < 14 * 864e5 && b.d?.nombre) { Object.assign(d, b.d); paso = Math.min(4, b.paso || 0); setTimeout(() => toast('Seguimos donde te quedaste ✨', 'check'), 400); } } catch (e) {}
@@ -135,7 +135,8 @@ function nuevo(el) {
   /* Borrador: si el dueño se sale a mitad, al volver sigue donde iba */
   const BOR = 'glow.borrador';
   const guardarBorrador = () => { if (!publico) return; try { localStorage.setItem(BOR, JSON.stringify({ d, paso, t: Date.now() })); } catch (e) { try { localStorage.setItem(BOR, JSON.stringify({ d: { ...d, logo: '', portada: '' }, paso, t: Date.now() })); } catch (x) {} } };
-  const p2 = () => `<h1 class="in" style="font-size:30px;margin:18px 0 0">Tus servicios y precios</h1>${sub(3)}<p class="mut in" style="margin-top:8px">Te pusimos una lista típica de ${esc(S.TIPOS[d.tipo].toLowerCase())}. Cambia nombres, minutos y precios a los tuyos (sin ITBMS), borra o agrega.</p>
+  const p2 = () => `<h1 class="in" style="font-size:30px;margin:18px 0 0">Tus servicios y precios</h1>${sub(3)}<p class="mut in" style="margin-top:8px">Te pusimos una lista típica de ${esc(S.TIPOS[d.tipo].toLowerCase())}. Cambia nombres, minutos y precios a los tuyos, borra o agrega.</p>
+    <div class="card flat in2" style="margin-top:14px"><div class="b sm">¿Le sumas ${esc(S.PAISES[d.pais]?.impuesto || 'impuesto')} a esos precios?</div><div class="seg" style="margin-top:10px"><button type="button" class="${d.impAparte ? '' : 'on'}" data-imp="0">No, son precios finales</button><button type="button" class="${d.impAparte ? 'on' : ''}" data-imp="1">Sí, va aparte</button></div><div class="xs mut" style="margin-top:8px">Lo cambias después en Ajustes. Si tienes duda, pregúntale a tu contador.</div></div>
     ${ia ? `<label class="card in2" style="margin-top:14px;display:flex;align-items:center;gap:12px;cursor:pointer;border:2px dashed var(--brand)"><span class="ico" style="flex:none;width:46px;height:46px;background:var(--grad);color:var(--ink);border:0">${ic('camera', 22)}</span><span class="g"><b>Toma o sube fotos de tu lista de precios</b><span class="xs mut" style="display:block">Si tiene varias páginas, escógelas todas (hasta 6). La leemos y llenamos tus servicios solos.</span></span><input type="file" id="d-foto" accept="image/*" multiple hidden></label>
     <p class="xs mut c in2" style="margin:8px 0 0">o escríbelos tú abajo</p>` : ''}
     <div class="col in2" style="margin-top:10px;gap:8px">${d.servicios.map((x, i) => `<div class="card flat" style="padding:10px"><div class="row"><input data-sv="${i}|nombre" value="${esc(x.nombre)}" placeholder="Servicio" style="padding:10px"><button class="ico" data-del="${i}" style="width:36px;height:36px">${ic('trash', 16)}</button></div>
@@ -221,7 +222,7 @@ function nuevo(el) {
     if (pf) pf.onchange = async e => { leer(); d.portada = await leerImagen(e.target.files[0], 1400, .75); pinta(); };
   };
   el.onclick = async e => {
-    const x = e.target.closest('[data-a],[data-tipo],[data-pal],[data-plan],[data-inst],[data-del],[data-est],[data-sv-p],[data-ms],[data-cd],[data-cl]'); if (!x) return; vibrar(8); leer();
+    const x = e.target.closest('[data-a],[data-tipo],[data-pal],[data-plan],[data-inst],[data-del],[data-est],[data-sv-p],[data-ms],[data-imp],[data-cd],[data-cl]'); if (!x) return; vibrar(8); leer();
     if (x.dataset.est) { d.estilo = x.dataset.est; return pinta(); }
     if (x.dataset.tipo) { d.tipo = x.dataset.tipo; return pinta(); }
     if (x.dataset.pal) { [d.color, d.color2] = PALETAS[+x.dataset.pal]; return pinta(); }
@@ -231,6 +232,7 @@ function nuevo(el) {
     if (x.dataset.cl === 'escribir') { d.verCl = true; pinta(); $('#d-cl')?.focus(); return; }
     if (x.dataset.cl === 'contactos') { e.preventDefault(); try { const cs = await navigator.contacts.select(['name', 'tel'], { multiple: true }); agregarCl(cs.map(c => [c.name?.[0] || '', c.tel?.[0] || ''])); } catch (err) {} return; }
     if (x.dataset.svP != null) return hojaServicios(+x.dataset.svP);
+    if (x.dataset.imp) { leer(); d.impAparte = x.dataset.imp === '1'; return pinta(); }
     if (x.dataset.ms) { d.mismoServ = x.dataset.ms === '1'; return pinta(); }
     if (x.dataset.cd) { d.comDistinta = x.dataset.cd === '1'; if (!d.comDistinta) d.equipo.forEach(m => m.comision = d.comision); return pinta(); }
     if (x.dataset.inst) { d.inst = x.dataset.inst; return pinta(); }
@@ -248,7 +250,7 @@ function nuevo(el) {
         let ref = ''; try { ref = localStorage.getItem('glow.ref') || ''; } catch (e) {}
         const t = S.crearNegocio({ ...d, equipo: eq.length ? eq : ['Dueño'], servicios: d.servicios, ref });
         try { localStorage.removeItem('glow.ref'); } catch (e) {}
-        S.saveTenant({ id: t.id, logo: d.logo, portada: d.portada, modoInicio: true });
+        S.saveTenant({ id: t.id, logo: d.logo, portada: d.portada, modoInicio: true, ...(d.impAparte ? {} : { impuesto: { ...t.impuesto, tasa: 0 } }) });
         const svs = S.services(t.id); S.staff(t.id).forEach((m, i) => { const q = d.equipo[i]; if (!q) return; // qué hace cada uno y su comisión
           S.guardar('staff', { ...m, comision: d.comDistinta ? q.comision : d.comision, servicios: !d.mismoServ && q.sids ? q.sids.map(k => svs[k]?.id).filter(Boolean) : null }); });
         let n = 0; d.clientes.split(/\r?\n/).map(l => l.split(/[,;\t]/).map(z => z.trim())).filter(l => l[0]).forEach(([nombre, tel = '']) => { S.guardar('clients', { tid: t.id, nombre, tel, email: '', cumple: '', notas: '', etiquetas: 'importado', creado: S.iso(new Date()), sellos: 0, premios: 0 }); n++; });
