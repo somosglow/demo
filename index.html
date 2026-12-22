@@ -18,8 +18,6 @@
 <meta property="og:description" content="Te armamos tu app de citas con el nombre de tu negocio. 20 minutos, gratis y sin compromiso.">
 <meta name="theme-color" content="#0F1420">
 <link rel="icon" href="logo.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0F1420;--card:#1E2638;--card2:#252f45;--a:#FFB547;--b:#FF7A59;--txt:#fff;--soft:#AEB4C0;--ok:#4DD98C;--bad:#F0545F}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -346,6 +344,8 @@ footer{margin-top:60px}
 @media(max-width:760px){.pie{grid-template-columns:1fr 1fr}}
 @media(prefers-reduced-motion:reduce){.rig,.rig.intro,.rig.intro .card3{animation:none!important;transition:none!important}.vs .bar i{transition:none}}
 </style>
+<link rel="stylesheet" href="plataforma/css/fonts.css">
+<link rel="stylesheet" href="landing.css?v=1">
 </head>
 <body>
 <div class="glow-bg"></div>
@@ -353,79 +353,50 @@ footer{margin-top:60px}
 <div class="wrap">
   <div class="top" id="top">
     <img src="logo.png" alt="Glow">
-    <nav aria-label="Secciones"><a href="#funciones" data-s="funciones">Qué hace</a><a href="#como" data-s="como">Cómo empezamos</a><a href="#seguridad" data-s="seguridad">Seguridad</a><a href="#pn2" data-s="pn2">Precios</a><a href="#preguntas" data-s="preguntas">Preguntas</a></nav>
+    <nav aria-label="Secciones"><a href="#oficios" data-s="oficios">Tu oficio</a><a href="#como" data-s="como">Cómo empezamos</a><a href="#seguridad" data-s="seguridad">Seguridad</a><a href="#pn2" data-s="pn2">Precios</a><a href="#preguntas" data-s="preguntas">Preguntas</a></nav>
     <a class="go" href="plataforma/?nube=1#/crear">Crear mi app</a>
   </div>
 
-  <section class="hero" aria-label="Glow">
-    <div class="heroL">
-      <h1 id="h1">Tu negocio, con su propia app de citas.</h1>
-      <p class="lede">Tus clientes reservan solos a cualquier hora, les llegan sus recordatorios y vuelven con su tarjeta de fidelidad. Lo creas tú en menos de 10 minutos y te ayudamos gratis por WhatsApp.</p>
-      <div class="namebox">
-        <label for="vivo">Escribe el nombre de tu negocio y mira cómo queda</label>
-        <input id="vivo" maxlength="32" autocomplete="organization" placeholder="Ej. Barbería El Tigre">
-        <div class="sw" role="group" aria-label="Color de tu marca"><span>Tu color</span>
-          <button type="button" aria-label="Naranja Glow" aria-pressed="true" style="--c1:#FFB547;--c2:#FF7A59" data-c="#FFB547,#FF7A59"></button>
-          <button type="button" aria-label="Rosa" aria-pressed="false" style="--c1:#FF9EC0;--c2:#E0457B" data-c="#FF9EC0,#E0457B"></button>
-          <button type="button" aria-label="Violeta" aria-pressed="false" style="--c1:#C2AEFF;--c2:#7B5CFF" data-c="#C2AEFF,#7B5CFF"></button>
-          <button type="button" aria-label="Menta" aria-pressed="false" style="--c1:#7DEBCB;--c2:#1FA98A" data-c="#7DEBCB,#1FA98A"></button>
-          <button type="button" aria-label="Dorado" aria-pressed="false" style="--c1:#F5DC9A;--c2:#B8892E" data-c="#F5DC9A,#B8892E"></button>
-          <button type="button" aria-label="Azul" aria-pressed="false" style="--c1:#8FD0FF;--c2:#2F7BF6" data-c="#8FD0FF,#2F7BF6"></button>
-        </div>
-      </div>
-      <div class="acts"><a class="b1" href="plataforma/?nube=1#/crear">Crear mi app gratis</a><a class="b2" href="#pn2">Ver precios</a></div>
-      <p style="font-size:13.5px;opacity:.75;margin:10px 0 0">15 días gratis. Verificas tu tarjeta con $1, que se descuenta de tu primer mes. ¿Prefieres verla antes? <a href="#pn3" style="color:var(--amber)">Agenda una demo</a>.</p>
-      <p class="fine">Empezamos el 1 de enero, desde Panamá. La demo dura 20 minutos y es sin compromiso.</p>
+  <section class="viaje" id="viaje" aria-label="Glow">
+    <div class="v-a">
+      <h1 id="h1">La súper app para&nbsp;tu <span class="v-pal" id="pal">negocio</span></h1>
+      <div class="v-of" id="ofs" role="group" aria-label="Escoge tu tipo de negocio"></div>
     </div>
-
-    <div class="heroR">
-      <div class="stage3" id="stage" aria-label="Vista previa de tu app">
-        <div class="shadow3"></div>
-        <div class="rig intro" id="rig">
-          <div class="body3 b"></div><div class="body3 m"></div><div class="body3 f"></div>
-          <div class="phone" id="phone"><div class="sc-in">
-<div class="notch"></div>
-        <div class="scr on" data-c="Tu propia app con tu logo, tus servicios y tus precios">
-          <div class="appbar"><div class="lg" id="shLogo">G</div><div><b id="shName2">Tu negocio</b><small>Reserva tu cita</small></div></div>
-          <div class="svc"><span>✂️ Corte</span><b>$10</b></div><div class="svc"><span>🧔 Barba</span><b>$7</b></div><div class="svc"><span>✨ Combo</span><b>$15</b></div>
-          <div class="cta">Reservar ahora</div><small class="ej">Precios de ejemplo</small>
-        </div>
-        <div class="scr" data-c="Tus clientes reservan en 3 toques, sin registrarse">
-          <b class="h">Elige tu día</b>
-          <div class="days"><i>Lun<br>1</i><i class="sel">Mar<br>2</i><i>Mié<br>3</i><i>Jue<br>4</i></div>
-          <div class="hrs"><i>9:00</i><i>10:30</i><i class="sel">3:00</i><i>4:30</i></div>
-          <div class="ok3"><span>✓</span>¡Cita confirmada!</div>
-        </div>
-        <div class="scr" data-c="Recordatorios automáticos: menos citas perdidas">
-          <div class="lock">3:00<small>lunes</small></div>
-          <div class="noti"><b>🔔 <span class="nn">Tu negocio</span></b>Mañana a las 3:00 pm es tu cita. ¡Te esperamos!</div>
-          <div class="noti n2"><b>⏰ Recordatorio</b>Tu cita es en 2 horas 😉</div>
-        </div>
-        <div class="scr" data-c="Tarjeta de fidelidad digital: tus clientes vuelven más">
-          <b class="h">Tu tarjeta</b>
-          <div class="loy"></div>
-          <div class="gift">🎁 2 servicios de regalo</div>
-        </div>
-        <div class="scr" data-c="Te encuentran en Google y reservan desde ahí">
-          <div class="gsearch">🔍 barbería cerca de mí</div>
-          <div class="gcard"><b class="nn">Tu negocio</b><span class="st">★★★★★</span><small>Abierto · Reserva en línea</small><div class="cta sm">Reservar</div></div>
-          <div class="pin">📍</div>
-        </div>
-        <div class="scr" data-c="Y tú ves todo tu día desde el celular">
-          <b class="h">Hoy</b>
-          <div class="kpi"><div><b>12</b><small>citas</small></div><div><b>3</b><small>nuevos</small></div></div>
-          <div class="bars"><i style="--h:40%"></i><i style="--h:65%"></i><i style="--h:50%"></i><i style="--h:85%"></i><i style="--h:70%"></i><i style="--h:95%"></i></div>
-          <small class="ej">Datos de ejemplo</small>
-        </div>
-      
-          </div></div>
-          <div class="card3 k1"><i>📅</i><div><b>Nueva reserva</b><small id="kRes">Corte · mañana 3:00 pm</small></div></div>
-          <div class="card3 k2"><i>🔔</i><div><b>Recordatorio enviado</b><small>a 12 clientes de mañana</small></div></div>
-          <div class="card3 k3"><i>🎁</i><div><b>+1 sello</b><small>7 de 10 para su regalo</small></div></div>
+    <div class="v-esc" id="esc" aria-hidden="true"><img id="escimg" src="plataforma/img/3d/barberia.webp" alt=""></div>
+    <div class="v-b">
+      <p class="lede">Citas, recordatorios, pagos y tarjeta de fidelidad con tu nombre y tu color. Tus clientes reservan solos a cualquier hora, y tú lo ves todo desde el celular.</p>
+      <div class="namebox">
+        <label for="vivo">Escribe el nombre de tu negocio y míralo en el celular</label>
+        <input id="vivo" maxlength="24" autocomplete="organization" placeholder="Ej. Barbería El Tigre">
+        <div class="sw" role="group" aria-label="Color de tu marca"><span>Tu color</span>
+          <button type="button" aria-label="Naranja Glow" aria-pressed="false" style="--c2:#FF7A59" data-c="#FF7A59"></button>
+          <button type="button" aria-label="Rosa" aria-pressed="false" style="--c2:#E8447A" data-c="#E8447A"></button>
+          <button type="button" aria-label="Violeta" aria-pressed="false" style="--c2:#7B5CFF" data-c="#7B5CFF"></button>
+          <button type="button" aria-label="Verde" aria-pressed="false" style="--c2:#1FA98A" data-c="#1FA98A"></button>
+          <button type="button" aria-label="Dorado" aria-pressed="false" style="--c2:#D9A441" data-c="#D9A441"></button>
+          <button type="button" aria-label="Azul" aria-pressed="false" style="--c2:#2F7BF6" data-c="#2F7BF6"></button>
+          <button type="button" aria-label="Negro" aria-pressed="false" style="--c2:#1B1814" data-c="#1B1814"></button>
         </div>
       </div>
-      <p class="cap" id="cap" aria-live="polite"></p>
-      <div class="feat" id="dots" role="tablist" aria-label="Lo que hace Glow"></div>
+      <div class="acts"><a class="b1" id="crear1" href="plataforma/?nube=1#/crear">Crear mi app gratis</a><a class="b2" href="#pn2">Ver precios</a></div>
+      <p class="fine">15 días gratis. Verificas tu tarjeta con $1, que se descuenta de tu primer mes. ¿Prefieres verla antes? <a href="#pn3">Agenda una demo</a>.</p>
+      <p class="fine">Empezamos el 1 de enero, desde Panamá.</p>
+    </div>
+    <div class="v-pasos">
+      <div class="v-p" data-p="0"><h2>Tus clientes te encuentran abierto. Siempre.</h2><p>Tu propia página con tus servicios, tus precios y tu equipo. La abren desde tu Instagram, tu WhatsApp o el QR del local. Nadie descarga nada.</p></div>
+      <div class="v-p" data-p="1"><h2>Escogen su hora en tres toques</h2><p>Solo ven las horas que de verdad tienes libres. La cita queda confirmada al instante y nadie se te cruza.</p></div>
+      <div class="v-p" data-p="2"><h2>Glow les recuerda. Tú no escribes.</h2><p>Confirmación al reservar, recordatorio antes de la cita y un aviso cuando ya les toca volver. Menos plantones.</p></div>
+      <div class="v-p" data-p="3"><h2>Vuelven por su próximo sello</h2><p>Cada visita suma. Al completar la tarjeta ganan el premio que tú escojas. Si no das citas, como una cafetería, puedes usar solo la tarjeta.</p></div>
+      <div class="v-p" data-p="4"><h2>Y tú tienes el día completo en la mano</h2><p>Quién sigue, quién llegó, cuánto vendiste y cuánto le toca a cada quien. Desde el celular, estés donde estés.</p></div>
+    </div>
+  </section>
+
+  <section class="sec" id="oficios" aria-labelledby="t-oficios">
+    <h2 id="t-oficios">Un sistema distinto para cada oficio</h2>
+    <p class="sub2">Una barbería no trabaja como un dentista. Escoge el tuyo y Glow llega con sus servicios, sus palabras y sus reglas ya puestas.</p>
+    <div class="gal" id="gal">
+      <div class="gal-f"><a href="plataforma/?nube=1&amp;tipo=barberia#/crear"><img src="plataforma/img/3d/barberia.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Barbería</b></a><a href="plataforma/?nube=1&amp;tipo=unas#/crear"><img src="plataforma/img/3d/unas.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Uñas</b></a><a href="plataforma/?nube=1&amp;tipo=maquillaje#/crear"><img src="plataforma/img/3d/maquillaje.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Maquillaje y peinado</b></a><a href="plataforma/?nube=1&amp;tipo=facial#/crear"><img src="plataforma/img/3d/facial.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Faciales</b></a><a href="plataforma/?nube=1&amp;tipo=tatuajes#/crear"><img src="plataforma/img/3d/tatuajes.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Tatuajes y piercing</b></a><a href="plataforma/?nube=1&amp;tipo=yoga#/crear"><img src="plataforma/img/3d/yoga.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Yoga y pilates</b></a><a href="plataforma/?nube=1&amp;tipo=entrenador#/crear"><img src="plataforma/img/3d/entrenador.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Entrenador personal</b></a><a href="plataforma/?nube=1&amp;tipo=medico#/crear"><img src="plataforma/img/3d/medico.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Consultorio médico</b></a><a href="plataforma/?nube=1&amp;tipo=psicologia#/crear"><img src="plataforma/img/3d/psicologia.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Psicología</b></a><a href="plataforma/?nube=1&amp;tipo=podologia#/crear"><img src="plataforma/img/3d/podologia.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Podología</b></a><a href="plataforma/?nube=1&amp;tipo=cafeteria#/crear"><img src="plataforma/img/3d/cafeteria.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Cafetería</b></a><a href="plataforma/?nube=1&amp;tipo=panaderia#/crear"><img src="plataforma/img/3d/panaderia.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Panadería y dulcería</b></a><a href="plataforma/?nube=1&amp;tipo=restaurante#/crear"><img src="plataforma/img/3d/restaurante.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Restaurante o fonda</b></a><a href="plataforma/?nube=1&amp;tipo=tienda#/crear"><img src="plataforma/img/3d/tienda.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Tienda o boutique</b></a><a href="plataforma/?nube=1&amp;tipo=mascotas#/crear"><img src="plataforma/img/3d/mascotas.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Peluquería de mascotas</b></a><a href="plataforma/?nube=1&amp;tipo=autolavado#/crear"><img src="plataforma/img/3d/autolavado.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Autolavado</b></a><a href="plataforma/?nube=1&amp;tipo=clases#/crear"><img src="plataforma/img/3d/clases.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Clases y academia</b></a><a href="plataforma/?nube=1&amp;tipo=asesoria#/crear"><img src="plataforma/img/3d/asesoria.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Abogados y asesores</b></a></div>
+      <div class="gal-f"><a href="plataforma/?nube=1&amp;tipo=salon#/crear"><img src="plataforma/img/3d/salon.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Salón de belleza</b></a><a href="plataforma/?nube=1&amp;tipo=pestanas#/crear"><img src="plataforma/img/3d/pestanas.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Cejas y pestañas</b></a><a href="plataforma/?nube=1&amp;tipo=estetica#/crear"><img src="plataforma/img/3d/estetica.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Estética</b></a><a href="plataforma/?nube=1&amp;tipo=depilacion#/crear"><img src="plataforma/img/3d/depilacion.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Depilación y láser</b></a><a href="plataforma/?nube=1&amp;tipo=spa#/crear"><img src="plataforma/img/3d/spa.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Spa y masajes</b></a><a href="plataforma/?nube=1&amp;tipo=gimnasio#/crear"><img src="plataforma/img/3d/gimnasio.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Gimnasio y box</b></a><a href="plataforma/?nube=1&amp;tipo=dental#/crear"><img src="plataforma/img/3d/dental.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Clínica dental</b></a><a href="plataforma/?nube=1&amp;tipo=fisio#/crear"><img src="plataforma/img/3d/fisio.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Fisioterapia</b></a><a href="plataforma/?nube=1&amp;tipo=nutricion#/crear"><img src="plataforma/img/3d/nutricion.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Nutrición</b></a><a href="plataforma/?nube=1&amp;tipo=optica#/crear"><img src="plataforma/img/3d/optica.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Óptica</b></a><a href="plataforma/?nube=1&amp;tipo=heladeria#/crear"><img src="plataforma/img/3d/heladeria.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Heladería</b></a><a href="plataforma/?nube=1&amp;tipo=jugos#/crear"><img src="plataforma/img/3d/jugos.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Jugos y batidos</b></a><a href="plataforma/?nube=1&amp;tipo=comidarapida#/crear"><img src="plataforma/img/3d/comidarapida.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Pizza y comida rápida</b></a><a href="plataforma/?nube=1&amp;tipo=lavanderia#/crear"><img src="plataforma/img/3d/lavanderia.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Lavandería</b></a><a href="plataforma/?nube=1&amp;tipo=veterinaria#/crear"><img src="plataforma/img/3d/veterinaria.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Veterinaria</b></a><a href="plataforma/?nube=1&amp;tipo=taller#/crear"><img src="plataforma/img/3d/taller.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Taller mecánico</b></a><a href="plataforma/?nube=1&amp;tipo=fotografia#/crear"><img src="plataforma/img/3d/fotografia.webp" width="150" height="150" alt="" loading="lazy" decoding="async"><b>Fotografía</b></a></div>
     </div>
   </section>
 
@@ -440,13 +411,10 @@ footer{margin-top:60px}
   </section>
 
   <section class="sec" id="funciones" aria-labelledby="t-funciones">
-    <h2 id="t-funciones">Todo lo que hace Glow por ti</h2>
-    <p class="sub2">Una sola app con tu nombre y tu logo. Tus clientes no descargan nada: reservan desde tu link, tu Instagram o el QR de tu local.</p>
+    <h2 id="t-funciones">Y hace bastante más</h2>
+    <p class="sub2">Lo que ya viste, y además esto.</p>
     <div class="feats">
-      <article><h3>Reservas las 24 horas</h3><p>Servicio, profesional y hora en 3 toques, sin registrarse. La cita queda confirmada al instante y tú la ves en tu agenda.</p></article>
-      <article><h3>Recordatorios por WhatsApp</h3><p>Confirmación al reservar y recordatorio antes de la cita, solos. Menos plantones sin que tengas que escribirle a nadie.</p></article>
       <article><h3>Abono con tarjeta</h3><p>Tu cliente aparta su cita con un abono pagado con tarjeta o Yappy en una página de pago segura. El dinero va directo a tu cuenta y se descuenta del total.</p></article>
-      <article><h3>Tarjeta de fidelidad</h3><p>Sellos por cada visita y un premio al completarla. Empieza con 2 sellos de regalo para que vuelva pronto.</p></article>
       <article><h3>Invita a un amigo</h3><p>Cada cliente invita a sus amigos desde su tarjeta. Cuando el amigo viene, los dos ganan un sello, y cada lunes ves quién trajo a quién.</p></article>
       <article><h3>Uñas con foto de referencia</h3><p>La clienta escoge el diseño del catálogo o manda la foto de lo que quiere, con forma y largo. Llegas preparada.</p></article>
       <article class="pro"><h3>Asistente con IA <em>Pro</em></h3><p>Responde por WhatsApp, Instagram y Facebook, da precios y horarios, agenda, cambia y cancela citas. Siempre dice que es un asistente virtual.</p></article>
@@ -521,10 +489,10 @@ footer{margin-top:60px}
     <div class="trato"><div><b>15 días gratis</b><span>Lo pruebas con tus clientes reales antes del primer cobro.</span></div><div><b>Sin contrato</b><span>Cancelas cuando quieras y te llevas tus datos.</span></div><div><b>Precio congelado</b><span>Tu mensualidad no sube durante los primeros 12 meses.</span></div><div><b>Pagas con tarjeta o transferencia</b><span>Con tarjeta, Yappy o por ACH. Mes a mes, o anual con 2 meses gratis.</span></div></div>
     <h3 style="margin:22px 0 0;text-align:center">¿Qué pagas y por qué?</h3>
     <div class="porque">
-      <div class="pq"><h4>🔁 Mensualidad · desde $25</h4><p class="s">Es lo que mantiene tu app funcionando y mejorando cada mes.</p><ul><li>Tu app siempre en línea, segura y con respaldo de tus datos</li><li>Citas ilimitadas</li><li>Recordatorios, confirmaciones y mensajes automáticos funcionando solos, incluidos los mensajes de WhatsApp de tu plan</li><li>Un reporte cada mes con las citas que entraron solas, los clientes que volvieron y tus reseñas nuevas</li><li>Cambios cuando los necesites: servicios, precios, horarios o promociones</li><li>Soporte por WhatsApp con una persona en Panamá</li><li>Mejoras y funciones nuevas sin costo extra</li></ul><p class="pro">Pro y Business suman el asistente con IA que responde y agenda solo por WhatsApp, Instagram y Facebook, las 24 horas.</p></div>
-      <div class="pq"><h4>⚡ Sin instalación</h4><p class="s">Empiezas hoy mismo: solo verificas tu tarjeta.</p><ul><li>Creas tu app con tu marca en menos de 10 minutos</li><li>Cargas tus servicios, equipo y horario con la guía</li><li>Conectas tu Yappy Comercial en 5 minutos para cobrar abonos</li><li>15 días gratis; el primer cobro es el día 16</li></ul></div>
+      <div class="pq"><h4>Mensualidad · desde $25</h4><p class="s">Es lo que mantiene tu app funcionando y mejorando cada mes.</p><ul><li>Tu app siempre en línea, segura y con respaldo de tus datos</li><li>Citas ilimitadas</li><li>Recordatorios, confirmaciones y mensajes automáticos funcionando solos, incluidos los mensajes de WhatsApp de tu plan</li><li>Un reporte cada mes con las citas que entraron solas, los clientes que volvieron y tus reseñas nuevas</li><li>Cambios cuando los necesites: servicios, precios, horarios o promociones</li><li>Soporte por WhatsApp con una persona en Panamá</li><li>Mejoras y funciones nuevas sin costo extra</li></ul><p class="pro">Pro y Business suman el asistente con IA que responde y agenda solo por WhatsApp, Instagram y Facebook, las 24 horas.</p></div>
+      <div class="pq"><h4>Sin instalación</h4><p class="s">Empiezas hoy mismo: solo verificas tu tarjeta.</p><ul><li>Creas tu app con tu marca en menos de 10 minutos</li><li>Cargas tus servicios, equipo y horario con la guía</li><li>Conectas tu Yappy Comercial en 5 minutos para cobrar abonos</li><li>15 días gratis; el primer cobro es el día 16</li></ul></div>
     </div>
-    <a class="showcta" href="plataforma/?nube=1#/crear">⚡ Crear mi app gratis ahora · 15 días</a>
+    <a class="showcta" href="plataforma/?nube=1#/crear">Crear mi app gratis ahora · 15 días</a>
     <p style="text-align:center;margin:8px 0 0"><a href="#" data-plan="Básico" style="color:inherit;opacity:.8">¿Prefieres que te la mostremos? Agenda una demo gratis</a></p>
   </section>
   <section class="sec comp" id="comparar"><h2>Compara los planes, punto por punto</h2><p class="sub2">Todo lo que incluye cada plan. Los cuatro tienen 15 días gratis y no tienen contrato.</p>
@@ -626,14 +594,14 @@ footer{margin-top:60px}
       <select id="equipo"><option value="">Elige una opción</option><option>Solo yo</option><option>2 a 3</option><option>4 a 6</option><option>7 o más</option></select>
       <label style="display:flex;gap:10px;align-items:flex-start;font-weight:400;cursor:pointer;margin-top:14px"><input type="checkbox" id="acepta" checked style="width:20px;height:20px;margin-top:2px;flex:none"> <span style="font-size:13px;opacity:.85">Acepto que Glow me envíe la confirmación, recordatorios y la propuesta por WhatsApp y correo. Puedo pedir que no me escriban cuando quiera.</span></label>
       <p class="err" id="err"></p>
-      <button class="btn" id="send">Agendar mi demo gratis ✨</button>
+      <button class="btn" id="send">Agendar mi demo gratis</button>
       <button class="back" id="back">← Cambiar día u hora</button>
     </section>
 
     <section class="step" id="s3">
       <div class="done">
         <div class="check"><svg viewBox="0 0 40 40"><path d="M9 21l7 7 15-16"/></svg></div>
-        <h2>¡Listo, <span id="okName"></span>! 🎉</h2>
+        <h2>¡Listo, <span id="okName"></span>!</h2>
         <p class="hint" id="okText"></p>
         <p class="hint">El equipo de Glow te escribe por WhatsApp para confirmar. Mientras tanto, ve pensando en tu logo y tus colores 😉</p>
         <a class="btn" id="papp" target="_blank" rel="noopener" style="display:block;text-decoration:none;margin-bottom:10px">📱 Probar mi app ahora</a>
@@ -656,7 +624,7 @@ footer{margin-top:60px}
     <nav aria-label="Legal"><b>Legal</b><a href="plataforma/#/terminos">Términos del servicio</a><a href="plataforma/#/privacidad">Privacidad</a><a href="plataforma/">Entrar a mi panel</a></nav>
     <p class="copy">© 2026 GLOW APP · Panamá</p>
   </footer>
-</div><script src="landing.js?v=2" defer></script>
-<script src="asistente/asistente.js" defer></script>
+</div><script src="landing.js?v=3" defer></script>
+<script src="asistente/asistente.js?v=2" defer></script>
 </body>
 </html>

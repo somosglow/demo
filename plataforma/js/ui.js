@@ -84,7 +84,7 @@ const lum = h => { const m = /^#?([0-9a-f]{6})/i.exec(h || ''); if (!m) return .
 export const tintaSobre = c => lum(c || '#FF7A59') > .24 ? '#17120D' : '#fff';
 export function setBrand(t, cara = false) { const d = document.documentElement, r = d.style; r.setProperty('--brand', t?.color || '#FF7A59'); r.setProperty('--brand2', t?.color2 || '#FFB547');
   /* botones: un solo color sólido del negocio, con letra que siempre se lee (negro sobre claro, blanco sobre oscuro) */
-  const osc = cara && t?.estilo === 'elegante', c1 = t?.color || '#FF7A59', c2 = t?.color2 || '#FFB547'; const bt = osc ? (lum(c1) < .09 ? (lum(c2) < .09 ? '#F4F1EA' : c2) : c1) : lum(c1) > .8 ? '#17140F' : c1; r.setProperty('--btn', bt); r.setProperty('--ink', lum(bt) > .24 ? '#17120D' : '#fff');
+  const osc = cara && t?.estilo === 'elegante', c1 = t?.color || '#FF7A59', c2 = t?.color2 || '#FFB547'; const bt = osc ? (lum(c1) < .09 ? (lum(c2) < .09 ? '#F4F1EA' : c2) : c1) : lum(c1) > .8 ? '#17140F' : c1; r.setProperty('--btn', bt); r.setProperty('--cvm', lum(c1) > .24 ? '60%' : '82%'); r.setProperty('--ink', lum(bt) > .24 ? '#17120D' : '#fff');
   const e = cara && t?.estilo && t.estilo !== 'claro' ? t.estilo : ''; if (e) d.dataset.estilo = e; else delete d.dataset.estilo;
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', (ESTILOS[e] || ESTILOS.claro).bg); }
 export const ESTILOS = {

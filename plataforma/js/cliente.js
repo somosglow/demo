@@ -4,6 +4,7 @@ import * as CK from './checkout.js';
 import { quieto, $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, MESES, toast, sheet, closeSheet, confetti, tilt, setBrand, vibrar, ics, wa, estrellas, avatar , tarjetaFid, selloHtml , animarFid, llenarFid , celebrarPremio, leerImagen, pagoSheet } from './ui.js';
 import qrcode from '../vendor/qrcode.mjs';
 import * as N from './nube.js';
+import { objeto3d } from './tres.js';
 
 const PAISES = [['507', '🇵🇦'], ['1', '🇺🇸'], ['57', '🇨🇴'], ['58', '🇻🇪'], ['506', '🇨🇷'], ['52', '🇲🇽'], ['593', '🇪🇨'], ['51', '🇵🇪'], ['56', '🇨🇱'], ['54', '🇦🇷'], ['55', '🇧🇷'], ['502', '🇬🇹'], ['503', '🇸🇻'], ['504', '🇭🇳'], ['505', '🇳🇮'], ['591', '🇧🇴'], ['595', '🇵🇾'], ['598', '🇺🇾'], ['34', '🇪🇸'], ['53', '🇨🇺']];
 const T_EN = { 'Reservar cita': 'Book now', 'Servicios': 'Services', 'Nuestro equipo': 'Our team', 'Ofertas': 'Deals', 'Lo que dicen': 'Reviews', 'Productos': 'Products', 'Regala': 'Gift', 'Sin cita': 'Walk-in', 'Mis citas': 'My bookings', '¿Con quién?': 'Who?', '¿Cuándo?': 'When?', 'Confirma tu cita': 'Confirm', 'Continuar': 'Continue', 'Todos': 'All', 'Elegir profesional': 'Choose professional', 'Elegir hora': 'Choose time', 'Confirmar reserva': 'Confirm booking', 'Horario y ubicación': 'Hours & location', 'Invita y gana': 'Invite & earn', 'Membresías': 'Memberships' };
@@ -99,6 +100,7 @@ export function render(el, [slug]) {
       <button class="xp-mas" data-a="scrollsvc">Ver todos los servicios y horas ${ic('next', 13)}</button></section>`;
   }
 
+  let cv3 = null, cv3caja = null; // el objeto 3D del oficio: uno solo por visita
   function inicio() {
     st.paso = 0; const t = T();
     const svs = S.services(tid); const cats = [...new Set(svs.map(s => s.cat))];
@@ -112,8 +114,8 @@ export function render(el, [slug]) {
     const pop = new Set(top.slice(0, 3).map(x => x[0]));
     const prs = S.tiene(t, 'promos') ? S.promos(tid).filter(p => p.activa && (!p.vence || p.vence >= S.ymd(new Date()))) : [];
     shell(`
-      <section class="cover in" style="margin-top:14px;${t.portada ? `background:linear-gradient(180deg,rgba(10,12,18,.15),rgba(10,12,18,.78)),url(${t.portada}) center/cover;min-height:330px;display:flex;flex-direction:column;justify-content:flex-end` : ''}">${t.portada ? '' : `<div class="deco">${ic({ barberia: 'scissors', unas: 'spark', spa: 'sun', salon: 'scissors', estetica: 'star' }[t.tipo] || 'spark', 24)}</div>`}
-        <div style="position:relative;z-index:1"><div class="row">${t.logo ? `<div class="av lg" style="background:#fff url(${t.logo}) center/contain no-repeat;box-shadow:0 8px 20px -8px rgba(0,0,0,.5)"></div>` : `<div class="av lg" style="--c:#fff;color:var(--brand)">${esc(ini(t.nombre))}</div>`}<div class="g"><div class="b" style="font-size:18px">${esc(t.nombre)}</div>${rt ? `<div class="row" style="gap:6px">${estrellas(+rt[0], 15)}<span class="sm b">${rt[0]}</span><span class="xs" style="opacity:.85">(${rt[1]} reseñas)</span></div>` : ''}</div></div>
+      <section class="cover in" style="margin-top:14px;${t.portada ? `background:linear-gradient(180deg,rgba(10,12,18,.15),rgba(10,12,18,.78)),url(${t.portada}) center/cover;min-height:330px;display:flex;flex-direction:column;justify-content:flex-end` : ''}">${t.portada ? '' : '<div class="cv-3d" id="cv-3d"></div>'}
+        <div style="position:relative;z-index:1"><div class="row">${t.logo ? `<div class="av lg" style="background:#fff url(${t.logo}) center/contain no-repeat;box-shadow:0 8px 20px -8px rgba(0,0,0,.5)"></div>` : `<div class="av lg" style="--c:#fff;color:var(--brand)">${esc(ini(t.nombre))}</div>`}<div class="g"><div class="b cvn" style="font-size:18px">${esc(t.nombre)}</div>${rt ? `<div class="row" style="gap:6px">${estrellas(+rt[0], 15)}<span class="sm b">${rt[0]}</span><span class="xs" style="opacity:.85;white-space:nowrap">(${rt[1]}<span class="cvr"> reseñas</span>)</span></div>` : ''}</div></div>
         <div class="row wrapx" style="gap:6px;margin-top:12px">${abierto()}</div>
         <h1 style="font-size:30px;margin:12px 0 4px">${esc(t.lema || 'Reserva en segundos.')}</h1><div class="mut sm">${esc([S.TIPOS[t.tipo], donde()].filter(Boolean).join(' · '))}</div>
         ${(t.sucursales || []).length > 1 ? `<div class="seg" style="margin-top:14px;background:rgba(255,255,255,.18)">${t.sucursales.map(s => `<button class="${st.suc === s.id ? 'on' : ''}" data-suc="${s.id}" style="${st.suc === s.id ? '' : 'color:#fff'}">${esc(s.nombre)}</button>`).join('')}</div>` : ''}
@@ -159,6 +161,7 @@ export function render(el, [slug]) {
         ${t.tel ? `<a class="btn ghost w sm" style="margin-top:12px" href="${wa(t.tel, 'Hola ' + t.nombre + ', tengo una pregunta.')}" target="_blank">${ic('wa', 16)} WhatsApp</a>` : ''}</div></div>
       <p class="c xs dim" style="margin-top:22px">Reservas con <img src="img/glow-logo-dark.png" alt="Glow" style="height:13px;vertical-align:-2px"></p>
     `, st.items.length ? dockHtml(L('Elegir profesional')) : '');
+    if (!t.portada) { if (!cv3) { cv3caja = document.createElement('div'); cv3caja.className = 'cv-3d-in'; $('#cv-3d', el).append(cv3caja); cv3 = objeto3d(cv3caja, { tipo: t.tipo, zoom: innerWidth < 1000 ? 1.02 : .92 }); } else $('#cv-3d', el).append(cv3caja); }
     const bq = $('#buscar', el); if (bq) bq.oninput = () => { st.q = bq.value; const y = scrollY, p = bq.selectionStart; inicio(); scrollTo(0, y); const n = $('#buscar', el); n.focus(); n.setSelectionRange(p, p); };
   }
   const vchKey = 'glow.vch.' + tid;
@@ -694,5 +697,5 @@ export function render(el, [slug]) {
   if (qs.get('pago') === 'no' && !(bq && PG.abonoReal(T()))) toast('El pago no se completó. Puedes intentarlo de nuevo desde Mis citas.', 'x');
   const conf = qs.get('confirmar'); if (conf) { const b = S.bookings(tid).find(x => x.codigo === conf); if (b && b.estado === 'confirmada') { S.confirmarCita(b.id); verPase(b.id); toast('¡Gracias! Tu cita quedó confirmada'); } }
   const res = qs.get('resena'); if (res) { const b = S.bookings(tid).find(x => x.codigo === res); if (b && b.estado === 'completada' && !S.reviews(tid).some(r => r.bid === b.id)) setTimeout(() => resena(b.id, S.client(b.cid)), 400); }
-  return () => { off(); el.onclick = null; };
+  return () => { off(); el.onclick = null; cv3 && cv3.destruir(); };
 }

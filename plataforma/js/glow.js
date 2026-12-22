@@ -1,6 +1,7 @@
 import * as S from './store.js';
 import * as N from './nube.js';
 import { OFICIOS, GRUPOS, FICHAS, icoTipo } from './oficios.js';
+import { img3d, objeto3d } from './tres.js';
 import { VERSION as TERMINOS } from './terminos.js';
 import { $, $$, esc, ic, ini, toast, tilt, setBrand, contar, confetti, vibrar, sheet, closeSheet, leerImagen , pickerEstilos, wa } from './ui.js';
 
@@ -100,19 +101,23 @@ function nuevo(el) {
   let ia = false; import('./pagos.js').then(PG => fetch(PG.servidor() + '/negocios/funciones')).then(r => r.json()).then(j => { if (j.ia) { ia = true; if (paso === 2 || paso === 4) pinta(); } }).catch(() => {});
   if (publico) try { const b = JSON.parse(localStorage.getItem('glow.borrador') || 'null'); if (b && Date.now() - b.t < 14 * 864e5 && b.d?.nombre) { Object.assign(d, b.d); paso = Math.min(4, b.paso || 0); setTimeout(() => toast('Seguimos donde te quedaste', 'check'), 400); } } catch (e) {}
   const pq = publico && new URLSearchParams(location.search).get('plan'); if (pq && S.PLANES.some(P => P.k === pq)) d.plan = pq; // plan escogido en la página
+  const tq = publico && new URLSearchParams(location.search).get('tipo'); if (tq && OFICIOS[tq] && d.tipo !== tq) { d.tipo = tq; d.estilo = ''; d.fid = null; } // oficio escogido en la página
   if (publico && N.activa() && !d.tel) N.perfil().then(p => { if (!p?.tel || d.tel) return; d.tel = p.tel; const i = $('#d-t'); if (i && !i.value) i.value = p.tel; }).catch(() => {}); // el WhatsApp que dio al crear su cuenta
   const pasos = ['Tu negocio', 'Tu estilo', 'Servicios y precios', 'Equipo y plan', 'Tus clientes'];
   /* Cada oficio trae su sistema: al escogerlo se cargan sus servicios, su forma de trabajar, su premio y su ficha */
   const O = () => OFICIOS[d.tipo] || OFICIOS.otro; const soloTarjeta = () => (d.modo || O().modo) === 'fidelidad';
   const cargarOficio = () => { const o = O(); d.modo = o.modo || 'citas'; d.fid = { activa: o.fid !== false, meta: o.p?.[0] || 10, premio: o.p?.[1] || 'Servicio gratis', regalo: d.modo === 'citas' ? 2 : o.p?.[2] ?? 1 }; d.conFicha = !!o.f && (!!o.salud || ['tatuajes', 'mascotas', 'veterinaria', 'taller', 'depilacion'].includes(d.tipo)); if (!pq) d.plan = d.modo === 'fidelidad' ? plMin(d.equipo.length) : d.plan === 'Personal' ? 'Pro' : d.plan; cargarLista(); };
   const cargarLista = () => { const o = O(); d.servicios = soloTarjeta() ? (o.m || []).map(([nombre, precio]) => ({ cat: 'Menú', nombre, dur: 0, precio })) : S.plantilla(d.tipo).length ? S.plantilla(d.tipo) : S.plantilla('otro'); d.equipo.forEach(m => m.sids = null); d._tipo = d.tipo; d._modo = d.modo; };
+  /* el objeto 3D del oficio sobrevive a los repintados: se mueve la misma caja, no se crea otra */
+  let e3 = null, e3caja = null, e3tipo = '';
+  const escena = () => { const h = $('#of-3d'); if (!h) return; if (!e3) { e3caja = document.createElement('div'); e3caja.className = 'of-3d-in'; h.append(e3caja); e3 = objeto3d(e3caja, { tipo: d.tipo, zoom: 1.02 }); } else { h.append(e3caja); if (e3tipo !== d.tipo) e3.cambiar(d.tipo); } e3tipo = d.tipo; };
   const pinta = () => {
     setBrand({ color: d.color, color2: d.color2 });
     if (!d.fid || d._tipo !== d.tipo) cargarOficio(); pasos[2] = soloTarjeta() ? 'Tu tarjeta' : 'Servicios y precios';
     el.innerHTML = `<header class="top"><div class="wrap in-top">${paso ? `<button class="ico" data-a="atras">${ic('back')}</button>` : `<a class="ico" href="#/">${ic('x')}</a>`}<div class="g"><div class="b">Crea tu app · ${pasos[paso]}</div><div class="steps" style="margin-top:6px">${pasos.map((_, i) => `<i class="${i <= paso ? 'on' : ''}"></i>`).join('')}</div></div></div></header>
     <main class="wrap" style="padding-bottom:120px">${[p0, p1, p2, p3, p4][paso]()}</main>
     <div class="dock"><div style="max-width:560px;margin:0 auto"><button class="btn w" data-a="sig">${paso === 4 ? ic('bolt', 18) + ' Crear mi app' : 'Continuar ' + ic('next', 16)}</button>${paso === 1 ? '<button class="btn ghost w sm" data-a="sig" style="margin-top:6px;border:0">Saltar, lo hago después</button>' : ''}</div></div>`;
-    tilt(el); enlazar(); guardarBorrador();
+    tilt(el); enlazar(); guardarBorrador(); escena();
     if (paso === 0 && !d.nombre) setTimeout(() => $('#d-n')?.focus(), 300);
   };
   const ZONAS = ['San Francisco', 'Obarrio', 'Bella Vista', 'El Cangrejo', 'Costa del Este', 'Punta Pacífica', 'Albrook', 'Condado del Rey', 'Clayton', 'Vía España', 'Vía Argentina', 'Los Pueblos', 'Brisas del Golf', 'San Miguelito', 'Villa Lucre', 'Juan Díaz', 'Tocumen', 'Pedregal', 'Arraiján', 'Vista Alegre', 'La Chorrera', 'Coronado', 'Chame', 'David', 'Santiago', 'Colón', 'Penonomé', 'Las Tablas', 'Chitré', 'Boquete'];
@@ -122,8 +127,8 @@ function nuevo(el) {
     <div class="in2" style="margin-top:18px"><div class="field"><label>Nombre de tu negocio</label><input id="d-n" value="${esc(d.nombre)}" placeholder="Ej.: Barbería Los Reyes" autocomplete="organization" enterkeyhint="next"></div>
     <label id="of-l">¿Qué tipo de negocio es?</label>
     <div class="of-g" role="tablist" aria-labelledby="of-l">${GRUPOS.map(([k, n]) => `<button type="button" role="tab" aria-selected="${grupo() === k}" class="${grupo() === k ? 'on' : ''}" data-grupo="${k}">${n}</button>`).join('')}</div>
-    <div class="of-t">${Object.entries(OFICIOS).filter(([, o]) => o.g === grupo()).map(([k, o]) => `<button type="button" class="${d.tipo === k ? 'on' : ''}" aria-pressed="${d.tipo === k}" data-tipo="${k}">${icoTipo(k)}<span>${esc(o.n)}</span></button>`).join('')}</div>
-    ${OFICIOS[d.tipo]?.g === grupo() ? `<div class="of-s"><div class="row" style="gap:12px;align-items:flex-start"><span class="of-i">${icoTipo(d.tipo, 26)}</span><div class="g"><b>Sistema para ${esc(O().n.toLowerCase())}</b><ul>${(O().nota || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></div>
+    <div class="of-t">${Object.entries(OFICIOS).filter(([, o]) => o.g === grupo()).map(([k, o]) => `<button type="button" class="${d.tipo === k ? 'on' : ''}" aria-pressed="${d.tipo === k}" data-tipo="${k}">${img3d(k, 76)}<span>${esc(o.n)}</span></button>`).join('')}</div>
+    ${OFICIOS[d.tipo]?.g === grupo() ? `<div class="of-s"><div class="of-v"><div class="of-3d" id="of-3d"></div><div class="g"><b>Sistema para ${esc(O().n.toLowerCase())}</b><ul>${(O().nota || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></div>
       <div class="xs mut" style="margin:14px 0 6px">¿Cómo atiendes?</div><div class="of-m">${[['citas', 'Con cita', 'Agenda y recordatorios'], ['fidelidad', 'Sin cita', 'Solo tarjeta de sellos'], ['ambos', 'Las dos', 'Agenda y sellos en caja']].map(([k, n, t]) => `<button type="button" class="${d.modo === k ? 'on' : ''}" aria-pressed="${d.modo === k}" data-modo="${k}"><b>${n}</b><span>${t}</span></button>`).join('')}</div></div>` : ''}
     <div class="field"><label>País</label><select id="d-pa">${Object.entries(S.PAISES).map(([k, p]) => `<option value="${k}" ${k === d.pais ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select></div>
     <div class="field"><label>¿Dónde queda?</label><input id="d-z" list="d-zl" value="${esc(d.zona)}" placeholder="${d.pais === 'PA' ? 'Ej.: San Francisco' : 'Ciudad y barrio'}" autocomplete="address-level2" enterkeyhint="next"><datalist id="d-zl">${d.pais === 'PA' ? ZONAS.map(z => `<option value="${z}, Panamá">`).join('') : ''}</datalist></div>
@@ -328,7 +333,7 @@ function nuevo(el) {
     } catch (err) { lbl.innerHTML = antes; lbl.style.pointerEvents = ''; toast(err.message, 'x'); }
   };
   pinta();
-  return () => { el.onclick = null; el.oninput = null; el.onchange = null; el.onkeydown = null; };
+  return () => { el.onclick = null; e3 && e3.destruir(); el.oninput = null; el.onchange = null; el.onkeydown = null; };
 }
 
 /* ===== Panel de anuncios de Glow: 2 cupos por semana para cada tipo de negocio ===== */

@@ -1,5 +1,6 @@
 import * as S from './store.js';
 import { OFICIOS, icoTipo } from './oficios.js';
+import { img3d } from './tres.js';
 import { $, $$, esc, ic, ini, setBrand, tilt, estrellas, toast, h12 } from './ui.js';
 import { mapa, CSS_MAPA, animarMapa, CIUDADES } from './mapa.js';
 import { rating, radar } from './mapareal.js';
@@ -40,13 +41,12 @@ export function render(el) {
           <div class="ai-ej">${['Corte hoy después de las 5', 'Uñas acrílicas mañana', 'Masaje barato cerca', 'La barbería mejor calificada'].map(x => `<button data-ej="${x}">${x}</button>`).join('')}<button class="ex-loc" data-a="ubic">${ic('globe', 14)} <span id="loc-n"></span></button></div>
           <div id="ai-res"></div></div>
       </div>
-      <div class="wide"><div class="ex-orb" id="ex-orb"></div></div>
+      <div class="wide"><div class="ex-cats2" id="ex-cats"></div><div class="ex-orb" id="ex-orb"></div></div>
     </section>
     <div class="wide">
       <div class="ex-stats in" id="ex-stats"></div>
       <section class="rv" style="margin-top:26px"><div class="row sp"><h2>Historias</h2><span class="xs mut">lo nuevo de los negocios cerca</span></div><div class="ex-hist" id="ex-hist"></div></section>
       <div id="ex-mias"></div>
-      <section style="margin-top:34px"><div class="row sp"><h2>¿Qué te quieres hacer hoy?</h2></div><div class="ex-cats2" id="ex-cats"></div></section>
       <section class="rv"><button class="ex-mapa-prev" id="ex-mapa-prev" data-a="mapa"></button></section>
       <div id="ex-cuerpo"></div>
       <section style="margin-top:46px"><h2 class="c">Así de fácil</h2><div class="ex-pasos">${[['search', 'Encuentra', 'Busca por servicio o mira el mapa. Ves estrellas reales, precios y horas libres.'], ['cal', 'Reserva', 'Elige profesional y hora en 3 toques. Te llega la confirmación por WhatsApp.'], ['gift', 'Disfruta y gana', 'Cada visita suma un sello. Al completar tu tarjeta, te llevas un regalo.']].map(([i, t, d], n) => `<div class="ex-paso tilt"><div class="ex-pn">${n + 1}</div><div class="ex-pi">${ic(i, 26)}</div><h3>${t}</h3><p class="sm mut">${d}</p></div>`).join('')}</div></section>
@@ -75,7 +75,7 @@ export function render(el) {
   const contarN = root => root && root.querySelectorAll('[data-n]').forEach(e => animarNum(e, +e.dataset.n));
   const fechaCorta = iso => { const d = S.parse(iso); const h = S.ymd(new Date()); const k = iso.slice(0, 10); return k === h ? 'Hoy' : k === S.ymd(S.addDays(new Date(), 1)) ? 'Mañana' : ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getDay()] + ' ' + d.getDate(); };
   const km = d => d < 1 ? Math.round(d * 1000) + ' m' : d.toFixed(1) + ' km';
-  const portada = (t, h) => t.portada ? `<div class="ex-cov" style="height:${h}px;background-image:url(${t.portada})"></div>` : `<div class="ex-cov pat-${t.tipo}" style="height:${h}px;--c:${t.color};--c2:${t.color2}"><span class="ex-cov-ic">${icoTipo(t.tipo, 34)}</span></div>`;
+  const portada = (t, h) => t.portada ? `<div class="ex-cov" style="height:${h}px;background-image:url(${t.portada})"></div>` : `<div class="ex-cov pat-${t.tipo}" style="height:${h}px;--c:${t.color};--c2:${t.color2}">${img3d(OFICIOS[t.tipo] ? t.tipo : 'otro', Math.min(150, h * 1.02), 'ex-3d')}</div>`;
   const logo = (t, cls = '') => `<div class="av ${cls}" style="--c:linear-gradient(135deg,${t.color2},${t.color})${t.logo ? `;background:#fff url(${t.logo}) center/contain no-repeat` : ''}">${t.logo ? '' : esc(ini(t.nombre))}</div>`;
   const tarjeta = ({ t, d, dest }) => { const [r, n] = rating(t); const p = prox(t); return `<a class="ex-card ${dest ? 'dest' : ''}" href="#/s/${t.slug}" data-t="${t.id}" ${dest ? 'data-ad="1"' : ''}>
       ${portada(t, 120)}${dest ? '<span class="tag-dest">Destacado</span>' : ''}${t.demo ? '<span class="ex-ej">ejemplo</span>' : ''}
@@ -199,7 +199,7 @@ export function render(el) {
     const mias = misCitas();
     $('#ex-mias', el).innerHTML = mias.length ? `<section style="margin-top:26px"><h2>Lo tuyo</h2><div class="scroll-x" style="margin-top:10px">${mias.map(({ t, b, v }) => v ? `<a class="ex-mia prem" href="#/s/${t.slug}"><span class="ic-g">${ic('gift', 26)}</span><div><div class="b sm">Regalo listo</div><div class="xs">${esc(v.titulo)} · ${esc(t.nombre)}</div></div></a>`
       : `<a class="ex-mia" href="#/s/${t.slug}?cita=${b.id}">${logo(t, '')}<div><div class="b sm">${fechaCorta(b.inicio)} · ${h12(b.inicio.slice(11))}</div><div class="xs mut">${esc(b.items.map(i => S.service(i)?.nombre).join(' + '))} · ${esc(t.nombre)}</div></div><span class="pill ok">${b.estado === 'llegó' ? 'Llegaste' : 'Confirmada'}</span></a>`).join('')}</div></section>` : '';
-    $('#ex-cats', el).innerHTML = cats().map(([k, n]) => { const c = k === 'todos' ? todos.length : todos.filter(x => x.t.tipo === k).length; return `<button class="ex-cat2 tilt ${st.cat === k ? 'on' : ''}" data-cat="${k}"><span class="ex-cat-e">${k === 'todos' ? ic('home', 24) : icoTipo(k, 26)}</span><b>${n}</b><span class="xs">${c} cerca</span></button>`; }).join('');
+    $('#ex-cats', el).innerHTML = cats().map(([k, n]) => { const c = k === 'todos' ? todos.length : todos.filter(x => x.t.tipo === k).length; return `<button class="ex-cat2 tilt ${st.cat === k ? 'on' : ''}" data-cat="${k}"><span class="ex-cat-e">${k === 'todos' ? img3d('otrofid', 84) : img3d(k, 84)}</span><b>${n}</b><span class="xs">${c} cerca</span></button>`; }).join('');
     cuerpo.innerHTML = `
       ${dest.length ? `<section style="margin-top:34px"><div class="row sp"><h2>Destacados cerca de ti</h2><span class="xs mut" title="Negocios que pagan para salir primero">Anuncio</span></div>
         <div class="scroll-x ex-dest" style="margin-top:12px">${dest.map(x => { const [r, n] = rating(x.t); const pr = S.promos(x.t.id).filter(S.promoDisponible)[0]; const sv = S.services(x.t.id).slice(0, 3); return `<a class="ex-big tilt" href="#/s/${x.t.slug}" data-t="${x.t.id}" data-ad="1">${portada(x.t, 190)}<span class="tag-dest">Destacado</span>

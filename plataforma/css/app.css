@@ -979,7 +979,7 @@ input,select,textarea{border-radius:10px;padding:12px 14px;font-size:16px}input:
 .bq-b{border-radius:10px!important;box-shadow:none!important}.ev{box-shadow:none}
 .li{border-color:var(--line)}
 /* página del cliente */
-.cover,.cover.cover{border-radius:16px;box-shadow:none}.cover::before,.cover::after{display:none}.cover:not([style*="url("]){background:color-mix(in srgb,var(--brand) 82%,#17140F)!important}
+.cover,.cover.cover{border-radius:16px;box-shadow:none}.cover::before,.cover::after{display:none}.cover:not([style*="url("]){background:color-mix(in srgb,var(--brand) var(--cvm,82%),#17140F)!important}
 [data-estilo=elegante] .cover:not([style*="url("]){background:#1C1C20!important;border:1px solid #2C2C32}.cover .deco{display:none}
 .cv,.cover .pill{border-radius:8px;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.22)}
 .cover .btn{border-radius:10px}.offer{background:var(--card);border-color:var(--line);border-radius:14px}
@@ -1040,3 +1040,42 @@ button.switch{border:0;padding:0;cursor:pointer;flex:none}.switch.on{background:
 [data-estilo=elegante] .chat{background:#F4F1EA!important;color:#17140F!important}[data-estilo=elegante] .chat svg{stroke:#17140F}
 .card.flat[href*="/panel/"]{border-left:1px solid var(--line)!important}
 .av{color:var(--ink)}.av[style*="--c:#fff"],.av[style*="background:#fff"]{color:var(--txt)}.av[style*="--c:var(--card2)"]{color:var(--txt)}
+
+/* ===================================================================================================
+   GLOW 3D (22 dic 2026) · la app se siente viva: objetos 3D propios de cada oficio, rebote al tocar y cambios de pantalla de app nativa.
+   El color sigue plano; la profundidad la dan los objetos, no degradados ni brillos. ================== */
+:root{--rebote:cubic-bezier(.34,1.7,.5,1);--sale:cubic-bezier(.2,.9,.25,1)}
+.o3{display:block;object-fit:contain;pointer-events:none;user-select:none}
+.c3{position:relative}.c3>img{position:absolute;inset:0;margin:auto;width:92%;height:92%;transition:opacity .35s}.c3>canvas{position:absolute;inset:0;opacity:0;transition:opacity .35s}.c3.listo>canvas{opacity:1}.c3.listo>img{opacity:0}
+/* pantallas */
+::view-transition-old(root){animation:vtSale .22s var(--sale) both}::view-transition-new(root){animation:vtEntra .34s var(--sale) both}
+@keyframes vtSale{to{opacity:0;transform:scale(.965)}}@keyframes vtEntra{from{opacity:0;transform:translateY(22px) scale(1.012)}}
+/* tacto */
+.btn,.chip,.of-t button,.of-m button,.of-n button,.ex-cat2,.svc,.xp-hs button,.slots button,.days button,.ts-c .btn,.tabbar button svg{transition:transform .32s var(--rebote),filter .15s,background .2s,border-color .2s,box-shadow .2s}
+.btn:active,.chip:active,.of-t button:active,.of-m button:active,.of-n button:active,.xp-hs button:active,.slots button:active,.days button:active{transform:scale(.94);transition-duration:.07s}
+.tabbar button.on svg{transform:translateY(-3px) scale(1.12)}.svc:active,.ex-cat2:active{transform:scale(.97)}
+.chk svg,.svc.on .chk{animation:brinca .42s var(--rebote)}@keyframes brinca{from{transform:scale(0) rotate(-30deg)}}
+.in,.in2,.in3,.in4{animation:sube .5s var(--sale) both}.in2{animation-delay:.05s!important}.in3{animation-delay:.1s!important}.in4{animation-delay:.15s!important}@keyframes sube{from{opacity:0;transform:translateY(18px)}}
+.stagger>*{animation:sube .45s var(--sale) both}.stagger>*:nth-child(2){animation-delay:.03s!important}.stagger>*:nth-child(3){animation-delay:.06s!important}.stagger>*:nth-child(4){animation-delay:.09s!important}.stagger>*:nth-child(5){animation-delay:.12s!important}.stagger>*:nth-child(n+6){animation-delay:.15s!important}
+/* crear tu app */
+.of-t button{position:relative;min-height:132px;padding:10px 12px 12px;gap:4px;overflow:hidden;align-items:center;text-align:center;justify-content:flex-end}
+.of-t button .o3{width:76px;height:76px;transition:transform .45s var(--rebote);animation:llega .5s var(--rebote) both}.of-t button:nth-child(3n+2) .o3{animation-delay:.05s}.of-t button:nth-child(3n) .o3{animation-delay:.1s}@keyframes llega{from{opacity:0;transform:translateY(26px) scale(.5) rotate(-16deg)}}
+.of-t button:hover .o3{transform:scale(1.16) rotate(-7deg)}.of-t button.on .o3{transform:scale(1.12)}
+.of-v{display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);gap:14px;align-items:center}.of-3d,.of-3d-in{height:210px;width:100%}.of-3d{margin:-8px 0 -8px -8px;width:calc(100% + 8px)}.of-s{padding:12px 16px 16px;overflow:hidden}
+/* página del negocio */
+.cover:not([style*="url("]){position:relative}.cv-3d{position:absolute;z-index:0;right:-16px;top:-16px;width:180px;height:190px}.cv-3d-in{width:100%;height:100%}
+.cover:not([style*="url("])>div:last-child{pointer-events:none}.cover:not([style*="url("])>div:last-child :is(button,a){pointer-events:auto}
+@media(max-width:999px){.cover:not([style*="url("]) .av.lg{width:52px;height:52px;border-radius:14px;font-size:18px}.cover:not([style*="url("])>div>.row:first-child{padding-right:150px}.cover:not([style*="url("])>div>.row:nth-child(2){padding-right:140px}.cover:not([style*="url("]) :is(.cvn,.cvr){display:none}.cover:not([style*="url("]) h1{margin-top:34px!important}}
+@media(min-width:1000px){.con-side .cv-3d{width:min(46%,440px);height:auto;top:0;bottom:0;right:0}.con-side .cover:not([style*="url("]) h1,.con-side .cover:not([style*="url("]) .mut{max-width:56%}.con-side .cover:not([style*="url("])>div>.row{max-width:60%}}
+/* inicio de clientes: el lanzador */
+.ex-hero2{padding-bottom:34px!important}.ex-hero2 .ex-cats2,.ex .ex-hero2 .ex-cats2{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px!important;margin:30px 0 0!important;padding:0!important;overflow:visible}
+@media(max-width:640px){.ex-hero2 .ex-cats2,.ex .ex-hero2 .ex-cats2{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:116px;overflow-x:auto;scrollbar-width:none;margin:24px -16px 0!important;padding:8px 16px!important}}
+.ex-hero2 .ex-cat2,.ex-hero2 .ex-cat2.on{background:#25211B!important;color:#fff;border-color:#37322A;min-height:138px;align-items:center;text-align:center;padding:10px 8px 14px;overflow:visible}.ex-hero2 .ex-cat2 .ex-cat-e{margin:0 auto auto;animation:llega .6s var(--rebote) both}.ex-hero2 .ex-cat2:nth-child(2) .ex-cat-e{animation-delay:.05s}.ex-hero2 .ex-cat2:nth-child(3) .ex-cat-e{animation-delay:.1s}.ex-hero2 .ex-cat2:nth-child(4) .ex-cat-e{animation-delay:.15s}.ex-hero2 .ex-cat2:nth-child(n+5) .ex-cat-e{animation-delay:.2s}
+.ex-hero2 .ex-cat2 .o3{transition:transform .5s var(--rebote)}.ex-hero2 .ex-cat2:hover .o3{transform:translateY(-8px) scale(1.14) rotate(-6deg)}.ex-hero2 .ex-cat2 b{margin-top:4px;font-size:14px;line-height:1.2}.ex-hero2 .ex-cat2 .xs{color:#A9A294;opacity:1}.ex-hero2 .ex-cat2.on{border-color:#FF7A59;box-shadow:inset 0 0 0 1px #FF7A59!important}
+.ex-cov[class*=pat-]{position:relative;overflow:hidden;background:color-mix(in srgb,var(--c) 24%,#F4F0E8)!important;display:grid;place-items:center}.ex-cov .ex-3d{transition:transform .55s var(--rebote);transform:translateY(4%)}a:hover>.ex-cov .ex-3d{transform:translateY(-3%) scale(1.12) rotate(-5deg)}
+.ex-orb .ex-oc .ex-cov{height:128px!important}
+/* tarjeta de sellos: el sello cae con peso */
+.fid{transition:transform .5s var(--sale)}.fid .fs.nuevo{animation:cae .7s var(--rebote) both!important}@keyframes cae{0%{opacity:0;transform:scale(2.6) rotate(-24deg)}55%{opacity:1;transform:scale(.88) rotate(4deg)}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){.o3,.ex-cat-e{animation:none!important}}
+/* para negocios: los oficios en arco */
+.ng-arco{display:flex;overflow:clip;overflow-clip-margin:20px;margin:0 -4px;justify-content:center;gap:clamp(0px,1.4vw,18px);padding:26px 0 6px}.ng-arco span{transform:translateY(calc(var(--i)*var(--i)*5px)) rotate(calc(var(--i)*4deg))}.ng-arco .o3{max-width:100%;width:clamp(36px,9.6vw,120px)!important;height:auto!important;aspect-ratio:1;animation:llega .7s var(--rebote) both;animation-delay:calc((var(--i) + 3)*.06s);transition:transform .5s var(--rebote)}.ng-arco span:hover .o3{transform:translateY(-10px) scale(1.12)}

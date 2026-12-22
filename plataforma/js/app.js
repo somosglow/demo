@@ -61,6 +61,7 @@ async function guardia(hq) {
   if (/^#?\/?$/.test(hq) || /^#\/negocios/.test(hq)) { await N.abrirDirectorio(); }
   return true;
 }
+let yaPinto = false;
 async function ir() {
   let h = location.hash || '#/';
   const q = new URLSearchParams(location.search); if (q.get('s') && h === '#/') { h = '#/s/' + q.get('s'); history.replaceState(null, '', location.pathname + h); }
@@ -72,9 +73,10 @@ async function ir() {
     if (!(await guardia(hq).catch(e => { console.warn('nube', e); import('./pagos.js').then(P => P.reportar('nube-inicio', e)).catch(() => {}); return true; }))) return;
     fijarPais(hq);
     const M = await mod();
-    app.classList.remove('vt'); void app.offsetWidth; app.classList.add('vt');
-    limpiar = M.render(app, m.slice(1)) || null;
-    tilt(app); contar(app);
+    const pinta = () => { limpiar = M.render(app, m.slice(1)) || null; tilt(app); contar(app); };
+    /* cambio de pantalla como en una app nativa: la que sale se aleja y la que entra se acerca */
+    if (document.startViewTransition && yaPinto && !document.hidden && !matchMedia('(prefers-reduced-motion:reduce)').matches) { const v = document.startViewTransition(pinta), q = () => {}; v.ready.catch(q); v.finished.catch(q); } else { app.classList.remove('vt'); void app.offsetWidth; app.classList.add('vt'); pinta(); }
+    yaPinto = true;
     return;
   }
   location.hash = '#/';

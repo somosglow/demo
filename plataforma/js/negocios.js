@@ -1,5 +1,6 @@
 import * as S from './store.js';
 import { esc, ic, ini, setBrand, tilt, estrellas, toast, h12 } from './ui.js';
+import { img3d } from './tres.js';
 import { mapa, CSS_MAPA, animarMapa, CIUDADES } from './mapa.js';
 
 const ESE = ['Tu app de reservas con tu marca, tu link y tu QR', 'Página del negocio con portada, galería, mapa y reseñas', 'Reservas 24/7 con precio por profesional y extras', 'Confirmación y recordatorios automáticos', 'Pase QR, «Ya llegué» y fila sin cita', 'Pantalla TV para recepción', 'Agenda por profesional (arrastrar y mover)', 'Caja con ITBMS, productos, gastos y cierre del día', 'Clientes: ficha, notas, importar y exportar', 'Tarjeta de fidelidad y programa de referidos', 'App del equipo con PIN y comisiones', 'Asistente 24/7 en tu app', 'Español e inglés', 'Hasta 3 profesionales'];
@@ -25,7 +26,7 @@ export function render(el) {
   </div></header>
   <main class="wide" style="padding-bottom:80px">
     <section class="c" style="padding:34px 0 10px">
-      <span class="pill br in2" style="margin-top:6px">Glow para negocios</span>
+      <div class="ng-arco" aria-hidden="true">${['cafeteria', 'unas', 'dental', 'barberia', 'spa', 'mascotas', 'autolavado'].map((k, i) => `<span style="--i:${i - 3}">${img3d(k, 120)}</span>`).join('')}</div>
       <h1 class="in2" style="margin:14px auto 10px;max-width:720px">Citas, caja y clientes en un solo lugar.</h1>
       <p class="mut in3" style="max-width:520px;margin:0 auto 22px;font-size:16.5px">Hecho para tu oficio: barberías, salones, clínicas, talleres, mascotas y más. ¿No das citas? También hay tarjeta de sellos para cafeterías y tiendas.</p>
       <div class="row in4" style="justify-content:center;flex-wrap:wrap">
