@@ -81,6 +81,13 @@ const casos = [
   ['Un cliente NO confirma sin pagar una cita que espera su abono', 'DENY', { auth: auth('a1', true), path: D + '/negocios/t1/bookings/b123', method: 'update', resource: { data: { ...cita, estado: 'confirmada' } } }, { ...cita, estado: 'pendiente' }, []],
   ['Un cliente cancela su cita', 'ALLOW', { auth: auth('a1', true), path: D + '/negocios/t1/bookings/b123', method: 'update', resource: { data: { ...cita, estado: 'cancelada' } } }, { ...cita, estado: 'pendiente' }, []],
   ['Un cliente avisa que llegó', 'ALLOW', { auth: auth('a1', true), path: D + '/negocios/t1/bookings/b123', method: 'update', resource: { data: { ...cita, estado: 'llegó' } } }, cita, []],
+  ['Una persona guarda sus propios datos', 'ALLOW', { auth: auth('u2'), path: D + '/usuarios/u2', method: 'create', resource: { data: { nombre: 'Ana', correo: 'ana@x.com', tel: '6000-0000', entrada: 'google.com' } } }, null, extraño],
+  ['Una persona NO lee los datos de otra', 'DENY', { auth: auth('u2'), path: D + '/usuarios/u9', method: 'get' }, { nombre: 'Luis', tel: '6111-1111' }, extraño],
+  ['Una persona NO cambia los datos de otra', 'DENY', { auth: auth('u2'), path: D + '/usuarios/u9', method: 'update', resource: { data: { nombre: 'X' } } }, { nombre: 'Luis' }, extraño],
+  ['Un invitado NO crea ficha de usuario', 'DENY', { auth: auth('a1', true), path: D + '/usuarios/a1', method: 'create', resource: { data: { nombre: 'X' } } }, null, []],
+  ['Nadie mete campos raros en su ficha', 'DENY', { auth: auth('u2'), path: D + '/usuarios/u2', method: 'create', resource: { data: { nombre: 'Ana', admin: true } } }, null, extraño],
+  ['Un cliente con cuenta reserva normal', 'ALLOW', { auth: auth('u2'), path: D + '/negocios/t1/bookings/b123', method: 'create', resource: { data: { ...cita, _autor: 'u2' } } }, null, extraño],
+  ['Un cliente con cuenta ve su cita', 'ALLOW', { auth: auth('u2'), path: D + '/negocios/t1/bookings/b123', method: 'get' }, { ...cita, _autor: 'u2' }, extraño],
   ['Nadie toca el candado de horas', 'DENY', { auth: auth('u1'), path: D + '/candados/t1_m1_2027-01-05', method: 'create', resource: { data: { l: [] } } }, null, []],
 ];
 // el estado "suspendido": el dueño intenta volver a activo

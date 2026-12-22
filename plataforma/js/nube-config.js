@@ -14,4 +14,6 @@ const pide = typeof location !== 'undefined' ? new URLSearchParams(location.sear
 let guardada = false; try { guardada = localStorage.getItem('glow.nube') === '1'; } catch (e) {}
 const quiere = pide === '1' || (pide !== '0' && guardada);
 try { if (pide === '0') localStorage.removeItem('glow.nube'); else if (quiere) localStorage.setItem('glow.nube', '1'); } catch (e) {}
+/* Botones de entrada rápida que se muestran. 'apple' se agrega aquí cuando esté conectado en Firebase (necesita cuenta Apple Developer). */
+export const PROVEEDORES = ['google'];
 export default quiere ? firebaseConfig : null;

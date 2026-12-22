@@ -1,6 +1,6 @@
 /* Glow · nube (Firebase). Si js/nube-config.js no tiene configuración, la app sigue en modo demo (todo en el navegador).
    Con configuración:
-   - Panel, recepción, equipo, TV y Glow: inician sesión con correo y contraseña; ven y escriben los datos del negocio en tiempo real.
+   - Panel, recepción, equipo, TV y Glow: inician sesión con Google o con correo y contraseña; ven y escriben los datos del negocio en tiempo real.
    - App del cliente: sesión anónima; lee lo público del negocio y las horas ocupadas, y crea sus reservas, filas y reseñas.
    Estructura: negocios/{tid} (datos públicos del negocio) · negocios/{tid}/{colección}/{id} · negocios/{tid}/ocupado/{id} (solo horas)
    · negocios/{tid}/privado/pins (PIN del equipo) · negocios/{tid}/miembros/{uid} · admins/{uid}. Reglas en firestore.rules. */
@@ -20,7 +20,8 @@ export function iniciar() {
   listo = (async () => {
     fb = await import('../vendor/firebase.mjs');
     app = fb.initializeApp(CFG);
-    auth = fb.getAuth(app);
+    // sin el módulo de ventanas (Google/Apple): solo se carga en las pantallas que lo usan, para no frenar la reserva
+    auth = fb.initializeAuth(app, { persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence] });
     let cache; try { cache = fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }); } catch (e) {}
     fs = fb.initializeFirestore(app, cache ? { localCache: cache } : {});
     if (CFG.emulador) { fb.connectAuthEmulator(auth, 'http://' + CFG.emulador.auth, { disableWarnings: true }); const [h, p] = CFG.emulador.firestore.split(':'); fb.connectFirestoreEmulator(fs, h, +p); }
@@ -34,7 +35,39 @@ export function iniciar() {
 
 /* ---------- sesión ---------- */
 export async function entrar(correo, clave) { await iniciar(); const r = await fb.signInWithEmailAndPassword(auth, correo.trim(), clave); usuario = r.user; return usuario; }
-export async function crearCuenta(correo, clave) { await iniciar(); const r = await fb.createUserWithEmailAndPassword(auth, correo.trim(), clave); usuario = r.user; return usuario; }
+export async function crearCuenta(correo, clave, datos = {}) { await iniciar(); const r = await fb.createUserWithEmailAndPassword(auth, correo.trim(), clave); usuario = r.user;
+  if (datos.nombre) await fb.updateProfile(usuario, { displayName: datos.nombre }).catch(() => {}); await guardarPerfil(datos); return usuario; }
+
+/* ---------- entrar con Google (y Apple cuando esté conectado) ---------- */
+let ventana = null;
+/** Se llama al pintar el botón: deja lista la ventana para que el toque la abra al instante (Safari la bloquea si tarda). */
+export async function prepararProveedor() { await iniciar(); if (ventana) return; const r = new fb.browserPopupRedirectResolver(); try { await r._initialize(auth); ventana = function () { return r; }; } catch (e) { console.warn('proveedor', e.code || e.message); } }
+const proveedor = k => { const p = k === 'apple' ? new fb.OAuthProvider('apple.com') : new fb.GoogleAuthProvider(); if (k === 'apple') { p.addScope('email'); p.addScope('name'); } else p.setCustomParameters({ prompt: 'select_account' }); return p; };
+/** Entra o se registra con Google/Apple. Si era un invitado con citas, la cuenta nueva se queda con ellas (mismo uid). */
+export async function conProveedor(k = 'google') {
+  const p = proveedor(k), v = ventana || fb.browserPopupRedirectResolver, C = k === 'apple' ? fb.OAuthProvider : fb.GoogleAuthProvider; let r;
+  if (usuario?.isAnonymous) {
+    try { r = await fb.linkWithPopup(usuario, p, v); if ((await r.user.getIdTokenResult(true)).signInProvider === 'anonymous') r = await fb.signInWithCredential(auth, C.credentialFromResult(r)); }
+    catch (e) { const c = ['auth/credential-already-in-use', 'auth/email-already-in-use'].includes(e.code) && C.credentialFromError(e); if (!c) throw e; r = await fb.signInWithCredential(auth, c); }
+  } else r = await fb.signInWithPopup(auth, p, v);
+  usuario = r.user; await guardarPerfil({}); return usuario;
+}
+/** ¿Esta cuenta entra con contraseña? (si no, el PIN olvidado se confirma con Google) */
+export const conClave = () => !!usuario?.providerData?.some(p => p.providerId === 'password');
+export async function confirmarProveedor() { const k = usuario?.providerData?.some(p => p.providerId === 'apple.com') ? 'apple' : 'google'; await fb.reauthenticateWithPopup(usuario, proveedor(k), ventana || fb.browserPopupRedirectResolver); }
+export const nombreCuenta = () => usuario?.displayName || usuario?.providerData?.find(p => p.displayName)?.displayName || '';
+export const correoCuenta = () => usuario?.email || usuario?.providerData?.find(p => p.email)?.email || '';
+/** Datos de la persona en la nube: usuarios/{uid} (solo ella y el equipo de Glow los leen). */
+export async function guardarPerfil(datos = {}) {
+  if (!usuario || usuario.isAnonymous) return; const corto = (v, n) => String(v || '').trim().slice(0, n);
+  const d = { correo: corto(correoCuenta(), 120), entrada: corto(usuario.providerData?.[0]?.providerId, 30), ultimo: new Date().toISOString() };
+  const n = corto(datos.nombre || nombreCuenta(), 80); if (n) d.nombre = n; if (datos.tel) d.tel = corto(datos.tel, 30); if (datos.pais) d.pais = corto(datos.pais, 5); if (datos.acepto) d.acepto = corto(datos.acepto, 30);
+  if (usuario.metadata?.creationTime) d.creado = new Date(usuario.metadata.creationTime).toISOString();
+  try { await Promise.race([fb.setDoc(fb.doc(fs, 'usuarios', usuario.uid), d, { merge: true }), new Promise(r => setTimeout(r, 2500))]); /* con señal mala no detiene la entrada: Firestore lo termina de guardar solo */ } catch (e) { console.warn('perfil', e.code || e.message); }
+}
+export async function perfil() { await iniciar(); if (!usuario || usuario.isAnonymous) return null; let p = {}; try { const x = await fb.getDoc(fb.doc(fs, 'usuarios', usuario.uid)); if (x.exists()) p = sano(x.data()); } catch (e) {} return { ...p, nombre: p.nombre || nombreCuenta(), correo: correoCuenta() }; }
+/* Quien reserva como cliente firma lo suyo, tenga cuenta o sea invitado (antes, el dueño de otro negocio no podía reservar). */
+const esCliente = () => !!usuario && (usuario.isAnonymous || (modo || '').startsWith('cliente:'));
 /** Token de sesión (Firebase) para que el servidor sepa quién es el dueño. Vacío si es invitado. */
 export async function idToken() { await iniciar(); return usuario && !usuario.isAnonymous ? usuario.getIdToken() : ''; }
 export async function olvide(correo) { await iniciar(); return fb.sendPasswordResetEmail(auth, correo.trim()); }
@@ -94,9 +127,11 @@ export async function abrirNegocio(tid) {
   subs.push(fb.onSnapshot(fb.doc(fs, 'negocios', tid, 'privado', 'pins'), d => { pins = d.exists() ? d.data() : {}; S._remoto('staff', S._col('staff').filter(m => m.tid === tid && pins[m.id]).map(m => ({ id: m.id, pin: pins[m.id] }))); }));
   S.COLECCIONES.filter(c => c !== 'tenants' && !DE_GLOW.includes(c)).forEach(c => oir(fb.collection(fs, 'negocios', tid, c), c, tid, c === 'staff' ? m => ({ ...m, ...(equipo[m.id] || {}), ...(pins[m.id] ? { pin: pins[m.id] } : {}) }) : undefined));
 }
+/** Con cuenta (Google o correo): sus citas y su ficha llegan a cualquier teléfono. Solo las que hizo con esa cuenta. */
+export function abrirMias(tid) { if (!usuario || usuario.isAnonymous) return; ['clients', 'bookings'].forEach(c => oir(fb.query(fb.collection(fs, 'negocios', tid, c), fb.where('_autor', '==', usuario.uid)), c, null)); }
 /** App del cliente: lo público del negocio y las horas ocupadas (sin datos de otros clientes). */
 export async function abrirCliente(tid) {
-  if (modo === 'cliente:' + tid || (modo || '').startsWith('panel:' + tid)) return; limpiarSubs(); modo = 'cliente:' + tid;
+  if (modo === 'cliente:' + tid || (modo || '').startsWith('panel:' + tid)) return; limpiarSubs(); modo = 'cliente:' + tid; abrirMias(tid);
   subs.push(fb.onSnapshot(fb.doc(fs, 'negocios', tid), d => { if (d.exists()) S._remoto('tenants', [limpio({ id: d.id, ...d.data() })]); }));
   PUBLICAS.forEach(c => oir(fb.collection(fs, 'negocios', tid, c), c, tid));
   // solo desde ayer: el historial no hace falta para reservar y leerlo completo en cada visita agotaba la cuota de la base
@@ -138,7 +173,7 @@ const ruta = (col, o) => {
 };
 function encolar(col, obj) {
   if (!usuario || !obj?.id || (col !== 'tenants' && !obj.tid && !DE_GLOW.includes(col))) return;
-  if (usuario.isAnonymous && !CLIENTE_ESCRIBE.includes(col)) return; // el cliente no toca la configuración del negocio
+  if (esCliente() && !CLIENTE_ESCRIBE.includes(col)) return; // el cliente no toca la configuración del negocio
   cola.set(col + '|' + obj.id, [col, obj]); clearTimeout(timer); timer = setTimeout(vaciar, 350);
 }
 export async function vaciar() {
@@ -150,15 +185,15 @@ export async function vaciar() {
   }
 }
 function escribir(b, col, o) {
-  const d = empacar(JSON.parse(JSON.stringify(o))); if (usuario?.isAnonymous) d._autor = usuario.uid;
+  const d = empacar(JSON.parse(JSON.stringify(o))); if (esCliente()) d._autor = usuario.uid;
   if (col === 'staff') { const pin = d.pin; delete d.pin; if (pin != null) b.set(fb.doc(fs, 'negocios', o.tid, 'privado', 'pins'), { [o.id]: String(pin) }, { merge: true });
-    const priv = {}; ['comision', 'tel', 'email'].forEach(k => { if (d[k] != null) priv[k] = d[k]; delete d[k]; }); if (Object.keys(priv).length && !usuario?.isAnonymous) b.set(fb.doc(fs, 'negocios', o.tid, 'privado', 'equipo'), { [o.id]: priv }, { merge: true }); }
+    const priv = {}; ['comision', 'tel', 'email'].forEach(k => { if (d[k] != null) priv[k] = d[k]; delete d[k]; }); if (Object.keys(priv).length && !esCliente()) b.set(fb.doc(fs, 'negocios', o.tid, 'privado', 'equipo'), { [o.id]: priv }, { merge: true }); }
   if (col === 'tenants') { d.publico = d.demo ? false : d.publico !== false;
     // la ficha del negocio es pública: el código de invitación y el correo del dueño van aparte, en privado/acceso
     const inv = d.invitacion; ['invitacion', 'duenoCorreo'].forEach(k => delete d[k]);
-    if (inv && !usuario?.isAnonymous) b.set(fb.doc(fs, 'negocios', o.id, 'privado', 'acceso'), { invitacion: String(inv) }, { merge: true }); }
+    if (inv && !esCliente()) b.set(fb.doc(fs, 'negocios', o.id, 'privado', 'acceso'), { invitacion: String(inv) }, { merge: true }); }
   b.set(fb.doc(fs, ...ruta(col, o)), d, { merge: true });
-  if (col === 'bookings') b.set(fb.doc(fs, 'negocios', o.tid, 'ocupado', o.id), { staffId: o.staffId || null, inicio: o.inicio, dur: o.dur || 30, items: (o.items || []).slice(0, 10), estado: o.estado || 'confirmada', sucursal: o.sucursal || '', ...(usuario?.isAnonymous ? { _autor: usuario.uid } : {}) }, { merge: true });
+  if (col === 'bookings') b.set(fb.doc(fs, 'negocios', o.tid, 'ocupado', o.id), { staffId: o.staffId || null, inicio: o.inicio, dur: o.dur || 30, items: (o.items || []).slice(0, 10), estado: o.estado || 'confirmada', sucursal: o.sucursal || '', ...(esCliente() ? { _autor: usuario.uid } : {}) }, { merge: true });
 }
 /* Si un lote falla por permisos (por ejemplo, un cliente intentando cambiar algo que no puede), se reintenta documento por documento para no perder lo demás. */
 async function reintentoSolo(col, o) { const b = fb.writeBatch(fs); escribir(b, col, o); try { await b.commit(); } catch (e) { console.warn('nube: sin permiso para', col, o.id); } }

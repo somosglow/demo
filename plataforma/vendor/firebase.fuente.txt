@@ -1,0 +1,4 @@
+// vendor/firebase.mjs = firebase@11.10.0 con: esbuild e.js --bundle --minify --format=esm --target=es2020
+export {initializeApp} from 'firebase/app';
+export {initializeAuth,indexedDBLocalPersistence,browserLocalPersistence,browserPopupRedirectResolver,connectAuthEmulator,createUserWithEmailAndPassword,onAuthStateChanged,sendPasswordResetEmail,signInAnonymously,signInWithEmailAndPassword,signOut,GoogleAuthProvider,OAuthProvider,signInWithPopup,linkWithPopup,signInWithCredential,updateProfile,reauthenticateWithPopup} from 'firebase/auth';
+export {collection,connectFirestoreEmulator,deleteDoc,doc,getDoc,getDocs,initializeFirestore,onSnapshot,persistentLocalCache,persistentMultipleTabManager,query,serverTimestamp,setDoc,where,writeBatch} from 'firebase/firestore';

@@ -3,6 +3,7 @@ import * as PG from './pagos.js';
 import * as CK from './checkout.js';
 import { quieto, $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, MESES, toast, sheet, closeSheet, confetti, tilt, setBrand, vibrar, ics, wa, estrellas, avatar , tarjetaFid, selloHtml , animarFid, llenarFid , celebrarPremio, leerImagen, pagoSheet } from './ui.js';
 import qrcode from '../vendor/qrcode.mjs';
+import * as N from './nube.js';
 
 const PAISES = [['507', '🇵🇦'], ['1', '🇺🇸'], ['57', '🇨🇴'], ['58', '🇻🇪'], ['506', '🇨🇷'], ['52', '🇲🇽'], ['593', '🇪🇨'], ['51', '🇵🇪'], ['56', '🇨🇱'], ['54', '🇦🇷'], ['55', '🇧🇷'], ['502', '🇬🇹'], ['503', '🇸🇻'], ['504', '🇭🇳'], ['505', '🇳🇮'], ['591', '🇧🇴'], ['595', '🇵🇾'], ['598', '🇺🇾'], ['34', '🇪🇸'], ['53', '🇨🇺']];
 const T_EN = { 'Reservar cita': 'Book now', 'Servicios': 'Services', 'Nuestro equipo': 'Our team', 'Ofertas': 'Deals', 'Lo que dicen': 'Reviews', 'Productos': 'Products', 'Regala': 'Gift', 'Sin cita': 'Walk-in', 'Mis citas': 'My bookings', '¿Con quién?': 'Who?', '¿Cuándo?': 'When?', 'Confirma tu cita': 'Confirm', 'Continuar': 'Continue', 'Todos': 'All', 'Elegir profesional': 'Choose professional', 'Elegir hora': 'Choose time', 'Confirmar reserva': 'Confirm booking', 'Horario y ubicación': 'Hours & location', 'Invita y gana': 'Invite & earn', 'Membresías': 'Memberships' };
@@ -257,6 +258,7 @@ export function render(el, [slug]) {
       ${fichaCard()}
       ${S.pideDiseno(t, st.items) ? unasCard() : ''}
       <div class="in3" style="margin-top:14px">
+        <div id="f-cuenta"></div>
         <div class="field"><label>Tu nombre</label><input id="f-nom" autocomplete="name" value="${esc(y.nombre || '')}" placeholder="Nombre y apellido"></div>
         <div class="field"><label>WhatsApp</label><div class="row"><select id="f-pais" style="width:112px;flex:none">${PAISES.map(([k, f]) => `<option value="${k}" ${k === pais ? 'selected' : ''}>${f} +${k}</option>`).join('')}</select><input id="f-tel" type="tel" inputmode="tel" autocomplete="tel" value="${esc(y.telLocal || '')}" placeholder="6000-0000"></div></div>
         <div class="field"><label>Nota (opcional)</label><input id="f-nota" placeholder="Ej.: es mi primera vez" value="${esc(st.reag ? S.booking(st.reag)?.nota || '' : '')}"></div>
@@ -267,7 +269,7 @@ export function render(el, [slug]) {
       <label class="row xs" style="gap:10px;margin-top:12px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="f-promo" ${y.promos ? 'checked' : ''} style="width:20px;height:20px;flex:none;margin-top:1px"><span>Quiero recibir promociones y avisos de ${esc(t.nombre)} por WhatsApp. Puedo darme de baja cuando quiera.</span></label>
       <p class="xs dim" style="margin-top:10px">Te enviaremos la confirmación y los recordatorios de tu cita por WhatsApp. Al confirmar aceptas que ${esc(t.nombre)} use tus datos solo para atenderte. <a href="#/privacidad/${esc(t.slug)}">Política de privacidad</a></p>
     `, `<div class="dock"><div style="max-width:560px;margin:0 auto"><button class="btn w" data-a="reservar" id="btn-res">${paga ? ic('lock', 17) + ' Abonar ' + S.money(ab.monto) + ' y reservar' : ic('check', 18) + ' ' + L('Confirmar reserva')}</button></div></div>`);
-    activarFirma();
+    cuentaPaso3(); activarFirma();
     const fr = $('#f-ref'); if (fr) fr.onchange = async e => { const f = e.target.files[0]; if (!f) return; try { $('#ref-txt').textContent = 'Subiendo…'; let ft = await leerImagen(f, 800, .7); if (ft.length > 290000) ft = await leerImagen(f, 560, .55); st.ref.foto = ft; const im = $('#ref-img'); im.src = st.ref.foto; im.style.display = ''; $('#ref-txt').textContent = 'Cambiar foto'; toast('Foto lista: tu manicurista la verá antes de tu cita', 'check'); } catch (er) { $('#ref-txt').textContent = 'Subir foto de referencia'; toast('No pudimos leer esa foto. Prueba con otra.', 'x'); } };
   }
   /* Tu diseño de uñas: el del catálogo y/o una foto de referencia, con forma y largo. Lo ve tu manicurista antes de la cita. */
@@ -341,7 +343,7 @@ export function render(el, [slug]) {
       if (!st.ficha.firma) { $('#fi-firma')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return toast('Falta tu firma', 'edit'); } if (!st.ficha.acepto) return toast('Marca que aceptas el consentimiento', 'edit'); }
     const ficha = fdef ? { ...st.ficha, nombreFirma: $('#f-nom').value.trim() } : null;
     if (S.domicilioDe(T()) && st.dom?.modo === 'casa') { if (!st.dom.zona) return toast('Escoge tu zona', 'pin'); if ((st.dom.direccion || '').length < 6) return toast('Escribe tu dirección', 'pin'); }
-    const tel = '+' + pais + ' ' + local; const promos = !!$('#f-promo')?.checked; localStorage.setItem(yoKey, JSON.stringify({ nombre, tel, telLocal: local, pais, promos }));
+    const tel = '+' + pais + ' ' + local; const promos = !!$('#f-promo')?.checked; localStorage.setItem(yoKey, JSON.stringify({ nombre, tel, telLocal: local, pais, promos })); if (N.activa() && !t0.demo) N.guardarPerfil({ nombre: N.nombreCuenta() || nombre, tel, pais });
     const t = T(); const c = q(); const ya = st.reag ? (S.booking(st.reag)?.pago?.pagado || 0) : 0; /* al cambiar la hora, el abono ya pagado viaja a la nueva cita: no se cobra otra vez */ const ab = ya ? null : abonoDe(t, c.total, tel); const dep = ab && (ab.obligatorio || st.abonar) ? ab.monto : 0;
     /* Candado en el servidor: si otra persona confirmó esta hora hace un segundo, se avisa y se escoge otra. */
     if (!S.esClase(st.items[0])) {
@@ -411,10 +413,25 @@ export function render(el, [slug]) {
       ${hoy && b.estado === 'confirmada' ? `<button class="btn w" style="margin-top:12px" data-a="llegue" data-b="${b.id}">${ic('check', 18)} Ya llegué</button>` : ''}</div></div>`;
   }
 
+  /* ================= CUENTA (opcional): Google rellena sus datos y guarda sus citas para cualquier teléfono ================= */
+  async function traerCuenta() {
+    N.abrirMias(tid); const p = await N.perfil() || {}, y = yo(); const n = { ...y, nombre: y.nombre || p.nombre || '' };
+    if (!y.tel && p.tel) { const d = String(p.tel); const m = d.match(/^\+(\d{1,3}) (.+)$/); n.pais = m ? m[1] : (p.pais || S.pais().tel); n.telLocal = m ? m[2] : d; n.tel = '+' + n.pais + ' ' + n.telLocal; }
+    localStorage.setItem(yoKey, JSON.stringify(n)); return n;
+  }
+  async function cuentaCard(donde, { titulo, alEntrar }) {
+    if (!donde || !N.activa() || T().demo) return; const A = await import('./acceso.js'); if (!donde.isConnected) return;
+    if (!N.esAnonimo() && N.user()) { donde.innerHTML = `<div class="xs mut" style="margin-bottom:12px">Entraste como <b>${esc(N.correoCuenta())}</b>. Tus citas quedan guardadas en tu cuenta.</div>`; return; }
+    if (A.rapidos(donde, { listo: async () => { const y = await traerCuenta(); vibrar(10); alEntrar(y); } })) donde.insertAdjacentHTML('beforeend', `<div class="o-linea"><span>${titulo}</span></div>`);
+  }
+  function cuentaPaso3() { cuentaCard($('#f-cuenta'), { titulo: 'o escribe tus datos', alEntrar: y => {
+    const n = $('#f-nom'), t = $('#f-tel'), p = $('#f-pais'); if (!n) return; if (!n.value.trim()) n.value = y.nombre || ''; if (!t.value.trim() && y.telLocal) { t.value = y.telLocal; if (y.pais) p.value = y.pais; }
+    cuentaPaso3(); toast(t.value ? 'Listo, tus datos están puestos' : 'Listo. Solo falta tu WhatsApp', 'check'); if (!t.value) t.focus(); } }); }
+
   /* ================= MIS CITAS ================= */
   function mis() {
     const y = yo();
-    if (!y.tel) { sheet(`<h2>${L('Mis citas')}</h2><p class="mut sm">Escribe el WhatsApp con el que reservaste.</p><div class="field"><input id="m-tel" type="tel" placeholder="6000-0000" autofocus></div><button class="btn w" id="m-ok">Ver mis citas</button>`); $('#m-ok').onclick = () => { const v = $('#m-tel').value; if (v.replace(/\D/g, '').length < 7) return; localStorage.setItem(yoKey, JSON.stringify({ ...y, tel: v, telLocal: v })); closeSheet(); mis(); }; return; }
+    if (!y.tel) { sheet(`<h2>${L('Mis citas')}</h2><p class="mut sm">Escribe el WhatsApp con el que reservaste.</p><div id="m-cuenta" style="margin-top:12px"></div><div class="field"><input id="m-tel" type="tel" aria-label="Tu WhatsApp" placeholder="6000-0000" autofocus></div><button class="btn w" id="m-ok">Ver mis citas</button>`); cuentaCard($('#m-cuenta'), { titulo: 'o con tu WhatsApp', alEntrar: y => { if (y.tel) { closeSheet(); setTimeout(mis, 900); } else { toast('Escribe el WhatsApp con el que reservas', 'wa'); $('#m-tel')?.focus(); } } }); $('#m-ok').onclick = () => { const v = $('#m-tel').value; if (v.replace(/\D/g, '').length < 7) return; localStorage.setItem(yoKey, JSON.stringify({ ...y, tel: v, telLocal: v })); closeSheet(); mis(); }; return; }
     const t = T(); const c = miCliente();
     const bs = c ? S.bookings(tid).filter(b => b.cid === c.id).sort((a, b) => b.inicio.localeCompare(a.inicio)) : [];
     const hoyS = S.ymd(new Date()); const fut = bs.filter(b => b.inicio.slice(0, 10) >= hoyS && ['confirmada', 'llegó', 'pendiente'].includes(b.estado)).reverse(); const pas = bs.filter(b => !fut.includes(b)).slice(0, 10);

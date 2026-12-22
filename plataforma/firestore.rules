@@ -11,6 +11,18 @@ service cloud.firestore {
 
     match /admins/{uid} { allow read: if autenticado() && request.auth.uid == uid; allow write: if false; }
 
+    // Cuenta de cada persona (nombre, correo y teléfono): solo ella y el equipo de Glow.
+    match /usuarios/{uid} {
+      allow read: if admin() || (autenticado() && !anonimo() && request.auth.uid == uid);
+      allow create, update: if autenticado() && !anonimo() && request.auth.uid == uid && perfilSano(request.resource.data);
+      allow delete: if autenticado() && !anonimo() && request.auth.uid == uid;
+    }
+    function campo(d, k, n) { return !(k in d) || (d[k] is string && d[k].size() <= n); }
+    function perfilSano(d) {
+      return d.keys().hasOnly(['nombre', 'correo', 'tel', 'pais', 'entrada', 'acepto', 'creado', 'ultimo']) && campo(d, 'nombre', 80) && campo(d, 'correo', 120)
+        && campo(d, 'tel', 30) && campo(d, 'pais', 5) && campo(d, 'entrada', 30) && campo(d, 'acepto', 30) && campo(d, 'creado', 40) && campo(d, 'ultimo', 40);
+    }
+
     // Aliados (por ejemplo, Diva's): cada aliado ve solo su ficha, sus comisiones y sus avisos.
     function cuentaAliado(cod) { return autenticado() && !anonimo() && exists(/databases/$(database)/documents/negocios/glow/aliados/$(cod)/cuentas/$(request.auth.uid)); }
     match /negocios/glow/aliados/{cod} {

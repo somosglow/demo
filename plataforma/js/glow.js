@@ -99,6 +99,7 @@ function nuevo(el) {
   let ia = false; import('./pagos.js').then(PG => fetch(PG.servidor() + '/negocios/funciones')).then(r => r.json()).then(j => { if (j.ia) { ia = true; if (paso === 2 || paso === 4) pinta(); } }).catch(() => {});
   if (publico) try { const b = JSON.parse(localStorage.getItem('glow.borrador') || 'null'); if (b && Date.now() - b.t < 14 * 864e5 && b.d?.nombre) { Object.assign(d, b.d); paso = Math.min(4, b.paso || 0); setTimeout(() => toast('Seguimos donde te quedaste ✨', 'check'), 400); } } catch (e) {}
   const pq = publico && new URLSearchParams(location.search).get('plan'); if (pq && S.PLANES.some(P => P.k === pq)) d.plan = pq; // plan escogido en la página
+  if (publico && N.activa() && !d.tel) N.perfil().then(p => { if (!p?.tel || d.tel) return; d.tel = p.tel; const i = $('#d-t'); if (i && !i.value) i.value = p.tel; }).catch(() => {}); // el WhatsApp que dio al crear su cuenta
   const pasos = ['Tu negocio', 'Tu estilo', 'Servicios y precios', 'Equipo y plan', 'Tus clientes'];
   const pinta = () => {
     setBrand({ color: d.color, color2: d.color2 });
@@ -258,6 +259,7 @@ function nuevo(el) {
           if (!publico && await N.esAdmin()) N.subirTodo(t.id).catch(e => console.warn('nube', e)); // el equipo de Glow lo sube directo
           else { // registro público: el servidor lo da de alta a nombre del dueño (verifica su sesión)
             x.disabled = true; x.innerHTML = 'Creando tu app…';
+            N.guardarPerfil({ tel: d.tel, pais: d.pais });
             const r = await registrar(t.id).catch(e => ({ error: e.message }));
             if (r.error) { x.disabled = false; x.innerHTML = ic('bolt', 18) + ' Crear mi app'; S.borrarNegocio?.(t.id); return toast(r.error, 'x'); }
             if (r.slug !== t.slug || r.invitacion) S.saveTenant({ id: t.id, slug: r.slug, invitacion: r.invitacion });
