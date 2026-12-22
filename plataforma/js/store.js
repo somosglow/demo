@@ -67,7 +67,8 @@ const of = (col, tid) => lista(col, tid).slice();
 const porId = (col, id) => { const m = cache('id|' + col, col, a => new Map(a.map((x, i) => [x.id, i]))); const x = db[col][m.get(id)]; return x && x.id === id ? x : undefined; };
 /** Citas activas (no canceladas) de un día, ya agrupadas. */
 const delDia = (tid, d) => cache('dia|' + tid, 'bookings', () => { const m = new Map(); lista('bookings', tid).forEach(b => { if (b.estado === 'cancelada' || !b.inicio) return; const k = b.inicio.slice(0, 10); m.has(k) ? m.get(k).push(b) : m.set(k, [b]); }); return m; }).get(d) || [];
-export const services = tid => of('services', tid).filter(s => !s.borrado);
+/* En el orden en que el dueño los puso (la nube los devuelve revueltos). */
+export const services = tid => cache('sv|' + tid, 'services', () => { const l = lista('services', tid).filter(s => !s.borrado); return l.some(s => s.orden != null) ? l.sort((a, b) => (a.orden ?? 9999) - (b.orden ?? 9999)) : l; }).slice();
 export const service = id => porId('services', id);
 export const staff = tid => of('staff', tid).filter(s => !s.borrado);
 export const member = id => porId('staff', id);
@@ -791,7 +792,7 @@ export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#F
   db.tenants.push(t);
   const P = PLANTILLAS[tipo] || PLANTILLAS.barberia;
   const lista = servicios && servicios.length ? servicios.map(x => [x.cat || 'Servicios', x.nombre, +x.dur || 30, +x.precio || 0]) : P.s;
-  const sids = lista.map(([cat, n, dur, precio]) => { const s = { id: uid('s'), tid, cat, nombre: n, dur, precio, desde: false, precios: {} }; db.services.push(s); return s.id; });
+  const sids = lista.map(([cat, n, dur, precio], orden) => { const s = { id: uid('s'), tid, orden, cat, nombre: n, dur, precio, desde: false, precios: {} }; db.services.push(s); return s.id; });
   const colores = ['#FF7A59', '#7C5CFF', '#2EC5FF', '#3DDC97', '#FFB547', '#FF5C8A'];
   equipo.filter(Boolean).forEach((n, i) => db.staff.push({ id: uid('m'), tid, nombre: n, rol: i === 0 ? 'Dueño(a) · ' + (TIPOS[tipo] || '') : 'Profesional', color: colores[i % colores.length], pin: demo ? String(1111 * ((i % 9) + 1)).slice(0, 4) : String(1000 + Math.floor(Math.random() * 9000)), servicios: null, comision: 40, bloqueos: [], libres: [], sucursal: 'principal', bio: '', estadoFila: 'disponible' }));
   if (demo) (PRODUCTOS[tipo] || []).forEach(([n, p, st]) => db.products.push({ id: uid('p'), tid, nombre: n, precio: p, stock: st, minimo: 5, costo: +(p * 0.45).toFixed(2), vendidos: 0 }));

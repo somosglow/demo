@@ -86,7 +86,7 @@ export function render(el, [slug]) {
     const t = T(); if (S.faltaTarjeta(t) || t.estado === 'pausado' || st.items.length || st.reag) return '';
     const c = miCliente(); const vivos = new Set(S.services(tid).filter(s => !s.oculto && !S.esClase(s.id)).map(s => s.id)); const pros = new Set(prosSuc().map(m => m.id));
     const ult = c && S.bookings(tid).filter(b => b.cid === c.id && !['cancelada', 'no-show'].includes(b.estado) && b.items?.length && b.items.every(i => vivos.has(i))).sort((a, b) => b.inicio.localeCompare(a.inicio))[0];
-    const items = ult ? ult.items : [masPedido && vivos.has(masPedido) ? masPedido : [...vivos][0]].filter(Boolean); if (!items.length) return '';
+    const items = ult ? ult.items : [masPedido && vivos.has(masPedido) ? masPedido : S.services(tid).filter(s => vivos.has(s.id) && s.pop).sort((a, b) => b.pop - a.pop)[0]?.id || [...vivos][0]].filter(Boolean); if (!items.length) return '';
     const pro = ult && pros.has(ult.staffId) && S.puede(S.member(ult.staffId), items) ? ult.staffId : null;
     const hs = []; for (let i = 0; i < 14 && hs.length < 3; i++) { const d = S.addDays(new Date(), i); let antes = -999, k = 0;
       for (const x of S.slots(tid, items, pro, d, 15, 0)) { const m = S.toMin(x.hora); if (!pros.has(x.staffId) || m - antes < 60) continue; hs.push([d, x, i]); antes = m; if (++k === 2 || hs.length === 3) break; } }

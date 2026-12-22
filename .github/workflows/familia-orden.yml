@@ -1,0 +1,18 @@
+# Orden y popularidad de los servicios de King y Wanda en Glow.
+name: Ordenar servicios de King y Wanda
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['servidor/familia/ordenar.mjs']
+permissions: { contents: read }
+jobs:
+  subir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node servidor/familia/ordenar.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
