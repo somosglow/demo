@@ -27,18 +27,20 @@ export const paraWA = (t, codigo = '507') => { const d = digitos(t); if (/^\s*\+
  * @param ctx    { enviadosHoy: { [digitos]: n }, ventana: Set(digitos con mensaje del cliente en 24 h), plantilla: 'nombre' | '' }
  * @returns [{ m, accion: 'texto' | 'plantilla' | 'tope' | 'falta_plantilla' | 'sin_numero' }]
  */
-export function planear(msgs, { enviadosHoy = {}, ventana = new Set(), plantilla = '', codigo = '507' } = {}) {
+export function planear(msgs, { enviadosHoy = {}, ventana = new Set(), plantilla = '', aprobadas = new Set(), codigo = '507' } = {}) {
   const cuenta = { ...enviadosHoy };
   return [...msgs].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))).map(m => {
     const d = paraWA(m.tel, codigo); if (d.length < 8) return { m, accion: 'sin_numero' };
     if ((cuenta[d] || 0) >= TOPE_DIA) return { m, accion: 'tope' };
-    const accion = ventana.has(d) ? 'texto' : plantilla ? 'plantilla' : 'falta_plantilla';
+    const propia = aprobadas.has('glow_' + m.flujo) && Array.isArray(m.wv) && m.wv.length < 9 && m.wv.every(x => typeof x === 'string' && x); // plantilla de ese aviso, aprobada por Meta
+    const accion = ventana.has(d) ? 'texto' : propia ? 'propia' : plantilla ? 'plantilla' : 'falta_plantilla';
     if (accion !== 'falta_plantilla') cuenta[d] = (cuenta[d] || 0) + 1;
     return { m, accion };
   });
 }
 
-export function cuerpoWA(accion, para, texto, { plantilla, negocio, idioma = 'es' }) {
+export function cuerpoWA(accion, para, texto, { plantilla, negocio, idioma = 'es', flujo, valores }) {
+  if (accion === 'propia') return { messaging_product: 'whatsapp', to: para, type: 'template', template: { name: 'glow_' + flujo, language: { code: idioma }, components: [{ type: 'body', parameters: valores.map(x => ({ type: 'text', text: x.replace(/\s+/g, ' ').slice(0, 200) })) }] } };
   if (accion === 'texto') return { messaging_product: 'whatsapp', to: para, type: 'text', text: { body: texto } };
   return { messaging_product: 'whatsapp', to: para, type: 'template', template: { name: plantilla, language: { code: idioma },
     components: [{ type: 'body', parameters: [{ type: 'text', text: String(negocio).slice(0, 60) }, { type: 'text', text: String(texto).replace(/\s*\n+\s*/g, ' ').slice(0, 1000) }] }] } };
@@ -73,13 +75,13 @@ export async function enviarPendientes(env) {
     try {
       const canales = docs[`negocios/${n.id}/privado/canales`] || {}, topes = Object.fromEntries(Object.entries(docs[`topes/${n.id}_${hoy}`] || {}).filter(([k]) => /^t\d+$/.test(k)).map(([k, v]) => [k.slice(1), +v || 0]));
       const propio = canales.whatsapp?.token && n.cuentas?.whatsapp; const phoneId = propio ? n.cuentas.whatsapp : env.GLOW_WA_PHONE_ID, token = propio ? canales.whatsapp.token : env.GLOW_WA_TOKEN;
-      const plantilla = canales.whatsapp?.plantilla || env.WA_PLANTILLA || '';
+      const plantilla = canales.whatsapp?.plantilla || env.WA_PLANTILLA || ''; const aprobadas = new Set(propio ? canales.whatsapp.aprobadas || [] : String(env.WA_APROBADAS || '').split(',').map(x => x.trim()).filter(Boolean));
       const ventana = plantilla ? new Set() : await DB.ventana24h(env, n.id); // con plantilla aprobada no hace falta: sirve dentro y fuera de las 24 h
-      const plan = planear(pend, { enviadosHoy: topes, ventana, plantilla, codigo: codigoTel(n) });
+      const plan = planear(pend, { enviadosHoy: topes, ventana, plantilla, aprobadas, codigo: codigoTel(n) });
       const r = { negocio: n.id, total: plan.length, real: true, por: {} }; plan.forEach(p => { r.por[p.accion] = (r.por[p.accion] || 0) + 1; }); resumen.push(r);
       if (!phoneId || !token) { r.sinNumero = true; continue; } // sin número configurado: no se toca nada
       for (const { m, accion } of plan) { const ruta = `negocios/${n.id}/outbox/${m.id}`;
-        if (accion !== 'texto' && accion !== 'plantilla') cambios.push([ruta, { estado: accion }]);
+        if (!['texto', 'plantilla', 'propia'].includes(accion)) cambios.push([ruta, { estado: accion }]);
         else if (quedan-- > 0) { van.push({ n, m, accion, ruta, phoneId, token, plantilla, propio, topes, hoy, para: paraWA(m.tel, codigoTel(n)) }); cambios.push([ruta, { estado: 'enviando' }]); } }
     } catch (e) { console.error('envios', n.id, e.message); fallos.push(`${n.id}: ${e.message}`); }
   }
@@ -88,7 +90,7 @@ export async function enviarPendientes(env) {
   const fin = [], cuentas = {}; let errores = 0;
   for (const x of van) {
     let res, j = {};
-    try { res = await fetch(`${GRAPH}/${x.phoneId}/messages`, { method: 'POST', headers: { authorization: `Bearer ${x.token}`, 'content-type': 'application/json' }, body: JSON.stringify(cuerpoWA(x.accion, x.para, x.m.texto, { plantilla: x.plantilla, negocio: x.n.nombre })) }); j = await res.json().catch(() => ({})); } catch (e) { j = { error: { message: e.message } }; }
+    try { res = await fetch(`${GRAPH}/${x.phoneId}/messages`, { method: 'POST', headers: { authorization: `Bearer ${x.token}`, 'content-type': 'application/json' }, body: JSON.stringify(cuerpoWA(x.accion, x.para, x.m.texto, { plantilla: x.plantilla, negocio: x.n.nombre, flujo: x.m.flujo, valores: x.m.wv })) }); j = await res.json().catch(() => ({})); } catch (e) { j = { error: { message: e.message } }; }
     if (res?.ok) { fin.push([x.ruta, { estado: 'enviado', wa: { id: j.messages?.[0]?.id || '', modo: x.accion, desde: x.propio ? 'negocio' : 'glow', fecha: DB.ahoraPA() } }]);
       const c = (cuentas[`topes/${x.n.id}_${x.hoy}`] ||= { tid: x.n.id, dia: x.hoy }); c['t' + x.para] = (c['t' + x.para] ?? (x.topes[x.para] || 0)) + 1; }
     else { errores++; fin.push([x.ruta, { estado: 'error', wa: { error: String(j.error?.message || res?.status).slice(0, 200), fecha: DB.ahoraPA() } }]); }

@@ -86,3 +86,28 @@ export const VARIABLES = {
 
 /** Rellena {variables}. Las que no existan quedan vacías. */
 export const rellenar = (txt, v) => String(txt || '').replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '').replace(/ {2,}/g, ' ').trim();
+
+/* ===== Plantillas de WhatsApp (Meta) =====
+   Fuera de las 24 h de conversación, WhatsApp solo deja enviar textos aprobados por Meta. Cada aviso al cliente tiene su plantilla fija "glow_<flujo>";
+   el texto que edite el negocio se usa solo dentro de las 24 h. Reglas de Meta: no empezar ni terminar con una variable y no pegar dos variables. */
+const U = 'UTILITY', M = 'MARKETING';
+export const WA = {
+  confirmacion: [U, 'Hola {nombre}, tu cita en {negocio} quedó confirmada para el {fecha} a las {hora} con {profesional}. Puedes verla o cambiarla aquí: {link_cita} . Te esperamos.'],
+  rec24: [U, 'Hola {nombre}, te recordamos tu cita de mañana a las {hora} en {negocio}. Confírmala o cámbiala aquí: {link_confirmar} . Gracias.'],
+  rec_antes: [U, 'Hola {nombre}, hoy tienes cita a las {hora} en {negocio} con {profesional}. Aquí está tu pase: {link_cita} . Nos vemos pronto.'],
+  cambio_hora: [U, 'Hola {nombre}, tu cita en {negocio} se movió al {fecha} a las {hora}. Si no te queda bien, cámbiala aquí: {link_cita} . Gracias por entender.'],
+  cancelacion: [U, 'Hola {nombre}, tu cita del {fecha} a las {hora} en {negocio} quedó cancelada. Si quieres otra hora, resérvala aquí: {link} . Gracias.'],
+  espera_libre: [U, 'Hola {nombre}, se liberó un espacio el {fecha} en {negocio}, como nos pediste. Puedes apartarlo aquí: {link} . Se asigna por orden de llegada.'],
+  no_show: [U, 'Hola {nombre}, hoy tenías cita a las {hora} en {negocio} y no pudimos atenderte. Puedes reagendarla aquí: {link} . Esperamos que todo esté bien.'],
+  gracias: [M, 'Hola {nombre}, gracias por venir a {negocio}. Si tienes un minuto, cuéntanos cómo te fue aquí: {link_resena} . Tu opinión nos ayuda mucho.'],
+  premio: [M, 'Hola {nombre}, completaste tu tarjeta en {negocio}. Tu premio es: {premio}. Muestra el código {cupon} en tu próxima visita.'],
+  tetoca: [M, 'Hola {nombre}, ya te toca tu próxima cita en {negocio}. Aparta tu hora aquí: {link} . Te esperamos.'],
+  extranamos: [M, 'Hola {nombre}, hace tiempo que no te vemos en {negocio}. Cuando quieras volver, reserva aquí: {link} . Será un gusto atenderte.'],
+  cumple: [M, 'Hola {nombre}, feliz cumpleaños de parte de {negocio}. Si quieres celebrarlo con nosotros, aparta tu cita aquí: {link} . Que lo pases muy bien.'],
+};
+const EJ = { nombre: 'Ana', negocio: 'Salón Aurora', fecha: 'viernes 8 de enero', hora: '3:00 pm', profesional: 'Carla', premio: 'Corte gratis', cupon: 'PREMIO-A1B2', link: 'https://somosglowapp.com/salon-aurora', link_cita: 'https://somosglowapp.com/salon-aurora?cita=AB12', link_confirmar: 'https://somosglowapp.com/salon-aurora?confirmar=AB12', link_resena: 'https://somosglowapp.com/salon-aurora?resena=AB12' };
+const camposWA = k => [...(WA[k]?.[1] || '').matchAll(/\{(\w+)\}/g)].map(m => m[1]);
+/** Lo que se manda a Meta para que apruebe la plantilla. */
+export const plantillaWA = k => { let i = 0; return { name: 'glow_' + k, language: 'es', category: WA[k][0], components: [{ type: 'BODY', text: WA[k][1].replace(/\{\w+\}/g, () => `{{${++i}}}`), example: { body_text: [camposWA(k).map(c => EJ[c])] } }] }; };
+/** Los valores de un aviso, en el orden de su plantilla; null si falta alguno (entonces no se usa la plantilla). */
+export const valoresWA = (k, v) => { const xs = camposWA(k).map(c => String(v?.[c] ?? '').replace(/\s+/g, ' ').trim().slice(0, 200)); return xs.length && xs.every(Boolean) ? xs : null; };

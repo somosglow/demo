@@ -5,7 +5,7 @@ import { OFICIOS, FICHAS, oficio, voz, modoDe, conCitas, conSellos, daSellos } f
 export { oficio, voz, modoDe, conCitas, conSellos, daSellos };
 import { confPais, formatear, PAISES } from './paises.js';
 import VIT from './vitrina.js';
-import { flujo, rellenar } from './flujos.js';
+import { flujo, rellenar, valoresWA } from './flujos.js';
 const KEY = 'glow.plataforma.v5';
 const bc = 'BroadcastChannel' in window ? new BroadcastChannel('glow-plataforma') : null;
 const subs = new Set();
@@ -251,8 +251,8 @@ export function disparar(tid, k, ctx = {}) {
     else if (u.wa.usado + 1 >= u.wa.limite) avisarCupo(tid, u, 'wa100');
     else if (u.wa.usado + 1 >= u.wa.limite * 0.8) avisarCupo(tid, u, 'wa80');
   }
-  const texto = rellenar(textoFlujo(t, k), varsFlujo(t, { ...ctx, c, m }));
-  return msg(tid, { flujo: k, tipo: f.n, canal: f.canal || 'WhatsApp', para: f.para, grupo: f.g, cid: f.para === 'cliente' ? c?.id || null : (c?.id || null), bid: b?.id || null,
+  const vs = varsFlujo(t, { ...ctx, c, m }), texto = rellenar(textoFlujo(t, k), vs), wa = valoresWA(k, vs);
+  return msg(tid, { flujo: k, ...(wa ? { wv: wa } : {}), tipo: f.n, canal: f.canal || 'WhatsApp', para: f.para, grupo: f.g, cid: f.para === 'cliente' ? c?.id || null : (c?.id || null), bid: b?.id || null,
     staffId: f.para === 'equipo' ? m?.id || null : null, tel: f.para === 'equipo' ? m?.tel || '' : (ctx.tel || c?.tel || ''), texto });
 }
 /** Revisa lo que depende del tiempo (recordatorios, reseñas, cumpleaños, clientes que no vuelven...). En la versión real corre en el servidor cada pocos minutos. */

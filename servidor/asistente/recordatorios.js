@@ -4,7 +4,7 @@
    y el de "un rato antes" (el negocio elige cuántos minutos en Automatizaciones). Después envios.js los manda por WhatsApp.
    Usa el mismo texto que el negocio editó en su panel y marca cada cita para no repetir (la app marca lo mismo). */
 import * as DB from './db.js';
-import { flujo, rellenar } from '../../plataforma/js/flujos.js';
+import { flujo, rellenar, valoresWA } from '../../plataforma/js/flujos.js';
 
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -79,7 +79,7 @@ export async function generar(env, reloj = new Date()) {
       const servicios = Object.fromEntries((b.items || []).map(i => [i, docs[`${P(t)}/services/${i}`]]));
       const v = variables(t, b, { cliente, profesional: docs[`${P(t)}/staff/${b.staffId}`], servicios, link });
       const f = flujo(k); const id = `r${k === 'rec24' ? '24' : 'an'}_${b.id}`.replace(/[^\w-]/g, '').slice(0, 60);
-      lote.push([`${P(t)}/outbox/${id}`, { tid: t.id, flujo: k, tipo: f?.n || 'Recordatorio', canal: 'WhatsApp', para: 'cliente', grupo: f?.g || 'Citas', cid: cliente.id, bid: b.id, tel: cliente.tel, texto: rellenar(texto(t, k), v), estado: 'pendiente', fecha: ahora, origen: 'servidor' }],
+      lote.push([`${P(t)}/outbox/${id}`, { tid: t.id, flujo: k, tipo: f?.n || 'Recordatorio', canal: 'WhatsApp', para: 'cliente', grupo: f?.g || 'Citas', cid: cliente.id, bid: b.id, tel: cliente.tel, texto: rellenar(texto(t, k), v), ...(valoresWA(k, v) ? { wv: valoresWA(k, v) } : {}), estado: 'pendiente', fecha: ahora, origen: 'servidor' }],
         [`${P(t)}/bookings/${b.id}`, { auto: { ...(b.auto || {}), [k === 'rec24' ? 'rec24' : 'antes']: 1 } }]);
     }
     if (lote.length) lotes.push([t.id, lote]);

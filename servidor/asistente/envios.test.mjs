@@ -24,3 +24,11 @@ test('paraWA multipaís', () => {
   assert.equal(pw('55 1234 5678', '52'), '525512345678');
   assert.equal(pw('+507 6123-4567', '57'), '50761234567');
 });
+
+import { WA, FLUJOS, plantillaWA, valoresWA } from '../../plataforma/js/flujos.js';
+test('plantillas de WhatsApp: cumplen las reglas de Meta', () => { for (const k of Object.keys(WA)) { assert.ok(FLUJOS.some(f => f.k === k), k); const p = plantillaWA(k), t = p.components[0].text, n = (t.match(/\{\{\d+\}\}/g) || []).length;
+  assert.ok(!/^\{\{|\}\}\s*[.!]?$/.test(t), k + ' empieza o termina en variable'); assert.ok(!/\}\}\s*\{\{/.test(t), k); assert.equal(p.components[0].example.body_text[0].filter(Boolean).length, n); assert.ok(t.split(/\s+/).length > n * 3, k + ' tiene pocas palabras'); } });
+test('cada aviso usa su plantilla aprobada; si falta un dato o no está aprobada, no', () => {
+  const wv = valoresWA('tetoca', { nombre: 'Ana', negocio: 'King', link: 'https://x' }); assert.deepEqual(wv, ['Ana', 'King', 'https://x']); assert.equal(valoresWA('tetoca', { nombre: 'Ana' }), null);
+  const a = { ...m(1, '61234567'), flujo: 'tetoca', wv }; assert.equal(planear([a], { aprobadas: new Set(['glow_tetoca']) })[0].accion, 'propia'); assert.equal(planear([a])[0].accion, 'falta_plantilla');
+  const c = cuerpoWA('propia', '507', '', { flujo: 'tetoca', valores: wv }); assert.equal(c.template.name, 'glow_tetoca'); assert.equal(c.template.components[0].parameters.length, 3); });

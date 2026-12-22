@@ -4,7 +4,7 @@
    Lee solo las citas de los días que importan (no todo el historial) y usa las mismas marcas que la app para no repetir mensajes.
    Solo trabaja con negocios que ya envían por WhatsApp de verdad (envios.js): así no se gastan avisos que no van a salir. */
 import * as DB from './db.js';
-import { flujo, rellenar } from '../../plataforma/js/flujos.js';
+import { flujo, rellenar, valoresWA } from '../../plataforma/js/flujos.js';
 import { activo, texto, variables, fechaTxt } from './recordatorios.js';
 import { faltaTarjeta } from './cobros.js';
 import { permitido } from './envios.js';
@@ -39,7 +39,7 @@ export async function delNegocio(env, t, ahora) {
   let svs = null; const servicios = async () => (svs ??= Object.fromEntries((await DB.lista(env, `${P}/services`)).map(s => [s.id, s])));
   const poner = async (k, c, id, v) => {
     const f = flujo(k); try { await DB.escribir(env, `${P}/outbox/${id.replace(/[^\w-]/g, '').slice(0, 80)}`, { tid: t.id, flujo: k, tipo: f?.n || 'Campaña', canal: 'WhatsApp', para: 'cliente', grupo: f?.g || 'Recuperar clientes', cid: c.id, tel: c.tel,
-      texto: rellenar(texto(t, k), v), estado: 'pendiente', fecha: ahora, origen: 'servidor' }, { soloSiNuevo: true }); total++; return true; }
+      texto: rellenar(texto(t, k), v), ...(valoresWA(k, v) ? { wv: valoresWA(k, v) } : {}), estado: 'pendiente', fecha: ahora, origen: 'servidor' }, { soloSiNuevo: true }); total++; return true; }
     catch (e) { if ([400, 409].includes(e.status)) return false; throw e; } };
   const quiere = c => c.tel && c.promos !== false && !c.baja; // sin permiso para promociones no se escribe
   const base = async (c, b = null) => ({ negocio: t.nombre, nombre: String(c.nombre || '').split(' ')[0], link, premio: t.fidelidad?.premio || 'un servicio gratis', meta: t.fidelidad?.meta || 12,

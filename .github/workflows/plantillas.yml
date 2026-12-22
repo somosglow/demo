@@ -1,0 +1,20 @@
+# Crea o revisa las plantillas de WhatsApp de Glow en Meta. Solo a mano: Actions → "Plantillas de WhatsApp" → Run workflow.
+name: Plantillas de WhatsApp
+on:
+  workflow_dispatch:
+    inputs:
+      waba: { description: 'ID de la cuenta de WhatsApp Business', required: true }
+      accion: { description: 'Qué hacer', type: choice, options: [ver, crear], default: ver }
+permissions: { contents: read }
+jobs:
+  plantillas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node servidor/plantillas.mjs
+        env:
+          WABA: ${{ inputs.waba }}
+          ACCION: ${{ inputs.accion }}
+          GLOW_WA_TOKEN: ${{ secrets.GLOW_WA_TOKEN }}
