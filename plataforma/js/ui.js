@@ -69,9 +69,11 @@ export function tilt(root = document) {
 export function vibrar(ms = 12) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
 
 /* número que sube animado */
+const contado = new Map(); // al refrescar, el número sigue desde donde iba (antes volvía a contar desde cero)
 export function contar(root = document) {
-  $$('[data-n]', root).forEach(el => { const fin = Number(el.dataset.n), pre = el.dataset.pre || '', suf = el.dataset.suf || '', dec = Number(el.dataset.dec || 0); const t0 = performance.now(), d = 900;
-    (function f(t) { const k = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - k, 3); el.textContent = pre + (fin * e).toFixed(dec) + suf; if (k < 1) requestAnimationFrame(f); })(t0); });
+  $$('[data-n]', root).forEach((el, i) => { const fin = Number(el.dataset.n), pre = el.dataset.pre || '', suf = el.dataset.suf || '', dec = Number(el.dataset.dec || 0); const k0 = location.hash + '#' + i, de = contado.get(k0) ?? 0; if (contado.size > 300) contado.clear(); contado.set(k0, fin);
+    const pon = v => { const [e0, d0] = v.toFixed(dec).split('.'); el.textContent = pre + e0.replace(/\B(?=(\d{3})+$)/g, ',') + (d0 ? '.' + d0 : '') + suf; }; if (de === fin || matchMedia('(prefers-reduced-motion:reduce)').matches) return pon(fin);
+    const t0 = performance.now(), d = 700; (function f(t) { const k = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - k, 3); pon(de + (fin - de) * e); if (k < 1 && el.isConnected) requestAnimationFrame(f); })(t0); });
 }
 
 /* cara = true en lo que ve el cliente (su app y la TV): ahí se aplica el estilo del negocio */
@@ -266,3 +268,6 @@ export const candado = {
   ok(k) { this._g(k, { n: 0, hasta: 0, veces: 0 }); },
   aviso(s) { return `Demasiados intentos. Espera ${Math.ceil(s / 60)} min`; },
 };
+
+/** Al refrescar por datos nuevos no se repiten las animaciones de entrada (antes la pantalla parpadeaba). */
+export const quieto = el => { for (const c of el.children) c.classList.add('quieto'); };

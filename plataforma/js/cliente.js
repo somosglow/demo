@@ -1,7 +1,7 @@
 import * as S from './store.js';
 import * as PG from './pagos.js';
 import * as CK from './checkout.js';
-import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, MESES, toast, sheet, closeSheet, confetti, tilt, setBrand, vibrar, ics, wa, estrellas, avatar , tarjetaFid, selloHtml , animarFid, llenarFid , celebrarPremio, leerImagen, pagoSheet } from './ui.js';
+import { quieto, $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, MESES, toast, sheet, closeSheet, confetti, tilt, setBrand, vibrar, ics, wa, estrellas, avatar , tarjetaFid, selloHtml , animarFid, llenarFid , celebrarPremio, leerImagen, pagoSheet } from './ui.js';
 import qrcode from '../vendor/qrcode.mjs';
 
 const PAISES = [['507', '🇵🇦'], ['1', '🇺🇸'], ['57', '🇨🇴'], ['58', '🇻🇪'], ['506', '🇨🇷'], ['52', '🇲🇽'], ['593', '🇪🇨'], ['51', '🇵🇪'], ['56', '🇨🇱'], ['54', '🇦🇷'], ['55', '🇧🇷'], ['502', '🇬🇹'], ['503', '🇸🇻'], ['504', '🇭🇳'], ['505', '🇳🇮'], ['591', '🇧🇴'], ['595', '🇵🇾'], ['598', '🇺🇾'], ['34', '🇪🇸'], ['53', '🇨🇺']];
@@ -214,10 +214,12 @@ export function render(el, [slug]) {
   }
 
   /* ================= DÍA Y HORA ================= */
+  let memoH = { k: '', d: {} };
   function hora() {
     st.paso = 2; const hoy = new Date(); const dz = domSel(); const exd = S.extrasDe(tid).filter(e => st.extras.includes(e.id)).reduce((a, e) => a + (e.dur || 0), 0) + durDiseno() + (dz ? +(S.zonaDom(T(), dz.zona)?.traslado || 0) : 0);
     const pros = prosSuc().map(m => m.id);
-    const sl = d => S.slots(tid, st.items, st.staffId, d, 15, exd).filter(x => pros.includes(x.staffId));
+    const llave = [S.version(), st.items, st.staffId, exd, st.suc, S.hm(hoy)].join('|'); if (memoH.k !== llave) memoH = { k: llave, d: {} }; // 28 días: se calculan una vez, no en cada toque
+    const sl = d => (memoH.d[S.ymd(d)] ||= S.slots(tid, st.items, st.staffId, d, 15, exd).filter(x => pros.includes(x.staffId)));
     const dias = Array.from({ length: 28 }, (_, i) => S.addDays(hoy, i));
     if (!st.fecha) st.fecha = S.ymd(dias.find(d => sl(d).length) || hoy);
     const ss = sl(S.parse(st.fecha + 'T00:00'));
@@ -647,7 +649,7 @@ export function render(el, [slug]) {
     const f = sessionStorage.getItem('glow.fila.' + tid); const sh = document.querySelector('.sheet');
     if (f && sh && sh.textContent.includes('Tu turno')) return fila(f);
     if (sh || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
-    const y = scrollY; if (st.paso === 2) hora(); else if (st.paso === 0) inicio(); scrollTo(0, y);
+    const y = scrollY; if (st.paso === 2) hora(); else if (st.paso === 0) inicio(); else return; quieto(el); scrollTo(0, y);
   });
   inicio(); revisarPremio();
   /* enlace directo desde el Asistente Glow: servicio + día + hora + profesional ya elegidos */

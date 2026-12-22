@@ -31,6 +31,6 @@ export function confPais(t) {
 /** Formatea un monto en la moneda del país: $1,250 · ₡15.000 · 12,50 € */
 export function formatear(n, c = PAISES.PA) {
   const v = Math.round((+n || 0) * 10 ** c.dec) / 10 ** c.dec; const entero = Number.isInteger(v);
-  const txt = v.toLocaleString(c.codigo === 'PA' || c.moneda === 'USD' || c.codigo === 'MX' || c.codigo === 'DO' || c.codigo === 'PR' || c.codigo === 'US' ? 'en-US' : 'es-ES', { minimumFractionDigits: entero || !c.dec ? 0 : c.dec, maximumFractionDigits: c.dec, useGrouping: Math.abs(v) >= 10000 || c.dec === 0 });
+  const txt = v.toLocaleString(c.codigo === 'PA' || c.moneda === 'USD' || c.codigo === 'MX' || c.codigo === 'DO' || c.codigo === 'PR' || c.codigo === 'US' ? 'en-US' : 'es-ES', { minimumFractionDigits: entero || !c.dec ? 0 : c.dec, maximumFractionDigits: c.dec, useGrouping: Math.abs(v) >= 1000 || c.dec === 0 });
   return c.simboloDespues ? `${txt} ${c.simbolo}` : `${c.simbolo}${txt}`;
 }

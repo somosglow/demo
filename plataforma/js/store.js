@@ -36,29 +36,44 @@ function load() {
 let lote = 0, pendiente = false;
 /** Agrupa muchos cambios en un solo guardado (para el motor de automatizaciones). */
 export function enLote(fn) { lote++; try { return fn(); } finally { lote--; if (!lote && pendiente) { pendiente = false; save(); } } }
+/* Velocidad: guardar en el celular pesa (es toda la base), así que se hace en un rato libre y una sola vez aunque haya muchos cambios seguidos.
+   Al salir de la página se guarda de inmediato para no perder nada. */
+let sucio = false, avisarPestanas = false, tGuardar = null;
+function guardarYa() { clearTimeout(tGuardar); tGuardar = null; if (!sucio) return; sucio = false; try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} if (bc && avisarPestanas) bc.postMessage('cambio'); avisarPestanas = false; }
+function guardarLuego(origen) { sucio = true; if (origen === 'local') avisarPestanas = true; if (tGuardar) return; tGuardar = setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(guardarYa, { timeout: 1500 }) : guardarYa()), 350); }
+addEventListener('pagehide', guardarYa); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') guardarYa(); });
+const avisar = () => subs.forEach(f => { try { f(); } catch (e) { console.error(e); } });
+let tAviso = null; // los datos llegan de la nube por partes: se junta todo y se pinta una sola vez
+let ver = 0; export const version = () => ver;
 function save(origen = 'local') {
-  if (lote) { pendiente = true; return; }
-  try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {}
-  if (bc && origen === 'local') bc.postMessage('cambio');
-  subs.forEach(f => { try { f(); } catch (e) { console.error(e); } });
+  ver++; if (lote) { pendiente = true; return; }
+  guardarLuego(origen);
+  if (origen === 'nube') { if (!tAviso) tAviso = setTimeout(() => { tAviso = null; avisar(); }, 60); } else avisar();
 }
-if (bc) bc.onmessage = () => { db = load(); subs.forEach(f => f()); };
-window.addEventListener('storage', e => { if (e.key === KEY) { db = load(); subs.forEach(f => f()); } });
+if (bc) bc.onmessage = () => { if (sucio) guardarYa(); db = load(); ver++; subs.forEach(f => f()); };
+window.addEventListener('storage', e => { if (e.key === KEY && !bc) { db = load(); ver++; subs.forEach(f => f()); } });
 export const onChange = f => { subs.add(f); return () => subs.delete(f); };
 export const reset = () => { localStorage.removeItem(KEY); db = load(); save(); };
 
 /* ---------- lectura ---------- */
 export const tenants = () => db.tenants;
 export const tenant = slugOrId => db.tenants.find(t => t.slug === slugOrId || t.id === slugOrId);
-const of = (col, tid) => db[col].filter(x => x.tid === tid);
+/* Índices en memoria: cada lista y cada "buscar por id" se calcula una vez y se reutiliza hasta que algo cambia. */
+const memo = new Map();
+const cache = (k, col, f) => { const a = db[col], m = memo.get(k); if (m && m.v === ver && m.a === a && m.n === a.length) return m.r; const r = f(a); memo.set(k, { v: ver, a, n: a.length, r }); return r; };
+const lista = (col, tid) => cache(col + '|' + tid, col, a => a.filter(x => x.tid === tid));
+const of = (col, tid) => lista(col, tid).slice();
+const porId = (col, id) => { const m = cache('id|' + col, col, a => new Map(a.map((x, i) => [x.id, i]))); const x = db[col][m.get(id)]; return x && x.id === id ? x : undefined; };
+/** Citas activas (no canceladas) de un día, ya agrupadas. */
+const delDia = (tid, d) => cache('dia|' + tid, 'bookings', () => { const m = new Map(); lista('bookings', tid).forEach(b => { if (b.estado === 'cancelada' || !b.inicio) return; const k = b.inicio.slice(0, 10); m.has(k) ? m.get(k).push(b) : m.set(k, [b]); }); return m; }).get(d) || [];
 export const services = tid => of('services', tid).filter(s => !s.borrado);
-export const service = id => db.services.find(s => s.id === id);
+export const service = id => porId('services', id);
 export const staff = tid => of('staff', tid).filter(s => !s.borrado);
-export const member = id => db.staff.find(s => s.id === id);
+export const member = id => porId('staff', id);
 export const clients = tid => of('clients', tid);
-export const client = id => db.clients.find(c => c.id === id);
+export const client = id => porId('clients', id);
 export const bookings = tid => of('bookings', tid);
-export const booking = id => db.bookings.find(b => b.id === id);
+export const booking = id => porId('bookings', id);
 export const sales = tid => of('sales', tid);
 export const waitlist = tid => of('waitlist', tid);
 export const reviews = tid => of('reviews', tid);
@@ -135,7 +150,7 @@ export const diasOferta = o => o?.dias?.length && o.dias.length < 7 ? 'Solo ' + 
 export const activas = tid => bookings(tid).filter(b => !['cancelada'].includes(b.estado));
 
 /* ---------- escritura ---------- */
-function put(col, obj) { const i = db[col].findIndex(x => x.id === obj.id); if (i >= 0) db[col][i] = { ...db[col][i], ...obj }; else db[col].push(obj); const r = db[col].find(x => x.id === obj.id); if (_nube.hook && !_nube.silencio) { try { _nube.hook(col, r, i < 0); } catch (e) { console.warn('nube', e); } } save(); return r; }
+function put(col, obj) { const i = db[col].findIndex(x => x.id === obj.id); if (i >= 0) db[col][i] = { ...db[col][i], ...obj }; else db[col].push(obj); const r = i >= 0 ? db[col][i] : db[col][db[col].length - 1]; ver++; if (_nube.hook && !_nube.silencio) { try { _nube.hook(col, r, i < 0); } catch (e) { console.warn('nube', e); } } save(); return r; }
 /* ---------- puente con la nube (js/nube.js) ---------- */
 export const _col = col => db[col];
 export const COLECCIONES = COLS;
@@ -147,7 +162,7 @@ export function _remoto(col, docs, { reemplazarTid = null } = {}) {
   _nube.silencio = true;
   try {
     if (reemplazarTid) { const ids = new Set(docs.map(d => d.id)); db[col] = db[col].filter(x => x.tid !== reemplazarTid || ids.has(x.id) || x._local); }
-    docs.forEach(d => { const i = db[col].findIndex(x => x.id === d.id); if (i >= 0) db[col][i] = { ...db[col][i], ...d }; else db[col].push(d); });
+    const pos = new Map(db[col].map((x, i) => [x.id, i])); docs.forEach(d => { const i = pos.get(d.id); if (i != null) db[col][i] = { ...db[col][i], ...d }; else { pos.set(d.id, db[col].length); db[col].push(d); } });
   } finally { _nube.silencio = false; }
   save('nube');
 }
@@ -623,7 +638,7 @@ export function horarioDe(tid, staffId, fecha) {
 }
 export function ocupado(tid, staffId, fecha, excl = null) {
   const d = ymd(fecha);
-  const ev = activas(tid).filter(b => b.id !== excl && b.staffId === staffId && b.inicio.startsWith(d)).map(b => [toMin(b.inicio.slice(11)), toMin(b.inicio.slice(11)) + b.dur]);
+  const ev = delDia(tid, d).filter(b => b.id !== excl && b.staffId === staffId).map(b => [toMin(b.inicio.slice(11)), toMin(b.inicio.slice(11)) + b.dur]);
   const bl = (member(staffId)?.bloqueos || []).filter(x => x.fecha === d).map(x => [toMin(x.desde), toMin(x.hasta)]);
   // las clases que da este profesional ocupan su horario aunque todavía nadie se haya inscrito
   const cl = clasesDe(tid).flatMap(s => (s.clase.horarios || []).filter(h => +h[0] === fecha.getDay() && h[2] === staffId).map(h => [toMin(h[1]), toMin(h[1]) + (s.dur || 60)]));
@@ -640,7 +655,7 @@ export const recursosDe = tid => (tenant(tid)?.recursos || []).filter(r => r.nom
 export function recursosLibres(tid, items, inicio, dur, excl = null) {
   const pide = [...new Set(items.flatMap(i => service(i)?.recursos || []))]; if (!pide.length) return true;
   const d = inicio.slice(0, 10), a = toMin(inicio.slice(11)), b = a + dur; const rs = recursosDe(tid);
-  const cruzan = activas(tid).filter(x => x.id !== excl && x.inicio.startsWith(d) && toMin(x.inicio.slice(11)) < b && toMin(x.inicio.slice(11)) + x.dur > a);
+  const cruzan = delDia(tid, d).filter(x => x.id !== excl && toMin(x.inicio.slice(11)) < b && toMin(x.inicio.slice(11)) + x.dur > a);
   return pide.every(rid => { const r = rs.find(z => z.id === rid); if (!r) return true; // recurso borrado: no bloquea
     // una clase usa la sala una sola vez aunque tenga varios inscritos
     const usos = new Set(cruzan.filter(x => (x.items || []).some(i => (service(i)?.recursos || []).includes(rid))).map(x => service(x.items?.[0])?.clase ? 'clase:' + x.items[0] + x.inicio : x.id));
@@ -683,10 +698,11 @@ export function slots(tid, items, staffId, fecha, paso = 15, extraDur = 0) {
   const ahora = new Date(); const hoy = ymd(ahora) === ymd(fecha); const min = hoy ? ahora.getHours() * 60 + ahora.getMinutes() + 30 : 0;
   const out = new Map();
   pros.forEach(m => {
+    const oc = ocupado(tid, m.id, fecha); // una vez por profesional y día (antes se recalculaba en cada hora)
     horarioDe(tid, m.id, fecha).forEach(([x, y]) => {
       for (let a = Math.ceil(x / paso) * paso; a + dur <= y; a += paso) {
         if (a < min || out.has(a)) continue;
-        if (!ocupado(tid, m.id, fecha).some(([p, q]) => a < q && a + dur > p) && recursosLibres(tid, items, `${ymd(fecha)}T${fromMin(a)}`, dur)) out.set(a, m.id);
+        if (!oc.some(([p, q]) => a < q && a + dur > p) && recursosLibres(tid, items, `${ymd(fecha)}T${fromMin(a)}`, dur)) out.set(a, m.id);
       }
     });
   });
@@ -694,6 +710,8 @@ export function slots(tid, items, staffId, fecha, paso = 15, extraDur = 0) {
 }
 
 /* ---------- métricas ---------- */
+/** Venta de un día (sin impuesto), sumada una sola vez para todos los días. */
+export const ventaDia = (tid, d) => cache('vd|' + tid, 'sales', () => { const m = new Map(); lista('sales', tid).forEach(v => { const k = String(v.fecha || '').slice(0, 10); m.set(k, (m.get(k) || 0) + (v.sub || 0)); }); return m; }).get(d) || 0;
 export function metricas(tid, desde, hasta) {
   const bs = bookings(tid).filter(b => b.inicio >= desde && b.inicio < hasta);
   const vs = sales(tid).filter(v => v.fecha >= desde && v.fecha < hasta);

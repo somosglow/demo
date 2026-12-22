@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['servidor/familia/**', '.github/workflows/familia.yml']
+    paths: ['servidor/familia/subir.mjs', 'servidor/familia/negocios.json']
 permissions: { contents: read }
 jobs:
   subir:

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['servidor/familia/migrar.mjs', '.github/workflows/familia-migrar.yml']
+    paths: ['servidor/familia/migrar.mjs'] # solo este archivo: cambiar el workflow no dispara la copia
 permissions: { contents: read }
 jobs:
   copiar:
@@ -13,7 +13,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: node servidor/familia/migrar.mjs
+      - run: | # desde el 2 de enero de 2027 no hace nada: pisaría citas nuevas con las viejas
+          if [ "$(date +%s)" -gt 1798891200 ]; then echo 'La copia ya terminó'; exit 0; fi
+          node servidor/familia/migrar.mjs
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           KING_FIREBASE_SA: ${{ secrets.KING_FIREBASE_SA }}

@@ -4,11 +4,12 @@ import * as CK from './checkout.js';
 import * as WA from './whatsapp.js';
 import * as N from './nube.js';
 import { canjear as canjearCupon } from './canje.js';
-import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, MESES, MESES_L, toast, sheet, closeSheet, tilt, setBrand, vibrar, contar, wa, confetti, leerImagen, estrellas, avatar , pickerEstilos, ESTILOS , tarjetaFid , DISENOS, DISENO_TIPO , premioBanner , celebrarPremio, candado , disenoHtml , pagoSheet } from './ui.js';
+import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, MESES, MESES_L, toast, sheet, closeSheet, tilt, setBrand, vibrar, contar, wa, confetti, leerImagen, estrellas, avatar , quieto, pickerEstilos, ESTILOS , tarjetaFid , DISENOS, DISENO_TIPO , premioBanner , celebrarPremio, candado , disenoHtml , pagoSheet } from './ui.js';
 import qrcode from '../vendor/qrcode.mjs';
 import { FLUJOS, GRUPOS, PARA, VARIABLES, flujo, rellenar } from './flujos.js';
 import * as A from './agente.js';
 import * as CAP from './capacitacion.js';
+import * as Q from './buscar.js';
 
 const BASICO = ['inicio', 'vivo', 'agenda', 'caja', 'clientes', 'catalogo', 'plan', 'ajustes'];
 const SECC = [['inicio', 'home', 'Inicio'], ['vivo', 'bolt', 'Día a día'], ['agenda', 'cal', 'Agenda'], ['fila', 'users', 'Fila sin cita'], ['caja', 'cash', 'Caja'], ['clientes', 'heart', 'Clientes'], ['promos', 'gift', 'Ofertas y regalos'], ['marketing', 'spark', 'Marketing'], ['mensajes', 'bell', 'Automatizaciones'], ['asistente', 'spark', 'Asistente IA'], ['catalogo', 'scissors', 'Servicios y productos'], ['equipo', 'user', 'Equipo'], ['reportes', 'chart', 'Reportes'], ['plan', 'store', 'Mi plan Glow'], ['ajustes', 'gear', 'Ajustes']];
@@ -46,10 +47,15 @@ export function render(el, [slug, sec = 'inicio']) {
       <div class="row side-biz">${t.logo ? `<div class="av" style="width:36px;height:36px;background:#fff url(${t.logo}) center/contain no-repeat;border:1px solid var(--line)"></div>` : `<div class="av" style="width:36px;height:36px;font-size:12px">${esc(ini(t.nombre))}</div>`}<div class="g"><div class="b sm" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.nombre)}</div><div class="xs mut">Plan ${esc(t.plan)}</div></div></div>
       ${SECC.filter(([k]) => !t.modoInicio || BASICO.includes(k) || k === sec).map(([k, i, l]) => (GRUPO[k] ? `<div class="side-g">${GRUPO[k]}</div>` : '') + `<a href="#/s/${t.slug}/panel/${k}" class="${sec === k ? 'on' : ''}">${ic(i)}<span class="g">${l}</span>${BLOQ[k] && !S.tiene(t, BLOQ[k]) ? `<span style="opacity:.55">${ic('lock', 14)}</span>` : ''}${k === 'fila' && fila ? `<span class="pill br">${fila}</span>` : ''}${k === 'mensajes' && nuevos ? `<span class="pill br">${nuevos}</span>` : ''}</a>`).join('')}
       ${t.modoInicio ? `<a href="#" data-a="modo" style="color:var(--brand);font-weight:600">${ic('plus')}Ver todo el sistema</a>` : ''}<div class="g" style="min-height:10px"></div><a href="${AYUDA(t.nombre)}" target="_blank" rel="noopener">${ic('wa')}Ayuda de Glow</a><a href="#/s/${t.slug}" target="_blank">${ic('link')}Ver mi app</a><a href="#/s/${t.slug}/recepcion">${ic('bell')}Recepción</a><a href="#/s/${t.slug}/tv" target="_blank">${ic('play')}Pantalla TV</a><a href="#/s/${t.slug}/accesos">${ic('qr')}Accesos y QR</a><a href="#/s/${t.slug}/equipo">${ic('scissors')}App del equipo</a><a href="#/guia">${ic('book')}Guía</a></aside>
-    <div class="main">${S.faltaTarjeta(t) && sec !== 'plan' ? `<div class="card in" style="margin-bottom:14px;border:2px solid var(--brand)"><div class="b">Activa tus 15 días gratis</div><div class="sm mut" style="margin:4px 0 10px">Tu página de reservas se abre a tus clientes cuando verificas tu tarjeta. Hoy no se cobra tu plan: se aparta $1 que se descuenta de tu primer mes, y el cobro llega el día 15. Cancelas cuando quieras.</div><button class="btn" data-a="activarprueba">${ic('lock', 16)} Activar mi prueba</button></div>` : ''}${body}</div>
+    <div class="main"><button class="bq-b" data-a="buscar" aria-label="Buscar o preguntar">${ic('search', 18)}<span class="g">${innerWidth < 620 ? 'Busca o pregunta algo' : 'Busca un cliente o pregunta: “¿cuánto vendí hoy?”'}</span><kbd>Ctrl K</kbd></button>${S.faltaTarjeta(t) && sec !== 'plan' ? `<div class="card in" style="margin-bottom:14px;border:2px solid var(--brand)"><div class="b">Activa tus 15 días gratis</div><div class="sm mut" style="margin:4px 0 10px">Tu página de reservas se abre a tus clientes cuando verificas tu tarjeta. Hoy no se cobra tu plan: se aparta $1 que se descuenta de tu primer mes, y el cobro llega el día 15. Cancelas cuando quieras.</div><button class="btn" data-a="activarprueba">${ic('lock', 16)} Activar mi prueba</button></div>` : ''}${body}</div>
     <nav class="tabbar mobnav">${[['inicio', 'home', 'Inicio'], ['agenda', 'cal', 'Agenda'], ['caja', 'cash', 'Caja'], ['clientes', 'heart', 'Clientes'], ['mas', 'gear', 'Más']].map(([k, i, l]) => `<button class="${sec === k || (k === 'mas' && !['inicio', 'agenda', 'caja', 'clientes'].includes(sec)) ? 'on' : ''}" data-nav="${k}">${ic(i)}${l}</button>`).join('')}</nav>`;
+    if (!document.body.classList.contains('pn')) document.body.classList.add('pn');
     tilt(el); contar(el);
   }
+  const buscador = () => Q.abrir(tid, { secc: SECC, ir: k => { location.hash = `#/s/${T().slug}/panel/${k}`; }, cita, ficha, nueva,
+    acciones: [['Nueva cita', 'plus', () => nueva(), 'agendar reservar'], ['Cobrar', 'cash', () => cobrar(null), 'venta pago caja'], ['Nuevo cliente', 'user', () => editCliente(), 'agregar'], ['Anotar un gasto', 'wallet', () => gasto(), 'compra'], ['Compartir mi link', 'link', () => compartir(), 'enlace qr instagram']] });
+  const atajo = e => { if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey) && sessionStorage.getItem(key)) { e.preventDefault(); buscador(); } };
+  document.addEventListener('keydown', atajo);
   const head = (tit, sub = '', der = '') => `<div class="row sp wrapx in" style="margin:6px 0 18px;gap:12px"><div><h1 style="font-size:30px">${tit}</h1>${sub ? `<div class="mut sm" style="margin-top:4px">${sub}</div>` : ''}</div><div class="row wrapx">${der}</div></div>`;
   const tabs = (lista, act, attr) => `<div class="seg in" style="margin-bottom:16px;flex-wrap:wrap">${lista.map(([k, l]) => `<button class="${act === k ? 'on' : ''}" data-${attr}="${k}">${l}</button>`).join('')}</div>`;
   const cuenta = arr => Object.entries(arr.reduce((o, k) => (o[k] = (o[k] || 0) + 1, o), {})).sort((a, b) => b[1] - a[1]);
@@ -88,7 +94,7 @@ export function render(el, [slug, sec = 'inicio']) {
     const dias = Array.from({ length: 14 }, (_, i) => S.addDays(new Date(), -i));
     const DS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
     layout(`${head(esHoy ? '<span class="live-dot"></span> Hoy en vivo' : 'Así fue el ' + fechaL(f).toLowerCase(), esHoy ? 'Todo lo que pasa en tu negocio, al instante: reservas, llegadas, cobros, promos y reseñas.' : 'Revisa cualquier día: lo que se vendió, quién vino y qué pasó, minuto a minuto.', `<button class="ico" data-vd="-1">${ic('back')}</button><input type="date" id="v-d" value="${d}" max="${hoy}" style="width:auto"><button class="ico" data-vd="1" ${esHoy ? 'disabled style="opacity:.35"' : ''}>${ic('next')}</button>${esHoy ? '' : `<button class="btn sm" data-vd="0">Hoy</button>`}`)}
-      <div class="scroll-x dias-v in" style="margin:-6px -16px 14px;padding:2px 16px">${dias.map(x => { const k = S.ymd(x); const tot = S.sales(tid).filter(v => v.fecha.startsWith(k)).reduce((a, v) => a + v.sub, 0); return `<button class="dv ${k === d ? 'on' : ''}" data-vk="${k}"><small>${k === hoy ? 'hoy' : DS[x.getDay()]}</small><b>${x.getDate()}</b><span>${tot ? '$' + Math.round(tot) : '—'}</span></button>`; }).join('')}</div>
+      <div class="scroll-x dias-v in" style="margin:-6px -16px 14px;padding:2px 16px">${dias.map(x => { const k = S.ymd(x); const tot = S.ventaDia(tid, k); return `<button class="dv ${k === d ? 'on' : ''}" data-vk="${k}"><small>${k === hoy ? 'hoy' : DS[x.getDay()]}</small><b>${x.getDate()}</b><span>${tot ? '$' + Math.round(tot) : '—'}</span></button>`; }).join('')}</div>
       <div class="grid g4 stagger">
         <div class="kpi"><div class="l">Cobrado ${esHoy ? 'hoy' : 'ese día'}</div><div class="v grad-t" data-n="${cob}" data-pre="$" data-dec="2">0</div><div class="xs mut">${cmp(m.ingresos, mS.ingresos)} vs el ${DS[f.getDay()]} anterior</div></div>
         <div class="kpi"><div class="l">Citas</div><div class="v">${bs.length}</div><div class="xs mut">${m.completadas} atendidas${esHoy ? ' · ' + bs.filter(b => ['confirmada', 'llegó', 'en curso'].includes(b.estado)).length + ' por atender' : ''}</div></div>
@@ -191,7 +197,7 @@ export function render(el, [slug, sec = 'inicio']) {
     const t = T(); const hoy = S.ymd(new Date()), man = S.ymd(S.addDays(new Date(), 1));
     const mh = S.metricas(tid, hoy, man); const mes = hoy.slice(0, 7) + '-01';
     const mm = S.metricas(tid, mes, man); const sem = S.metricas(tid, S.ymd(S.addDays(new Date(), -6)), man);
-    const dias = Array.from({ length: 14 }, (_, i) => S.addDays(new Date(), i - 13)); const ing = dias.map(d => S.sales(tid).filter(v => v.fecha.startsWith(S.ymd(d))).reduce((a, v) => a + v.sub, 0)); const mx = Math.max(1, ...ing);
+    const dias = Array.from({ length: 14 }, (_, i) => S.addDays(new Date(), i - 13)); const ing = dias.map(d => S.ventaDia(tid, S.ymd(d))); const mx = Math.max(1, ...ing);
     const pend = S.activas(tid).filter(b => b.inicio.startsWith(hoy) && !['completada', 'no-show'].includes(b.estado)).sort((a, b) => a.inicio.localeCompare(b.inicio));
     const llegaron = pend.filter(b => b.estado === 'llegó');
     const nuevas = S.bookings(tid).filter(b => b.origen === 'app').sort((a, b) => b.creado.localeCompare(a.creado)).slice(0, 5);
@@ -200,7 +206,7 @@ export function render(el, [slug, sec = 'inicio']) {
     const gastos = S.expenses(tid).filter(x => x.fecha >= mes).reduce((a, x) => a + x.monto, 0);
     const bajo = S.products(tid).filter(p => p.stock <= (p.minimo || 0));
     const rt = S.reviews(tid); const prom = rt.length ? rt.reduce((a, r) => a + r.estrellas, 0) / rt.length : 0;
-    const riesgoH = S.activas(tid).filter(b => b.inicio >= S.iso(new Date()) && b.inicio < S.ymd(S.addDays(new Date(), 2)) && S.riesgo(b)?.nivel === 'alto');
+    const ahoraI = S.iso(new Date()), pasado = S.ymd(S.addDays(new Date(), 2)); const riesgoH = S.activas(tid).filter(b => b.inicio >= ahoraI && b.inicio < pasado && S.riesgo(b)?.nivel === 'alto');
     const dMan = S.addDays(new Date(), 1); const ocMan = S.metricas(tid, S.ymd(dMan), S.ymd(S.addDays(dMan, 1))); const mananaFlojo = (t.horario?.[dMan.getDay()] || []).length && ocMan.ocupacion < 0.4;
     const h = new Date().getHours(); const sal = h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
     const alertas = [
@@ -212,7 +218,7 @@ export function render(el, [slug, sec = 'inicio']) {
       riesgoH.length && [`🔴 ${riesgoH.length} cita${riesgoH.length > 1 ? 's' : ''} con riesgo de que no lleguen`, riesgoH.slice(0, 3).map(b => `${S.client(b.cid)?.nombre.split(' ')[0]} (${S.riesgo(b).motivo})`).join(', ') + ' · escríbeles para confirmar', 'agenda'],
       mananaFlojo && [`📉 Mañana vas al ${Math.round(ocMan.ocupacion * 100)}%`, 'Manda la campaña «Llena tu día flojo» a tus clientes', 'marketing'],
     ].filter(Boolean);
-    layout(`${head(`${sal} ✦`, fechaL(new Date()) + ' · ' + esc(t.nombre), `<a class="btn ghost sm" href="#/s/${t.slug}/panel/vivo"><span class="live-dot"></span> En vivo</a><a class="btn ghost sm" href="#/s/${t.slug}" target="_blank">${ic('link', 16)} Mi app</a><button class="btn sm" data-a="compartir">${ic('qr', 16)} Compartir link</button>`)}
+    layout(`${head(`${sal} ✦`, fechaL(new Date()) + ' · ' + esc(t.nombre), `<a class="btn ghost sm" href="#/s/${t.slug}/panel/vivo"><span class="live-dot"></span> En vivo</a><a class="btn ghost sm" href="#/s/${t.slug}" target="_blank">${ic('link', 16)} Mi app</a><button class="btn sm" data-a="compartir">${ic('qr', 16)} Compartir</button>`)}
       ${tuDia(t, hoy)}
       ${pasos(t)}
       ${alertas.length ? `<div class="scroll-x in" style="margin:0 -16px 12px;padding:2px 16px 4px">${alertas.map(([a, b, s]) => `<a class="card flat" href="#/s/${t.slug}/panel/${s}" style="min-width:240px;text-decoration:none;border-left:3px solid var(--brand)"><div class="b sm">${a}</div><div class="xs mut">${esc(b)}</div></a>`).join('')}</div>` : ''}
@@ -291,9 +297,9 @@ export function render(el, [slug, sec = 'inicio']) {
   function nueva(pre = {}) {
     sheet(`<h2>Nueva cita</h2><div class="field"><label>Cliente</label><input id="n-n" list="dl-c" placeholder="Nombre" autofocus><datalist id="dl-c">${S.clients(tid).slice(0, 400).map(c => `<option value="${esc(c.nombre)}">`).join('')}</datalist></div>
       <div class="field"><label>WhatsApp</label><input id="n-t" type="tel" placeholder="6000-0000"></div>
-      <div class="field"><label>Servicio</label><select id="n-s">${S.services(tid).map(s => `<option value="${s.id}">${esc(s.nombre)} · ${durL(s.dur)} · ${S.money(s.precio)}</option>`).join('')}</select></div>
+      <div class="field"><label>Servicio</label><select id="n-s">${S.services(tid).map(s => `<option value="${s.id}" ${pre.s === s.id ? 'selected' : ''}>${esc(s.nombre)} · ${durL(s.dur)} · ${S.money(s.precio)}</option>`).join('')}</select></div>
       <div class="grid g2"><div class="field"><label>Profesional</label><select id="n-m">${S.staff(tid).map(m => `<option value="${m.id}" ${pre.m === m.id ? 'selected' : ''}>${esc(m.nombre)}</option>`).join('')}</select></div><div class="field"><label>Hora</label><input id="n-h" type="time" step="900" value="${pre.h || '10:00'}"></div></div>
-      <div class="grid g2"><div class="field"><label>Día</label><input id="n-d" type="date" value="${st.dia}"></div><div class="field"><label>Repetir</label><select id="n-r"><option value="0">No repetir</option><option value="14">Cada 2 semanas</option><option value="21">Cada 3 semanas</option><option value="28">Cada 4 semanas</option></select></div></div>
+      <div class="grid g2"><div class="field"><label>Día</label><input id="n-d" type="date" value="${pre.d || st.dia}"></div><div class="field"><label>Repetir</label><select id="n-r"><option value="0">No repetir</option><option value="14">Cada 2 semanas</option><option value="21">Cada 3 semanas</option><option value="28">Cada 4 semanas</option></select></div></div>
       <button class="btn w" id="n-ok">${ic('check', 18)} Guardar y avisar al cliente</button>`);
     $('#n-n').oninput = e => { const c = S.clients(tid).find(x => x.nombre === e.target.value); if (c) $('#n-t').value = c.tel; };
     $('#n-ok').onclick = () => { try { const nom = $('#n-n').value.trim(); if (!nom) return toast('Falta el nombre', 'user');
@@ -357,15 +363,17 @@ export function render(el, [slug, sec = 'inicio']) {
   /* ================= CLIENTES ================= */
   function clientes() {
     const hoy = new Date(); const lim = S.iso(S.addDays(hoy, -45)); const mesC = String(hoy.getMonth() + 1).padStart(2, '0');
-    const data = S.clients(tid).map(c => { const bs = S.bookings(tid).filter(b => b.cid === c.id && b.estado === 'completada'); const ult = bs.map(b => b.inicio).sort().pop(); return { c, n: bs.length, gasto: bs.reduce((a, b) => a + b.total, 0), ult, ns: S.bookings(tid).filter(b => b.cid === c.id && b.estado === 'no-show').length }; });
+    const por = new Map(); // una sola pasada por las citas, aunque haya miles de clientes
+    S.bookings(tid).forEach(b => { if (!['completada', 'no-show'].includes(b.estado)) return; let x = por.get(b.cid); if (!x) por.set(b.cid, x = { n: 0, gasto: 0, ult: undefined, ns: 0 }); if (b.estado === 'no-show') return x.ns++; x.n++; x.gasto += b.total; if (!x.ult || b.inicio > x.ult) x.ult = b.inicio; });
+    const data = S.clients(tid).map(c => ({ c, n: 0, gasto: 0, ult: undefined, ns: 0, ...(por.get(c.id) || {}) }));
     const segs = { todos: () => true, vip: x => x.n >= 12, inactivos: x => x.ult && x.ult < lim, cumple: x => (x.c.cumple || '').slice(5, 7) === mesC, nuevos: x => x.n <= 1, miembros: x => !!x.c.membresia, plantones: x => x.ns >= 2 };
     const lista = data.filter(segs[st.seg]).filter(x => !st.q || (x.c.nombre + x.c.tel + (x.c.etiquetas || '')).toLowerCase().includes(st.q.toLowerCase())).sort((a, b) => b.gasto - a.gasto);
     layout(`${head('Clientes', `${data.length} clientes · ${data.filter(segs.inactivos).length} no vuelven hace +45 días`, `<button class="btn ghost sm" data-a="importar">${ic('plus', 15)} Importar lista</button><button class="btn ghost sm" data-a="exportar">${ic('copy', 15)} Exportar</button><button class="btn sm" data-a="ncli">${ic('plus', 16)} Nuevo cliente</button>`)}
       <div class="row in" style="margin-bottom:12px"><div class="g" style="position:relative"><input id="q" placeholder="Buscar por nombre, teléfono o etiqueta" value="${esc(st.q)}" style="padding-left:42px"><span style="position:absolute;left:14px;top:13px;color:var(--mut)">${ic('search', 18)}</span></div></div>
       <div class="scroll-x in2" style="margin:0 0 14px">${[['todos', 'Todos'], ['vip', '⭐ VIP'], ['miembros', '💎 Miembros'], ['inactivos', '💤 No vuelven'], ['cumple', '🎂 Cumplen este mes'], ['nuevos', '🆕 Nuevos'], ['plantones', '⚠️ Plantones']].map(([k, l]) => `<button class="chip ${st.seg === k ? 'on' : ''}" data-seg="${k}">${l} · ${data.filter(segs[k]).length}</button>`).join('')}</div>
       <div class="card flat pad0 in3"><table class="t"><thead><tr><th>Cliente</th><th>Visitas</th><th>Gastó</th><th class="hide-m">Última</th><th></th></tr></thead><tbody>
-      ${lista.slice(0, 150).map(x => `<tr data-c="${x.c.id}" style="cursor:pointer"><td><div class="row">${avatar(x.c, 'r', 'width:34px;height:34px;font-size:12px')}<div><div class="b">${esc(x.c.nombre)}${x.c.membresia ? ' 💎' : ''}</div><div class="xs mut">${esc(x.c.tel)}${x.c.etiquetas ? ' · ' + esc(x.c.etiquetas) : ''}</div></div></div></td><td>${x.n}</td><td>${S.money(x.gasto)}</td><td class="mut hide-m">${x.ult ? Math.round((hoy - S.parse(x.ult)) / 864e5) + ' días' : '—'}</td><td><a class="ico" target="_blank" href="${wa(x.c.tel, `Hola ${x.c.nombre.split(' ')[0]} 👋`)}">${ic('wa', 18)}</a></td></tr>`).join('')}
-      </tbody></table>${lista.length ? (lista.length > 150 ? `<p class="xs mut c">Mostrando 150 de ${lista.length}. Usa la búsqueda.</p>` : '') : '<div class="empty">Sin resultados</div>'}</div>`);
+      ${lista.slice(0, 80).map(x => `<tr data-c="${x.c.id}" style="cursor:pointer"><td><div class="row">${avatar(x.c, 'r', 'width:34px;height:34px;font-size:12px')}<div><div class="b">${esc(x.c.nombre)}${x.c.membresia ? ' 💎' : ''}</div><div class="xs mut">${esc(x.c.tel)}${x.c.etiquetas ? ' · ' + esc(x.c.etiquetas) : ''}</div></div></div></td><td>${x.n}</td><td>${S.money(x.gasto)}</td><td class="mut hide-m">${x.ult ? Math.round((hoy - S.parse(x.ult)) / 864e5) + ' días' : '—'}</td><td><a class="ico" target="_blank" href="${wa(x.c.tel, `Hola ${x.c.nombre.split(' ')[0]} 👋`)}">${ic('wa', 18)}</a></td></tr>`).join('')}
+      </tbody></table>${lista.length ? (lista.length > 80 ? `<p class="xs mut c">Mostrando 80 de ${lista.length}. Usa la búsqueda.</p>` : '') : '<div class="empty">Sin resultados</div>'}</div>`);
     const q = $('#q'); q.oninput = () => { st.q = q.value; const p = q.selectionStart; clientes(); const n = $('#q'); n.focus(); n.setSelectionRange(p, p); };
   }
   function editCliente(id = null) {
@@ -1150,6 +1158,7 @@ export function render(el, [slug, sec = 'inicio']) {
     if (a === 'modo') { e.preventDefault(); S.guardar('tenants', { id: tid, modoInicio: !T().modoInicio }); toast(T().modoInicio ? 'Modo inicio: solo lo esencial' : 'Ahora ves todo el sistema', 'spark'); return pintar(); }
     if (a === 'verpremio') { const tt = T(); celebrarPremio({ ...tt, fidelidad: { ...(tt.fidelidad || {}), frase: $('#a-fx')?.value.trim() || '' } }, { nombre: 'María', demo: true }); }
     if (a === 'canjear') canjear(); if (a === 'destacar') destacar();
+    if (a === 'buscar') return buscador();
     if (a === 'ncli') editCliente(); if (a === 'importar') importar(); if (a === 'venta') cobrar(null); if (a === 'gasto') gasto();
     if (a === 'exportar') csv('clientes-' + T().slug, [['Nombre', 'WhatsApp', 'Correo', 'Cumpleaños', 'Sellos', 'Membresía', 'Etiquetas', 'Notas'], ...S.clients(tid).map(c => [c.nombre, c.tel, c.email, c.cumple, c.sellos, c.membresia || '', c.etiquetas || '', c.notas || ''])]);
     if (a === 'xls') csv('ventas-' + T().slug, [['Fecha', 'Cliente', 'Profesional', 'Concepto', 'Subtotal', S.IMP, 'Propina', 'Total', 'Método'], ...S.sales(tid).map(v => [v.fecha.replace('T', ' '), S.client(v.cid)?.nombre || '', S.member(v.staffId)?.nombre || '', v.concepto || (S.booking(v.bid)?.items || []).map(i => S.service(i)?.nombre).join(' + '), v.sub, v.itbms, v.propina || 0, v.total, v.metodo])]);
@@ -1177,7 +1186,7 @@ export function render(el, [slug, sec = 'inicio']) {
   const alCambiar = () => {
     if (!sessionStorage.getItem(key)) return;
     if (document.querySelector('.sheet') || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) || $('.ev.drag')) { pend = true; return; }
-    const y = scrollY; pintar(); scrollTo(0, y);
+    const y = scrollY; pintar(); quieto(el); scrollTo(0, y);
     const n = S.bookings(tid).filter(b => b.origen === 'app').sort((a, b) => b.creado.localeCompare(a.creado))[0];
     if (n && n.id !== window.__ultimaGlow && n.creado >= S.iso(new Date(Date.now() - 60000))) { window.__ultimaGlow = n.id; toast(`📱 Nueva reserva: ${S.client(n.cid)?.nombre} · ${h12(n.inicio.slice(11))}`, 'bell'); }
     const ll = S.outbox(tid).filter(m => m.canal === 'Panel' && !m.visto && m.tipo === 'Llegada').pop();
@@ -1185,5 +1194,5 @@ export function render(el, [slug, sec = 'inicio']) {
   };
   const off = S.onChange(alCambiar);
   sessionStorage.getItem(key) ? pintar() : gate();
-  return () => { off(); document.removeEventListener('glow:hoja', alCerrar); el.onclick = null; };
+  return () => { off(); document.body.classList.remove('pn'); document.removeEventListener('keydown', atajo); document.removeEventListener('glow:hoja', alCerrar); el.onclick = null; };
 }

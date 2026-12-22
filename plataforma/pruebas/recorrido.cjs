@@ -145,6 +145,18 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
       const mas = await p.locator('.mobnav button', { hasText: 'Más' }).boundingBox();
       prueba('el botón "Más" de la barra se ve completo', mas && mas.x >= 0 && mas.x + mas.width <= 320, JSON.stringify(mas)); }
 
+    console.log('9b. Pregúntale a Glow (buscador del panel)');
+    { const p = await nueva(br, true); await panel(p); await tocar(p, '.bq-b'); const res = async q => { await p.fill('#bq', q); await esperar(p, 200); return p.locator('#bq-r').innerText(); };
+      const real = await S(p, S => { const t = S.tenant('barberia-ejemplo'), a = S.ymd(S.addDays(new Date(), -1)); return S.money(S.sales(t.id).filter(v => v.fecha.startsWith(a)).reduce((x, v) => x + v.cobrado, 0)); });
+      const ay = await res('¿Cuánto vendí ayer?'); prueba('la venta de ayer es la real', ay.startsWith(real), ay.slice(0, 80) + ' / ' + real);
+      const nom = await S(p, S => S.clients(S.tenant('barberia-ejemplo').id)[3].nombre); prueba('encuentra un cliente por nombre', (await res(nom)).includes(nom));
+      await res('espacio mañana'); await p.keyboard.press('Enter'); await esperar(p, 400); const dia = await p.locator('#n-d').inputValue().catch(() => ''); prueba('un espacio libre abre la cita con ese día', dia === await S(p, S => S.ymd(S.addDays(new Date(), 1))), dia);
+      prueba('buscador sin errores', !p.errs.length, p.errs.join(' ')); }
+
+    console.log('9c. Guardado y segunda visita');
+    { const p = await nueva(br, true); await panel(p); await S(p, S => { const t = S.tenant('barberia-ejemplo'); S.guardar('clients', { id: 'c-guardado', tid: t.id, nombre: 'Guardado Rápido', tel: '+507 6000-1111', sellos: 0 }); }); await p.reload(); await esperar(p, 900);
+      prueba('salir justo después de guardar no pierde el cambio', await S(p, S => !!S.client('c-guardado'))); }
+
     console.log('10. Cambiar la hora de una cita (Mis citas)');
     for (const slug of ['barberia-ejemplo', 'spa-ejemplo']) {
       const p = await nueva(br, true); await p.goto(B + '#/s/' + slug); await esperar(p, 1200);

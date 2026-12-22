@@ -25,6 +25,8 @@ Prueba en vivo del 2 dic 2026 (cliente anónimo contra la base real): 15 de 15 a
 
 Revisión del 18 dic 2026: el código de invitación de cada negocio estaba en la ficha pública. Ahora vive en `privado/acceso`, igual que el correo del dueño, y el dueño no puede cambiar su cobro, su estado ni sus datos de alta. Las reglas se prueban contra 14 casos y se publican con `.github/workflows/seguridad.yml`; si una prueba falla, no se publican.
 
+Refuerzo del 22 dic 2026: comisión, teléfono y correo del equipo salieron de la ficha pública a `privado/equipo`; el cliente ya no puede confirmar una cita con abono pendiente ni mandar textos o duraciones exageradas (21 de 21 ataques bloqueados en `servidor/seguridad/aplicar.mjs`); `apartarHora` impide que dos personas tomen la misma hora; los datos que llegan de la nube pasan por `sano()`; la CSP solo deja hablar con el servidor de Glow; las automatizaciones de GitHub tienen permiso de solo lectura; cobros con candado contra doble cargo.
+
 ## Reglas para todo código nuevo
 
 1. Todo texto que venga de un cliente o del negocio se pinta con `esc()`. Nunca `innerHTML` con datos sin escapar.
@@ -34,6 +36,8 @@ Revisión del 18 dic 2026: el código de invitación de cada negocio estaba en l
 5. Datos personales: pedir solo lo necesario (nombre y WhatsApp). Nada de cédulas ni tarjetas en Glow.
 
 ## Pendiente (en orden)
+
+- **Ficha pública del negocio:** todavía incluye el estado del cobro (`cobro`), el correo y el teléfono del negocio. Pasarlos a `privado/`.
 
 - **Envío real del outbox:** las reglas ya impiden que un cliente cree avisos de WhatsApp a números ajenos (probado el 2 dic). Falta que el servidor, al enviar, ponga un máximo de 5 mensajes al día por cliente. *(Max, rama `max/2026-12-02-revision`: `servidor/asistente/envios.js` ya aplica el tope de 5 al día por número, en modo ensayo hasta que Wander ponga `ENVIO_REAL = "1"`.)*
 - **Pagos:** cuando haya cobro en línea, la compra de promos, tarjetas de regalo y ventas debe confirmarla el servidor (aviso de Yappy o PagueloFácil), no el navegador del cliente.

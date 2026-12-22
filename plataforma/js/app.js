@@ -85,11 +85,16 @@ function fijarPais(hq) { const m = hq.match(/^#\/s\/([^/?]+)/); slugPais = m ? d
 function aplicarPais() { try { const t = slugPais && S.tenants().find(x => x.slug === slugPais); S.usarPais(t || null); } catch (e) {} }
 S.onChange(aplicarPais);
 import('./ui.js').then(U => U.usarRiesgo && U.usarRiesgo(S.riesgo)).catch(() => {});
-addEventListener('hashchange', ir); ir();
+let versionNueva = false; addEventListener('hashchange', () => versionNueva && !document.querySelector('.sheet') ? location.reload() : ir()); ir();
 /* Enlaces que solo bajan a una sección de la misma pantalla (sin cambiar de ruta). */
 /* Botones de imprimir (la CSP no deja usar onclick en el HTML). */
 document.addEventListener('click', e => { if (e.target.closest('[data-imprimir]')) window.print(); });
 document.addEventListener('click', e => { const a = e.target.closest('[data-ir]'); if (!a) return; e.preventDefault(); document.getElementById(a.dataset.ir)?.scrollIntoView({ behavior: 'smooth' }); });
 const st = document.createElement('style'); st.textContent = '#app.vt{animation:fade .35s ease both}'; document.head.append(st);
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || window.__probarSW)) {
+  const SW = navigator.serviceWorker, habia = !!SW.controller, t0 = Date.now(); let toco = false; ['pointerdown', 'keydown'].forEach(k => addEventListener(k, () => { toco = true; }, { once: true, capture: true }));
+  /* Llegó una versión nueva: si la persona todavía no ha tocado nada se aplica ya; si está usando la app, en el próximo cambio de pantalla. */
+  SW.addEventListener('controllerchange', () => { if (!habia) return; if (!toco && Date.now() - t0 < 15000) location.reload(); else versionNueva = true; });
+  setTimeout(() => SW.register('sw.js', { updateViaCache: 'none' }).then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {}), habia ? 300 : 3500);
+}
 export { S };
