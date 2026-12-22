@@ -876,14 +876,14 @@ export function render(el, [slug, sec = 'inicio']) {
     const P = S.PLANES.find(p => p.k === t.plan) || S.PLANES[1]; const pp = porPagar(t); const pagos = S.pagos(tid).slice().reverse();
     layout(`${head('Mi plan Glow', 'Tu plan, tus pagos y tus recibos')}${pausa}
       <div class="card glass in2"><div class="row sp" style="align-items:flex-start"><div><div class="xs mut">Tu plan</div><h2 style="margin:2px 0">${esc(t.plan)}</h2><div class="sm mut">${esc(P.d)}</div></div><div style="text-align:right"><div style="font-size:30px;font-weight:800">${S.money(P.p)}</div><div class="xs mut">al mes</div></div></div>
-        <hr><div class="stat-line"><span>Estado</span><b>${esc(e.l)}</b></div>
+        <hr><div class="stat-line"><span>Estado</span><b>${S.faltaTarjeta(t) ? 'Falta activar tu prueba' : esc(e.l)}</b></div>
         <div class="stat-line"><span>Próximo cobro</span><b>${c.proximo ? fechaL(S.parse(c.proximo + 'T00:00')) : 'Cuando tu app quede en línea + ' + S.PRUEBA_DIAS + ' días'}</b></div>
         ${!c.pagos && S.primerMes(tt) < P.p ? `<div class="stat-line"><span>Tu primer mes, a mitad de precio</span><b>${S.money(S.primerMes(tt))}</b></div>` : ''}
-        <div class="stat-line"><span>Instalación</span><b>${S.INST_NOMBRE[c.inst || 'completa']}${S.cuotaInst(tt) ? ' · ' + (c.instPagada ? 'pagada' : 'pendiente') : ''}</b></div>
+        ${!S.cuotaInst(tt) ? '' : `<div class="stat-line"><span>Instalación</span><b>${S.INST_NOMBRE[c.inst || 'completa']}${S.cuotaInst(tt) ? ' · ' + (c.instPagada ? 'pagada' : 'pendiente') : ''}</b></div>`}
         ${suscripcionHtml(t, c, tt)}
         ${S.faltaTarjeta(t) ? `<button class="btn w" data-a="activarprueba" style="margin-top:12px">${ic('lock', 17)} Activar mis 15 días gratis</button><p class="xs mut c" style="margin:6px 0 0">Tu página de reservas se abre cuando verificas tu tarjeta ($1 que se descuenta de tu primer mes).</p>` : ''}
         <div style="margin-top:12px">${t.capacitacion ? CAP.resumen(t.capacitacion) : '<button class="btn ghost w" data-a="capglow">📅 Agendar mi capacitación</button>'}</div>
-        ${suscrito(c) && pp.concepto === 'mensualidad' && !['atrasado'].includes(e.k) ? '' : `<button class="btn w" data-a="pagarglow" style="margin-top:14px">${ic('lock', 17)} ${pp.concepto === 'mensualidad' && !suscrito(c) ? `Suscribirme · ${S.money(pp.monto)}${pp.monto < P.p ? ' el primer mes' : ' al mes'}` : `Pagar ${S.money(pp.monto)} · ${esc(pp.txt)}`}</button>
+        ${(suscrito(c) && pp.concepto === 'mensualidad' && !['atrasado'].includes(e.k)) || (S.faltaTarjeta(t) && pp.concepto === 'mensualidad') ? '' /* antes de activar hay un solo camino: la prueba (ahí mismo se puede pagar el mes) */ : `<button class="btn w" data-a="pagarglow" style="margin-top:14px">${ic('lock', 17)} ${pp.concepto === 'mensualidad' && !suscrito(c) ? `Suscribirme · ${S.money(pp.monto)}${pp.monto < P.p ? ' el primer mes' : ' al mes'}` : `Pagar ${S.money(pp.monto)} · ${esc(pp.txt)}`}</button>
         ${pp.concepto === 'mensualidad' && !suscrito(c) ? `<p class="xs mut c" style="margin:8px 0 0">${esc(textoSuscripcion(t, pp))}</p>` : ''}`}
         ${c.ejemplo ? '<p class="xs mut c" style="margin:8px 0 0">Negocio de ejemplo: los pagos son de prueba.</p>' : ''}</div>
       ${N.activa() ? `<h3 style="margin:22px 0 8px">Datos para tu factura</h3><div class="card flat" id="fx"><p class="xs mut" style="margin:0 0 10px">Con estos datos te emitimos la factura electrónica de cada mensualidad. Solo los ve el equipo de Glow.</p>
