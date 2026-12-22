@@ -110,6 +110,18 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
       prueba('versión real: el salón escribe a Glow con el código del aliado', /^https:\/\/wa\.me\/50761305139\?text=.*DIVAS/.test(h), h);
       await p.goto(B + '?nube=0#/unete/DIVAS'); await esperar(p, 1200);
       await p.goto(B + '?nube=1#/crear'); await esperar(p, 3000); prueba('registro: Google en un toque o a mano (nombre, WhatsApp, correo y contraseña)', (await p.locator('.btn-prov.google').count()) === 1 && (await p.locator('#ln,#lt,#lc,#lp').count()) === 4); await p.goto(B + '?nube=0#/unete/DIVAS'); await esperar(p, 1200);
+      { const of = await p.evaluate(async () => { const S = await import('/plataforma/js/store.js'), { OFICIOS } = await import('/plataforma/js/oficios.js'); const mal = [];
+          for (const [k, o] of Object.entries(OFICIOS)) { const t = S.crearNegocio({ nombre: 'Prueba ' + k, tipo: k, equipo: ['Ana'], conFicha: true }); const citas = (o.modo || 'citas') !== 'fidelidad';
+            if (S.modoDe(t) !== (o.modo || 'citas') || !!S.services(t.id).length !== citas || S.daSellos(t) !== (o.fid !== false) || !!t.fichas !== !!(o.f && 1) || (o.f && !t.fichas[0].preguntas.length)) mal.push(k); S.borrarNegocio?.(t.id); }
+          const t = S.crearNegocio({ nombre: 'Café Prueba', tipo: 'cafeteria', equipo: ['Ana'], fid: { meta: 5, premio: 'Café gratis', regalo: 1 } }); const c = S.abrirTarjeta(t.id, { nombre: 'Luis', tel: '+507 6999-0001' }); const n0 = c.sellos;
+          let r; for (let i = 0; i < 4; i++) r = S.sellar(t.id, c.id); const pr = S.premiosDe(t.id, c.id)[0]; const n1 = S.client(c.id).sellos; S.sellar(t.id, c.id); const v = S.visitas(t.id).slice(-1)[0]; S.quitarSello(v.id); const n2 = S.client(c.id).sellos; S.canjearVoucher(t.id, pr.codigo);
+          const d = S.crearNegocio({ nombre: 'Dental Prueba', tipo: 'dental', equipo: ['Ana'] });
+          return { n: Object.keys(OFICIOS).length, mal, n0, lleno: r.lleno, n1, n2, premio: pr?.titulo, usado: S.premiosDe(t.id, c.id).length, voz: S.voz(d, 'clientes'), slug: t.slug, dslug: d.slug }; });
+        prueba('cada tipo de negocio nace con su sistema (' + of.n + ' tipos)', of.n >= 35 && !of.mal.length, of.mal);
+        prueba('tarjeta sin citas: regalo, sellos, premio, deshacer y entrega', of.n0 === 1 && of.lleno && of.n1 === 0 && of.n2 === 0 && of.premio === 'Café gratis' && of.usado === 0, of);
+        prueba('una clínica tiene pacientes', of.voz === 'Pacientes');
+        await p.goto('about:blank'); await p.goto(B + '?nube=0#/s/' + of.slug); await esperar(p, 1500); prueba('una cafetería abre su tarjeta, no una agenda', (await p.locator('main.fi').count()) === 1);
+        await p.goto(B + '?nube=0#/unete/DIVAS'); await esperar(p, 1000); }
       prueba('?nube=0 apaga la nube en esa misma carga', (await p.locator('a:visible', { hasText: 'Crear la app' }).count()) === 1); }
 
     console.log('7. Asistente IA (Probarlo)');

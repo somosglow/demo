@@ -8,11 +8,11 @@ const G = {
     ['Eligen con quién', '"Cualquiera" les da el espacio más pronto; o escogen a su profesional favorito.', 'users'],
     ['Eligen día y hora', 'Solo ven horas realmente libres: Glow cuida horarios, duraciones y bloqueos. Si el día está lleno, se anotan en lista de espera.', 'cal'],
     ['Confirman', 'Nombre y WhatsApp. Si activaste depósito, lo pagan con Yappy o tarjeta para apartar.', 'lock'],
-    ['Listo ✦', 'Reciben su pase con QR, lo agregan a su calendario y suman sellos. En "Mis citas" pueden cambiar la hora, cancelar, repetir o calificar.', 'gift'],
+    ['Listo', 'Reciben su pase con QR, lo agregan a su calendario y suman sellos. En "Mis citas" pueden cambiar la hora, cancelar, repetir o calificar.', 'gift'],
     ['Ya llegué', 'El día de la cita, al llegar tocan "Ya llegué" en su pase: tu equipo y la pantalla TV se enteran al instante.', 'check'],
     ['Sin cita', 'Si llegan sin reservar, toman su turno desde el celular y ven en vivo cuántos faltan y cuánto esperan.', 'users'],
     ['Ofertas, cupones y regalos', 'Ven tus ofertas arriba, usan cupones o el código de un amigo, compran tarjetas de regalo, paquetes y membresías.', 'spark'],
-    ['Asistente 24/7', 'El botón ✦ responde precios, horarios, ofertas y ubicación a cualquier hora. Si no sabe, los pasa a tu WhatsApp.', 'bolt'],
+    ['Asistente 24/7', 'El botón del asistente responde precios, horarios, ofertas y ubicación a cualquier hora. Si no sabe, los pasa a tu WhatsApp.', 'bolt'],
   ] },
   equipo: { t: 'Tu equipo', i: 'scissors', d: 'Cada barbero o estilista con su propia app y su PIN.', p: [
     ['Entran con su PIN', 'Abren el link del equipo, tocan su foto y escriben su PIN de 4 números.', 'lock'],

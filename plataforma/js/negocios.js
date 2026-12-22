@@ -25,10 +25,9 @@ export function render(el) {
   </div></header>
   <main class="wide" style="padding-bottom:80px">
     <section class="c" style="padding:34px 0 10px">
-      <div class="orb tilt in"><div class="ring"></div><div class="ring r2"></div><div class="core" style="background:radial-gradient(circle at 32% 28%,#fff 0,#FAF6EF 45%,#d9d2c6 100%);box-shadow:0 0 90px rgba(255,122,89,.55),inset -20px -30px 60px rgba(0,0,0,.25)"></div><div class="glyph"><img src="img/estrella.svg" alt="" style="width:46%;filter:drop-shadow(0 10px 30px rgba(255,107,74,.6))"></div></div>
-      <span class="pill br in2" style="margin-top:6px">✦ Glow para negocios</span>
-      <h1 class="in2" style="margin:14px auto 10px;max-width:720px">Tu negocio, en una app <span class="grad-t">que brilla.</span></h1>
-      <p class="mut in3" style="max-width:520px;margin:0 auto 22px;font-size:16.5px">Reservas, recordatorios, caja, fidelidad y reportes en un solo lugar. Para barberías, salones, uñas, spas y estéticas.</p>
+      <span class="pill br in2" style="margin-top:6px">Glow para negocios</span>
+      <h1 class="in2" style="margin:14px auto 10px;max-width:720px">Citas, caja y clientes en un solo lugar.</h1>
+      <p class="mut in3" style="max-width:520px;margin:0 auto 22px;font-size:16.5px">Hecho para tu oficio: barberías, salones, clínicas, talleres, mascotas y más. ¿No das citas? También hay tarjeta de sellos para cafeterías y tiendas.</p>
       <div class="row in4" style="justify-content:center;flex-wrap:wrap">
         <a class="btn" href="#/crear">${ic('plus', 18)} Crear mi negocio</a>
         <a class="btn ghost" href="#/guia">${ic('play', 16)} Cómo funciona</a>

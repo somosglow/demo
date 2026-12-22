@@ -1,6 +1,8 @@
 /* Glow Plataforma — capa de datos multi-negocio.
    Modo demo: todo vive en este navegador (localStorage) y se sincroniza en vivo entre pestañas.
    La forma de los datos es la misma que tendrá la base real (Firestore): cada documento lleva tid (id del negocio). */
+import { OFICIOS, FICHAS, oficio, voz, modoDe, conCitas, conSellos, daSellos } from './oficios.js';
+export { oficio, voz, modoDe, conCitas, conSellos, daSellos };
 import { confPais, formatear, PAISES } from './paises.js';
 import VIT from './vitrina.js';
 import { flujo, rellenar } from './flujos.js';
@@ -28,9 +30,9 @@ export const money = n => formatear(n, PAIS);
 
 let db = null;
 export const _nube = { hook: null, silencio: false };
-const COLS = ['tenants', 'services', 'staff', 'clients', 'bookings', 'sales', 'waitlist', 'reviews', 'offers', 'coupons', 'giftcards', 'products', 'packages', 'cpackages', 'expenses', 'queue', 'outbox', 'promos', 'vouchers', 'aliados', 'pagos', 'comisiones', 'chats', 'prospectos', 'disenos'];
+const COLS = ['tenants', 'services', 'staff', 'clients', 'bookings', 'sales', 'waitlist', 'reviews', 'offers', 'coupons', 'giftcards', 'products', 'packages', 'cpackages', 'expenses', 'queue', 'outbox', 'promos', 'vouchers', 'aliados', 'pagos', 'comisiones', 'chats', 'prospectos', 'disenos', 'visitas'];
 function load() {
-  try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.v === 4) { COLS.forEach(k => x[k] = x[k] || []); if (!x.aliadosV1) { x.aliadosV1 = 1; try { seedGlow(x); } catch (e) { console.warn(e); } } if (x.unasV1 === 1 || x.unasV1 === 2) { x.disenos = x.disenos.filter(d => !d.ejemplo); x.unasV1 = 0; } if (!x.unasV1) { x.unasV1 = 3; try { seedUnas(x); } catch (e) { console.warn(e); } } if (!x.refV1) { x.refV1 = 1; try { seedReferidos(x); } catch (e) { console.warn(e); } } if (!x.extraV2) { x.extraV1 = x.extraV2 = 1; try { seedExtra(x); } catch (e) { console.warn(e); } } x.tenants.forEach(t => { if (t.plan === 'Esencial') t.plan = 'Básico'; if (t.plan === 'Negocio') t.plan = 'Business'; t.estilo = t.estilo || estiloDe(t.tipo); if (t.fidelidad && t.fidelidad.meta === 10 && !t.fidelidad.v12) { t.fidelidad.meta = 12; t.fidelidad.v12 = 1; } if (t.demo && !x.vouchers.some(v => v.tid === t.id && v.tipo === 'premio')) seedPremios(x, t); if (t.demo && !x.promos.some(p => p.tid === t.id)) { seedPromos(x, t); if (t.slug === 'barberia-ejemplo') t.destacado = { hasta: ymd(addDays(new Date(), 6)), plan: 'Semana' }; } }); return x; } } catch (e) {}
+  try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.v === 4) { COLS.forEach(k => x[k] = x[k] || []); if (!x.aliadosV1) { x.aliadosV1 = 1; try { seedGlow(x); } catch (e) { console.warn(e); } } if (x.unasV1 === 1 || x.unasV1 === 2) { x.disenos = x.disenos.filter(d => !d.ejemplo); x.unasV1 = 0; } if (!x.unasV1) { x.unasV1 = 3; try { seedUnas(x); } catch (e) { console.warn(e); } } if (!x.refV1) { x.refV1 = 1; try { seedReferidos(x); } catch (e) { console.warn(e); } } if (!x.extraV2) { x.extraV1 = x.extraV2 = 1; try { seedExtra(x); } catch (e) { console.warn(e); } } x.tenants.forEach(t => { if (t.plan === 'Esencial') t.plan = 'Básico'; if (t.plan === 'Negocio') t.plan = 'Business'; t.estilo = t.estilo || estiloDe(t.tipo); if (t.demo && !x.vouchers.some(v => v.tid === t.id && v.tipo === 'premio')) seedPremios(x, t); if (t.demo && !x.promos.some(p => p.tid === t.id)) { seedPromos(x, t); if (t.slug === 'barberia-ejemplo') t.destacado = { hasta: ymd(addDays(new Date(), 6)), plan: 'Semana' }; } }); return x; } } catch (e) {}
   const s = seed(); COLS.forEach(k => s[k] = s[k] || []); s.aliadosV1 = 1; s.unasV1 = 3; try { seedGlow(s); } catch (e) {} try { seedUnas(s); } catch (e) {} try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} return s;
 }
 let lote = 0, pendiente = false;
@@ -112,6 +114,7 @@ export function canjearVoucher(tid, codigo) {
   const v = vouchers(tid).find(x => x.codigo.toUpperCase() === String(codigo).trim().toUpperCase());
   if (!v) throw new Error('No existe ese cupón'); if (v.estado === 'pendiente') throw new Error('Ese cupón está apartado pero no pagado: cóbralo primero y actívalo'); if (v.estado === 'canjeado') throw new Error('Ese cupón ya se usó el ' + v.canjeado.slice(0, 10));
   if (v.vence && v.vence < ymd(new Date())) throw new Error('Ese cupón venció');
+  const c = client(v.cid); if (v.tipo === 'premio' && c) put('clients', { id: c.id, premios: Math.max(0, (c.premios || 0) - 1), ...(c.ultPremio?.id === v.id ? { ultPremio: { ...c.ultPremio, estado: 'canjeado', canjeado: iso(new Date()) } } : {}) });
   return put('vouchers', { id: v.id, estado: 'canjeado', canjeado: iso(new Date()) });
 }
 /* anuncios: 2 cupos por semana para cada tipo de negocio (barbería, salón, spa, uñas, estética) */
@@ -121,7 +124,8 @@ export const destacadosDe = tipo => db.tenants.filter(x => x.tipo === tipo && de
 export function crearPremio(t, c) {
   let codigo; do { codigo = 'PREMIO-' + Math.random().toString(36).slice(2, 6).toUpperCase(); } while (db.vouchers.some(v => v.codigo === codigo));
   const v = { id: uid('v'), tid: t.id, cid: c.id, tipo: 'premio', titulo: t.fidelidad?.premio || 'Servicio gratis', codigo, precio: 0, metodo: 'Fidelidad', estado: 'activo', creado: iso(new Date()), vence: ymd(addDays(new Date(), 90)) };
-  db.vouchers.push(v); save();
+  put('vouchers', v); // con put llega a la nube (antes el premio quedaba solo en este equipo)
+  put('clients', { id: c.id, ultPremio: { id: v.id, codigo, titulo: v.titulo, creado: v.creado, vence: v.vence, estado: 'activo' } }); // así lo ve el cliente en su celular
   disparar(t.id, 'premio', { c, v: { cupon: codigo, premio: v.titulo } }); disparar(t.id, 'premio_dueno', { c, v: { cupon: codigo, premio: v.titulo } });
   return v;
 }
@@ -518,7 +522,7 @@ export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, n
     put('clients', { id: c.id, invitadoPor: rcid, invitadoEn: iso(new Date()) }); b.referido = rcid; }
   /* regalo de bienvenida: sellos gratis la primera vez que el cliente reserva en este negocio desde la app (una sola vez por número) */
   const reg = t.fidelidad?.regalo ?? 2;
-  if (origen === 'app' && reg > 0 && !c.bienvenida) { const cc = client(c.id); put('clients', { id: c.id, sellos: Math.min((t.fidelidad?.meta || 12) - 1, (cc.sellos || 0) + reg), bienvenida: iso(new Date()) }); b.bienvenida = reg; }
+  if (daSellos(t) && origen === 'app' && reg > 0 && !c.bienvenida) { const cc = client(c.id); put('clients', { id: c.id, sellos: Math.min((t.fidelidad?.meta || 12) - 1, (cc.sellos || 0) + reg), bienvenida: iso(new Date()) }); b.bienvenida = reg; }
   put('bookings', b);
   /* solo estado y nota: en la nube el cliente no puede cambiar otros campos de su cita (firestore.rules · cambiaPoco) */
   if (excl) estado(excl, 'cancelada', { nota: `${origen === 'app' ? 'Reagendada por el cliente' : 'Reagendada'} → ${inicio.replace('T', ' ')}${ya ? ' (el abono pasó a la nueva cita)' : ''}` }, { silencio: true });
@@ -542,7 +546,7 @@ export function estado(bid, estado, extra = {}, opts = {}) {
   if (estado === 'llegó' && antes !== 'llegó') disparar(b.tid, 'llegada_equipo', { b: bb });
   if (estado === 'completada' && antes !== 'completada') {
     const c = client(b.cid);
-    if (c) { const meta = t.fidelidad?.meta || 12; const nuevos = (c.sellos || 0) + 1; const lleno = nuevos % meta === 0;
+    if (c && daSellos(t)) { const meta = t.fidelidad?.meta || 12; const nuevos = (c.sellos || 0) + 1; const lleno = nuevos >= meta; /* >= : si el dueño baja la meta, quien ya la pasó también gana */
       put('clients', { id: c.id, sellos: lleno ? 0 : nuevos, premios: lleno ? (c.premios || 0) + 1 : (c.premios || 0) });
       if (lleno) crearPremio(t, client(c.id)); else if (meta - nuevos <= 2) disparar(b.tid, 'tarjeta_casi', { b: bb, v: { faltan: meta - nuevos } }); }
     /* Invita a un amigo: en su primera visita completada, el amigo y quien lo invitó ganan sello(s) de regalo */
@@ -570,9 +574,29 @@ function seedReferidos(dbx) {
 /** Suma sellos a la tarjeta de un cliente; si la completa, crea su premio. */
 export function sumarSellos(t, cid, n = 1) {
   const meta = t.fidelidad?.meta || 12;
-  for (let i = 0; i < n; i++) { const c = client(cid); if (!c) return; const nuevos = (c.sellos || 0) + 1; const lleno = nuevos % meta === 0;
+  for (let i = 0; i < n; i++) { const c = client(cid); if (!c) return; const nuevos = (c.sellos || 0) + 1; const lleno = nuevos >= meta; /* >= : si el dueño baja la meta, quien ya la pasó también gana */
     put('clients', { id: cid, sellos: lleno ? 0 : nuevos, premios: lleno ? (c.premios || 0) + 1 : (c.premios || 0) }); if (lleno) crearPremio(t, client(cid)); }
 }
+/* ===== Tarjeta de sellos sin citas (cafeterías, tiendas, autolavados): quien atiende suma el sello en caja ===== */
+export const visitas = tid => lista('visitas', tid);
+export const ultimaVisita = (tid, cid) => visitas(tid).filter(v => v.cid === cid && !v.anulada).reduce((m, v) => v.fecha > m ? v.fecha : m, '');
+/** Suma sellos a un cliente y lo anota. Devuelve { lleno, sellos, meta }. */
+export function sellar(tid, cid, n = 1, por = '') {
+  const t = tenant(tid), antes = client(cid)?.premios || 0; if (!client(cid)) return null; const v = put('visitas', { id: uid('vi'), tid, cid, n, por, fecha: iso(new Date()) });
+  sumarSellos(t, cid, n); const c = client(cid), lleno = (c.premios || 0) > antes; if (lleno) put('visitas', { id: v?.id || visitas(tid).slice(-1)[0].id, lleno: true });
+  return { lleno, sellos: c.sellos || 0, meta: t.fidelidad?.meta || 12 };
+}
+/** Un cliente que cambió de celular abre otra tarjeta: se juntan sus sellos en la más nueva (la que ve en su teléfono). */
+export function unirTarjetas(tid, tel) { const d = String(tel).replace(/\D/g, '').slice(-8), t = tenant(tid); if (d.length < 7) return null;
+  const xs = clients(tid).filter(c => String(c.tel || '').replace(/\D/g, '').slice(-8) === d).sort((a, b) => String(b.creado).localeCompare(String(a.creado))); if (xs.length < 2) return xs[0] || null;
+  const [nueva, ...viejas] = xs, tot = xs.reduce((a, c) => a + (c.sellos || 0), 0) - viejas.length * (nueva.bienvenida ? (t.fidelidad?.regalo ?? 1) : 0);
+  viejas.forEach(c => { vouchers(tid).filter(v => v.cid === c.id).forEach(v => put('vouchers', { id: v.id, cid: nueva.id })); visitas(tid).filter(v => v.cid === c.id).forEach(v => put('visitas', { id: v.id, cid: nueva.id })); bookings(tid).filter(b => b.cid === c.id).forEach(b => put('bookings', { id: b.id, cid: nueva.id })); put('clients', { id: c.id, sellos: 0, premios: 0, tel: '', etiquetas: 'unida', unidaA: nueva.id }); });
+  const pr = premiosDe(tid, nueva.id).slice(-1)[0]; put('clients', { id: nueva.id, sellos: Math.min((t.fidelidad?.meta || 12) - 1, Math.max(nueva.sellos || 0, tot)), premios: premiosDe(tid, nueva.id).length, ...(pr ? { ultPremio: { id: pr.id, codigo: pr.codigo, titulo: pr.titulo, creado: pr.creado, vence: pr.vence, estado: 'activo' } } : {}) }); return client(nueva.id); }
+/** Deshace un sello puesto por error (si ya dio un premio, no se toca). */
+export function quitarSello(vid) { const v = (db.visitas || []).find(x => x.id === vid); if (!v || v.anulada || v.lleno) return false; const c = client(v.cid); if (c) put('clients', { id: c.id, sellos: Math.max(0, (c.sellos || 0) - (v.n || 1)) }); put('visitas', { id: vid, anulada: true }); return true; }
+/** El cliente abre su tarjeta con su nombre y su WhatsApp; la primera vez recibe los sellos de regalo. */
+export function abrirTarjeta(tid, datos) { const t = tenant(tid); let c = upsertClient(tid, datos); c = client(c.id); const r = t.fidelidad?.regalo ?? 1;
+  if (daSellos(t) && !c.bienvenida && !(c.sellos > 0)) put('clients', { id: c.id, sellos: Math.min(r, (t.fidelidad?.meta || 12) - 1), bienvenida: iso(new Date()) }); return client(c.id); }
 /** Invita a un amigo: clientes nuevos que llegaron invitados, quién trae más y el árbol de quién trajo a quién. */
 export function referidosInfo(tid, dias = 7) {
   const cs = clients(tid); const desde = iso(addDays(new Date(), -dias));
@@ -666,7 +690,9 @@ export function recursosLibres(tid, items, inicio, dur, excl = null) {
 
 /* ===== Fichas y consentimientos firmados: t.fichas = [{ id, nombre, servicios: [ids] (vacío = todos), preguntas: [{ texto, tipo: 'texto'|'sino' }], consentimiento, primeraVez }] ===== */
 export const fichasPara = (t, items) => (t?.fichas || []).filter(f => f.activa !== false && (!(f.servicios || []).length || items.some(i => f.servicios.includes(i))));
-export const PLANTILLAS_FICHA = {
+/** Ficha propia del oficio, lista para firmarse antes de la primera cita. */
+export const fichaDeOficio = tipo => { const p = PLANTILLAS_FICHA[oficio(tipo).f]; return p && { id: uid('f'), nombre: p.nombre, preguntas: p.preguntas.map(([texto, k]) => ({ texto, tipo: k })), consentimiento: p.consentimiento, servicios: [], primeraVez: true, activa: true }; };
+export const PLANTILLAS_FICHA = { ...FICHAS,
   estetica: { nombre: 'Ficha de tratamiento estético', preguntas: [['¿Estás embarazada o lactando?', 'sino'], ['¿Tienes alergias? ¿A qué?', 'texto'], ['¿Tomas algún medicamento?', 'texto'], ['¿Te has hecho este tratamiento antes?', 'sino'], ['¿Tienes alguna condición de la piel?', 'texto']], consentimiento: 'Declaro que la información que di es verdadera. Me explicaron el tratamiento, sus cuidados y posibles reacciones, y autorizo que se realice.' },
   tatuaje: { nombre: 'Consentimiento de tatuaje o piercing', preguntas: [['¿Eres mayor de 18 años?', 'sino'], ['¿Tienes alergias o problemas de cicatrización?', 'texto'], ['¿Tomas anticoagulantes u otro medicamento?', 'texto']], consentimiento: 'Soy mayor de edad, me explicaron el procedimiento y los cuidados posteriores, y acepto que es permanente.' },
   masaje: { nombre: 'Ficha de masaje o fisioterapia', preguntas: [['¿Tienes alguna lesión o dolor? ¿Dónde?', 'texto'], ['¿Estás embarazada?', 'sino'], ['¿Tienes presión alta o algún problema del corazón?', 'sino'], ['¿Qué presión prefieres? (suave, media, fuerte)', 'texto']], consentimiento: 'La información que di es verdadera y autorizo el tratamiento. Avisaré si siento molestias durante la sesión.' },
@@ -729,20 +755,7 @@ export function metricas(tid, desde, hasta) {
 }
 
 /* ---------- alta de negocio (onboarding) ---------- */
-export const plantilla = tipo => (PLANTILLAS[tipo] || PLANTILLAS.barberia).s.map(([cat, nombre, dur, precio]) => ({ cat, nombre, dur, precio }));
-const PLANTILLAS = {
-  barberia: { cats: ['Cortes', 'Barba', 'Combos', 'Extras'], s: [['Cortes', 'Corte clásico', 30, 12], ['Cortes', 'Fade / degradado', 40, 15], ['Cortes', 'Corte niño', 30, 10], ['Barba', 'Perfilado de barba', 20, 8], ['Barba', 'Barba con toalla caliente', 30, 12], ['Combos', 'Corte + barba', 60, 22], ['Extras', 'Cejas', 10, 4], ['Extras', 'Mascarilla negra', 15, 8]] },
-  unas: { cats: ['Manos', 'Pies', 'Sistemas', 'Extras'], s: [['Manos', 'Manicure', 40, 15], ['Manos', 'Manicure semipermanente', 60, 25], ['Pies', 'Pedicure spa', 60, 25], ['Sistemas', 'Acrílicas', 120, 45], ['Sistemas', 'Poligel', 100, 40], ['Sistemas', 'Retoque', 75, 30], ['Extras', 'Diseño por uña', 10, 2], ['Extras', 'Parafina', 15, 8]] },
-  salon: { cats: ['Corte', 'Color', 'Tratamientos', 'Peinados'], s: [['Corte', 'Corte de dama', 45, 25], ['Corte', 'Corte de caballero', 30, 12], ['Color', 'Tinte completo', 120, 60], ['Color', 'Mechas / balayage', 180, 120], ['Tratamientos', 'Keratina', 150, 90], ['Tratamientos', 'Hidratación profunda', 45, 30], ['Peinados', 'Blower', 45, 20], ['Peinados', 'Peinado de evento', 60, 40]] },
-  spa: { cats: ['Masajes', 'Faciales', 'Cuerpo'], s: [['Masajes', 'Masaje relajante 60 min', 60, 55], ['Masajes', 'Masaje descontracturante', 60, 65], ['Masajes', 'Piedras calientes', 75, 75], ['Faciales', 'Limpieza facial profunda', 60, 50], ['Faciales', 'Hidrafacial', 50, 85], ['Cuerpo', 'Exfoliación corporal', 45, 40]] },
-  estetica: { cats: ['Cejas', 'Pestañas', 'Depilación'], s: [['Cejas', 'Diseño de cejas', 30, 15], ['Cejas', 'Laminado de cejas', 45, 35], ['Pestañas', 'Lifting de pestañas', 60, 40], ['Pestañas', 'Extensiones clásicas', 120, 60], ['Depilación', 'Depilación de axilas', 15, 10], ['Depilación', 'Piernas completas', 45, 30]] },
-  pestanas: { s: [['Pestañas', 'Extensiones clásicas', 120, 60], ['Pestañas', 'Volumen', 150, 80], ['Pestañas', 'Retoque', 75, 35], ['Pestañas', 'Lifting de pestañas', 60, 40], ['Cejas', 'Diseño de cejas', 30, 15], ['Cejas', 'Laminado de cejas', 45, 35], ['Cejas', 'Henna', 40, 20]] },
-  facial: { s: [['Faciales', 'Limpieza facial profunda', 60, 50], ['Faciales', 'Hidratación facial', 50, 45], ['Faciales', 'Facial para acné', 60, 55], ['Faciales', 'Facial antiedad', 60, 65], ['Extras', 'Mascarilla LED', 20, 20], ['Consulta', 'Evaluación de piel', 30, 20]] },
-  tatuajes: { s: [['Consulta', 'Consulta y diseño', 30, 20], ['Tatuajes', 'Tatuaje pequeño', 60, 60], ['Tatuajes', 'Tatuaje mediano', 180, 150], ['Tatuajes', 'Sesión de medio día', 240, 250], ['Tatuajes', 'Retoque', 60, 40], ['Piercing', 'Piercing', 30, 30]] },
-  dental: { s: [['Consulta', 'Evaluación dental', 30, 25], ['Consulta', 'Control', 30, 25], ['Citas', 'Limpieza dental', 45, 45], ['Citas', 'Resina', 60, 60], ['Citas', 'Blanqueamiento', 60, 150], ['Citas', 'Control de ortodoncia', 30, 40]] },
-  fisio: { s: [['Consulta', 'Evaluación inicial', 60, 45], ['Sesiones', 'Sesión de fisioterapia', 60, 40], ['Sesiones', 'Masaje deportivo', 60, 50], ['Sesiones', 'Control', 30, 25]] },
-  otro: { s: [['Servicios', 'Cita de 30 minutos', 30, 20], ['Servicios', 'Cita de 1 hora', 60, 35]] },
-};
+export const plantilla = tipo => (oficio(tipo).s || []).map(([cat, nombre, dur, precio]) => ({ cat, nombre, dur, precio }));
 const MEMB = {
   barberia: [['Club Corte', 30, '2 cortes al mes + 10% en productos'], ['Club Corte + Barba', 45, '2 cortes + 2 barbas al mes, prioridad de agenda'], ['Club VIP', 75, 'Cortes y barbas ilimitados (1 por semana) + bebida']],
   unas: [['Manos siempre listas', 40, '2 manicures semipermanentes al mes'], ['Manos y pies', 65, '2 manicures + 1 pedicure spa al mes']],
@@ -755,9 +768,9 @@ export const ZONAS = { 'san francisco': [8.993, -79.505], 'costa del este': [9.0
 export function geoDe(t) { if (t.geo) return t.geo; const z = (t.zona || '').toLowerCase(); const k = Object.keys(ZONAS).find(k => z.includes(k)); const g = ZONAS[k || 'panamá']; return [g[0] + (Math.random() - .5) * .004, g[1] + (Math.random() - .5) * .004]; }
 /** distancia en km entre dos puntos [lat, lon] */
 export function km(a, b) { const R = 6371, r = x => x * Math.PI / 180; const dLa = r(b[0] - a[0]), dLo = r(b[1] - a[1]); const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
-export const TIPOS = { barberia: 'Barbería', salon: 'Salón de belleza', unas: 'Uñas', pestanas: 'Cejas y pestañas', spa: 'Spa y masajes', facial: 'Faciales', estetica: 'Estética', tatuajes: 'Tatuajes y piercing', dental: 'Clínica dental', fisio: 'Fisioterapia', otro: 'Otro con cita' };
-/** Negocios de salud: solo agenda (sin productos, paquetes ni promos de ejemplo). */
-export const ES_SALUD = ['dental', 'fisio'];
+export const TIPOS = Object.fromEntries(Object.entries(OFICIOS).map(([k, o]) => [k, o.n]));
+/** Negocios de salud y asesoría: sin cupones, paquetes ni promos de ejemplo. */
+export const ES_SALUD = Object.entries(OFICIOS).filter(([, o]) => o.salud || o.g === 'otros' && o.fid === false).map(([k]) => k);
 const HOR = (a = '09:00', b = '19:00', dom = false) => ({ 0: dom ? [['10:00', '15:00']] : [], 1: [[a, b]], 2: [[a, b]], 3: [[a, b]], 4: [[a, b]], 5: [[a, b]], 6: [['09:00', '17:00']] });
 
 const EXTRAS = {
@@ -772,32 +785,33 @@ const PRODUCTOS = {
   salon: [['Shampoo sin sal', 18, 15], ['Mascarilla reparadora', 22, 9], ['Protector térmico', 16, 11], ['Sérum de puntas', 20, 4]],
   spa: [['Aceite de masaje', 18, 10], ['Vela aromática', 15, 8], ['Crema corporal', 20, 12]],
   estetica: [['Sérum de pestañas', 28, 7], ['Gel de cejas', 12, 10], ['Desmaquillante', 14, 9]] };
-export const estiloDe = tipo => ({ barberia: 'elegante', spa: 'natural', unas: 'vibrante', salon: 'clasico', estetica: 'natural', pestanas: 'vibrante', facial: 'natural', tatuajes: 'elegante' }[tipo] || 'claro');
-export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#FF7A59', color2 = '#FFB547', tel = '', equipo = ['Ana', 'Luis'], plan = 'Básico', demo = false, inst = 'propia', servicios = null, estilo = '', ref = '', pais = 'PA' }) {
-  const tid = uid('t'); const cp = confPais({ pais }); const invitacion = [...crypto.getRandomValues(new Uint8Array(6))].map(x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
+export const estiloDe = tipo => oficio(tipo).estilo || 'claro';
+export function crearNegocio({ nombre, tipo = 'barberia', zona = '', color = '#FF7A59', color2 = '#FFB547', tel = '', equipo = ['Ana', 'Luis'], plan = 'Básico', demo = false, inst = 'propia', servicios = null, estilo = '', ref = '', pais = 'PA', modo = '', fid = null, conFicha = false }) {
+  const O = oficio(tipo), md = modo || O.modo || 'citas', citas = md !== 'fidelidad'; const tid = uid('t'); const cp = confPais({ pais }); const invitacion = [...crypto.getRandomValues(new Uint8Array(6))].map(x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
   let slug = nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'negocio';
   while (tenant(slug)) slug += '-' + Math.floor(Math.random() * 9);
   const anio = new Date().getFullYear();
   const t = { id: tid, slug, invitacion, nombre, tipo, zona, color, color2, tel, plan, pais: cp.codigo, tz: cp.tz, moneda: cp.moneda, impuesto: { nombre: cp.impuesto, tasa: cp.tasa }, estilo: estilo || estiloDe(tipo), estado: 'activo', creado: iso(new Date()), demo, ref: ref ? String(ref).toUpperCase() : '',
     cobro: demo ? null : (() => { const mg = !!(ref && aliado(ref)); const f = inst === 'propia' ? ymd(addDays(new Date(), PRUEBA_DIAS + (mg ? 30 : 0))) : ''; return { alta: ymd(new Date()), inst, instPagada: '', proximo: f, prueba: f, mesGratis: mg, avisos: {} }; })(),
-    horario: HOR(), deposito: { activo: !!demo, modo: 'opcional', tipo: 'fijo', monto: 5, pct: 20, a: 'todos', metodos: ['Yappy', 'Tarjeta'] }, politica: 'Puedes cancelar o cambiar gratis hasta 4 horas antes.',
-    fidelidad: { meta: 12, premio: 'Servicio gratis', regalo: 2, sello: 'logo', fondo: 'marca' }, referidos: { activo: true, pct: 10, sellos: 1 }, avisos: { h24: true, antes: 120, gracias: true, tetoca: 21 },
-    sucursales: [{ id: 'principal', nombre: zona ? zona.split(',')[0] : 'Principal', dir: zona }], fila: true, idiomas: ['es', 'en'],
+    horario: HOR(), deposito: { activo: !!demo && citas, modo: O.dep?.[0] || 'opcional', tipo: 'fijo', monto: O.dep?.[1] || 5, pct: 20, a: 'todos', metodos: ['Yappy', 'Tarjeta'] }, politica: !citas ? '' : `Puedes cancelar o cambiar gratis hasta ${O.h >= 48 ? O.h / 24 + ' días' : (O.h || 4) + (O.h === 1 ? ' hora' : ' horas')} antes.`, cancelHoras: O.h || 4, modo: md,
+    fidelidad: { activa: fid?.activa ?? (O.fid !== false || !citas), meta: +(fid?.meta || O.p?.[0] || 10), premio: fid?.premio || O.p?.[1] || 'Servicio gratis', regalo: +(fid?.regalo ?? (citas ? 2 : O.p?.[2] ?? 1)), sello: 'logo', fondo: 'marca', ...(O.por ? { por: O.por } : {}), ...(fid?.revisada ? { revisada: true } : {}) }, referidos: { activo: O.fid !== false && citas, pct: 10, sellos: 1 }, avisos: { h24: true, antes: 120, gracias: true, tetoca: O.toca || 21 },
+    ...(conFicha && O.f ? { fichas: [fichaDeOficio(tipo)] } : {}),
+    sucursales: [{ id: 'principal', nombre: zona ? zona.split(',')[0] : 'Principal', dir: zona }], fila: citas && !O.salud && O.g !== 'otros', idiomas: ['es', 'en'],
     cierres: [{ fecha: `${anio}-12-25`, motivo: 'Navidad' }, { fecha: `${anio + 1}-01-01`, motivo: 'Año Nuevo' }],
     /* En un negocio real nada se vende sin que el dueño lo encienda: extras y productos los agrega él; membresías, paquete y cupón quedan como sugerencias apagadas. */
     extras: (demo ? EXTRAS[tipo] || [] : []).map(([n, p, d]) => ({ id: uid('e'), nombre: n, precio: p, dur: d })),
     membresias: (MEMB[tipo] || []).map(([n, p, i]) => ({ id: uid('mb'), nombre: n, precio: p, incluye: i, activa: !!demo })),
-    lema: { barberia: 'Tu corte, a tu hora.', unas: 'Uñas perfectas, sin esperar.', salon: 'Tu estilo, a tu hora.', spa: 'Tu momento de calma.', estetica: 'Mírate increíble.', pestanas: 'Despierta lista.', facial: 'Tu piel, en buenas manos.', tatuajes: 'Tu idea, en tu piel.', dental: 'Tu cita, sin llamadas.', fisio: 'Tu cita, sin llamadas.' }[tipo] || 'Reserva en segundos.' };
+    lema: O.lema || 'Reserva en segundos.' };
   t.geo = geoDe(t); t.geoAprox = true; // centro del barrio: sirve para el mapa general, no para llevar a un cliente
   db.tenants.push(t);
-  const P = PLANTILLAS[tipo] || PLANTILLAS.barberia;
-  const lista = servicios && servicios.length ? servicios.map(x => [x.cat || 'Servicios', x.nombre, +x.dur || 30, +x.precio || 0]) : P.s;
+  const lista = !citas ? [] : servicios && servicios.length ? servicios.map(x => [x.cat || 'Servicios', x.nombre, +x.dur || 30, +x.precio || 0]) : O.s || [];
   const sids = lista.map(([cat, n, dur, precio], orden) => { const s = { id: uid('s'), tid, orden, cat, nombre: n, dur, precio, desde: false, precios: {} }; db.services.push(s); return s.id; });
   const colores = ['#FF7A59', '#7C5CFF', '#2EC5FF', '#3DDC97', '#FFB547', '#FF5C8A'];
   equipo.filter(Boolean).forEach((n, i) => db.staff.push({ id: uid('m'), tid, nombre: n, rol: i === 0 ? 'Dueño(a) · ' + (TIPOS[tipo] || '') : 'Profesional', color: colores[i % colores.length], pin: demo ? String(1111 * ((i % 9) + 1)).slice(0, 4) : String(1000 + Math.floor(Math.random() * 9000)), servicios: null, comision: 40, bloqueos: [], libres: [], sucursal: 'principal', bio: '', estadoFila: 'disponible' }));
-  if (demo) (PRODUCTOS[tipo] || []).forEach(([n, p, st]) => db.products.push({ id: uid('p'), tid, nombre: n, precio: p, stock: st, minimo: 5, costo: +(p * 0.45).toFixed(2), vendidos: 0 }));
+  if (!demo && !citas) (servicios || []).filter(x => x.nombre).forEach(x => db.products.push({ id: uid('p'), tid, nombre: x.nombre, precio: +x.precio || 0, stock: 999, minimo: 0, costo: 0, vendidos: 0 }));
+  if (demo) (PRODUCTOS[tipo] || (O.m || []).map(([n, p]) => [n, p, 50])).forEach(([n, p, st]) => db.products.push({ id: uid('p'), tid, nombre: n, precio: p, stock: st, minimo: 5, costo: +(p * 0.45).toFixed(2), vendidos: 0 }));
   if (!ES_SALUD.includes(tipo)) db.coupons.push({ id: uid('u'), tid, codigo: 'BIENVENIDA10', tipo: 'pct', valor: 10, activo: !!demo, usos: 0, max: 0, vence: '', nota: 'Primera visita' });
-  if (![...ES_SALUD, 'tatuajes'].includes(tipo)) db.packages.push({ id: uid('k'), tid, nombre: '5 visitas de ' + (db.services.find(x => x.id === sids[0])?.nombre || 'servicio'), servicio: sids[0], sesiones: 5, precio: +((db.services.find(x => x.id === sids[0])?.precio || 10) * 4.5).toFixed(2), dias: 120, activo: !!demo });
+  if (sids.length && ![...ES_SALUD, 'tatuajes', 'taller', 'veterinaria'].includes(tipo)) db.packages.push({ id: uid('k'), tid, nombre: '5 visitas de ' + (db.services.find(x => x.id === sids[0])?.nombre || 'servicio'), servicio: sids[0], sesiones: 5, precio: +((db.services.find(x => x.id === sids[0])?.precio || 10) * 4.5).toFixed(2), dias: 120, activo: !!demo });
   if (!demo) { msg('glow', { canal: 'Panel', estado: 'entregado', tipo: 'Nuevo salón', texto: `${nombre} (${zona || tipo}) creó su app${t.ref ? ' con el link de ' + (aliado(t.ref)?.nombre || t.ref) : ''} y empezó sus ${PRUEBA_DIAS} días gratis.` });
     if (t.ref && aliado(t.ref)) msg('aliado:' + aliado(t.ref).codigo, { canal: 'WhatsApp', para: 'aliado', tipo: 'Nuevo registro', texto: `🙌 ${nombre} creó su app con tu link. Cuando pague su primer mes, tu comisión queda confirmada.` }); }
   save(); return t;

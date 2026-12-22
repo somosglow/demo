@@ -47,7 +47,7 @@ export function render(el, [cod]) {
       <main class="wrap" style="padding-bottom:60px"><div class="seg in" style="margin:14px 0">${T('inicio', 'Inicio')}${T('salones', 'Salones y comisiones')}${T('guia', 'Cómo vender')}</div>${body}</main>`;
     el.onclick = e => { const x = e.target.closest('[data-t],[data-a]'); if (!x) return;
       if (x.dataset.t) { tab = x.dataset.t; return app(); }
-      if (x.dataset.a === 'copiar') { navigator.clipboard?.writeText(link).then(() => toast('Link copiado ✦'), () => toast(link)); }
+      if (x.dataset.a === 'copiar') { navigator.clipboard?.writeText(link).then(() => toast('Link copiado'), () => toast(link)); }
       if (x.dataset.a === 'salir') { sessionStorage.removeItem(key); login(); } };
   }
   const off = S.onChange(() => { if (sessionStorage.getItem(key)) app(); });

@@ -41,9 +41,9 @@ export function render(el, [slug]) {
     let body = '';
     if (vista === 'hoy') {
       const mins = sig ? Math.round((S.parse(sig.inicio) - new Date()) / 60000) : null;
-      body = `<div class="row sp in" style="margin:18px 0 6px"><div><div class="mut sm">Hola, ${esc(m.nombre)} 👋</div><h2>${dia === 0 ? 'Tu día de hoy' : fechaL(f)}</h2></div>
+      body = `<div class="row sp in" style="margin:18px 0 6px"><div><div class="mut sm">Hola, ${esc(m.nombre)}</div><h2>${dia === 0 ? 'Tu día de hoy' : fechaL(f)}</h2></div>
         <div class="row"><button class="ico" data-d="-1">${ic('back')}</button><button class="ico" data-d="1">${ic('next')}</button></div></div>
-        ${dia === 0 ? (() => { const av = S.outbox(t.id).filter(x => x.canal === 'Equipo' && x.staffId === m.id && !x.visto).slice(-4).reverse(); return av.length ? `<div class="avisos in2" style="margin-top:10px"><div class="row sp" style="margin-bottom:6px"><b>🔔 Avisos para ti</b><button class="btn ghost sm" data-a="visto">Entendido</button></div>${av.map(x => `<div class="sm" style="margin:6px 0">${esc(x.texto)}</div>`).join('')}</div>` : ''; })() : ''}
+        ${dia === 0 ? (() => { const av = S.outbox(t.id).filter(x => x.canal === 'Equipo' && x.staffId === m.id && !x.visto).slice(-4).reverse(); return av.length ? `<div class="avisos in2" style="margin-top:10px"><div class="row sp" style="margin-bottom:6px"><b>Avisos para ti</b><button class="btn ghost sm" data-a="visto">Entendido</button></div>${av.map(x => `<div class="sm" style="margin:6px 0">${esc(x.texto)}</div>`).join('')}</div>` : ''; })() : ''}
         ${sig && dia === 0 ? `<div class="card glass tilt in2" style="margin-top:10px"><div class="pop"><div class="row sp"><span class="pill br">${sig.estado === 'en curso' ? 'En curso' : mins > 0 ? `En ${mins >= 60 ? Math.floor(mins / 60) + ' h ' : ''}${mins % 60} min` : 'Ahora'}</span><span class="b">${h12(sig.inicio.slice(11))}</span></div>
           <h2 style="margin:12px 0 2px">${esc(S.client(sig.cid)?.nombre)}</h2><div class="mut sm">${sig.items.map(i => esc(S.service(i)?.nombre)).join(' + ')} · ${durL(sig.dur)}</div>
           ${resumenCli(sig.cid, m)}
@@ -54,7 +54,7 @@ export function render(el, [slug]) {
         <div class="col stagger">${mias.length ? mias.map(b => `<div class="card flat" style="padding:14px;border-left:3px solid ${b.estado === 'completada' ? 'var(--ok)' : b.estado === 'no-show' ? 'var(--bad)' : 'var(--brand)'}">
           <div class="row" data-fc="${b.cid}" style="cursor:pointer"><div style="width:74px;white-space:nowrap"><div class="b">${h12(b.inicio.slice(11))}</div><div class="xs mut">${durL(b.dur)}</div></div><div class="g"><div class="b">${esc(S.client(b.cid)?.nombre)}</div><div class="xs mut">${b.items.map(i => esc(S.service(i)?.nombre)).join(' + ')}</div></div>${pill(b.estado)}</div>${disenoHtml(b, b.diseno && S.diseno(b.diseno.id), 96)}
           ${['llegó', 'en curso'].includes(b.estado) || (b.estado === 'confirmada' && dia === 0 && Math.abs(S.parse(b.inicio) - new Date()) < 3600000) ? `<div class="row" style="margin-top:10px">${acciones(b)}</div>` : ''}</div>`).join('') : `<div class="empty">${ic('sun', 36)}<p>Día libre de citas.</p></div>`}</div>
-        ${(m.bloqueos || []).filter(x => x.fecha === d).map(x => `<div class="card flat sm" style="margin-top:8px">🔒 ${h12(x.desde)} – ${h12(x.hasta)} · ${esc(x.motivo || 'Bloqueado')} <button class="btn ghost sm" data-unb="${x.desde}">Quitar</button></div>`).join('')}`;
+        ${(m.bloqueos || []).filter(x => x.fecha === d).map(x => `<div class="card flat sm" style="margin-top:8px">${h12(x.desde)} – ${h12(x.hasta)} · ${esc(x.motivo || 'Bloqueado')} <button class="btn ghost sm" data-unb="${x.desde}">Quitar</button></div>`).join('')}`;
     } else if (vista === 'num') {
       const comp = vs.length; body = `<h2 class="in" style="margin:18px 0 14px">Tus números de ${['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][new Date().getMonth()]}</h2>
         <div class="grid g2 stagger"><div class="kpi"><div class="l">Servicios hechos</div><div class="v" data-n="${comp}">0</div></div><div class="kpi"><div class="l">Vendiste</div><div class="v" data-n="${prod}" data-pre="$">0</div></div>
@@ -81,10 +81,10 @@ export function render(el, [slug]) {
   function resumenCli(cid, m) {
     const c = S.client(cid); if (!c) return ''; const hist = S.bookings(t.id).filter(b => b.cid === cid && b.estado === 'completada').sort((a, b) => b.inicio.localeCompare(a.inicio));
     const ult = hist[0]; const conmigo = hist.filter(b => b.staffId === m.id).length; const cumple = (c.cumple || '').slice(5, 7) === String(new Date().getMonth() + 1).padStart(2, '0');
-    const tags = [hist.length ? `${hist.length} visita${hist.length > 1 ? 's' : ''}${conmigo ? ' · ' + conmigo + ' contigo' : ''}` : 'Primera vez', c.membresia ? '💳 ' + c.membresia : '', cumple ? '🎂 Cumple este mes' : '', c.sellos ? `🎟️ ${c.sellos}/${t.fidelidad?.meta || 12} sellos` : '', S.premiosDe(t.id, cid).length ? '🎁 Premio listo' : ''].filter(Boolean);
-    return `<div class="row wrapx" style="gap:6px;margin-top:10px">${tags.map(x => `<span class="pill ${x.startsWith('🎁') ? 'prem' : ''}">${esc(x)}</span>`).join('')}</div>
+    const tags = [hist.length ? `${hist.length} visita${hist.length > 1 ? 's' : ''}${conmigo ? ' · ' + conmigo + ' contigo' : ''}` : 'Primera vez', c.membresia ? '' + c.membresia : '', cumple ? 'Cumple este mes' : '', c.sellos ? `${c.sellos}/${t.fidelidad?.meta || 12} sellos` : '', S.premiosDe(t.id, cid).length ? 'Premio listo' : ''].filter(Boolean);
+    return `<div class="row wrapx" style="gap:6px;margin-top:10px">${tags.map(x => `<span class="pill ${x.startsWith('Premio') ? 'prem' : ''}">${esc(x)}</span>`).join('')}</div>
       ${ult ? `<div class="xs mut" style="margin-top:8px">Última vez: ${S.parse(ult.inicio).getDate()} ${['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][S.parse(ult.inicio).getMonth()]} · ${esc(ult.items.map(i => S.service(i)?.nombre).join(' + '))} con ${esc(S.member(ult.staffId)?.nombre || '')}</div>` : ''}
-      ${c.notas ? `<div class="sm" style="margin-top:6px">📝 ${esc(c.notas)}</div>` : ''}`;
+      ${c.notas ? `<div class="sm" style="margin-top:6px">${esc(c.notas)}</div>` : ''}`;
   }
   function ficha(cid) {
     const c = S.client(cid); const m = S.member(yo); const hist = S.bookings(t.id).filter(b => b.cid === cid && b.estado !== 'cancelada').sort((a, b) => b.inicio.localeCompare(a.inicio)).slice(0, 6);
@@ -133,7 +133,7 @@ export function render(el, [slug]) {
       <button class="btn w" id="c-ok">${ic('check', 18)} Cobrado</button>`);
     pintar(); $('#c-p').oninput = pintar;
     $$('[data-met]').forEach(x => x.onclick = () => { met = x.dataset.met; $$('[data-met]').forEach(y => y.classList.toggle('on', y === x)); });
-    $('#c-ok').onclick = () => { S.cobrar(id, { metodo: met, propina: +$('#c-p').value || 0 }); closeSheet(); toast('¡Cobrado! Sello sumado ✦'); };
+    $('#c-ok').onclick = () => { S.cobrar(id, { metodo: met, propina: +$('#c-p').value || 0 }); closeSheet(); toast('¡Cobrado! Sello sumado'); };
   }
   let pend = false; /* repintar al cerrar la hoja si algo cambió mientras estaba abierta (p. ej. al cobrar) */
   const alCambiar = () => { if (!yo) return; if (document.querySelector('.sheet') || document.activeElement?.tagName === 'INPUT') { pend = true; return; } app(); };

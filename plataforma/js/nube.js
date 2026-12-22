@@ -127,8 +127,10 @@ export async function abrirNegocio(tid) {
   subs.push(fb.onSnapshot(fb.doc(fs, 'negocios', tid, 'privado', 'pins'), d => { pins = d.exists() ? d.data() : {}; S._remoto('staff', S._col('staff').filter(m => m.tid === tid && pins[m.id]).map(m => ({ id: m.id, pin: pins[m.id] }))); }));
   S.COLECCIONES.filter(c => c !== 'tenants' && !DE_GLOW.includes(c)).forEach(c => oir(fb.collection(fs, 'negocios', tid, c), c, tid, c === 'staff' ? m => ({ ...m, ...(equipo[m.id] || {}), ...(pins[m.id] ? { pin: pins[m.id] } : {}) }) : undefined));
 }
-/** Con cuenta (Google o correo): sus citas y su ficha llegan a cualquier teléfono. Solo las que hizo con esa cuenta. */
-export function abrirMias(tid) { if (!usuario || usuario.isAnonymous) return; ['clients', 'bookings'].forEach(c => oir(fb.query(fb.collection(fs, 'negocios', tid, c), fb.where('_autor', '==', usuario.uid)), c, null)); }
+/** Lo propio del cliente en tiempo real: sus sellos, su premio y el estado de sus citas. Con cuenta (Google o correo) lo sigue a cualquier teléfono. */
+export function abrirMias(tid) { if (!usuario) return; const mio = c => fb.query(fb.collection(fs, 'negocios', tid, c), fb.where('_autor', '==', usuario.uid));
+  oir(mio('bookings'), 'bookings', null);
+  oir(mio('clients'), 'clients', null, d => { const p = d.ultPremio; if (p?.id && p.codigo) S._remoto('vouchers', [{ id: String(p.id), tid, cid: d.id, tipo: 'premio', titulo: p.titulo || '', codigo: String(p.codigo), estado: p.estado || 'activo', creado: p.creado || '', vence: p.vence || '', ...(p.canjeado ? { canjeado: p.canjeado } : {}) }]); return d; }); }
 /** App del cliente: lo público del negocio y las horas ocupadas (sin datos de otros clientes). */
 export async function abrirCliente(tid) {
   if (modo === 'cliente:' + tid || (modo || '').startsWith('panel:' + tid)) return; limpiarSubs(); modo = 'cliente:' + tid; abrirMias(tid);

@@ -27,7 +27,7 @@ export async function verificarToken(env, token, { fetcher = fetch, ahora = Date
 // Rutas propias de Glow: ningún negocio puede quedarse con ellas (iguales a las de servidor/links/generar.mjs)
 const RESERVADOS = new Set(['app', 'asistente', 'glow-demo', 'onboarding', 'plataforma', 'presentacion', 'propuesta', 'ventas', 'servidor', 'glow', 'crear', 'negocios', 'aliado', 'salud', 'assets', 'img', 'privacidad', 'terminos', 'eliminar-datos', 'panel', 'equipo', 'recepcion', 'admin', 'login', 'api', 'www']);
 const ID = /^[\w-]{3,40}$/; const SLUG = /^[a-z0-9][a-z0-9-]{1,39}$/;
-const PLANES = ['Personal', 'Básico', 'Pro', 'Business']; const TIPOS = ['barberia', 'unas', 'salon', 'spa', 'estetica', 'pestanas', 'facial', 'tatuajes', 'dental', 'fisio', 'otro']; // los mismos de store.js → TIPOS
+const PLANES = ['Personal', 'Básico', 'Pro', 'Business']; const TIPOS = ['barberia', 'salon', 'unas', 'pestanas', 'maquillaje', 'estetica', 'facial', 'depilacion', 'tatuajes', 'spa', 'yoga', 'gimnasio', 'entrenador', 'dental', 'medico', 'fisio', 'psicologia', 'nutricion', 'podologia', 'optica', 'cafeteria', 'heladeria', 'panaderia', 'jugos', 'restaurante', 'comidarapida', 'tienda', 'lavanderia', 'mascotas', 'veterinaria', 'autolavado', 'taller', 'clases', 'fotografia', 'asesoria', 'otro', 'otrofid']; // los mismos de store.js → TIPOS
 export const PRIVADO_EQUIPO = ['pin', 'comision', 'tel', 'email'];
 const SUBCOLS = { services: 80, staff: 30, products: 60, coupons: 10, packages: 20, clients: 1500 };
 const ymd = d => d.toISOString().slice(0, 10);

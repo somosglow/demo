@@ -1,14 +1,14 @@
 import * as S from './store.js';
+import { OFICIOS, icoTipo } from './oficios.js';
 import { $, $$, esc, ic, ini, setBrand, tilt, estrellas, toast, h12 } from './ui.js';
 import { mapa, CSS_MAPA, animarMapa, CIUDADES } from './mapa.js';
 import { rating, radar } from './mapareal.js';
 import { mapaGlow } from './mapaglow.js';
 
 /* Glow para clientes: buscar, explorar en el mapa, destacados (anuncios) y promos con cupos de los negocios cercanos */
-const CATS = [['todos', 'Todo', '✦'], ['barberia', 'Barberías', '✂️'], ['salon', 'Salones', '💇'], ['unas', 'Uñas', '💅'], ['spa', 'Spa', '🌿'], ['estetica', 'Estética', '✨']];
-/* Estas categorías solo salen en la portada cuando ya hay algún negocio de ese tipo. */
-const CATS_MAS = [['pestanas', 'Cejas y pestañas', '👁️'], ['facial', 'Faciales', '🫧'], ['tatuajes', 'Tatuajes', '🖋️'], ['dental', 'Dentistas', '🦷'], ['fisio', 'Fisioterapia', '💪']];
-const cats = () => [...CATS, ...CATS_MAS.filter(([k]) => S.tenants().some(t => t.tipo === k))];
+const BASE = ['barberia', 'salon', 'unas', 'spa', 'estetica'];
+/* Las demás categorías solo salen cuando ya hay algún negocio de ese tipo. */
+const cats = () => [['todos', 'Todo'], ...Object.entries(OFICIOS).filter(([k]) => BASE.includes(k) || S.tenants().some(t => t.tipo === k)).map(([k, o]) => [k, o.n])];
 const CENTRO_DEF = { lat: 8.993, lng: -79.515, nombre: 'Ciudad de Panamá' };
 
 /* anuncios: vistas y clics de cada destacado (se ven en el panel de Glow) */
@@ -31,16 +31,16 @@ export function render(el) {
     <button class="btn ghost sm hide-m" data-a="mapa">${ic('globe', 16)} Mapa</button><a class="btn ghost sm" href="#/negocios">${ic('bolt', 16)} Para negocios</a>
   </div></header>
   <main class="ex" style="padding-bottom:90px">
-    <section class="ex-hero2" id="ex-hero"><div class="ex-mesh"><i></i><i></i><i></i><i></i></div><div class="ex-grano"></div><div class="ex-luz"></div><div class="ex-estrellas">${Array.from({ length: 40 }, (_, i) => `<i style="left:${(i * 37) % 100}%;top:${(i * 53) % 100}%;animation-delay:${(i % 7) * .6}s;--s:${1 + (i % 3)}px"></i>`).join('')}</div>
+    <section class="ex-hero2" id="ex-hero">
       <div class="wide ex-v3">
-        <span class="ex-live in"><i></i> <b id="ex-cnt">0</b> citas reservadas hoy en Glow</span>
-        <h1 class="in2">Reserva <span class="ex-rot"><span id="ex-pal">${PAL[0]}</span></span><br>en segundos.</h1>
-        <div class="ai-box in3" id="ai-box"><div class="ai-lbl"><span class="ai-orb"></span> Asistente Glow <span class="ai-tag">IA</span></div>
+        <h1>Tu cita, sin llamar.</h1>
+        <p class="ex-sub">Barberías, salones, clínicas y más, con sus horas libres y sus precios.</p>
+        <div class="ai-box in3" id="ai-box"><div class="ai-lbl">Escribe qué necesitas, como se lo dirías a un amigo</div>
           <div class="ai-in"><input id="q" autocomplete="off" aria-label="Dime qué buscas"><span class="ai-ph" id="ai-ph"></span><button class="ai-go" data-a="ai" aria-label="Buscar">${ic('next', 20)}</button></div>
           <div class="ai-ej">${['Corte hoy después de las 5', 'Uñas acrílicas mañana', 'Masaje barato cerca', 'La barbería mejor calificada'].map(x => `<button data-ej="${x}">${x}</button>`).join('')}<button class="ex-loc" data-a="ubic">${ic('globe', 14)} <span id="loc-n"></span></button></div>
           <div id="ai-res"></div></div>
       </div>
-      <div class="ex-orb-w in4"><div class="ex-orb" id="ex-orb"></div><div class="ex-orb-piso"></div><div class="ex-orb-tip">Arrastra para girar · toca para entrar</div></div>
+      <div class="wide"><div class="ex-orb" id="ex-orb"></div></div>
     </section>
     <div class="wide">
       <div class="ex-stats in" id="ex-stats"></div>
@@ -51,13 +51,11 @@ export function render(el) {
       <div id="ex-cuerpo"></div>
       <section style="margin-top:46px"><h2 class="c">Así de fácil</h2><div class="ex-pasos">${[['search', 'Encuentra', 'Busca por servicio o mira el mapa. Ves estrellas reales, precios y horas libres.'], ['cal', 'Reserva', 'Elige profesional y hora en 3 toques. Te llega la confirmación por WhatsApp.'], ['gift', 'Disfruta y gana', 'Cada visita suma un sello. Al completar tu tarjeta, te llevas un regalo.']].map(([i, t, d], n) => `<div class="ex-paso tilt"><div class="ex-pn">${n + 1}</div><div class="ex-pi">${ic(i, 26)}</div><h3>${t}</h3><p class="sm mut">${d}</p></div>`).join('')}</div></section>
       <section style="margin-top:46px" id="ex-voces"></section>
-      <section class="ex-negcta" style="margin-top:46px"><div class="ex-mesh suave"><i></i><i></i><i></i></div><div class="ex-negin"><span class="pill" style="background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.25)">Glow para negocios</span><h2>¿Tienes una barbería, salón o spa?</h2><p>Recibe reservas 24/7, cobra con Yappy, fideliza con tarjetas de sellos y aparece aquí, frente a miles de clientes cerca de ti.</p><a class="btn" href="#/negocios" style="background:#fff;color:#0F1420">Conoce Glow para negocios ${ic('next', 16)}</a></div></section>
+      <section class="ex-negcta" style="margin-top:46px"><div class="ex-negin"><span class="pill" style="background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.25)">Glow para negocios</span><h2>¿Tienes un negocio?</h2><p>Recibe reservas a toda hora, da tu tarjeta de sellos y aparece aquí cuando alguien busca cerca de ti.</p><a class="btn" href="#/negocios" style="background:#fff;color:#0F1420">Conoce Glow para negocios ${ic('next', 16)}</a></div></section>
       <nav class="ex-nav"><a href="#/" data-nav="top">${ic('home', 20)}<span>Inicio</span></a><a href="#/" data-nav="ai">${ic('spark', 20)}<span>Asistente</span></a><a href="#/" data-nav="mapa">${ic('globe', 20)}<span>Mapa</span></a><a href="#/" data-nav="promos">${ic('gift', 20)}<span>Promos</span></a></nav>
       <p class="c dim xs" style="margin-top:26px">Glow · Hecho en Panamá para Latinoamérica · Versión demo: los negocios marcados como ejemplo son de muestra.</p>
     </div>
   </main>`;
-  /* palabra que rota en el título */
-  let pi = 0; const itPal = setInterval(() => { const e = $('#ex-pal', el); if (!e) return; pi = (pi + 1) % PAL.length; e.classList.add('sale'); setTimeout(() => { e.textContent = PAL[pi]; e.classList.remove('sale'); e.classList.add('entra'); setTimeout(() => e.classList.remove('entra'), 500); }, 350); }, 2400);
   if (!document.getElementById('css-mapa')) { const s0 = document.createElement('style'); s0.id = 'css-mapa'; s0.textContent = CSS_MAPA; document.head.append(s0); }
   const cuerpo = $('#ex-cuerpo', el);
 
@@ -77,7 +75,7 @@ export function render(el) {
   const contarN = root => root && root.querySelectorAll('[data-n]').forEach(e => animarNum(e, +e.dataset.n));
   const fechaCorta = iso => { const d = S.parse(iso); const h = S.ymd(new Date()); const k = iso.slice(0, 10); return k === h ? 'Hoy' : k === S.ymd(S.addDays(new Date(), 1)) ? 'Mañana' : ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getDay()] + ' ' + d.getDate(); };
   const km = d => d < 1 ? Math.round(d * 1000) + ' m' : d.toFixed(1) + ' km';
-  const portada = (t, h) => t.portada ? `<div class="ex-cov" style="height:${h}px;background-image:url(${t.portada})"></div>` : `<div class="ex-cov pat-${t.tipo}" style="height:${h}px;--c:${t.color};--c2:${t.color2}"><span class="ex-cov-ic">${{ barberia: '✂️', unas: '💅', spa: '🌿', salon: '💇', estetica: '✨' }[t.tipo] || '✦'}</span></div>`;
+  const portada = (t, h) => t.portada ? `<div class="ex-cov" style="height:${h}px;background-image:url(${t.portada})"></div>` : `<div class="ex-cov pat-${t.tipo}" style="height:${h}px;--c:${t.color};--c2:${t.color2}"><span class="ex-cov-ic">${icoTipo(t.tipo, 34)}</span></div>`;
   const logo = (t, cls = '') => `<div class="av ${cls}" style="--c:linear-gradient(135deg,${t.color2},${t.color})${t.logo ? `;background:#fff url(${t.logo}) center/contain no-repeat` : ''}">${t.logo ? '' : esc(ini(t.nombre))}</div>`;
   const tarjeta = ({ t, d, dest }) => { const [r, n] = rating(t); const p = prox(t); return `<a class="ex-card ${dest ? 'dest' : ''}" href="#/s/${t.slug}" data-t="${t.id}" ${dest ? 'data-ad="1"' : ''}>
       ${portada(t, 120)}${dest ? '<span class="tag-dest">Destacado</span>' : ''}${t.demo ? '<span class="ex-ej">ejemplo</span>' : ''}
@@ -85,8 +83,6 @@ export function render(el) {
         <div class="xs mut">${esc(S.TIPOS[t.tipo] || '')} · ${esc((t.zona || '').split(',')[0])} · ${km(d)}</div>
         <div class="row sp" style="margin-top:8px">${r ? `<span class="sm">${estrellas(r, 12)} <b>${r.toFixed(1)}</b> <span class="xs mut">(${n})</span></span>` : '<span class="xs mut">Nuevo en Glow</span>'}${p ? `<span class="pill ok">${p}</span>` : ''}</div></div></a>`; };
 
-  const ICT = { barberia: '✂️', unas: '💅', spa: '🌿', salon: '💇', estetica: '✨' };
-  const CATIMG = { todos: ['#0F1420', '#3B4256'], barberia: ['#1F2937', '#C8202F'], salon: ['#B8860B', '#F5D77A'], unas: ['#E0218A', '#FF9ACB'], spa: ['#2A9D8F', '#A8E6CF'], estetica: ['#6C63FF', '#C7C3FF'], pestanas: ['#9D4EDD', '#E0AAFF'], facial: ['#3A86A8', '#BDE0EC'], tatuajes: ['#111827', '#6B7280'], dental: ['#1D7FBF', '#A9D8F5'], fisio: ['#2F7D4F', '#B5E2C4'] };
   function libresHoy(lista) {
     const out = []; const ahora = new Date(); const m0 = ahora.getHours() * 60 + ahora.getMinutes();
     lista.slice(0, 10).forEach(({ t, d }, k) => { const sv = S.services(t.id); let desde = m0 + 20 + (k % 4) * 30; [sv[0], sv[1]].filter(Boolean).forEach(sv0 => { const sl = S.slots(t.id, [sv0.id], null, ahora).find(x => S.toMin(x.hora) >= desde); if (sl) { out.push({ t, d, sv: sv0, hora: sl.hora }); desde = S.toMin(sl.hora) + 75; } }); });
@@ -136,29 +132,20 @@ export function render(el) {
       const uno = {}; out = out.filter(x => (uno[x.t.id] = (uno[x.t.id] || 0) + 1) <= 1);
       out.sort(q0.orden === 'precio' ? (a, b) => a.sv.precio - b.sv.precio : q0.orden === 'mejor' ? (a, b) => b.r - a.r || a.d - b.d : (a, b) => a.d - b.d || a.sl.hora.localeCompare(b.sl.hora));
       const DIAS = ['Hoy', 'Mañana', 'Pasado mañana']; const diaTxt = off <= 1 || (off === 2 && !nota) ? DIAS[off] : NOMD[dia.getDay()].replace(/^./, c => c.toUpperCase()) + ' ' + dia.getDate();
-      const chips = [q0.svc && `${{ corte: '✂️', barba: '🧔', 'uñas': '💅', masaje: '💆', facial: '✨', cejas: '👁️', color: '🎨', keratina: '💇', 'depilación': '🪒' }[q0.svc] || '✦'} ${q0.svc}`, q0.tipo && '🏠 ' + (S.TIPOS[q0.tipo] || q0.tipo), '📅 ' + DIAS[q0.dia], q0.desde > 0 && `🕔 ${q0.hasta && q0.hasta - q0.desde <= 60 ? 'a las ' : 'desde '}${h12(S.fromMin(q0.desde))}`, q0.desde === -1 && '⚡ lo antes posible', q0.max && `💲 hasta $${q0.max}`, q0.orden === 'precio' && '💸 más barato', q0.orden === 'mejor' && '🏆 mejor calificado', q0.orden === 'cerca' && '📍 más cerca'].filter(Boolean);
+      const chips = [q0.svc && `${q0.svc}`, q0.tipo && (S.TIPOS[q0.tipo] || q0.tipo), DIAS[q0.dia], q0.desde > 0 && `${q0.hasta && q0.hasta - q0.desde <= 60 ? 'a las ' : 'desde '}${h12(S.fromMin(q0.desde))}`, q0.desde === -1 && 'lo antes posible', q0.max && `hasta $${q0.max}`, q0.orden === 'precio' && 'más barato', q0.orden === 'mejor' && 'mejor calificado', q0.orden === 'cerca' && 'más cerca'].filter(Boolean);
       res.innerHTML = `<div class="ai-res"><div class="row sp"><div class="ai-ent">${chips.map(c => `<span>${esc(c)}</span>`).join('')}</div><button class="ex-x" data-a="aicerrar" style="position:static">${ic('x', 15)}</button></div>
         ${out.length ? `<div class="xs" style="opacity:.85;margin:10px 0 8px">${nota || `Encontré ${out.length} opci${out.length > 1 ? 'ones' : 'ón'} para ti:`}</div><div class="ai-lista">${out.slice(0, 6).map((x, i) => `<a class="ai-op" style="--c:${x.t.color};--c2:${x.t.color2};animation-delay:${i * .07}s" href="#/s/${x.t.slug}?svc=${x.sv.id}&dia=${S.ymd(dia)}&hora=${x.sl.hora}&pro=${x.sl.staffId}">
-          ${i === 0 ? '<span class="ai-best">✦ Mejor opción</span>' : ''}<div class="row" style="gap:10px">${logo(x.t, '')}<div class="g" style="min-width:0"><div class="b sm">${esc(x.sv.nombre)} · ${S.money(x.sv.precio)}</div><div class="xs" style="opacity:.75">${esc(x.t.nombre)} · ${km(x.d)}${x.r ? ' · ★ ' + x.r.toFixed(1) : ''}</div></div></div>
+          ${i === 0 ? '<span class="ai-best">Mejor opción</span>' : ''}<div class="row" style="gap:10px">${logo(x.t, '')}<div class="g" style="min-width:0"><div class="b sm">${esc(x.sv.nombre)} · ${S.money(x.sv.precio)}</div><div class="xs" style="opacity:.75">${esc(x.t.nombre)} · ${km(x.d)}${x.r ? ' · ★ ' + x.r.toFixed(1) : ''}</div></div></div>
           <div class="ai-hora"><b>${diaTxt} ${h12(x.sl.hora)}</b><span>con ${esc(S.member(x.sl.staffId)?.nombre || '')}</span><span class="ai-cta">Reservar ${ic('next', 14)}</span></div></a>`).join('')}</div>`
         : `<p class="sm" style="margin:12px 0 4px">No encontré espacios con eso${q0.desde ? ' a esa hora' : ''}. Prueba otro día, otra hora o un radio más grande.</p>`}</div>`;
     }, 650);
   }
 
   /* ===== Órbita 3D de negocios en el héroe: gira sola, se arrastra y se toca ===== */
-  let orbStop = null;
+  /* negocios cerca, en una fila que se desliza */
   function orbita(lista) {
-    const o = $('#ex-orb', el); if (!o) return; orbStop && orbStop();
-    const xs = lista.slice(0, 12); const n = Math.max(xs.length, 1); const w = innerWidth < 700 ? 150 : 210; const R = Math.max(w * n / (2 * Math.PI) * 1.12, innerWidth < 700 ? 230 : 380);
-    o.style.setProperty('--w', w + 'px');
-    o.innerHTML = `<div class="ex-ring" id="ex-ring">${xs.map(({ t, d }, i) => { const [r] = rating(t); const pr = S.promos(t.id).filter(S.promoDisponible)[0]; return `<a class="ex-oc" href="#/s/${t.slug}" style="transform:rotateY(${i * 360 / n}deg) translateZ(${R}px);--c:${t.color};--c2:${t.color2}">${portada(t, innerWidth < 700 ? 74 : 104)}<div class="ex-oc-b">${logo(t, 'ex-oc-l')}<div class="b" style="font-size:13px;line-height:1.2">${esc(t.nombre)}</div><div class="xs" style="opacity:.75">${r ? '★ ' + r.toFixed(1) + ' · ' : ''}${km(d)}</div>${pr ? `<span class="ex-oc-p">-${Math.round((1 - pr.precio / pr.normal) * 100)}% ${esc(pr.titulo)}</span>` : ''}</div></a>`; }).join('')}</div>`;
-    const ring = o.querySelector('#ex-ring'); let ang = 0, vel = .12, arr = false, lx = 0, mov = 0, raf;
-    const loop = () => { if (!arr) { ang += vel; vel += (.12 - vel) * .02; } ring.style.transform = `translateZ(-${R}px) rotateX(-6deg) rotateY(${ang}deg)`; raf = requestAnimationFrame(loop); };
-    const down = e => { arr = true; lx = e.clientX; mov = 0; o.setPointerCapture?.(e.pointerId); };
-    const move = e => { if (!arr) return; const dx = e.clientX - lx; lx = e.clientX; mov += Math.abs(dx); ang += dx * .25; vel = dx * .25; };
-    const up = () => { arr = false; };
-    o.onpointerdown = down; o.onpointermove = move; o.onpointerup = up; o.onpointercancel = up; o.onclick = e => { if (mov > 6) { e.preventDefault(); e.stopPropagation(); } };
-    raf = requestAnimationFrame(loop); orbStop = () => cancelAnimationFrame(raf);
+    const o = $('#ex-orb', el); if (!o) return;
+    o.innerHTML = lista.slice(0, 12).map(({ t, d }) => { const [r] = rating(t); const pr = S.promos(t.id).filter(S.promoDisponible)[0]; return `<a class="ex-oc" href="#/s/${t.slug}" style="--c:${t.color};--c2:${t.color2}">${portada(t, 92)}<div class="ex-oc-b"><div class="b">${esc(t.nombre)}</div><div class="xs mut">${r ? '★ ' + r.toFixed(1) + ' · ' : ''}${km(d)}</div>${pr ? `<div class="xs ex-oc-p">-${Math.round((1 - pr.precio / pr.normal) * 100)}% en ${esc(pr.titulo)}</div>` : ''}</div></a>`; }).join('');
   }
 
   /* ===== Historias: lo nuevo de cada negocio, a pantalla completa ===== */
@@ -172,10 +159,10 @@ export function render(el) {
   }
   function slidesDe(t) {
     const [r, n] = rating(t); const pr = S.promos(t.id).filter(S.promoDisponible); const sv = S.services(t.id).slice(0, 4); const rv = S.reviews(t.id).filter(x => x.texto).slice(-1)[0];
-    const out = [`<div class="hs-c">${logo(t, 'hs-logo')}<div class="hs-t">${esc(t.nombre)}</div><div class="hs-s">${esc(S.TIPOS[t.tipo] || '')} · ${esc((t.zona || '').split(',')[0])}</div>${r ? `<div class="hs-big">★ ${r.toFixed(1)}</div><div class="hs-s">${n} reseñas verificadas</div>` : ''}</div>`];
-    pr.slice(0, 2).forEach(p => out.push(`<div class="hs-c"><div class="hs-pct">-${Math.round((1 - p.precio / p.normal) * 100)}%</div><div class="hs-t">${esc(p.titulo)}</div><div class="hs-big">${S.money(p.precio)} <s style="font-size:22px;opacity:.6">${S.money(p.normal)}</s></div><div class="hs-s">🔥 Quedan ${p.cupos - (p.vendidos || 0)} de ${p.cupos}</div><a class="hs-btn" href="#/s/${t.slug}?promo=${p.id}">Comprar cupón</a></div>`));
+    const out = [`<div class="hs-c">${logo(t, 'hs-logo')}<div class="hs-t">${esc(t.nombre)}</div><div class="hs-s">${esc(S.TIPOS[t.tipo] || '')} · ${esc((t.zona || '').split(',')[0])}</div>${r ? `<div class="hs-big">★ ${r.toFixed(1)}</div><div class="hs-s">${n} reseñas</div>` : ''}</div>`];
+    pr.slice(0, 2).forEach(p => out.push(`<div class="hs-c"><div class="hs-pct">-${Math.round((1 - p.precio / p.normal) * 100)}%</div><div class="hs-t">${esc(p.titulo)}</div><div class="hs-big">${S.money(p.precio)} <s style="font-size:22px;opacity:.6">${S.money(p.normal)}</s></div><div class="hs-s">Quedan ${p.cupos - (p.vendidos || 0)} de ${p.cupos}</div><a class="hs-btn" href="#/s/${t.slug}?promo=${p.id}">Comprar cupón</a></div>`));
     if (sv.length) out.push(`<div class="hs-c"><div class="hs-t">Lo que más piden</div><div class="hs-lista">${sv.map(x => `<div><span>${esc(x.nombre)}</span><b>${S.money(x.precio)}</b></div>`).join('')}</div></div>`);
-    if (rv) out.push(`<div class="hs-c"><div style="font-size:30px;color:#FFD166;letter-spacing:4px">${'★'.repeat(rv.estrellas)}</div><div class="hs-q">“${esc(rv.texto)}”</div><div class="hs-s">${esc((S.client(rv.cid)?.nombre || 'Cliente').split(' ')[0])}, cliente verificado</div></div>`);
+    if (rv) out.push(`<div class="hs-c"><div style="font-size:30px;color:#FFD166;letter-spacing:4px">${'★'.repeat(rv.estrellas)}</div><div class="hs-q">“${esc(rv.texto)}”</div><div class="hs-s">${esc((S.client(rv.cid)?.nombre || 'Cliente').split(' ')[0])}</div></div>`);
     return out;
   }
   function abrirHist(idx) {
@@ -207,23 +194,23 @@ export function render(el) {
     const rProm = todos.length ? (todos.map(x => rating(x.t)[0]).filter(Boolean).reduce((a, b, _, arr) => a + b / arr.length, 0)) : 0;
 
     orbita(lista.length ? lista : todos); historias(todos);
-    $('#ex-stats', el).innerHTML = `<div><b data-n="${todos.length}">0</b><span>negocios cerca de ti</span></div><div><b data-n="${todos.reduce((a, x) => a + S.reviews(x.t.id).length, 0)}">0</b><span>reseñas verificadas</span></div><div><b>${rProm ? rProm.toFixed(1) : '—'} ★</b><span>calificación promedio</span></div><div><b data-n="${promos.length}">0</b><span>promos con cupos</span></div>`;
-    contarN($('#ex-stats', el)); contarN($('#ex-live', el)); const cnt = $('#ex-cnt', el); if (cnt) { $('.ex-live', el).style.display = hoyCnt ? '' : 'none'; animarNum(cnt, hoyCnt); }
+    $('#ex-stats', el).innerHTML = `<div><b data-n="${todos.length}">0</b><span>negocios cerca de ti</span></div><div><b data-n="${todos.reduce((a, x) => a + S.reviews(x.t.id).length, 0)}">0</b><span>reseñas</span></div><div><b>${rProm ? rProm.toFixed(1) : '—'} ★</b><span>calificación promedio</span></div><div><b data-n="${promos.length}">0</b><span>promos con cupos</span></div>`;
+    contarN($('#ex-stats', el));
     const mias = misCitas();
-    $('#ex-mias', el).innerHTML = mias.length ? `<section style="margin-top:26px"><h2>Lo tuyo</h2><div class="scroll-x" style="margin-top:10px">${mias.map(({ t, b, v }) => v ? `<a class="ex-mia prem" href="#/s/${t.slug}"><span style="font-size:26px">🎁</span><div><div class="b sm">Regalo listo</div><div class="xs">${esc(v.titulo)} · ${esc(t.nombre)}</div></div></a>`
+    $('#ex-mias', el).innerHTML = mias.length ? `<section style="margin-top:26px"><h2>Lo tuyo</h2><div class="scroll-x" style="margin-top:10px">${mias.map(({ t, b, v }) => v ? `<a class="ex-mia prem" href="#/s/${t.slug}"><span class="ic-g">${ic('gift', 26)}</span><div><div class="b sm">Regalo listo</div><div class="xs">${esc(v.titulo)} · ${esc(t.nombre)}</div></div></a>`
       : `<a class="ex-mia" href="#/s/${t.slug}?cita=${b.id}">${logo(t, '')}<div><div class="b sm">${fechaCorta(b.inicio)} · ${h12(b.inicio.slice(11))}</div><div class="xs mut">${esc(b.items.map(i => S.service(i)?.nombre).join(' + '))} · ${esc(t.nombre)}</div></div><span class="pill ok">${b.estado === 'llegó' ? 'Llegaste' : 'Confirmada'}</span></a>`).join('')}</div></section>` : '';
-    $('#ex-cats', el).innerHTML = cats().map(([k, n, e]) => { const c = k === 'todos' ? todos.length : todos.filter(x => x.t.tipo === k).length; const [a, b] = CATIMG[k]; return `<button class="ex-cat2 tilt ${st.cat === k ? 'on' : ''}" data-cat="${k}" style="--a:${a};--b:${b}"><span class="ex-cat-e">${e}</span><b>${n}</b><span class="xs">${c} cerca</span></button>`; }).join('');
+    $('#ex-cats', el).innerHTML = cats().map(([k, n]) => { const c = k === 'todos' ? todos.length : todos.filter(x => x.t.tipo === k).length; return `<button class="ex-cat2 tilt ${st.cat === k ? 'on' : ''}" data-cat="${k}"><span class="ex-cat-e">${k === 'todos' ? ic('home', 24) : icoTipo(k, 26)}</span><b>${n}</b><span class="xs">${c} cerca</span></button>`; }).join('');
     cuerpo.innerHTML = `
       ${dest.length ? `<section style="margin-top:34px"><div class="row sp"><h2>Destacados cerca de ti</h2><span class="xs mut" title="Negocios que pagan para salir primero">Anuncio</span></div>
         <div class="scroll-x ex-dest" style="margin-top:12px">${dest.map(x => { const [r, n] = rating(x.t); const pr = S.promos(x.t.id).filter(S.promoDisponible)[0]; const sv = S.services(x.t.id).slice(0, 3); return `<a class="ex-big tilt" href="#/s/${x.t.slug}" data-t="${x.t.id}" data-ad="1">${portada(x.t, 190)}<span class="tag-dest">Destacado</span>
           <div class="ex-big-b">${logo(x.t, 'lg')}<div class="g" style="min-width:0"><div class="b" style="font-size:19px">${esc(x.t.nombre)}</div><div class="xs mut">${esc(S.TIPOS[x.t.tipo] || '')} · ${km(x.d)}${r ? ` · <b style="color:var(--txt)">★ ${r.toFixed(1)}</b> (${n})` : ''}</div></div></div>
           <div class="ex-big-s">${sv.map(z => `<span>${esc(z.nombre)} <b>${S.money(z.precio)}</b></span>`).join('')}</div>${pr ? `<div class="promo-mini" style="margin:0 14px 14px"><span class="xs"><b style="color:${x.t.color}">-${Math.round((1 - pr.precio / pr.normal) * 100)}%</b> ${esc(pr.titulo)} · quedan ${pr.cupos - (pr.vendidos || 0)}</span></div>` : ''}</a>`; }).join('')}</div></section>` : ''}
-      ${promos.length ? `<section style="margin-top:34px" id="ex-promos"><div class="row sp"><h2>🔥 Promos con cupos</h2><span class="xs mut">${promos.length} disponibles</span></div>
-        <div class="scroll-x" style="margin-top:12px">${promos.slice(0, 12).map(({ p, t, d }) => { const q = p.cupos - (p.vendidos || 0); return `<a class="ex-promo tilt" href="#/s/${t.slug}?promo=${p.id}" style="--c:${t.color};--c2:${t.color2}"><div class="row sp"><span class="ex-pct">-${Math.round((1 - p.precio / p.normal) * 100)}%</span>${p.vence ? `<span class="ex-reloj" data-vence="${p.vence}">⏱ ${cuenta(p.vence)}</span>` : ''}</div>
+      ${promos.length ? `<section style="margin-top:34px" id="ex-promos"><div class="row sp"><h2>Promos con cupos</h2><span class="xs mut">${promos.length} disponibles</span></div>
+        <div class="scroll-x" style="margin-top:12px">${promos.slice(0, 12).map(({ p, t, d }) => { const q = p.cupos - (p.vendidos || 0); return `<a class="ex-promo tilt" href="#/s/${t.slug}?promo=${p.id}" style="--c:${t.color};--c2:${t.color2}"><div class="row sp"><span class="ex-pct">-${Math.round((1 - p.precio / p.normal) * 100)}%</span>${p.vence ? `<span class="ex-reloj" data-vence="${p.vence}">${cuenta(p.vence)}</span>` : ''}</div>
           <div class="b" style="margin-top:10px;font-size:16px">${esc(p.titulo)}</div><div class="row xs mut" style="gap:6px;margin-top:3px">${logo(t, 'ex-xs')}${esc(t.nombre)} · ${km(d)}</div>
           <div class="row" style="gap:8px;align-items:baseline;margin-top:10px"><b style="font-size:26px">${S.money(p.precio)}</b><s class="xs dim">${S.money(p.normal)}</s></div>
-          <div class="bar-c"><i style="width:${Math.min(100, (p.vendidos || 0) / p.cupos * 100)}%;background:linear-gradient(90deg,${t.color2},${t.color})"></i></div><div class="xs ${q <= 15 ? 'b' : 'mut'}" style="margin-top:6px;${q <= 15 ? 'color:var(--bad)' : ''}">${q <= 15 ? '🔥 ' : ''}Quedan ${q} de ${p.cupos}</div></a>`; }).join('')}</div></section>` : ''}
-      ${rts.length ? `<section style="margin-top:34px"><h2>Los mejor calificados</h2><div class="ex-top5" style="margin-top:12px">${rts.map((x, i) => `<a class="ex-rank" href="#/s/${x.t.slug}"><span class="ex-med m${i}">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>${logo(x.t, '')}<div class="g" style="min-width:0"><div class="b sm">${esc(x.t.nombre)}</div><div class="xs mut">${esc(S.TIPOS[x.t.tipo] || '')} · ${km(x.d)}</div></div><div style="text-align:right"><b>${x.r[0].toFixed(1)}</b> <span style="color:#F5A623">★</span><div class="xs mut">${x.r[1]} reseñas</div></div></a>`).join('')}</div></section>` : ''}
+          <div class="bar-c"><i style="width:${Math.min(100, (p.vendidos || 0) / p.cupos * 100)}%;background:linear-gradient(90deg,${t.color2},${t.color})"></i></div><div class="xs ${q <= 15 ? 'b' : 'mut'}" style="margin-top:6px;${q <= 15 ? 'color:var(--bad)' : ''}">${q <= 15 ? '' : ''}Quedan ${q} de ${p.cupos}</div></a>`; }).join('')}</div></section>` : ''}
+      ${rts.length ? `<section style="margin-top:34px"><h2>Los mejor calificados</h2><div class="ex-top5" style="margin-top:12px">${rts.map((x, i) => `<a class="ex-rank" href="#/s/${x.t.slug}"><span class="ex-med m${i}">${i < 3 ? ['', '', ''][i] : i + 1}</span>${logo(x.t, '')}<div class="g" style="min-width:0"><div class="b sm">${esc(x.t.nombre)}</div><div class="xs mut">${esc(S.TIPOS[x.t.tipo] || '')} · ${km(x.d)}</div></div><div style="text-align:right"><b>${x.r[0].toFixed(1)}</b> <span style="color:#F5A623">★</span><div class="xs mut">${x.r[1]} reseñas</div></div></a>`).join('')}</div></section>` : ''}
       <section style="margin-top:34px" id="ex-mapa-sec"><div class="row sp wrapx" style="gap:10px"><div><h2>Cerca de ti</h2><p class="mut sm" style="margin:2px 0 0">${lista.length} negocio${lista.length === 1 ? '' : 's'} a menos de ${st.radio} km de ${esc(u.nombre || 'ti')}${st.cat !== 'todos' ? ' · ' + cats().find(c => c[0] === st.cat)?.[1] : ''}</p></div>
         <div class="seg">${[3, 5, 10, 25].map(r => `<button class="${r === st.radio ? 'on' : ''}" data-r="${r}">${r} km</button>`).join('')}</div></div>
         <div class="ex-lista" style="margin-top:14px">${lista.length ? lista.map(tarjeta).join('') : `<div class="card flat c" style="padding:30px"><h3>No encontramos negocios a menos de ${st.radio} km</h3><p class="mut sm">Prueba otra categoría o un radio más grande.</p><button class="btn ghost sm" data-r="25">Ver hasta 25 km</button></div>`}</div></section>`;
@@ -243,8 +230,8 @@ export function render(el) {
     lista.forEach(x => x.dest = S.destacado(x.t));
     const v = document.createElement('div'); v.className = 'mp-full';
     v.innerHTML = `<div class="mp-map" id="mp-map"><div class="ex-cargando">${ic('globe', 22)} Cargando mapa…</div></div>
-      <div class="mp-top"><button class="mp-b" data-mp="cerrar">${ic('back', 18)}</button><div class="mp-modo"><button class="${modo === 'cerca' ? 'on' : ''}" data-mpm="cerca">📍 Cerca de mí</button><button class="${modo === 'pais' ? 'on' : ''}" data-mpm="pais">🗺️ Todo Panamá</button></div></div>
-      <div class="mp-top2"><div class="mp-chips">${cats().map(([k, n, e]) => `<button class="${st.cat === k ? 'on' : ''}" data-mpcat="${k}">${e} ${n}</button>`).join('')}</div>${aviso ? `<div class="mp-aviso">${esc(aviso)}</div>` : ''}<div class="mp-aviso" style="background:#0F1420;color:#fff">${lista.length} negocio${lista.length === 1 ? '' : 's'}</div></div>
+      <div class="mp-top"><button class="mp-b" data-mp="cerrar">${ic('back', 18)}</button><div class="mp-modo"><button class="${modo === 'cerca' ? 'on' : ''}" data-mpm="cerca">Cerca de mí</button><button class="${modo === 'pais' ? 'on' : ''}" data-mpm="pais">Todo Panamá</button></div></div>
+      <div class="mp-top2"><div class="mp-chips">${cats().map(([k, n]) => `<button class="${st.cat === k ? 'on' : ''}" data-mpcat="${k}">${n}</button>`).join('')}</div>${aviso ? `<div class="mp-aviso">${esc(aviso)}</div>` : ''}<div class="mp-aviso" style="background:#0F1420;color:#fff">${lista.length} negocio${lista.length === 1 ? '' : 's'}</div></div>
       <div class="mp-cards" id="mp-cards">${lista.map(({ t, d, dest }, i) => { const [r, n] = rating(t); const p = prox(t); const pr = S.promos(t.id).filter(S.promoDisponible)[0]; return `<div class="mp-card ${i === 0 ? 'on' : ''}" data-i="${i}">${portada(t, 86)}${dest ? '<span class="tag-dest">Destacado</span>' : ''}<div class="mp-cb">${logo(t, 'ex-logo')}<div class="g" style="min-width:0"><div class="b">${esc(t.nombre)}</div><div class="xs mut">${esc(S.TIPOS[t.tipo] || '')} · ${km(d)}${r ? ` · <b style="color:var(--txt)">★ ${r.toFixed(1)}</b> (${n})` : ''}</div><div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${p ? `<span class="pill ok">${p}</span>` : ''}${pr ? `<span class="pill br">-${Math.round((1 - pr.precio / pr.normal) * 100)}%</span>` : ''}</div></div></div><div class="row mp-acc"><a class="btn sm g" href="#/s/${t.slug}">Reservar</a><a class="btn ghost sm" target="_blank" href="https://waze.com/ul?ll=${S.geoDe(t)[0]},${S.geoDe(t)[1]}&navigate=yes"><span class="wz">W</span></a></div></div>`; }).join('') || '<div class="mp-card"><div class="mp-cb" style="padding:16px">No hay negocios en esta categoría.</div></div>'}</div>`;
     document.body.append(v); document.body.style.overflow = 'hidden'; let m = null, svg = null;
     const box = v.querySelector('#mp-map'), cards = v.querySelector('#mp-cards');
@@ -293,7 +280,7 @@ export function render(el) {
   const EJ = ['Quiero un corte hoy después de las 5…', 'Uñas acrílicas para mañana…', 'Un masaje barato cerca de mí…', 'Diseño de barba en la tarde…', 'La barbería mejor calificada…'];
   let ei = 0, ec = 0, borrando = false; const ph = $('#ai-ph', el);
   const itPh = setInterval(() => { if (!ph) return; const q0 = $('#q', el); ph.style.display = q0.value || document.activeElement === q0 ? 'none' : ''; const w = EJ[ei]; if (!borrando) { ec++; if (ec > w.length + 18) borrando = true; } else { ec -= 2; if (ec <= 0) { borrando = false; ec = 0; ei = (ei + 1) % EJ.length; } } ph.textContent = w.slice(0, Math.min(ec, w.length)); }, 55);
-  const itReloj = setInterval(() => $$('[data-vence]', el).forEach(r => r.textContent = '⏱ ' + cuenta(r.dataset.vence)), 30000);
+  const itReloj = setInterval(() => $$('[data-vence]', el).forEach(r => r.textContent = '' + cuenta(r.dataset.vence)), 30000);
   if (!ubic() && navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(r => { if (r.state === 'granted') navigator.geolocation.getCurrentPosition(p => { sessionStorage.setItem('glow.ubic', JSON.stringify({ lat: p.coords.latitude, lng: p.coords.longitude, nombre: 'Tu ubicación' })); pinta(); }); }).catch(() => {});
-  return () => { mr && mr.quitar(); pararSvg && pararSvg(); clearInterval(itPal); clearInterval(itReloj); clearInterval(itPh); io.disconnect(); orbStop && orbStop(); cerrarHist(); removeEventListener('pointermove', par); };
+  return () => { mr && mr.quitar(); pararSvg && pararSvg(); clearInterval(itReloj); clearInterval(itPh); io.disconnect(); cerrarHist(); removeEventListener('pointermove', par); };
 }

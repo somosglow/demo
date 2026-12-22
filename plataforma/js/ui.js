@@ -1,5 +1,6 @@
 import qrcode from '../vendor/qrcode.mjs';
 import { audio, sfx } from './sonido.js';
+import { icoTipo } from './oficios.js';
 /* utilidades de interfaz: plantillas, íconos, hoja inferior, avisos, confeti, 3D */
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -26,6 +27,7 @@ const P = {
   wa: '<path d="M20 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20l1.2-4.2A8.5 8.5 0 1 1 20 11.5z"/><path d="M8.5 8.5c.3 2.6 2.4 5 5 5.8l1.3-1.2 2 .9c-.2 1.3-1.3 2-2.5 2-4 0-7.5-3.5-7.5-7.5 0-1.2.7-2.3 2-2.5l.9 2z"/>',
   star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>', gift: '<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S10 8 12 8zm0 0c2-4 6-4 6-1.5S14 8 12 8z"/>',
   qr: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>',
+  bag: '<path d="M6 8h12l1 12H5z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
   store: '<path d="M3 9l1.5-5h15L21 9M3 9v11h18V9M3 9c0 2 4 2 4 0 0 2 5 2 5 0 0 2 5 2 5 0 0 2 4 2 4 0"/>', bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   bell: '<path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>', lock: '<rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   play: '<path d="M7 4v16l13-8z"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>',
@@ -77,7 +79,12 @@ export function contar(root = document) {
 }
 
 /* cara = true en lo que ve el cliente (su app y la TV): ahí se aplica el estilo del negocio */
+const lum = h => { const m = /^#?([0-9a-f]{6})/i.exec(h || ''); if (!m) return .5; const [R, G, B] = [0, 2, 4].map(i => { const v = parseInt(m[1].slice(i, i + 2), 16) / 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * R + .7152 * G + .0722 * B; };
+/** Color de letra que se lee sobre un color. */
+export const tintaSobre = c => lum(c || '#FF7A59') > .24 ? '#17120D' : '#fff';
 export function setBrand(t, cara = false) { const d = document.documentElement, r = d.style; r.setProperty('--brand', t?.color || '#FF7A59'); r.setProperty('--brand2', t?.color2 || '#FFB547');
+  /* botones: un solo color sólido del negocio, con letra que siempre se lee (negro sobre claro, blanco sobre oscuro) */
+  const osc = cara && t?.estilo === 'elegante', c1 = t?.color || '#FF7A59', c2 = t?.color2 || '#FFB547'; const bt = osc ? (lum(c1) < .09 ? (lum(c2) < .09 ? '#F4F1EA' : c2) : c1) : lum(c1) > .8 ? '#17140F' : c1; r.setProperty('--btn', bt); r.setProperty('--ink', lum(bt) > .24 ? '#17120D' : '#fff');
   const e = cara && t?.estilo && t.estilo !== 'claro' ? t.estilo : ''; if (e) d.dataset.estilo = e; else delete d.dataset.estilo;
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', (ESTILOS[e] || ESTILOS.claro).bg); }
 export const ESTILOS = {
@@ -137,25 +144,24 @@ ${aviso}`, { onClose: alCancelar });
 /* Diseño de uñas de una cita: foto de referencia de la clienta (o la del catálogo), forma, largo y nota. Lo ven el profesional, recepción y el dueño. */
 let S_riesgo = null; export const usarRiesgo = f => { S_riesgo = f; };
 export function disenoHtml(b, dz, px = 64) {
-  const dom = b?.domicilio ? `<div class="row" style="gap:10px;margin-top:8px;align-items:flex-start"><div class="sm"><b>🏠 A domicilio · ${esc(b.domicilio.zona)}</b><div class="xs">${esc(b.domicilio.direccion)}${b.domicilio.referencia ? ' · ' + esc(b.domicilio.referencia) : ''}</div><a class="xs" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.domicilio.direccion + ' ' + b.domicilio.zona + ' Panamá')}">Abrir en el mapa</a></div></div>` : '';
-  const fi = b?.ficha ? `<details style="margin-top:8px"><summary class="sm" style="cursor:pointer"><b>📋 ${esc(b.ficha.nombre)}</b> · firmada ${esc(String(b.ficha.acepto || '').slice(0, 10))}</summary><div class="xs" style="margin-top:6px">${(b.ficha.respuestas || []).map(r => `<div style="margin:4px 0"><span class="mut">${esc(r.p)}</span><br><b>${esc(r.r || '—')}</b></div>`).join('')}${b.ficha.consentimiento ? `<div class="mut" style="margin-top:6px">${esc(b.ficha.consentimiento)}</div>` : ''}${b.ficha.firma ? `<img src="${esc(b.ficha.firma)}" alt="Firma" style="width:180px;max-width:100%;background:#fff;border-radius:8px;margin-top:6px;border:1px solid var(--line)">` : ''}<div class="mut">${esc(b.ficha.nombreFirma || '')}</div></div></details>` : '';
+  const dom = b?.domicilio ? `<div class="row" style="gap:10px;margin-top:8px;align-items:flex-start"><div class="sm"><b>A domicilio · ${esc(b.domicilio.zona)}</b><div class="xs">${esc(b.domicilio.direccion)}${b.domicilio.referencia ? ' · ' + esc(b.domicilio.referencia) : ''}</div><a class="xs" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.domicilio.direccion + ' ' + b.domicilio.zona + ' Panamá')}">Abrir en el mapa</a></div></div>` : '';
+  const fi = b?.ficha ? `<details style="margin-top:8px"><summary class="sm" style="cursor:pointer"><b>${esc(b.ficha.nombre)}</b> · firmada ${esc(String(b.ficha.acepto || '').slice(0, 10))}</summary><div class="xs" style="margin-top:6px">${(b.ficha.respuestas || []).map(r => `<div style="margin:4px 0"><span class="mut">${esc(r.p)}</span><br><b>${esc(r.r || '—')}</b></div>`).join('')}${b.ficha.consentimiento ? `<div class="mut" style="margin-top:6px">${esc(b.ficha.consentimiento)}</div>` : ''}${b.ficha.firma ? `<img src="${esc(b.ficha.firma)}" alt="Firma" style="width:180px;max-width:100%;background:#fff;border-radius:8px;margin-top:6px;border:1px solid var(--line)">` : ''}<div class="mut">${esc(b.ficha.nombreFirma || '')}</div></div></details>` : '';
   const rg = S_riesgo && S_riesgo(b); const rgH = rg ? `<div class="xs" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:${rg.nivel === 'alto' ? 'color-mix(in srgb,var(--bad) 12%,transparent)' : 'color-mix(in srgb,var(--warn) 14%,transparent)'}">${rg.emoji} <b>${rg.nivel === 'alto' ? 'Riesgo alto' : 'Riesgo medio'} de que no llegue</b> · ${esc(rg.motivo)}. Escríbele para confirmar${rg.nivel === 'alto' ? ' o pídele un abono' : ''}.</div>` : '';
   return rgH + dom + fi + disenoSolo(b, dz, px);
 }
 function disenoSolo(b, dz, px) {
   if (!b || (!b.diseno && !b.referencia)) return ''; const r = b.referencia || {}; const foto = r.foto || dz?.foto || '';
   const det = [b.diseno?.nombre, r.forma, r.largo].filter(Boolean).map(esc).join(' · ');
-  return `<div class="row dz-ref" style="gap:10px;margin-top:8px;align-items:center">${foto ? `<img src="${esc(foto)}" alt="Diseño que pidió la clienta" style="width:${px}px;height:${px}px;object-fit:cover;border-radius:12px;flex:none;border:1px solid var(--line)">` : ''}<div class="sm"><b>💅 ${r.foto ? 'Foto de referencia' : 'Diseño del catálogo'}</b>${det ? `<div class="xs mut">${det}</div>` : ''}${r.nota ? `<div class="xs">${esc(r.nota)}</div>` : ''}</div></div>`;
+  return `<div class="row dz-ref" style="gap:10px;margin-top:8px;align-items:center">${foto ? `<img src="${esc(foto)}" alt="Diseño que pidió la clienta" style="width:${px}px;height:${px}px;object-fit:cover;border-radius:12px;flex:none;border:1px solid var(--line)">` : ''}<div class="sm"><b>${r.foto ? 'Foto de referencia' : 'Diseño del catálogo'}</b>${det ? `<div class="xs mut">${det}</div>` : ''}${r.nota ? `<div class="xs">${esc(r.nota)}</div>` : ''}</div></div>`;
 }
 export const estrellas = (n, size = 16) => `<span style="color:#F5A623;font-size:${size}px;letter-spacing:1px">${'★'.repeat(Math.round(n))}<span style="color:#D9D6CF">${'★'.repeat(5 - Math.round(n))}</span></span>`;
 export const avatar = (o, cls = '', estilo = '') => o?.foto ? `<div class="av ${cls}" style="${estilo};background:url(${o.foto}) center/cover"></div>` : `<div class="av ${cls}" style="--c:${o?.color || 'var(--grad)'};${estilo}">${esc(ini(o?.nombre))}</div>`;
 
 /* tarjeta de fidelidad personalizada: cada sello es el logo del negocio (o sus iniciales, o un ícono), con el fondo que elija el dueño */
-export const ICONO_TIPO = { barberia: '✂️', unas: '💅', spa: '🌿', salon: '💇', estetica: '✨', pestanas: '👁️', facial: '🧖', tatuajes: '🖋️', dental: '🦷', fisio: '💪', otro: '📅' };
 export function selloHtml(t) {
   const f = t.fidelidad || {}; const k = f.sello || 'logo';
   if (k === 'logo' && t.logo) return `<span class="sl-img" style="background-image:url(${t.logo})"></span>`;
-  if (k === 'icono') return `<span class="sl-ic">${ICONO_TIPO[t.tipo] || '✦'}</span>`;
+  if (k === 'icono') return `<span class="sl-ic">${icoTipo(t.tipo, 20)}</span>`;
   if (k === 'estrella') return '<span class="sl-ic">★</span>';
   return `<span class="sl-ini">${esc(ini(t.nombre))}</span>`;
 }
@@ -168,24 +174,24 @@ export const DISENOS = {
   lujo: { n: 'Negro y oro', d: 'Art déco de lujo, sellos hexagonales' },
   simple: { n: 'Simple', d: 'Tus colores, oscuro, claro o tu portada' },
 };
-export const DISENO_TIPO = { barberia: 'barber', unas: 'holo', spa: 'botanico', salon: 'marmol', estetica: 'lujo', pestanas: 'holo', facial: 'botanico', tatuajes: 'lujo' };
+export const DISENO_TIPO = { barberia: 'barber', unas: 'holo', spa: 'botanico', salon: 'marmol', estetica: 'lujo', pestanas: 'holo', facial: 'botanico', tatuajes: 'lujo', maquillaje: 'lujo', restaurante: 'marmol', panaderia: 'botanico', yoga: 'botanico' };
 const DECO = {
   barber: '<i class="dz-pole"></i><svg class="dz-stitch" viewBox="0 0 100 60" preserveAspectRatio="none"><rect x="1.5" y="1.5" width="97" height="57" rx="5" fill="none" stroke="rgba(214,170,98,.45)" stroke-width=".5" stroke-dasharray="1.6 1.2" vector-effect="non-scaling-stroke"/></svg>',
   neon: '<i class="dz-grid"></i><i class="dz-glow"></i>',
   marmol: '<svg class="dz-marble" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice"><filter id="mrb"><feTurbulence type="fractalNoise" baseFrequency=".012 .03" numOctaves="4" seed="7"/><feColorMatrix values="0 0 0 0 .55  0 0 0 0 .55  0 0 0 0 .57  0 0 0 -2.2 1.35"/></filter><rect width="400" height="260" filter="url(#mrb)" opacity=".55"/></svg><i class="dz-frame"></i>',
   botanico: '<svg class="dz-leaf l1" viewBox="0 0 120 120"><g fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 110 C40 70 70 50 110 10"/><path d="M30 88c-10-14-8-30 6-38 6 16 2 30-6 38z" fill="currentColor" fill-opacity=".18"/><path d="M50 68c-8-16-2-32 14-36 2 18-4 30-14 36z" fill="currentColor" fill-opacity=".18"/><path d="M72 46c-4-16 4-30 20-30-2 16-8 26-20 30z" fill="currentColor" fill-opacity=".18"/><path d="M42 84c16 4 30-2 36-16-16-4-28 2-36 16z" fill="currentColor" fill-opacity=".18"/><path d="M64 62c16 2 28-6 32-20-16-2-26 6-32 20z" fill="currentColor" fill-opacity=".18"/></g></svg><svg class="dz-leaf l2" viewBox="0 0 120 120"><g fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 110 C40 70 70 50 110 10"/><path d="M30 88c-10-14-8-30 6-38 6 16 2 30-6 38z" fill="currentColor" fill-opacity=".18"/><path d="M50 68c-8-16-2-32 14-36 2 18-4 30-14 36z" fill="currentColor" fill-opacity=".18"/><path d="M42 84c16 4 30-2 36-16-16-4-28 2-36 16z" fill="currentColor" fill-opacity=".18"/></g></svg>',
-  holo: '<i class="dz-iri"></i><span class="dz-sp" style="left:12%;top:18%">✦</span><span class="dz-sp" style="left:78%;top:12%;animation-delay:.6s">✦</span><span class="dz-sp" style="left:88%;top:62%;animation-delay:1.2s">✧</span><span class="dz-sp" style="left:40%;top:8%;animation-delay:1.8s;font-size:10px">✦</span><span class="dz-sp" style="left:6%;top:72%;animation-delay:.9s;font-size:9px">✧</span>',
+  holo: '<i class="dz-iri"></i><span class="dz-sp" style="left:12%;top:18%"></span><span class="dz-sp" style="left:78%;top:12%;animation-delay:.6s"></span><span class="dz-sp" style="left:88%;top:62%;animation-delay:1.2s">✧</span><span class="dz-sp" style="left:40%;top:8%;animation-delay:1.8s;font-size:10px"></span><span class="dz-sp" style="left:6%;top:72%;animation-delay:.9s;font-size:9px">✧</span>',
   lujo: '<svg class="dz-deco" viewBox="0 0 400 120" preserveAspectRatio="xMidYMin slice"><g fill="none" stroke="url(#oroL)" stroke-width="1"><defs><linearGradient id="oroL" x1="0" x2="1"><stop offset="0" stop-color="#8A6A2B"/><stop offset=".5" stop-color="#F3D88C"/><stop offset="1" stop-color="#8A6A2B"/></linearGradient></defs>' + [0, 1, 2, 3, 4, 5, 6].map(i => `<path d="M200 -10 L${20 + i * 60} 120"/>`).join('') + '<circle cx="200" cy="-10" r="40"/><circle cx="200" cy="-10" r="60"/><circle cx="200" cy="-10" r="80"/></g></svg><i class="dz-frame"></i>',
 };
 export function tarjetaFid(t, { nombre = 'Tu nombre aquí', n = 0, regalo = 0, qr = '', premio = false, nuevo = -1 } = {}) {
   const f = t.fidelidad || {}; const meta = f.meta || 12; const fondo = f.fondo || 'marca'; if (premio) n = meta;
-  const bg = fondo === 'oscuro' ? 'linear-gradient(150deg,#1E1F25,#0B0C0F)' : fondo === 'portada' && t.portada ? `linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,.7)),url(${t.portada}) center/cover` : fondo === 'claro' ? 'linear-gradient(150deg,#FFFFFF,#F1EFEA)' : `linear-gradient(135deg,${t.color2 || '#FFB547'},${t.color || '#FF7A59'})`;
-  const tx = fondo === 'claro' ? '#0F1420' : '#fff';
+  const bg = fondo === 'oscuro' ? 'linear-gradient(150deg,#1E1F25,#0B0C0F)' : fondo === 'portada' && t.portada ? `linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,.7)),url(${t.portada}) center/cover` : fondo === 'claro' ? 'linear-gradient(150deg,#FFFFFF,#F1EFEA)' : (t.color || '#FF7A59');
+  const tx = fondo === 'claro' ? '#17140F' : fondo === 'marca' ? tintaSobre(t.color) : '#fff';
   const dz = f.diseno || DISENO_TIPO[t.tipo] || 'simple'; const D = DISENOS[dz] && dz !== 'simple';
   return `<div class="fid ${D ? 'd-' + dz : ''} ${n >= meta ? 'full' : ''}" style="${D ? '' : `background:${bg};color:${tx};`}--sc:${t.color || '#FF7A59'};--sc2:${t.color2 || '#FFB547'}"><i class="holo"></i>${D ? DECO[dz] || '' : ''}${n >= meta ? '<div class="fid-rib">¡Premio listo! 🎉</div>' : ''}
-    <div class="row sp"><div class="row" style="gap:10px">${t.logo ? `<span class="fid-logo" style="background-image:url(${t.logo})"></span>` : `<span class="fid-logo fid-ini">${esc(ini(t.nombre))}</span>`}<div><div class="b" style="font-size:15px">${esc(t.nombre)}</div><div class="xs" style="opacity:.8;letter-spacing:.12em">TARJETA DE FIDELIDAD</div></div></div><span style="font-size:22px">🎁</span></div>
+    <div class="row sp"><div class="row" style="gap:10px">${t.logo ? `<span class="fid-logo" style="background-image:url(${t.logo})"></span>` : `<span class="fid-logo fid-ini">${esc(ini(t.nombre))}</span>`}<div><div class="b" style="font-size:15px">${esc(t.nombre)}</div><div class="xs" style="opacity:.8;letter-spacing:.12em">TARJETA DE FIDELIDAD</div></div></div><span class="ic-g">${ic('gift', 22)}</span></div>
     <div class="fid-nom">${esc(nombre)}</div>
-    <div class="fid-st" style="grid-template-columns:repeat(${meta > 10 ? 6 : 5},1fr)">${Array.from({ length: meta }, (_, i) => `<div class="fs ${i < n ? 'on' : ''} ${i < regalo ? 'reg' : ''} ${i === n && n < meta ? 'next' : ''} ${i === nuevo ? 'nuevo' : ''}" style="animation-delay:${nuevo >= 0 ? (i === nuevo ? 0 : -1) : i * .09}s">${i < n ? selloHtml(t) : i === meta - 1 ? '<span class="sl-ic" style="opacity:.9">🎁</span>' : `<span class="xs" style="opacity:.55">${i + 1}</span>`}${i < regalo ? '<i class="fs-tag">Regalo</i>' : ''}</div>`).join('')}</div>
+    <div class="fid-st" style="grid-template-columns:repeat(${meta > 10 ? 6 : 5},1fr)">${Array.from({ length: meta }, (_, i) => `<div class="fs ${i < n ? 'on' : ''} ${i < regalo ? 'reg' : ''} ${i === n && n < meta ? 'next' : ''} ${i === nuevo ? 'nuevo' : ''}" style="animation-delay:${nuevo >= 0 ? (i === nuevo ? 0 : -1) : i * .09}s">${i < n ? selloHtml(t) : i === meta - 1 ? '<span class="sl-ic" style="opacity:.9">' + ic('gift', 18) + '</span>' : `<span class="xs" style="opacity:.55">${i + 1}</span>`}${i < regalo ? '<i class="fs-tag">Regalo</i>' : ''}</div>`).join('')}</div>
     <div class="fid-bar"><i style="width:${Math.min(100, n / meta * 100)}%"></i></div><div class="row sp" style="margin-top:8px"><span class="sm b">${n}/${meta} sellos</span><span class="sm" style="opacity:.9">${meta - n > 0 ? `${meta - n} para ${esc(f.premio || 'tu premio')}` : '¡Premio listo!'}</span></div>${qr}</div>`;
 }
 
@@ -206,7 +212,7 @@ const on0 = c => c.querySelectorAll('.fs.on').length;
 export function llenarFid(cont, t, nombre, desde = 0) {
   const meta = t.fidelidad?.meta || 12; let n = desde;
   const paso = () => { n++; cont.innerHTML = tarjetaFid(t, { nombre, n, nuevo: n - 1 }); animarFid(cont, { sonar: false }); vibrar(n === meta ? [30, 60, 30, 60, 80] : 18); audio(); sfx.sello();
-    if (n < meta) setTimeout(paso, n > meta - 3 ? 650 : 420); else setTimeout(() => celebrarPremio(t, { nombre, demo: true, alCerrar: () => { cont.innerHTML = tarjetaFid(t, { nombre, n: 0 }); cont.querySelector('.fid').classList.add('renueva'); animarFid(cont, { sonar: false }); toast('Tu tarjeta empieza de nuevo ✦', 'gift'); } }), 900); };
+    if (n < meta) setTimeout(paso, n > meta - 3 ? 650 : 420); else setTimeout(() => celebrarPremio(t, { nombre, demo: true, alCerrar: () => { cont.innerHTML = tarjetaFid(t, { nombre, n: 0 }); cont.querySelector('.fid').classList.add('renueva'); animarFid(cont, { sonar: false }); toast('Tu tarjeta empieza de nuevo', 'gift'); } }), 900); };
   setTimeout(paso, 300);
 }
 
@@ -231,7 +237,7 @@ export function celebrarPremio(t, { nombre = '', codigo = '', vence = '', alCerr
   v.style.setProperty('--sc', t.color || '#FF7A59'); v.style.setProperty('--sc2', t.color2 || '#FFB547');
   v.innerHTML = `<div class="gift-rays"></div>
     <div class="gift-stage"><div class="gift"><div class="g-lid"><i class="g-bow l"></i><i class="g-bow r"></i><i class="g-knot"></i></div><div class="g-box"><i class="g-rib"></i></div></div>
-      <div class="g-card"><div class="g-top">🎁 Un regalo para ti · ${esc(t.nombre)}</div>
+      <div class="g-card"><div class="g-top">Un regalo para ti · ${esc(t.nombre)}</div>
         <h2 class="g-tit">¡Lo lograste${nm ? ', ' + esc(nm) : ''}!</h2>
         <p class="g-frase">${esc(frasePremio(t, nombre))}</p>
         <div class="g-prem"><div class="g-lbl">Tu regalo</div><div class="g-pn">${esc(f.premio || 'Servicio gratis')}</div></div>
@@ -239,7 +245,7 @@ export function celebrarPremio(t, { nombre = '', codigo = '', vence = '', alCerr
         ${demo ? '<div class="g-demo">Vista de ejemplo</div>' : ''}
         <button class="btn w g-res" data-res>Reservar para usar mi regalo</button>
         <button class="g-ok" data-ok>${ic('gift', 15)} Guardar en mis cupones</button></div></div>
-    <div class="g-tap">Toca el regalo para abrirlo ✨</div>`;
+    <div class="g-tap">Toca el regalo para abrirlo</div>`;
   document.body.append(v);
   const gift = v.querySelector('.gift'); let abierto = false; const T0 = [];
   const tm = (fn, ms) => T0.push(setTimeout(fn, ms));
@@ -250,14 +256,14 @@ export function celebrarPremio(t, { nombre = '', codigo = '', vence = '', alCerr
     setTimeout(() => v.classList.add('carta'), 900); };
   tm(abrir, 2600); gift.onclick = abrir;
   const cerrar = fn => { T0.forEach(clearTimeout); v.classList.add('sale'); setTimeout(() => { v.remove(); fn && fn(); }, 450); };
-  v.querySelector('[data-ok]').onclick = () => { toast(demo ? 'En la app real queda guardado en Tus cupones 🎁' : 'Guardado en Tus cupones 🎁', 'gift'); cerrar(alGuardar || alCerrar); };
+  v.querySelector('[data-ok]').onclick = () => { toast(demo ? 'En la app real queda guardado en Tus cupones' : 'Guardado en Tus cupones', 'gift'); cerrar(alGuardar || alCerrar); };
   v.querySelector('[data-res]').onclick = () => cerrar(alReservar || alCerrar);
   return cod;
 }
 const parseFecha = s => new Date(s.length === 10 ? s + 'T12:00' : s);
 
 /* aviso de premio listo en el perfil del cliente (dueño, recepción y equipo) */
-export const premioBanner = (vs, attr = 'data-canje') => vs.map(v => `<div class="prem-ban"><span class="pb-ic">🎁</span><div class="g"><div class="b sm">Premio listo para reclamar</div><div class="xs">${esc(v.titulo)} · ${v.codigo}${v.vence ? ' · vence ' + v.vence.slice(8) + '/' + v.vence.slice(5, 7) : ''}</div></div><button class="btn sm" ${attr}="${v.codigo}">Entregar</button></div>`).join('');
+export const premioBanner = (vs, attr = 'data-canje') => vs.map(v => `<div class="prem-ban"><span class="pb-ic">${ic('gift', 22)}</span><div class="g"><div class="b sm">Premio listo para reclamar</div><div class="xs">${esc(v.titulo)} · ${v.codigo}${v.vence ? ' · vence ' + v.vence.slice(8) + '/' + v.vence.slice(5, 7) : ''}</div></div><button class="btn sm" ${attr}="${v.codigo}">Entregar</button></div>`).join('');
 /* Candado de PIN: después de 5 intentos fallidos, ese teclado queda bloqueado 5 minutos (10 tras el segundo bloqueo). */
 export const candado = {
   _k: k => 'glow.pinlock.' + k,

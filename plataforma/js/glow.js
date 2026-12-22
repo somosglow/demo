@@ -1,5 +1,6 @@
 import * as S from './store.js';
 import * as N from './nube.js';
+import { OFICIOS, GRUPOS, FICHAS, icoTipo } from './oficios.js';
 import { VERSION as TERMINOS } from './terminos.js';
 import { $, $$, esc, ic, ini, toast, tilt, setBrand, contar, confetti, vibrar, sheet, closeSheet, leerImagen , pickerEstilos, wa } from './ui.js';
 
@@ -97,33 +98,41 @@ function nuevo(el) {
   const d = { pais: S.paisDelNavegador(), nombre: '', tipo: 'barberia', zona: '', tel: '', equipo: [{ nombre: '', sids: null, comision: 40 }], impAparte: false, mismoServ: true, comDistinta: false, comision: 40, color: PALETAS[0][0], color2: PALETAS[0][1], plan: 'Pro', inst: 'propia', logo: '', portada: '', servicios: null, clientes: '', estilo: '' }; let paso = 0;
   // leer fotos con IA solo se ofrece si el servidor tiene la clave (si no, el botón no aparece)
   let ia = false; import('./pagos.js').then(PG => fetch(PG.servidor() + '/negocios/funciones')).then(r => r.json()).then(j => { if (j.ia) { ia = true; if (paso === 2 || paso === 4) pinta(); } }).catch(() => {});
-  if (publico) try { const b = JSON.parse(localStorage.getItem('glow.borrador') || 'null'); if (b && Date.now() - b.t < 14 * 864e5 && b.d?.nombre) { Object.assign(d, b.d); paso = Math.min(4, b.paso || 0); setTimeout(() => toast('Seguimos donde te quedaste ✨', 'check'), 400); } } catch (e) {}
+  if (publico) try { const b = JSON.parse(localStorage.getItem('glow.borrador') || 'null'); if (b && Date.now() - b.t < 14 * 864e5 && b.d?.nombre) { Object.assign(d, b.d); paso = Math.min(4, b.paso || 0); setTimeout(() => toast('Seguimos donde te quedaste', 'check'), 400); } } catch (e) {}
   const pq = publico && new URLSearchParams(location.search).get('plan'); if (pq && S.PLANES.some(P => P.k === pq)) d.plan = pq; // plan escogido en la página
   if (publico && N.activa() && !d.tel) N.perfil().then(p => { if (!p?.tel || d.tel) return; d.tel = p.tel; const i = $('#d-t'); if (i && !i.value) i.value = p.tel; }).catch(() => {}); // el WhatsApp que dio al crear su cuenta
   const pasos = ['Tu negocio', 'Tu estilo', 'Servicios y precios', 'Equipo y plan', 'Tus clientes'];
+  /* Cada oficio trae su sistema: al escogerlo se cargan sus servicios, su forma de trabajar, su premio y su ficha */
+  const O = () => OFICIOS[d.tipo] || OFICIOS.otro; const soloTarjeta = () => (d.modo || O().modo) === 'fidelidad';
+  const cargarOficio = () => { const o = O(); d.modo = o.modo || 'citas'; d.fid = { activa: o.fid !== false, meta: o.p?.[0] || 10, premio: o.p?.[1] || 'Servicio gratis', regalo: d.modo === 'citas' ? 2 : o.p?.[2] ?? 1 }; d.conFicha = !!o.f && (!!o.salud || ['tatuajes', 'mascotas', 'veterinaria', 'taller', 'depilacion'].includes(d.tipo)); if (!pq) d.plan = d.modo === 'fidelidad' ? plMin(d.equipo.length) : d.plan === 'Personal' ? 'Pro' : d.plan; cargarLista(); };
+  const cargarLista = () => { const o = O(); d.servicios = soloTarjeta() ? (o.m || []).map(([nombre, precio]) => ({ cat: 'Menú', nombre, dur: 0, precio })) : S.plantilla(d.tipo).length ? S.plantilla(d.tipo) : S.plantilla('otro'); d.equipo.forEach(m => m.sids = null); d._tipo = d.tipo; d._modo = d.modo; };
   const pinta = () => {
     setBrand({ color: d.color, color2: d.color2 });
-    if (!d.servicios || d._tipo !== d.tipo) { d.servicios = S.plantilla(d.tipo); d._tipo = d.tipo; }
+    if (!d.fid || d._tipo !== d.tipo) cargarOficio(); pasos[2] = soloTarjeta() ? 'Tu tarjeta' : 'Servicios y precios';
     el.innerHTML = `<header class="top"><div class="wrap in-top">${paso ? `<button class="ico" data-a="atras">${ic('back')}</button>` : `<a class="ico" href="#/">${ic('x')}</a>`}<div class="g"><div class="b">Crea tu app · ${pasos[paso]}</div><div class="steps" style="margin-top:6px">${pasos.map((_, i) => `<i class="${i <= paso ? 'on' : ''}"></i>`).join('')}</div></div></div></header>
     <main class="wrap" style="padding-bottom:120px">${[p0, p1, p2, p3, p4][paso]()}</main>
     <div class="dock"><div style="max-width:560px;margin:0 auto"><button class="btn w" data-a="sig">${paso === 4 ? ic('bolt', 18) + ' Crear mi app' : 'Continuar ' + ic('next', 16)}</button>${paso === 1 ? '<button class="btn ghost w sm" data-a="sig" style="margin-top:6px;border:0">Saltar, lo hago después</button>' : ''}</div></div>`;
     tilt(el); enlazar(); guardarBorrador();
     if (paso === 0 && !d.nombre) setTimeout(() => $('#d-n')?.focus(), 300);
   };
-  const ICT = { barberia: '💈', unas: '💅', salon: '💇‍♀️', spa: '🧖‍♀️', estetica: '✨', pestanas: '👁️', facial: '🫧', tatuajes: '🖋️', dental: '🦷', fisio: '💪', otro: '📅' };
   const ZONAS = ['San Francisco', 'Obarrio', 'Bella Vista', 'El Cangrejo', 'Costa del Este', 'Punta Pacífica', 'Albrook', 'Condado del Rey', 'Clayton', 'Vía España', 'Vía Argentina', 'Los Pueblos', 'Brisas del Golf', 'San Miguelito', 'Villa Lucre', 'Juan Díaz', 'Tocumen', 'Pedregal', 'Arraiján', 'Vista Alegre', 'La Chorrera', 'Coronado', 'Chame', 'David', 'Santiago', 'Colón', 'Penonomé', 'Las Tablas', 'Chitré', 'Boquete'];
   const sub = n => `<p class="xs mut in" style="margin:2px 0 0">Paso ${n} de 5 · ${['toma menos de 10 minutos', 'todo se puede cambiar después', 'lo puedes ajustar después', 'casi listo', 'último paso'][n - 1]}</p>`;
+  const grupo = () => d._g || OFICIOS[d.tipo]?.g || 'belleza';
   const p0 = () => `<h1 class="in" style="font-size:32px;margin:18px 0 0">Empecemos por lo básico</h1>${sub(1)}
     <div class="in2" style="margin-top:18px"><div class="field"><label>Nombre de tu negocio</label><input id="d-n" value="${esc(d.nombre)}" placeholder="Ej.: Barbería Los Reyes" autocomplete="organization" enterkeyhint="next"></div>
-    <label>¿Qué tipo de negocio es?</label><div class="grid g2" style="margin-bottom:14px">${Object.entries(S.TIPOS).map(([k, v]) => `<button class="chip ${d.tipo === k ? 'on' : ''}" data-tipo="${k}" style="justify-content:flex-start;padding:12px 12px;gap:8px;white-space:normal;text-align:left;line-height:1.2;min-height:52px"><span style="font-size:20px">${ICT[k] || '✨'}</span>${v}</button>`).join('')}</div>
+    <label id="of-l">¿Qué tipo de negocio es?</label>
+    <div class="of-g" role="tablist" aria-labelledby="of-l">${GRUPOS.map(([k, n]) => `<button type="button" role="tab" aria-selected="${grupo() === k}" class="${grupo() === k ? 'on' : ''}" data-grupo="${k}">${n}</button>`).join('')}</div>
+    <div class="of-t">${Object.entries(OFICIOS).filter(([, o]) => o.g === grupo()).map(([k, o]) => `<button type="button" class="${d.tipo === k ? 'on' : ''}" aria-pressed="${d.tipo === k}" data-tipo="${k}">${icoTipo(k)}<span>${esc(o.n)}</span></button>`).join('')}</div>
+    ${OFICIOS[d.tipo]?.g === grupo() ? `<div class="of-s"><div class="row" style="gap:12px;align-items:flex-start"><span class="of-i">${icoTipo(d.tipo, 26)}</span><div class="g"><b>Sistema para ${esc(O().n.toLowerCase())}</b><ul>${(O().nota || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></div>
+      <div class="xs mut" style="margin:14px 0 6px">¿Cómo atiendes?</div><div class="of-m">${[['citas', 'Con cita', 'Agenda y recordatorios'], ['fidelidad', 'Sin cita', 'Solo tarjeta de sellos'], ['ambos', 'Las dos', 'Agenda y sellos en caja']].map(([k, n, t]) => `<button type="button" class="${d.modo === k ? 'on' : ''}" aria-pressed="${d.modo === k}" data-modo="${k}"><b>${n}</b><span>${t}</span></button>`).join('')}</div></div>` : ''}
     <div class="field"><label>País</label><select id="d-pa">${Object.entries(S.PAISES).map(([k, p]) => `<option value="${k}" ${k === d.pais ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select></div>
     <div class="field"><label>¿Dónde queda?</label><input id="d-z" list="d-zl" value="${esc(d.zona)}" placeholder="${d.pais === 'PA' ? 'Ej.: San Francisco' : 'Ciudad y barrio'}" autocomplete="address-level2" enterkeyhint="next"><datalist id="d-zl">${d.pais === 'PA' ? ZONAS.map(z => `<option value="${z}, Panamá">`).join('') : ''}</datalist></div>
-    <div class="field"><label>WhatsApp del negocio</label><input id="d-t" type="tel" inputmode="tel" value="${esc(d.tel)}" placeholder="6000-0000" autocomplete="tel-national" maxlength="16" enterkeyhint="done"><div class="xs mut" style="margin-top:4px">Aquí te avisamos de cada cita nueva.</div></div></div>`;
-  const vista = () => `<div class="cover in" style="margin-top:14px;padding:18px;${d.portada ? `background:linear-gradient(180deg,rgba(10,12,18,.1),rgba(10,12,18,.7)),url(${d.portada}) center/cover` : ''}"><div class="row" style="position:relative;z-index:1">${d.logo ? `<div class="av" style="background:#fff url(${d.logo}) center/contain no-repeat"></div>` : `<div class="av" style="--c:#fff;color:var(--brand)">${esc(ini(d.nombre || 'Tu negocio'))}</div>`}<div class="g"><div class="b">${esc(d.nombre || 'Tu negocio')}</div><div class="xs" style="opacity:.85">${esc(S.TIPOS[d.tipo])}</div></div><span class="btn sm" style="background:#fff;color:#0F1420">Reservar</span></div></div>
+    <div class="field"><label>WhatsApp del negocio</label><input id="d-t" type="tel" inputmode="tel" value="${esc(d.tel)}" placeholder="6000-0000" autocomplete="tel-national" maxlength="16" enterkeyhint="done"><div class="xs mut" style="margin-top:4px">${soloTarjeta() ? 'Para escribirte lo importante de tu cuenta.' : 'Aquí te avisamos de cada cita nueva.'}</div></div></div>`;
+  const vista = () => `<div class="cover in" style="margin-top:14px;padding:18px;${d.portada ? `background:linear-gradient(180deg,rgba(10,12,18,.1),rgba(10,12,18,.7)),url(${d.portada}) center/cover` : ''}"><div class="row" style="position:relative;z-index:1">${d.logo ? `<div class="av" style="background:#fff url(${d.logo}) center/contain no-repeat"></div>` : `<div class="av" style="--c:#fff;color:var(--brand)">${esc(ini(d.nombre || 'Tu negocio'))}</div>`}<div class="g"><div class="b">${esc(d.nombre || 'Tu negocio')}</div><div class="xs" style="opacity:.85">${esc(S.TIPOS[d.tipo])}</div></div><span class="btn sm" style="background:#fff;color:#0F1420">${soloTarjeta() ? 'Mi tarjeta' : 'Reservar'}</span></div></div>
     <p class="xs mut c" style="margin:6px 0 0">Así te ven tus clientes</p>`;
   const p1 = () => `<h1 class="in" style="font-size:32px;margin:18px 0 0">Tu marca</h1>${sub(2)}${vista()}
     <label class="card in2" style="margin-top:16px;display:flex;align-items:center;gap:12px;cursor:pointer;${d.logo ? '' : 'border:2px dashed var(--brand)'}"><span style="flex:none;width:56px;height:56px;border-radius:16px;display:grid;place-items:center;${d.logo ? `background:#fff url(${d.logo}) center/contain no-repeat;border:1px solid var(--line)` : 'background:var(--grad);color:var(--ink)'}">${d.logo ? '' : ic('camera', 24)}</span><span class="g"><b>${d.logo ? 'Cambiar logo' : 'Sube tu logo'}</b><span class="xs mut" style="display:block">${d.logo ? 'Tomamos tus colores de tu logo ✓' : 'Tomamos tus colores de ahí, automático'}</span></span><input type="file" accept="image/*" id="d-lf" hidden></label>
-    <h3 style="margin:18px 0 8px">Colores</h3><div class="row in2" style="gap:8px;flex-wrap:wrap">${PALETAS.map(([a, b], i) => `<button data-pal="${i}" aria-label="Colores ${i + 1}" style="width:40px;height:40px;border-radius:50%;cursor:pointer;padding:0;background:linear-gradient(135deg,${b},${a});border:${d.color === a ? '3px solid #0F1420' : '1px solid var(--line)'}"></button>`).join('')}</div>
+    <h3 style="margin:18px 0 8px">Colores</h3><div class="row in2" style="gap:8px;flex-wrap:wrap">${PALETAS.map(([a, b], i) => `<button data-pal="${i}" aria-label="Colores ${i + 1}" style="width:40px;height:40px;border-radius:50%;cursor:pointer;padding:0;background:${a};border:${d.color === a ? '3px solid #17140F' : '1px solid var(--line)'}"></button>`).join('')}</div>
     <details class="in2" style="margin-top:8px"><summary class="xs mut" style="cursor:pointer">Escoger mis colores exactos</summary><div class="grid g2" style="margin-top:8px"><div class="field"><label>Principal</label><input id="d-c" type="color" value="${d.color}" style="height:46px;padding:6px"></div><div class="field"><label>Secundario</label><input id="d-c2" type="color" value="${d.color2}" style="height:46px;padding:6px"></div></div></details>
     <h3 style="margin:18px 0 8px">Estilo de tu app</h3>${pickerEstilos(d.estilo || S.estiloDe(d.tipo), d.nombre || 'Tu negocio')}
     <label class="card flat in3" style="margin-top:14px;display:flex;align-items:center;gap:12px;cursor:pointer"><span class="ico" style="flex:none">${ic('plus', 18)}</span><span class="g"><b>${d.portada ? 'Cambiar foto de portada' : 'Foto de portada'}</b> <span class="xs mut">(opcional) · tu local o tu mejor trabajo</span></span><input type="file" accept="image/*" id="d-pf" hidden></label>`;
@@ -136,13 +145,24 @@ function nuevo(el) {
   /* Borrador: si el dueño se sale a mitad, al volver sigue donde iba */
   const BOR = 'glow.borrador';
   const guardarBorrador = () => { if (!publico) return; try { localStorage.setItem(BOR, JSON.stringify({ d, paso, t: Date.now() })); } catch (e) { try { localStorage.setItem(BOR, JSON.stringify({ d: { ...d, logo: '', portada: '' }, paso, t: Date.now() })); } catch (x) {} } };
-  const p2 = () => `<h1 class="in" style="font-size:30px;margin:18px 0 0">Tus servicios y precios</h1>${sub(3)}<p class="mut in" style="margin-top:8px">Te pusimos una lista típica de ${esc(S.TIPOS[d.tipo].toLowerCase())}. Cambia nombres, minutos y precios a los tuyos, borra o agrega.</p>
+  /* Premio de la tarjeta de sellos (para todos los que la usan) */
+  const premioCard = () => `<div class="card flat in2" style="margin-top:14px"><div class="row sp"><div><b>Tarjeta de fidelidad</b><div class="xs mut">Vive en el celular de tu cliente. Suma un sello por ${esc((O().por || 'cada visita').replace(/^cada /, 'cada '))}.</div></div>${soloTarjeta() ? '' : `<button type="button" class="switch ${d.fid.activa ? 'on' : ''}" role="switch" aria-checked="${d.fid.activa}" aria-label="Usar tarjeta de fidelidad" data-fidon="1"></button>`}</div>
+    ${d.fid.activa || soloTarjeta() ? `<div class="field" style="margin-top:14px"><label for="d-fp">¿Qué gana al completarla?</label><input id="d-fp" value="${esc(d.fid.premio)}" maxlength="60" placeholder="Ej.: Café gratis"></div>
+    <label>¿Con cuántos sellos?</label><div class="of-n">${[5, 6, 8, 10, 12].map(n => `<button type="button" class="${+d.fid.meta === n ? 'on' : ''}" aria-pressed="${+d.fid.meta === n}" data-meta="${n}">${n}</button>`).join('')}</div>
+    <label style="margin-top:12px">Sellos de regalo al empezar</label><div class="of-n">${[0, 1, 2].map(n => `<button type="button" class="${+d.fid.regalo === n ? 'on' : ''}" aria-pressed="${+d.fid.regalo === n}" data-regalo="${n}">${n || 'Ninguno'}</button>`).join('')}</div>` : ''}</div>`;
+  const fichaCard = () => !O().f || soloTarjeta() ? '' : `<div class="card flat in2" style="margin-top:12px"><div class="row sp"><div><b>${esc(S.PLANTILLAS_FICHA[O().f].nombre)}</b><div class="xs mut">Tu ${esc(S.voz({ tipo: d.tipo }, 'cliente').toLowerCase())} responde y firma una sola vez, antes de su primera cita. Solo lo ve tu equipo.</div></div><button type="button" class="switch ${d.conFicha ? 'on' : ''}" role="switch" aria-checked="${d.conFicha}" aria-label="Pedir la ficha" data-fichaon="1"></button></div>
+    ${d.conFicha ? `<ul class="of-q">${S.PLANTILLAS_FICHA[O().f].preguntas.map(([q]) => `<li>${esc(q)}</li>`).join('')}</ul>` : ''}</div>`;
+  const pTarjeta = () => `<h1 class="in" style="font-size:30px;margin:18px 0 0">Tu tarjeta de sellos</h1>${sub(3)}${premioCard()}
+    <h3 style="margin:22px 0 4px">Lo que vendes <span class="xs mut">(opcional)</span></h3><p class="xs mut" style="margin:0 0 10px">Tus clientes lo ven como tu menú. Los precios son ejemplos: pon los tuyos.</p>
+    <div class="col">${d.servicios.map((x, i) => `<div class="row" style="gap:8px"><input class="g" aria-label="Producto ${i + 1}" data-sv="${i}|nombre" value="${esc(x.nombre)}" placeholder="Producto"><span class="mut">$</span><input aria-label="Precio de ${esc(x.nombre || 'producto')}" data-sv="${i}|precio" type="number" step="0.25" min="0" value="${x.precio}" style="width:86px;flex:none"><button class="ico" aria-label="Quitar" data-del="${i}">${ic('trash', 16)}</button></div>`).join('')}</div>
+    <button class="btn ghost w" data-a="addsv" style="margin-top:10px">${ic('plus', 16)} Agregar producto</button>`;
+  const p2 = () => soloTarjeta() ? pTarjeta() : `<h1 class="in" style="font-size:30px;margin:18px 0 0">Tus servicios y precios</h1>${sub(3)}<p class="mut in" style="margin-top:8px">Te pusimos una lista típica de ${esc(S.TIPOS[d.tipo].toLowerCase())} con precios de ejemplo. Cambia nombres, minutos y precios a los tuyos, borra o agrega.</p>
     <div class="card flat in2" style="margin-top:14px"><div class="b sm">¿Le sumas ${esc(S.PAISES[d.pais]?.impuesto || 'impuesto')} a esos precios?</div><div class="seg" style="margin-top:10px"><button type="button" class="${d.impAparte ? '' : 'on'}" data-imp="0">No, son precios finales</button><button type="button" class="${d.impAparte ? 'on' : ''}" data-imp="1">Sí, va aparte</button></div><div class="xs mut" style="margin-top:8px">Lo cambias después en Ajustes. Si tienes duda, pregúntale a tu contador.</div></div>
     ${ia ? `<label class="card in2" style="margin-top:14px;display:flex;align-items:center;gap:12px;cursor:pointer;border:2px dashed var(--brand)"><span class="ico" style="flex:none;width:46px;height:46px;background:var(--grad);color:var(--ink);border:0">${ic('camera', 22)}</span><span class="g"><b>Toma o sube fotos de tu lista de precios</b><span class="xs mut" style="display:block">Si tiene varias páginas, escógelas todas (hasta 6). La leemos y llenamos tus servicios solos.</span></span><input type="file" id="d-foto" accept="image/*" multiple hidden></label>
     <p class="xs mut c in2" style="margin:8px 0 0">o escríbelos tú abajo</p>` : ''}
     <div class="col in2" style="margin-top:10px;gap:8px">${d.servicios.map((x, i) => `<div class="card flat" style="padding:10px"><div class="row"><input data-sv="${i}|nombre" value="${esc(x.nombre)}" placeholder="Servicio" style="padding:10px"><button class="ico" data-del="${i}" style="width:36px;height:36px">${ic('trash', 16)}</button></div>
       <div class="grid" style="margin-top:8px;gap:8px;grid-template-columns:1.3fr 1fr 1fr"><input data-sv="${i}|cat" value="${esc(x.cat)}" placeholder="Categoría" style="padding:9px;font-size:13px"><div class="row" style="gap:4px"><input data-sv="${i}|dur" type="number" step="5" value="${x.dur}" style="padding:9px;font-size:13px"><span class="xs mut">min</span></div><div class="row" style="gap:4px"><span class="xs mut">$</span><input data-sv="${i}|precio" type="number" step="0.5" value="${x.precio}" style="padding:9px;font-size:13px"></div></div></div>`).join('')}</div>
-    <button class="btn ghost w" data-a="addsv" style="margin-top:10px">${ic('plus', 16)} Agregar servicio</button>`;
+    <button class="btn ghost w" data-a="addsv" style="margin-top:10px">${ic('plus', 16)} Agregar servicio</button>${fichaCard()}${premioCard()}`;
   const plMin = n => n <= 1 ? 'Personal' : n <= 5 ? 'Básico' : n <= 12 ? 'Pro' : 'Business';
   const COLS = ['#FF7A59', '#7C5CFF', '#2EC5FF', '#3DDC97', '#FFB547', '#FF5C8A'];
   const totalSv = () => (d.servicios || []).length;
@@ -154,10 +174,10 @@ function nuevo(el) {
       <div class="card flat in2" style="margin-top:10px;padding:6px 12px">${d.equipo.map((m, i) => `<div class="row" style="gap:10px;padding:8px 0;${i ? 'border-top:1px solid var(--line)' : ''};align-items:center">
           <span class="av" style="flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:${COLS[i % COLS.length]}">${esc((m.nombre.trim()[0] || String(i + 1)).toUpperCase())}</span>
           <div class="g" style="min-width:0"><input data-eq="${i}|nombre" value="${esc(m.nombre)}" placeholder="${i === 0 ? 'Tu nombre o el de la persona 1' : ['Ej.: Andrés', 'Ej.: María', 'Ej.: José', 'Ej.: Ana', 'Ej.: Luis'][(i - 1) % 5]}" style="padding:10px;width:100%">
-            ${!d.mismoServ && varios ? `<button type="button" class="xs" data-sv-p="${i}" style="all:unset;cursor:pointer;margin-top:6px;display:inline-flex;gap:6px;align-items:center;color:var(--brand);font-weight:700">${ic('scissors', 13)} ${cuantos(m) === totalSv() ? 'Hace todos los servicios' : `Hace ${cuantos(m)} de ${totalSv()} servicios`} ›</button>` : ''}</div>
+            ${!d.mismoServ && varios && !soloTarjeta() ? `<button type="button" class="xs" data-sv-p="${i}" style="all:unset;cursor:pointer;margin-top:6px;display:inline-flex;gap:6px;align-items:center;color:var(--brand);font-weight:700">${ic('scissors', 13)} ${cuantos(m) === totalSv() ? 'Hace todos los servicios' : `Hace ${cuantos(m)} de ${totalSv()} servicios`} ›</button>` : ''}</div>
           ${d.comDistinta && varios ? `<div class="row" style="gap:2px;flex:none"><input data-eq="${i}|comision" type="number" min="0" max="100" step="5" value="${m.comision}" style="width:58px;padding:9px 4px;text-align:center"><span class="xs mut">%</span></div>` : ''}
         </div>`).join('')}</div>
-      ${varios ? `<div class="card flat in2" style="margin-top:10px"><b>¿Qué servicios hace cada uno?</b>${seg('ms', [['1', 'Todos hacen todo'], ['0', 'Cada uno lo suyo']], d.mismoServ ? '1' : '0')}
+      ${varios && !soloTarjeta() ? `<div class="card flat in2" style="margin-top:10px"><b>¿Qué servicios hace cada uno?</b>${seg('ms', [['1', 'Todos hacen todo'], ['0', 'Cada uno lo suyo']], d.mismoServ ? '1' : '0')}
         ${d.mismoServ ? '' : '<div class="xs mut" style="margin-top:8px">Toca “Hace todos los servicios” debajo de cada nombre para escoger. Tus clientes solo verán con esa persona lo que hace.</div>'}</div>
       <div class="card flat in2" style="margin-top:10px"><b>Comisión del equipo</b><div class="xs mut">Lo que le toca a cada uno de lo que cobra. El panel te saca la cuenta de cuánto pagarle.</div>${seg('cd', [['0', 'Igual para todos'], ['1', 'Distinta por persona']], d.comDistinta ? '1' : '0')}
         ${d.comDistinta ? '' : `<div class="row" style="gap:8px;margin-top:10px;align-items:center"><input type="range" id="d-com" min="0" max="100" step="5" value="${d.comision}" class="g"><b id="d-comv" style="min-width:44px;text-align:right">${d.comision}%</b></div>`}</div>` : ''}`; };
@@ -187,10 +207,10 @@ function nuevo(el) {
     return `<h1 class="in" style="font-size:30px;margin:18px 0 0">Trae a tus clientes</h1>${sub(5)}<p class="mut in" style="margin-top:8px">Opcional. Con tu lista desde el día 1 les mandas recordatorios y promociones. Escoge la forma más fácil:</p>
     ${n ? `<div class="pill ok in2" style="margin-top:12px">${ic('check', 14)} ${n} cliente${n === 1 ? '' : 's'} listo${n === 1 ? '' : 's'} para importar</div>` : ''}
     <div class="col in2" style="margin-top:14px;gap:8px">
-      ${hayContactos() ? op('contactos', '📇', 'Escoger de mis contactos', 'Marca a tus clientes en tu celular') : ''}
-      ${ia ? op('foto', '📷', 'Foto de mi libreta o lista', 'La leemos y sacamos nombres y teléfonos', '<input type="file" id="d-clfoto" accept="image/*" multiple hidden>') : ''}
-      ${op('archivo', '📄', 'Subir archivo', 'Excel guardado como CSV, o contactos exportados (.vcf)', '<input type="file" id="d-cf" accept=".csv,.txt,.vcf,text/csv,text/vcard" hidden>')}
-      ${op('escribir', '✍️', 'Escribir o pegar', 'Una persona por línea: nombre, teléfono')}
+      ${hayContactos() ? op('contactos', ic('users'), 'Escoger de mis contactos', 'Marca a tus clientes en tu celular') : ''}
+      ${ia ? op('foto', ic('camera'), 'Foto de mi libreta o lista', 'La leemos y sacamos nombres y teléfonos', '<input type="file" id="d-clfoto" accept="image/*" multiple hidden>') : ''}
+      ${op('archivo', ic('copy'), 'Subir archivo', 'Excel guardado como CSV, o contactos exportados (.vcf)', '<input type="file" id="d-cf" accept=".csv,.txt,.vcf,text/csv,text/vcard" hidden>')}
+      ${op('escribir', ic('edit'), 'Escribir o pegar', 'Una persona por línea: nombre, teléfono')}
     </div>
     <textarea id="d-cl" rows="7" class="in2" style="margin-top:12px;${n || d.verCl ? '' : 'display:none'}" placeholder="María Pérez, 6123-4567&#10;José Ríos, 6987-6543">${esc(d.clientes)}</textarea>
     <p class="xs dim in3" style="margin-top:10px">¿Sin tiempo ahora? Toca <b>Crear mi app</b> y lo haces luego en Clientes → Importar.</p>
@@ -198,34 +218,40 @@ function nuevo(el) {
   /* Agrega personas a la lista sin repetir (por teléfono o nombre) */
   const agregarCl = filas => { const ya = new Set(lineasCl().map(l => l.toLowerCase().replace(/\D/g, '') || l.toLowerCase())); let k = 0;
     const nuevas = filas.filter(([nm]) => nm && nm.trim().length > 1).map(([nm, tel = '']) => `${nm.trim()}, ${tel.trim()}`.replace(/, $/, '')).filter(l => { const key = l.toLowerCase().replace(/\D/g, '') || l.toLowerCase(); if (ya.has(key)) return false; ya.add(key); k++; return true; });
-    d.clientes = [...lineasCl(), ...nuevas].join('\n'); d.verCl = true; pinta(); toast(k ? `Agregamos ${k} cliente${k === 1 ? '' : 's'} ✨` : 'Esos clientes ya estaban en la lista', k ? 'check' : 'x'); };
+    d.clientes = [...lineasCl(), ...nuevas].join('\n'); d.verCl = true; pinta(); toast(k ? `Agregamos ${k} cliente${k === 1 ? '' : 's'}` : 'Esos clientes ya estaban en la lista', k ? 'check' : 'x'); };
   const desdeVcf = txt => txt.split(/END:VCARD/i).map(c => [(/^FN[^:]*:(.+)$/im.exec(c) || [])[1] || '', (/^TEL[^:]*:(.+)$/im.exec(c) || [])[1] || '']).filter(([nm]) => nm);
   const desdeCsv = txt => txt.split(/\r?\n/).map(l => l.split(/[,;\t]/).map(z => z.replace(/^"|"$/g, '').trim())).filter(l => l[0] && !/^nombre$/i.test(l[0]))
     .map(l => { const tel = l.find(z => /\d{3,}[\s-]?\d{3,}/.test(z)) || ''; const nm = l.filter(z => z && z !== tel && !/@/.test(z)).slice(0, 2).join(' '); return [nm, tel]; });
   const listo = (t, n) => {
     if (publico) sessionStorage.setItem('glow.dueno.' + t.id, 1); // acaba de crear su cuenta: entra directo a su panel, sin pedirle un PIN que apenas vio
-    el.innerHTML = `<main class="wrap c" style="padding-top:50px"><div class="orb tilt in" style="width:200px"><div class="ring"></div><div class="core"></div><div class="glyph" style="font-size:44px">${esc(ini(t.nombre))}</div></div>
-      <h1 class="in2" style="font-size:34px">¡${esc(t.nombre)} ya tiene su app!</h1><p class="mut in2">${S.services(t.id).length} servicios, ${S.staff(t.id).length} en el equipo${n ? ` y ${n} clientes importados` : ''}.${publico ? '' : ` PIN del dueño: <b>${S.staff(t.id)[0]?.pin}</b>`}${t.invitacion && !publico ? `<br>Código para conectar la cuenta del dueño: <b style="letter-spacing:.15em">${esc(t.invitacion)}</b>` : ''}</p>
+    el.innerHTML = `<main class="wrap c" style="padding-top:50px">${t.logo ? `<div class="av lg" style="margin:0 auto 18px;background:#fff url(${t.logo}) center/contain no-repeat;border:1px solid var(--line)"></div>` : `<div class="av lg" style="margin:0 auto 18px">${esc(ini(t.nombre))}</div>`}
+      <h1 class="in2" style="font-size:34px">${esc(t.nombre)} ya tiene su ${S.conCitas(t) ? 'app' : 'tarjeta'}</h1><p class="mut in2">${S.conCitas(t) ? `${S.services(t.id).length} servicios, ${S.staff(t.id).length} en el equipo` : `${esc(t.fidelidad.premio)} al juntar ${t.fidelidad.meta} sellos`}${n ? ` y ${n} clientes importados` : ''}.${publico ? '' : ` PIN del dueño: <b>${S.staff(t.id)[0]?.pin}</b>`}${t.invitacion && !publico ? `<br>Código para conectar la cuenta del dueño: <b style="letter-spacing:.15em">${esc(t.invitacion)}</b>` : ''}</p>
       ${publico ? `<div class="card flat in3" style="margin-top:14px"><div class="sm mut">Tu PIN para entrar al panel</div><div style="font-size:38px;font-weight:800;letter-spacing:.22em;margin:4px 0 4px .22em">${esc(S.staff(t.id)[0]?.pin || '')}</div><div class="xs mut">Tómale captura. Lo cambias cuando quieras en Equipo.</div></div>` : ''}
       <div class="card flat in3" style="margin-top:16px;text-align:left"><div class="b">${S.cuotaInst(t) ? 'Siguiente paso: la instalación ' + S.INST_NOMBRE[t.cobro.inst] : publico ? 'Último paso: activa tus ' + S.PRUEBA_DIAS + ' días gratis' : 'Tu prueba gratis de ' + S.PRUEBA_DIAS + ' días ya empezó'}</div>${publico && !S.cuotaInst(t) ? `<div class="sm mut" style="margin-top:4px">Tu página se abre a tus clientes cuando verificas tu tarjeta en tu panel ($1 que se descuenta de tu primer mes). Hoy no se cobra tu plan.</div><a class="btn w" style="margin-top:10px" href="#/s/${t.slug}/panel/plan">${ic('lock', 17)} Activar mi prueba</a>` : ''}<div class="sm mut" style="margin-top:4px">${S.cuotaInst(t) ? `Te escribimos por WhatsApp para dejar todo listo. La instalación es de ${S.money(S.cuotaInst(t))} con tarjeta o transferencia. Cuando tu app quede en línea tienes ${S.PRUEBA_DIAS} días gratis antes del primer cobro` : `Tu plan ${esc(t.plan)} se cobra desde el ${esc(S.fechaTxt(t.cobro.prueba))}`}${t.cobro?.mesGratis ? ', y tu primer mes es gratis' : ''}. Primer mes: ${S.money(S.primerMes(t))}.</div></div>
-      <div class="col in3" style="margin-top:20px"><a class="btn w" href="#/s/${t.slug}">${ic('user', 18)} Ver la app de mis clientes</a><a class="btn ghost w" href="#/s/${t.slug}/panel">${ic('chart', 18)} Ir a mi panel</a>${publico ? '' : '<a class="btn ghost w" href="#/glow">Volver al panel Glow</a>'}</div></main>`;
+      <div class="col in3" style="margin-top:20px"><a class="btn w" href="#/s/${t.slug}">${ic('user', 18)} ${S.conCitas(t) ? 'Ver la app de mis clientes' : 'Ver mi tarjeta'}</a><a class="btn ghost w" href="#/s/${t.slug}/panel">${ic('chart', 18)} Ir a mi panel</a>${publico ? '' : '<a class="btn ghost w" href="#/glow">Volver al panel Glow</a>'}</div></main>`;
     tilt(el); confetti([t.color2, t.color, '#0F1420']);
   };
   const leer = () => { const v = k => $(k)?.value;
     if (paso === 0) { d.nombre = (v('#d-n') || '').trim(); d.zona = v('#d-z') || ''; d.pais = v('#d-pa') || d.pais; d.tel = v('#d-t') || ''; }
     if (paso === 1) { d.color = v('#d-c') || d.color; d.color2 = v('#d-c2') || d.color2; }
+    if (paso === 2 && $('#d-fp')) d.fid.premio = v('#d-fp').trim() || d.fid.premio;
     if (paso === 2) $$('[data-sv]').forEach(i => { const [n, k] = i.dataset.sv.split('|'); d.servicios[+n][k] = ['dur', 'precio'].includes(k) ? +i.value || 0 : i.value; });
     if (paso === 3) $$('[data-eq]').forEach(i => { const [n, k] = i.dataset.eq.split('|'); d.equipo[+n][k] = k === 'comision' ? Math.min(100, Math.max(0, +i.value || 0)) : i.value; });
     if (paso === 4 && $('#d-cl')) d.clientes = v('#d-cl') || ''; };
   const enlazar = () => {
     const lf = $('#d-lf'), pf = $('#d-pf'), cf = $('#d-cf');
-    if (lf) lf.onchange = async e => { leer(); d.logo = await leerImagen(e.target.files[0], 400, .85); const c = await coloresDeLogo(d.logo); if (c) { d.color = c[0]; if (c[1]) d.color2 = c[1]; toast('Tomamos los colores de tu logo 🎨', 'check'); } pinta(); };
+    if (lf) lf.onchange = async e => { leer(); d.logo = await leerImagen(e.target.files[0], 400, .85); const c = await coloresDeLogo(d.logo); if (c) { d.color = c[0]; if (c[1]) d.color2 = c[1]; toast('Tomamos los colores de tu logo', 'check'); } pinta(); };
     if (pf) pf.onchange = async e => { leer(); d.portada = await leerImagen(e.target.files[0], 1400, .75); pinta(); };
   };
   el.onclick = async e => {
-    const x = e.target.closest('[data-a],[data-tipo],[data-pal],[data-plan],[data-inst],[data-del],[data-est],[data-sv-p],[data-ms],[data-imp],[data-cd],[data-cl]'); if (!x) return; vibrar(8); leer();
+    const x = e.target.closest('[data-a],[data-tipo],[data-grupo],[data-modo],[data-meta],[data-regalo],[data-fidon],[data-fichaon],[data-pal],[data-plan],[data-inst],[data-del],[data-est],[data-sv-p],[data-ms],[data-imp],[data-cd],[data-cl]'); if (!x) return; vibrar(8); leer();
     if (x.dataset.est) { d.estilo = x.dataset.est; return pinta(); }
-    if (x.dataset.tipo) { d.tipo = x.dataset.tipo; return pinta(); }
+    const quieta = () => { const y = scrollY; pinta(); scrollTo(0, y); };
+    if (x.dataset.grupo) { d._g = x.dataset.grupo; return quieta(); }
+    if (x.dataset.tipo) { d.tipo = x.dataset.tipo; d.estilo = ''; d._g = ''; cargarOficio(); return quieta(); }
+    if (x.dataset.modo) { const antes = soloTarjeta(); d.modo = x.dataset.modo; if (d.modo !== 'citas') d.fid.activa = true; if (antes !== soloTarjeta()) cargarLista(); return quieta(); }
+    if (x.dataset.meta) { d.fid.meta = +x.dataset.meta; return quieta(); } if (x.dataset.regalo) { d.fid.regalo = +x.dataset.regalo; return quieta(); }
+    if (x.dataset.fidon) { d.fid.activa = !d.fid.activa; return quieta(); } if (x.dataset.fichaon) { d.conFicha = !d.conFicha; return quieta(); }
     if (x.dataset.pal) { [d.color, d.color2] = PALETAS[+x.dataset.pal]; return pinta(); }
     if (x.dataset.plan) { d.plan = x.dataset.plan; return pinta(); }
     if (x.dataset.a === 'eq+') { if (d.equipo.length >= 30) return; d.equipo.push({ nombre: '', sids: null, comision: d.comision }); d.plan = S.PLANES.find(P => P.k === d.plan && (P.pros || 99) >= d.equipo.length) ? d.plan : plMin(d.equipo.length); pinta(); $$('[data-eq$="|nombre"]').pop()?.focus(); return; }
@@ -238,18 +264,18 @@ function nuevo(el) {
     if (x.dataset.cd) { d.comDistinta = x.dataset.cd === '1'; if (!d.comDistinta) d.equipo.forEach(m => m.comision = d.comision); return pinta(); }
     if (x.dataset.inst) { d.inst = x.dataset.inst; return pinta(); }
     if (x.dataset.del) { d.servicios.splice(+x.dataset.del, 1); d.equipo.forEach(m => m.sids = null); return pinta(); }
-    if (x.dataset.a === 'addsv') { d.servicios.push({ cat: d.servicios[0]?.cat || 'Servicios', nombre: '', dur: 30, precio: 10 }); pinta(); $$('[data-sv$="|nombre"]').pop()?.focus(); return; }
+    if (x.dataset.a === 'addsv') { d.servicios.push({ cat: d.servicios[0]?.cat || 'Servicios', nombre: '', dur: soloTarjeta() ? 0 : 30, precio: soloTarjeta() ? 0 : 10 }); pinta(); $$('[data-sv$="|nombre"]').pop()?.focus(); return; }
     if (x.dataset.a === 'atras') { paso--; return pinta(); }
     if (x.dataset.a === 'sig') {
       if (paso === 0 && d.nombre.length < 2) return toast('Escribe el nombre del negocio', 'store');
-      if (paso === 2) { d.servicios = d.servicios.filter(z => z.nombre.trim()); if (!d.servicios.length) return toast('Agrega al menos un servicio', 'scissors'); }
+      if (paso === 2) { d.servicios = d.servicios.filter(z => z.nombre.trim()); if (!d.servicios.length && !soloTarjeta()) return toast('Agrega al menos un servicio', 'scissors'); }
       if (paso === 3) { d.equipo.forEach((m, i) => { m.nombre = m.nombre.trim() || (i === 0 ? 'Dueño' : 'Persona ' + (i + 1)); }); const P = S.PLANES.find(z => z.k === d.plan); if (P?.pros && d.equipo.length > P.pros) { d.plan = plMin(d.equipo.length); toast(`Con ${d.equipo.length} personas te toca el plan ${d.plan}`, 'check'); return pinta(); } }
       if (paso < 4) { paso++; return pinta(); }
       if (publico && !$('#d-acepto')?.checked) { $('#d-acepto')?.focus(); return toast('Acepta los Términos del servicio para crear tu app', 'x'); }
       const eq = d.equipo.map(m => m.nombre.trim()).filter(Boolean);
       try {
         let ref = ''; try { ref = localStorage.getItem('glow.ref') || ''; } catch (e) {}
-        const t = S.crearNegocio({ ...d, equipo: eq.length ? eq : ['Dueño'], servicios: d.servicios, ref });
+        const t = S.crearNegocio({ ...d, fid: { ...d.fid, revisada: true }, equipo: eq.length ? eq : ['Dueño'], servicios: d.servicios, ref });
         try { localStorage.removeItem('glow.ref'); } catch (e) {}
         S.saveTenant({ id: t.id, logo: d.logo, portada: d.portada, modoInicio: true, ...(d.impAparte ? {} : { impuesto: { ...t.impuesto, tasa: 0 } }) });
         const svs = S.services(t.id); S.staff(t.id).forEach((m, i) => { const q = d.equipo[i]; if (!q) return; // qué hace cada uno y su comisión
@@ -298,7 +324,7 @@ function nuevo(el) {
       const j = await r.json().catch(() => ({}));
       if (j.error === 'sin-ia') throw new Error('La lectura de fotos se activa muy pronto. Por ahora escríbelos abajo.');
       if (!r.ok || !j.servicios?.length) throw new Error(j.error || 'No pudimos leer la foto. Intenta con otra o escríbelos abajo.');
-      d.servicios = j.servicios; pinta(); toast(`Encontramos ${j.servicios.length} servicios. Revisa precios y minutos ✨`, 'check');
+      d.servicios = j.servicios; pinta(); toast(`Encontramos ${j.servicios.length} servicios. Revisa precios y minutos`, 'check');
     } catch (err) { lbl.innerHTML = antes; lbl.style.pointerEvents = ''; toast(err.message, 'x'); }
   };
   pinta();
@@ -307,7 +333,7 @@ function nuevo(el) {
 
 /* ===== Panel de anuncios de Glow: 2 cupos por semana para cada tipo de negocio ===== */
 const PLANES_AD = { Semana: 15, Quincena: 25, Mes: 45 };
-const TIPOS_AD = [['barberia', 'Barberías', '✂️'], ['salon', 'Salones', '💇'], ['unas', 'Uñas', '💅'], ['spa', 'Spa', '🌿'], ['estetica', 'Estética', '✨'], ['pestanas', 'Cejas y pestañas', '👁️'], ['facial', 'Faciales', '🫧'], ['tatuajes', 'Tatuajes', '🖋️']];
+const TIPOS_AD = [['barberia', 'Barberías', ''], ['salon', 'Salones', ''], ['unas', 'Uñas', ''], ['spa', 'Spa', ''], ['estetica', 'Estética', ''], ['pestanas', 'Cejas y pestañas', ''], ['facial', 'Faciales', ''], ['tatuajes', 'Tatuajes', '']];
 function anuncios(el) {
   const pintar = () => {
     let ads = {}; try { ads = JSON.parse(localStorage.getItem('glow.ads') || '{}'); } catch (e) {}
@@ -384,7 +410,7 @@ function cobros(el) {
   const datosF = async tid => { if (!(tid in fDatos)) fDatos[tid] = N.activa() ? await N.leerPrivado(tid, 'facturacion') : null; return fDatos[tid]; };
   function facturasHtml() {
     const ps = delMes(); const falta = ps.filter(p => !p.factura).length;
-    return `<div class="card flat in3" style="margin-top:12px"><div class="row sp wrapx"><div><h3 style="margin:0">${ic('copy', 18)} Facturas de ${mesTxt(fMes)}</h3><div class="xs mut">${ps.length ? `${ps.length} pago${ps.length > 1 ? 's' : ''} · ${falta ? falta + ' por facturar' : 'todas facturadas ✦'}` : 'Sin pagos este mes'}</div></div>
+    return `<div class="card flat in3" style="margin-top:12px"><div class="row sp wrapx"><div><h3 style="margin:0">${ic('copy', 18)} Facturas de ${mesTxt(fMes)}</h3><div class="xs mut">${ps.length ? `${ps.length} pago${ps.length > 1 ? 's' : ''} · ${falta ? falta + ' por facturar' : 'todas facturadas'}` : 'Sin pagos este mes'}</div></div>
       <div class="row"><button class="ico" data-fmes="-1" aria-label="Mes anterior">‹</button><button class="ico" data-fmes="1" aria-label="Mes siguiente">›</button>${ps.length ? `<button class="btn ghost sm" data-fcsv>Descargar para la contadora</button>` : ''}</div></div>
       ${ps.map(p => { const t = S.tenant(p.tid); return `<div class="li"><div class="g"><div class="sm b">${esc(t?.nombre || p.tid)}</div><div class="xs mut">${esc(p.fecha.slice(0, 10))} · ${esc(conceptoF(p, t))} · ${esc(p.metodo)}</div></div><b>${S.money(p.monto)}</b>
         <button class="btn ghost sm" data-fcopia="${p.id}">Copiar datos</button>${p.factura ? `<span class="pill ok" title="Factura ${esc(p.factura)}">Facturada</span>` : `<button class="btn sm" data-fhecha="${p.id}">Ya la emití</button>`}</div>`; }).join('')}
@@ -393,11 +419,11 @@ function cobros(el) {
   async function copiarFactura(id) {
     const p = S.pagos().find(x => x.id === id); const t = S.tenant(p.tid); const f = await datosF(p.tid);
     const txt = [`Cliente: ${f?.nombre || t?.nombre || ''}`, `RUC/cédula: ${f?.ruc ? f.ruc + (f.dv ? ' DV ' + f.dv : '') : '⚠️ falta (pídeselo al salón)'}`, `Correo: ${f?.correo || '—'}`, `Concepto: ${conceptoF(p, t)}`, `Monto: ${S.money(p.monto)}`, `Pagado: ${p.fecha.slice(0, 10)} por ${p.metodo}`].join('\n');
-    navigator.clipboard?.writeText(txt).then(() => toast(f?.ruc ? 'Datos copiados ✦' : 'Copiado, pero falta el RUC del salón', f?.ruc ? 'check' : 'x'), () => sheet(`<h2>Datos de la factura</h2><pre style="white-space:pre-wrap">${esc(txt)}</pre>`));
+    navigator.clipboard?.writeText(txt).then(() => toast(f?.ruc ? 'Datos copiados' : 'Copiado, pero falta el RUC del salón', f?.ruc ? 'check' : 'x'), () => sheet(`<h2>Datos de la factura</h2><pre style="white-space:pre-wrap">${esc(txt)}</pre>`));
   }
   function marcarFactura(id) {
     sheet(`<h2>Factura emitida</h2><p class="mut sm">Escribe el número de la factura que te dio el Facturador de la DGI.</p><div class="field"><label>N.º de factura</label><input id="fx-num" inputmode="numeric" autofocus></div><button class="btn w" id="fx-ok">${ic('check', 16)} Guardar</button>`);
-    $('#fx-ok').onclick = () => { const n = $('#fx-num').value.trim(); if (!n) return toast('Escribe el número', 'x'); S.guardar('pagos', { id, factura: n, facturadaEn: new Date().toISOString() }); closeSheet(); toast('Marcada como facturada ✦', 'check'); };
+    $('#fx-ok').onclick = () => { const n = $('#fx-num').value.trim(); if (!n) return toast('Escribe el número', 'x'); S.guardar('pagos', { id, factura: n, facturadaEn: new Date().toISOString() }); closeSheet(); toast('Marcada como facturada', 'check'); };
   }
   async function csvFacturas() {
     const ps = delMes(); const filas = [['Fecha', 'Salón', 'Razón social', 'RUC/cédula', 'DV', 'Correo', 'Concepto', 'Monto', 'Método', 'N.º factura']];
@@ -416,7 +442,7 @@ function cobros(el) {
     const linkWa = () => { const pp = S.porPagarGlow(t, $('#pg-c').value); $('#pg-link').href = wa(t.tel || '', `Hola, ${t.nombre} 👋 Este es tu link para pagar la ${pp.txt.toLowerCase()} de Glow (${S.money(pp.monto)}). Puedes pagar con tarjeta de crédito o débito: ${S.linkPagoGlow(t, pp.concepto)}`); }; linkWa(); $('#pg-c').addEventListener('change', linkWa);
     $('#pg-c').onchange = e => $('#pg-m').value = e.target.value === 'instalacion' ? S.cuotaInst(t) : t.cobro?.pagos ? S.mensualidad(t) : S.primerMes(t);
     $$('[data-met]').forEach(x => x.onclick = () => { met = x.dataset.met; $$('[data-met]').forEach(y => y.classList.toggle('on', y === x)); });
-    $('#pg-ok').onclick = () => { S.registrarPago(tid, { concepto: $('#pg-c').value, monto: +$('#pg-m').value, metodo: met }); closeSheet(); toast('Pago registrado ✦ (dueño avisado)'); }; };
+    $('#pg-ok').onclick = () => { S.registrarPago(tid, { concepto: $('#pg-c').value, monto: +$('#pg-m').value, metodo: met }); closeSheet(); toast('Pago registrado (dueño avisado)'); }; };
   const off = S.onChange(pintar); pintar();
   return () => { off(); el.onclick = null; };
 }
@@ -431,7 +457,7 @@ function aliadosP(el) {
           <div class="row wrapx" style="gap:8px;margin-top:10px"><a class="btn ghost sm" href="#/aliado/${a.codigo}">${ic('user', 15)} Su panel</a><button class="btn ghost sm" data-copy="${esc(S.linkAliado(a))}">${ic('copy', 15)} Copiar su link</button></div></div>`; }).join('')}</div>
       <h3 style="margin:22px 0 8px">Comisiones por pagar</h3><div class="card flat">${pend.length ? pend.map(c => `<div class="li"><div class="g"><div class="sm b">${esc(S.aliado(c.aliado)?.nombre || c.aliado)} · ${esc(c.concepto)}</div><div class="xs mut">${c.fecha.slice(0, 10)}</div></div><b>${S.money(c.monto)}</b><button class="btn sm" data-pc="${c.id}">Marcar pagada</button></div>`).join('') : '<p class="mut sm">No hay comisiones pendientes.</p>'}</div>`);
     el.onclick = e => { const x = e.target.closest('[data-a],[data-copy],[data-pc]'); if (!x) return;
-      if (x.dataset.copy) navigator.clipboard?.writeText(x.dataset.copy).then(() => toast('Link copiado ✦'), () => toast(x.dataset.copy));
+      if (x.dataset.copy) navigator.clipboard?.writeText(x.dataset.copy).then(() => toast('Link copiado'), () => toast(x.dataset.copy));
       if (x.dataset.pc) { S.pagarComision(x.dataset.pc); toast('Comisión pagada (aliado avisado)'); }
       if (x.dataset.a === 'nuevo') nuevoAliado(); };
   };
@@ -441,7 +467,7 @@ function aliadosP(el) {
       <div class="field"><label>Beneficio para sus salones</label><input id="al-b" value="15 días gratis"></div><button class="btn w" id="al-ok">${ic('check', 16)} Crear aliado</button>`);
     $('#al-ok').onclick = () => { const cod = ($('#al-c').value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); const n = $('#al-n').value.trim(); const pin = ($('#al-p').value || '').replace(/\D/g, '');
       if (!n || !cod || pin.length !== 4) return toast('Completa nombre, código y un PIN de 4 números', 'x'); if (S.aliado(cod)) return toast('Ese código ya existe', 'x');
-      S.saveAliado({ nombre: n, codigo: cod, pin, pct: +$('#al-m').value || S.COMISION_PCT, tel: $('#al-t').value, beneficio: $('#al-b').value }); closeSheet(); toast('Aliado creado ✦'); }; };
+      S.saveAliado({ nombre: n, codigo: cod, pin, pct: +$('#al-m').value || S.COMISION_PCT, tel: $('#al-t').value, beneficio: $('#al-b').value }); closeSheet(); toast('Aliado creado'); }; };
   const off = S.onChange(pintar); pintar();
   return () => { off(); el.onclick = null; };
 }

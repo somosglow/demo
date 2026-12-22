@@ -10,7 +10,7 @@ const h12 = h => { const [a, b] = h.split(':').map(Number); return `${a % 12 || 
 
 export function html(tid) {
   const t = S.tenant(tid); const modo = S.modoCapacitacion(t); const ds = S.horasCapacitacion();
-  return `<div class="card flat" id="cap" style="margin-top:14px;text-align:left"><div class="b">📅 Agenda tu capacitación</div>
+  return `<div class="card flat" id="cap" style="margin-top:14px;text-align:left"><div class="b">Agenda tu capacitación</div>
     <div class="xs mut" style="margin:4px 0 10px">${modo === 'En tu local' ? 'Vamos a tu local a dejar todo instalado y a enseñarle a tu equipo. Dura unas 2 horas.' : 'Por videollamada: te dejamos todo configurado y te enseñamos a usarlo. Dura 1 hora.'}</div>
     <div class="scroll-x" style="gap:6px">${ds.map((d, i) => { const f = S.parse(d.fecha + 'T00:00'); return `<button class="chip ${i === 0 ? 'on' : ''}" data-capd="${d.fecha}" ${d.horas.length ? '' : 'disabled'} style="flex:none;flex-direction:column;padding:8px 12px;line-height:1.2"><span class="xs">${DIA[f.getDay()]}</span><b>${f.getDate()}</b></button>`; }).join('')}</div>
     <div class="row wrapx" id="cap-h" style="gap:6px;margin-top:10px"></div>
@@ -24,7 +24,7 @@ export function bind(root, tid, onListo) {
     root.querySelector('#cap-ok').disabled = true; };
   root.querySelectorAll('[data-capd]').forEach(b => { b.classList.toggle('on', b.dataset.capd === fecha); b.onclick = () => { fecha = b.dataset.capd; root.querySelectorAll('[data-capd]').forEach(x => x.classList.toggle('on', x === b)); horas(); }; });
   root.querySelector('#cap-h').addEventListener('click', e => { const b = e.target.closest('[data-caph]'); if (!b) return; hora = b.dataset.caph; root.querySelectorAll('[data-caph]').forEach(x => x.classList.toggle('on', x === b)); root.querySelector('#cap-ok').disabled = false; });
-  root.querySelector('#cap-ok').onclick = () => { if (!fecha || !hora) return; S.agendarCapacitacion(tid, { fecha, hora }); toast('Capacitación agendada ✦ Te llega la confirmación por correo', 'cal');
+  root.querySelector('#cap-ok').onclick = () => { if (!fecha || !hora) return; S.agendarCapacitacion(tid, { fecha, hora }); toast('Capacitación agendada Te llega la confirmación por correo', 'cal');
     // el servidor confirma por correo y le avisa a Wander (espera a que la nube guarde la fecha)
     if (PG.real(S.tenant(tid))) setTimeout(() => fetch(PG.servidor() + '/negocios/capacitacion', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tid }) }).catch(() => {}), 5000);
     const c = S.tenant(tid).capacitacion; root.querySelector('#cap').innerHTML = resumen(c); onListo && onListo(c); };
