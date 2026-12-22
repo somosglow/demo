@@ -18,7 +18,9 @@ const lista = () => S._col('prospectos').filter(p => p.tid === 'glow');
 const link = p => `https://somosglowapp.com/?negocio=${encodeURIComponent(p.negocio)}&o=${p.canal === 'Instagram' ? 'ig' : 'wa'}`;
 const telWa = t => { const d = String(t || '').replace(/\D/g, ''); return d.length === 8 ? '507' + d : d; };
 
+export const TOPE_DIA = 20; // mensajes en frío al día, uno por uno
 export function mensaje(p, n = (p.toque || 0) + 1) {
+  if (n === 1 && p.mensaje) return p.mensaje; // el primero va escrito a mano para ese negocio
   const neg = p.negocio, l = link(p), d0 = String(p.detalle || '').trim(), det = d0 ? d0[0].toUpperCase() + d0.slice(1).replace(/[.!]?$/, '. ') : '';
   return [
     `Hola, ¿cómo están en ${neg}? Soy Wander, de Glow 👋 ${det}Le armé a ${neg} una app de citas con su nombre y sus colores, para que sus clientes reserven solos y les lleguen recordatorios por WhatsApp. ¿Se la puedo mostrar? La pueden ver aquí: ${l}`,
@@ -73,6 +75,17 @@ export function importar(texto) {
   });
   return n;
 }
+/* Subir archivo CSV con encabezados: negocio, tipo, zona, tel, ig, canal, detalle, mensaje, proximo, orden. */
+export function leerCsv(t) {
+  const f = []; let c = '', r = [], q = false; t = String(t).replace(/^\uFEFF/, '');
+  for (let i = 0; i < t.length; i++) { const x = t[i]; if (q) { if (x === '"') { if (t[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += x; } else if (x === '"') q = true; else if (x === ',') { r.push(c); c = ''; } else if (x === '\n') { r.push(c.replace(/\r$/, '')); f.push(r); r = []; c = ''; } else c += x; }
+  if (c || r.length) { r.push(c); f.push(r); } const h = (f.shift() || []).map(x => x.trim().toLowerCase()); return f.filter(x => x.some(Boolean)).map(x => Object.fromEntries(h.map((k, i) => [k, (x[i] || '').trim()])));
+}
+export function importarCsv(t) {
+  let n = 0, act = 0; S.enLote(() => leerCsv(t).slice(0, 600).forEach(o => { if (!o.negocio) return; const antes = lista().length; const p = nuevo(o); if (!p) return; const es = lista().length > antes;
+    if (es || (p.estado === 'Nuevo' && !p.toque)) { S.guardar('prospectos', { id: p.id, mensaje: String(o.mensaje || '').slice(0, 900), orden: Number(o.orden) || 999, ...(/^\d{4}-\d\d-\d\d$/.test(o.proximo) ? { proximo: o.proximo } : {}) }); es ? n++ : act++; } }));
+  return { n, act };
+}
 function csv() {
   const cols = ['negocio', 'tipo', 'zona', 'tel', 'ig', 'canal', 'origen', 'estado', 'toque', 'proximo', 'tarea', 'ultimo', 'detalle'];
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -84,7 +97,8 @@ export function render(el, NAV) {
   const pintar = () => {
     const ps = lista(), h = hoy();
     const vence = p => !CERRADOS.includes(p.estado) && p.proximo && p.proximo <= h;
-    const toques = ps.filter(vence).sort((a, b) => (a.proximo || '').localeCompare(b.proximo || ''));
+    const toques = ps.filter(vence).sort((a, b) => (b.toque ? 1 : 0) - (a.toque ? 1 : 0) || (a.proximo || '').localeCompare(b.proximo || '') || (a.orden || 999) - (b.orden || 999)); // primero los seguimientos
+    const enviadosHoy = ps.reduce((n, p) => n + (p.historial || []).filter(x => x.f?.startsWith(h) && /^Toque/.test(x.t)).length, 0);
     const sinPaso = ps.filter(p => !CERRADOS.includes(p.estado) && !p.proximo);
     const conv = ps.filter(p => ['Respondió', 'Propuesta enviada'].includes(p.estado)).length;
     const demos = ps.filter(p => ['Demo agendada', 'Demo hecha'].includes(p.estado)).length;
@@ -98,12 +112,12 @@ export function render(el, NAV) {
         <div class="row sp" style="gap:10px;align-items:flex-start"><div class="g" style="min-width:0"><div class="b">${esc(p.negocio)}</div><div class="xs mut">${esc([p.tipo, p.zona, p.canal, p.tel || (p.ig ? '@' + p.ig : '')].filter(Boolean).join(' · '))}</div></div>
           <select data-est="${p.id}" style="width:auto;padding:6px 10px;font-size:12.5px">${ESTADOS.map(e => `<option ${e === p.estado ? 'selected' : ''}>${e}</option>`).join('')}</select></div>
         <div class="xs" style="margin-top:8px">${paso ? `<b>Próximo paso:</b> ${esc(paso)} · ${p.proximo ? (atras ? `<span style="color:var(--bad,#E5484D)">vencido hace ${atras} d</span>` : p.proximo === h ? 'hoy' : p.proximo.slice(8) + '/' + p.proximo.slice(5, 7)) : '<span style="color:var(--bad,#E5484D)">sin fecha</span>'}` : '<span class="mut">Cerrado</span>'}</div>
-        ${msg ? `<div class="sm" style="margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--bg2,rgba(0,0,0,.04));white-space:pre-wrap">${esc(msg)}</div>` : ''}
+        ${msg ? `<div class="sm" style="margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--bg2,rgba(0,0,0,.04));white-space:pre-wrap;overflow-wrap:anywhere">${esc(msg)}</div>` : ''}
         <div class="row wrapx" style="gap:6px;margin-top:10px">
           ${msg && wa ? `<a class="btn sm" href="${wa}" target="_blank" rel="noopener">${ic('wa', 15)} Abrir WhatsApp</a>` : ''}
           ${msg && !wa ? `<button class="btn sm" data-copiar="${p.id}">Copiar mensaje</button>${igu ? `<a class="btn ghost sm" href="${igu}" target="_blank" rel="noopener">Abrir Instagram</a>` : ''}` : ''}
           ${msg ? `<button class="btn ghost sm" data-env="${p.id}">Lo envié</button><button class="btn ghost sm" data-resp="${p.id}">Respondió</button>` : ''}
-          ${etapa ? `<details style="width:100%"><summary class="xs b" style="cursor:pointer">Mensaje listo para esta etapa</summary><div class="sm" style="margin-top:6px;padding:10px 12px;border-radius:10px;background:var(--bg2,rgba(0,0,0,.04));white-space:pre-wrap">${esc(etapa)}</div></details>${p.tel ? `<a class="btn sm" href="https://wa.me/${telWa(p.tel)}?text=${encodeURIComponent(etapa)}" target="_blank" rel="noopener">${ic('wa', 15)} Enviar por WhatsApp</a>` : `<button class="btn sm" data-copetapa="${p.id}">Copiar mensaje</button>`}` : ''}
+          ${etapa ? `<details style="width:100%"><summary class="xs b" style="cursor:pointer">Mensaje listo para esta etapa</summary><div class="sm" style="margin-top:6px;padding:10px 12px;border-radius:10px;background:var(--bg2,rgba(0,0,0,.04));white-space:pre-wrap;overflow-wrap:anywhere">${esc(etapa)}</div></details>${p.tel ? `<a class="btn sm" href="https://wa.me/${telWa(p.tel)}?text=${encodeURIComponent(etapa)}" target="_blank" rel="noopener">${ic('wa', 15)} Enviar por WhatsApp</a>` : `<button class="btn sm" data-copetapa="${p.id}">Copiar mensaje</button>`}` : ''}
           ${!msg && paso ? `<button class="btn ghost sm" data-hecho="${p.id}">Hecho</button><input type="date" data-fecha="${p.id}" value="${p.proximo || ''}" style="width:auto;padding:6px 8px;font-size:12.5px">` : ''}
           ${!CERRADOS.includes(p.estado) ? `<button class="btn ghost sm" data-no="${p.id}">No interesado</button>` : ''}
         </div></div>`;
@@ -114,7 +128,7 @@ export function render(el, NAV) {
       <h1 class="in" style="font-size:32px">Prospectos</h1>
       <p class="mut in" style="max-width:680px">Cada negocio tiene un estado y un próximo paso. Tú envías el primer mensaje y los toques de seguimiento desde tu WhatsApp; cuando alguien responde, lo marcas y sigue el asistente.</p>
       <div class="grid g4" style="margin-top:16px">
-        <div class="kpi"><div class="l">Para hoy</div><div class="v">${toques.length}</div><div class="xs mut">${toques.filter(p => p.proximo < h).length} vencidos</div></div>
+        <div class="kpi"><div class="l">Para hoy</div><div class="v">${toques.length}</div><div class="xs mut">${enviadosHoy} de ${TOPE_DIA} enviados hoy</div></div>
         <div class="kpi"><div class="l">En conversación</div><div class="v">${conv}</div><div class="xs mut">respondieron</div></div>
         <div class="kpi"><div class="l">Demos</div><div class="v">${demos}</div><div class="xs mut">agendadas o hechas</div></div>
         <div class="kpi"><div class="l">Clientes</div><div class="v">${ganados}</div><div class="xs mut">de ${ps.length} prospectos</div></div>
@@ -122,14 +136,14 @@ export function render(el, NAV) {
       ${sinPaso.length ? `<div class="card flat" style="margin-top:12px;border-color:var(--bad,#E5484D)"><b>${sinPaso.length} sin próximo paso:</b> ${sinPaso.map(p => esc(p.negocio)).join(', ')}</div>` : ''}
       <div class="row wrapx" style="gap:8px;margin-top:16px">
         <select data-filtro style="width:auto;min-width:220px;flex:1 1 220px"><option value="hoy" ${filtro === 'hoy' ? 'selected' : ''}>Para hoy (${toques.length})</option><option value="todos" ${filtro === 'todos' ? 'selected' : ''}>Todos (${ps.length})</option>${ESTADOS.map(e => `<option ${filtro === e ? 'selected' : ''}>${e}</option>`).join('')}</select>
-        <button class="btn ghost sm" data-add>${ic('plus', 15)} Agregar negocio</button><button class="btn ghost sm" data-pegar>Pegar lista</button>
+        <button class="btn ghost sm" data-add>${ic('plus', 15)} Agregar negocio</button><button class="btn ghost sm" data-pegar>Pegar lista</button><label class="btn ghost sm" style="cursor:pointer">Subir archivo<input type="file" data-archivo accept=".csv,text/csv" aria-label="Subir archivo de prospectos" style="position:absolute;width:1px;height:1px;opacity:0;padding:0"></label>
       </div>
       <div id="pform"></div>
-      <div class="grid rsp" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;margin-top:14px">${ver.map(fila).join('') || `<div class="card flat"><b>${filtro === 'hoy' ? 'No hay toques pendientes hoy.' : 'No hay negocios en esta lista.'}</b><div class="sm mut" style="margin-top:6px">Agrega negocios uno por uno o pega la lista que prepara Valeria.</div></div>`}</div>
+      <div class="grid rsp" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;margin-top:14px">${ver.length > 60 ? `<p class="xs mut" style="grid-column:1/-1;margin:0">Mostrando 60 de ${ver.length}.</p>` : ''}${(filtro === 'hoy' ? ver.slice(0, Math.max(TOPE_DIA - enviadosHoy, 0) + ver.filter(p => p.toque).length) : ver).slice(0, 60).map(fila).join('') || `<div class="card flat"><b>${filtro === 'hoy' ? 'No hay toques pendientes hoy.' : 'No hay negocios en esta lista.'}</b><div class="sm mut" style="margin-top:6px">Agrega negocios uno por uno o pega la lista que prepara Valeria.</div></div>`}</div>
     </main>`;
     const P = id => lista().find(x => x.id === id);
     $$('[data-est]', el).forEach(s => s.onchange = () => { cambiar(P(s.dataset.est), s.value); toast('Estado: ' + s.value); pintar(); });
-    $$('[data-env]', el).forEach(b => b.onclick = () => { enviado(P(b.dataset.env)); toast('Toque anotado'); pintar(); });
+    $$('[data-env]', el).forEach(b => b.onclick = () => { if (enviadosHoy >= TOPE_DIA) return toast(`Ya van ${TOPE_DIA} hoy. Sigue mañana para que WhatsApp no te bloquee`, 'x'); enviado(P(b.dataset.env)); toast('Toque anotado'); pintar(); });
     $$('[data-resp]', el).forEach(b => b.onclick = () => { cambiar(P(b.dataset.resp), 'Respondió'); toast('Pasa a conversación'); pintar(); });
     $$('[data-no]', el).forEach(b => b.onclick = () => { cambiar(P(b.dataset.no), 'No interesado'); toast('No se le vuelve a escribir'); pintar(); });
     $$('[data-hecho]', el).forEach(b => b.onclick = () => { const p = P(b.dataset.hecho); const i = ESTADOS.indexOf(p.estado); const sig = ['Respondió', 'Propuesta enviada', 'Demo agendada', 'Demo hecha', 'En prueba gratis', 'Configurando'].includes(p.estado) ? ESTADOS[i + 1] : p.estado; cambiar(p, sig); toast(sig); pintar(); });
@@ -138,6 +152,7 @@ export function render(el, NAV) {
     $$('[data-copetapa]', el).forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(mensajeEtapa(P(b.dataset.copetapa))); toast('Mensaje copiado'); } catch (e) { toast('No se pudo copiar'); } });
     $('[data-filtro]', el).onchange = e => { filtro = e.target.value; pintar(); };
     $('[data-csv]', el).onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv()], { type: 'text/csv' })); a.download = 'prospectos-glow-' + hoy() + '.csv'; a.click(); };
+    $('[data-archivo]', el).onchange = async e => { const a = e.target.files[0]; if (!a) return; const r = importarCsv(await a.text()); toast(`${r.n} negocios agregados${r.act ? ` · ${r.act} actualizados` : ''}`, 'check'); pintar(); };
     $('[data-add]', el).onclick = () => { $('#pform', el).innerHTML = `<form class="card flat" style="margin-top:12px;display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))">
         <input name="negocio" placeholder="Nombre del negocio" required maxlength="80"><input name="tel" placeholder="WhatsApp (8 dígitos)" maxlength="20"><input name="ig" placeholder="@instagram" maxlength="40"><input name="zona" placeholder="Zona" maxlength="40">
         <select name="tipo"><option>Barbería</option><option>Salón</option><option>Spa</option><option>Uñas</option><option>Otro</option></select>
