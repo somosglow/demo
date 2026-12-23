@@ -1,7 +1,7 @@
 import * as S from './store.js';
 import { esc, ic, setBrand, tilt } from './ui.js';
 import * as N from './nube.js';
-const GLOW_WA = '50761305139';
+const GLOW_WA = '50760029723';
 
 /* Entrada por el link de un aliado: guarda quién recomendó al salón y lo lleva a crear su app. */
 export function render(el, [cod]) {

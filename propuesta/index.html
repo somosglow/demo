@@ -103,7 +103,7 @@ const CRM="https://script.google.com/macros/s/AKfycbw53Kj6yjSGP7bxH1mQsHP_DSMHki
 const $=id=>document.getElementById(id);const q=new URLSearchParams(location.search);
 function pintar(d){
   if(d.nombre)$("n").textContent=d.nombre;if(d.negocio){$("neg").textContent=d.negocio;document.title="Propuesta para "+d.negocio+" · Glow"}
-  const wa="50761305139";const txt=encodeURIComponent(`Hola Wander, vi la propuesta de Glow para ${d.negocio||"mi negocio"} y tengo una pregunta`);
+  const wa="50760029723";const txt=encodeURIComponent(`Hola Wander, vi la propuesta de Glow para ${d.negocio||"mi negocio"} y tengo una pregunta`);
   const hablar=wa?`https://wa.me/${wa.length<=8?"507"+wa:wa}?text=${txt}`:"https://www.instagram.com/glowapp.oficial/";
   const pagar=d.pago||(wa?`https://wa.me/${wa.length<=8?"507"+wa:wa}?text=${encodeURIComponent(`Hola Wander, quiero empezar con Glow para ${d.negocio||"mi negocio"}`)}`:hablar);
   ["pagar","pagar2"].forEach(i=>{$(i).href=pagar;$(i).target="_blank";$(i).rel="noopener"});$("hablar").href=hablar;$("hablar").target="_blank";

@@ -1,7 +1,7 @@
 /* Asistente virtual de Glow 24/7 — burbuja de chat para las páginas de Glow.
    Usa la IA del backend (Apps Script, acción "chat") si está activa; si no, responde con la base de conocimiento local. */
 (()=>{
-const CRM=window.GLOW_CRM||"",WA="50761305139";
+const CRM=window.GLOW_CRM||"",WA="50760029723";
 const css=`#gx-btn{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:999;width:60px;height:60px;border-radius:50%;border:0;background:#FF7A59;box-shadow:0 8px 22px rgba(0,0,0,.35);color:#17120D;display:grid;place-items:center;transition:transform .35s cubic-bezier(.34,1.7,.5,1);cursor:pointer}
 #gx-btn:hover{transform:scale(1.08) rotate(-6deg)}#gx-btn:active{transform:scale(.92)}
 #gx-tip{position:fixed;right:84px;bottom:calc(30px + env(safe-area-inset-bottom));z-index:999;background:#2A251E;color:#fff;border:1px solid #4A4236;border-radius:14px 14px 4px 14px;padding:9px 12px;font:500 13px Poppins,system-ui,sans-serif;box-shadow:0 10px 25px rgba(0,0,0,.4);max-width:210px}

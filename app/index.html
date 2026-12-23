@@ -112,7 +112,7 @@ input{width:100%;background:var(--card);border:1.5px solid #2f3a55;border-radius
 </div>
 <script>
 const q=new URLSearchParams(location.search);
-const NEG=(q.get("negocio")||"Tu negocio").slice(0,40),TIPO=q.get("tipo")||"Barbería",ZONA=q.get("zona")||"Panamá",WA="50761305139";
+const NEG=(q.get("negocio")||"Tu negocio").slice(0,40),TIPO=q.get("tipo")||"Barbería",ZONA=q.get("zona")||"Panamá",WA="50760029723";
 const hex=c=>/^#?[0-9a-f]{6}$/i.test(c||"")?(c[0]==="#"?c:"#"+c):null;
 if(hex(q.get("c1")))document.documentElement.style.setProperty("--c1",hex(q.get("c1")));if(hex(q.get("c2")))document.documentElement.style.setProperty("--c2",hex(q.get("c2")));
 const SV={"Barbería":[["✂️","Corte clásico",30,10],["💈","Corte + barba",45,15],["🧔","Arreglo de barba",20,7],["👦","Corte de niño",25,8]],

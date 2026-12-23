@@ -11,7 +11,7 @@ const PASO = { // qué toca después de cada estado y en cuántos días
   'Demo agendada': ['Dar la demo', 0], 'Demo hecha': ['Seguimiento para cerrar el plan', 2], 'En prueba gratis': ['Ayudarle a compartir su link (día 1 y día 3)', 1],
   'Configurando': ['Revisar si ya terminó su guía de menos de 10 minutos', 1], 'Sin respuesta': ['Último intento, una sola vez', 60],
 };
-const WANDER = '50761305139';
+const WANDER = '50760029723';
 const hoy = () => S.ymd(new Date());
 const masDias = n => S.ymd(S.addDays(new Date(), n));
 const lista = () => S._col('prospectos').filter(p => p.tid === 'glow');

@@ -44,6 +44,6 @@ export function render(el) {
     <p>Si cambiamos algo importante te avisamos por WhatsApp o correo antes de que aplique. Si sigues usando Glow después, aceptas la nueva versión.</p>
 
     <h3>10. Ley aplicable y contacto</h3>
-    <p>Estos términos se rigen por las leyes de la República de Panamá. Para cualquier duda, soporte o reclamo: WhatsApp <a href="https://wa.me/50761305139" target="_blank" rel="noopener noreferrer">+507 6130-5139</a> o <a href="mailto:somosglowapp@gmail.com">somosglowapp@gmail.com</a>.</p>
+    <p>Estos términos se rigen por las leyes de la República de Panamá. Para cualquier duda, soporte o reclamo: WhatsApp <a href="https://wa.me/50760029723" target="_blank" rel="noopener noreferrer">+507 6002-9723</a> o <a href="mailto:somosglowapp@gmail.com">somosglowapp@gmail.com</a>.</p>
   </main>`;
 }

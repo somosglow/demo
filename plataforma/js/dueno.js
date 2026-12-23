@@ -19,7 +19,7 @@ const SOLO_CITAS = ['agenda', 'fila', 'vivo', 'asistente'];
 const secciones = t => SECC0.filter(([k]) => S.conCitas(t) ? k !== 'sellos' || S.conSellos(t) : !SOLO_CITAS.includes(k) && k !== 'sellos' && (k !== 'caja' || S.tiene(t, 'caja'))).map(([k, i, l]) => [k, i, k === 'clientes' ? S.voz(t, 'clientes') : k === 'inicio' && !S.conCitas(t) ? 'Tarjetas' : k === 'catalogo' ? (S.conCitas(t) ? (S.voz(t, 'servicios') === 'Servicios' ? l : S.voz(t, 'servicios')) : 'Menú y productos') : l]);
 const GRUPO = { inicio: 'Hoy', clientes: 'Clientes y ventas', catalogo: 'Tu negocio' };
 const METODOS = ['Yappy', 'Tarjeta', 'Efectivo', 'Transferencia'];
-const AYUDA = nombre => 'https://wa.me/50761305139?text=' + encodeURIComponent(`Hola Glow Soy de ${nombre}, necesito ayuda con mi app.`);
+const AYUDA = nombre => 'https://wa.me/50760029723?text=' + encodeURIComponent(`Hola Glow Soy de ${nombre}, necesito ayuda con mi app.`);
 
 export function render(el, [slug, sec = 'inicio']) {
   const t0 = S.tenant(slug); if (!t0) { location.hash = '#/'; return; }

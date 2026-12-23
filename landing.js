@@ -17,7 +17,7 @@ document.querySelectorAll(".tog button").forEach(b=>b.onclick=()=>{document.quer
 
 const ENDPOINT="https://formsubmit.co/ajax/somosglowapp@gmail.com";
 const CRM="https://script.google.com/macros/s/AKfycbw53Kj6yjSGP7bxH1mQsHP_DSMHkise9vzxW_GFCITxDwkmiIdaWBCOIVE7i9s49AI/exec";
-const WA_GLOW="50761305139";// WhatsApp de Glow (Wander) con 507, respaldo si falla el envío// URL del Apps Script de Glow Ventas (se llena al instalarlo)
+const WA_GLOW="50760029723";// WhatsApp de Glow (Wander) con 507, respaldo si falla el envío// URL del Apps Script de Glow Ventas (se llena al instalarlo)
 const TZ="America/Panama";
 const HORAS=["09:00","09:30","10:00","10:30","11:00","11:30","14:00","14:30","15:00","15:30","16:00","16:30","17:00","17:30"];
 const DIAS=["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"],MESES=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
