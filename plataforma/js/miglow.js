@@ -37,7 +37,7 @@ export function render(el) {
   };
   /* con cuenta, las tarjetas aparecen en cualquier celular */
   async function cuenta() { const d = $('#mio-cta', el); if (!d || !N.activa()) return; if (N.user() && !N.esAnonimo()) { d.innerHTML = `<p class="xs mut">Guardado en tu cuenta ${esc(N.correoCuenta())}.</p>`; return; }
-    d.innerHTML = '<h2>Que no se pierdan</h2><p class="mut sm" style="margin:4px 0 12px">Ahora viven solo en este celular. Entra con tu cuenta y las tendrás en cualquiera.</p><div id="mio-g"></div>';
+    d.innerHTML = (Object.keys(M.fotos()).length ? '<h2>Que no se pierdan</h2><p class="mut sm" style="margin:4px 0 12px">Ahora viven solo en este celular. Entra con tu cuenta y las tendrás en cualquiera.</p>' : '<h2>¿Ya tienes tarjetas en otro celular?</h2><p class="mut sm" style="margin:4px 0 12px">Entra con la misma cuenta y aparecen aquí.</p>') + '<div id="mio-g"></div>';
     const A = await import('./acceso.js'), g = $('#mio-g', el); if (g && !A.rapidos(g, { listo: async () => { toast('Listo, tus tarjetas quedan en tu cuenta', 'check'); await traer(); pinta(); } })) d.remove(); }
   async function traer() { if (!N.activa()) return; try { await N.iniciar(); if (!N.user()) return; const h = Object.keys(M.fotos()).filter(id => !S.tenant(id)?.demo); for (const id of await N.refrescarMios([...h, ...M.favs()], h)) M.foto(id); } catch (e) { console.warn('mi glow', e.code || e.message); } }
   el.onclick = e => { const h = e.target.closest('.mio-h'); if (h) { const id = h.parentElement.dataset.tj; abierta = abierta === id ? '' : id; return pinta(); }
