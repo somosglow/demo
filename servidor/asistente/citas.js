@@ -80,7 +80,7 @@ const T = (name, description, properties = {}, required = []) => ({ name, descri
 export const HERR_CITAS = [
   T('mis_citas', 'Próximas citas de la persona que escribe, con su cita_id. Úsala siempre antes de confirmar, cambiar o cancelar.'),
   T('confirmar_cita', 'Marca que la persona sí va a asistir.', { cita_id: txt() }, ['cita_id']),
-  T('horas_libres', 'Horas disponibles un día. Para cambiar una cita pasa cita_id; para una nueva, servicio_id.', { fecha: txt('AAAA-MM-DD'), servicio_id: txt(), cita_id: txt(), profesional_id: txt('Solo si pide a alguien en particular') }, ['fecha']),
+  T('horas_libres', 'Horas disponibles un día. Para cambiar una cita pasa cita_id; para una nueva, servicio_id. Si la persona pidió una hora exacta, pasa también hora: dice si está libre u ocupada y las más cercanas.', { fecha: txt('AAAA-MM-DD'), hora: txt('HH:MM en 24 horas, si pidió una hora exacta'), servicio_id: txt(), cita_id: txt(), profesional_id: txt('Solo si pide a alguien en particular') }, ['fecha']),
   T('cambiar_cita', 'Mueve la cita a otra hora. Solo después de que la persona escogió día y hora.', { cita_id: txt(), inicio: txt('AAAA-MM-DDTHH:MM'), profesional_id: txt() }, ['cita_id', 'inicio']),
   T('cancelar_cita', 'Cancela la cita. Solo si la persona confirmó que quiere cancelarla (no basta con "no puedo ir": puede querer otra hora).', { cita_id: txt() }, ['cita_id']),
   T('ver_servicios', 'Servicios del negocio con precio y duración.'),
@@ -100,6 +100,11 @@ export async function usarCitas(env, n, tel, nombre, inp, { quien = '', db = DB 
     if (!/^20\d\d-\d\d-\d\d$/.test(inp.fecha || '')) return { error: 'La fecha va como AAAA-MM-DD.' }; let l;
     if (inp.cita_id) { const b = await una(); if (!b) return ajena; l = await db.horasLibres(env, n.id, b.items?.[0], inp.fecha, inp.profesional_id, { dur: b.dur, excl: b.id }); const suyas = l.filter(h => h.profesional_id === b.staffId); if (suyas.length) l = suyas; }
     else l = await db.horasLibres(env, n.id, inp.servicio_id, inp.fecha, inp.profesional_id);
+    if (/^\d{1,2}:\d\d$/.test(inp.hora || '')) {
+      const pide = inp.hora.padStart(5, '0'), min = x => +x.slice(0, 2) * 60 + +x.slice(3), con = l.filter(h => h.hora === pide), dice = h => ({ ...h, se_dice: hora12(h.hora) }); if (con.length) return { fecha: fechaTxt(inp.fecha), hora: hora12(pide), disponible: true, con: con.map(dice) };
+      const vistas = new Set(), cerca = [...l].sort((a, b) => Math.abs(min(a.hora) - min(pide)) - Math.abs(min(b.hora) - min(pide))).filter(h => !vistas.has(h.hora) && vistas.add(h.hora)).slice(0, 3).sort((a, b) => a.hora.localeCompare(b.hora));
+      return { fecha: fechaTxt(inp.fecha), hora: hora12(pide), disponible: false, nota: cerca.length ? 'Dile claro que a esa hora no hay disponibilidad y ofrécele las más cercanas.' : 'Dile claro que ese día no hay espacio y pregúntale por otro día.', mas_cercanas: cerca.map(dice) };
+    }
     const paso = Math.max(1, Math.ceil(l.length / 40)); return l.length ? { fecha: fechaTxt(inp.fecha), horas: l.filter((_, i) => i % paso === 0).map(h => ({ ...h, se_dice: hora12(h.hora) })) } : { fecha: fechaTxt(inp.fecha), nota: 'Ese día no hay espacio. Prueba otro.' };
   }
   if (nombre === 'ver_servicios') return db.servicios(env, n.id, n);
