@@ -6,7 +6,7 @@ import { VERSION as TERMINOS } from './terminos.js';
 import { $, $$, esc, ic, ini, toast, tilt, setBrand, contar, confetti, vibrar, sheet, closeSheet, leerImagen , pickerEstilos, wa } from './ui.js';
 
 const PRECIO = S.PRECIOS;
-const NAV = act => `<div class="seg in" style="margin-bottom:14px;width:max-content;max-width:100%;overflow:auto">${[['', 'Negocios'], ['cobros', 'Cobros'], ['aliados', 'Aliados'], ['prospectos', 'Prospectos'], ['mensajes', 'Mensajes'], ['anuncios', 'Anuncios']].map(([k, l]) => `<a class="${act === k ? 'on' : ''}" href="#/glow${k ? '/' + k : ''}">${l}</a>`).join('')}</div>`;
+const NAV = act => `<div class="seg in" style="margin-bottom:14px;width:max-content;max-width:100%;overflow:auto">${[['', 'Negocios'], ['cobros', 'Cobros'], ['aliados', 'Aliados'], ['prospectos', 'Prospectos'], ['mensajes', 'Mensajes'], ...(S.ANUNCIOS ? [['anuncios', 'Anuncios']] : [])].map(([k, l]) => `<a class="${act === k ? 'on' : ''}" href="#/glow${k ? '/' + k : ''}">${l}</a>`).join('')}</div>`;
 
 const PALETAS = [['#FF7A59', '#FFB547'], ['#FF5C8A', '#FFB3C7'], ['#7C5CFF', '#B9A8FF'], ['#2EC5FF', '#9BE7FF'], ['#3DDC97', '#B8F5D9'], ['#E8C26E', '#F7E3B0'], ['#FFFFFF', '#9AA3B5'], ['#FF3B3B', '#FF9A6B']];
 

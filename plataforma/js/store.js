@@ -119,6 +119,8 @@ export function canjearVoucher(tid, codigo) {
 }
 /* anuncios: 2 cupos por semana para cada tipo de negocio (barbería, salón, spa, uñas, estética) */
 export const CUPOS_DEST = 2;
+/* Decisión de Wander (23 dic 2026): el primer año solo se cobra la mensualidad. El anuncio «Destacado» se enciende aquí cuando el marketplace ya traiga gente. */
+export const ANUNCIOS = false;
 export const destacadosDe = tipo => db.tenants.filter(x => x.tipo === tipo && destacado(x));
 /* premio de fidelidad: se guarda como cupón PREMIO-… con QR, para canjearlo en recepción o caja */
 export function crearPremio(t, c) {
@@ -135,7 +137,7 @@ export function seedPremios(dbx, t) {
   const hoy = ymd(new Date()); const cs = [...new Set(dbx.bookings.filter(x => x.tid === t.id && x.inicio.startsWith(hoy) && x.estado === 'confirmada').map(x => x.cid))].slice(0, 2);
   cs.forEach(cid => { const c = dbx.clients.find(z => z.id === cid); if (!c) return; dbx.vouchers.push({ id: uid('v'), tid: t.id, cid, tipo: 'premio', titulo: t.fidelidad?.premio || 'Servicio gratis', codigo: 'PREMIO-' + Math.random().toString(36).slice(2, 6).toUpperCase(), precio: 0, metodo: 'Fidelidad', estado: 'activo', creado: iso(addDays(new Date(), -3)), vence: ymd(addDays(new Date(), 87)) }); c.premios = (c.premios || 0) + 1; });
 }
-export const destacado = t => !!(t?.destacado?.hasta && t.destacado.hasta >= ymd(new Date()));
+export const destacado = t => (ANUNCIOS || !!t?.demo) && !!(t?.destacado?.hasta && t.destacado.hasta >= ymd(new Date()));
 export function seedPromos(dbx, t) {
   const sv = dbx.services.filter(s => s.tid === t.id && !s.borrado); if (sv.length < 3) return;
   const mk = (s, desc, pct, cupos, vend, dias) => dbx.promos.push({ id: uid('p'), tid: t.id, titulo: s.nombre, desc, servicios: [s.id], normal: s.precio, precio: Math.round(s.precio * (1 - pct)), cupos, vendidos: vend, vence: ymd(addDays(new Date(), dias)), validez: 60, activa: true, creado: iso(new Date()) });

@@ -603,11 +603,13 @@ export function render(el, [slug, sec = 'inicio']) {
     layout(`${head('Ofertas y regalos', '', st.ptab === 'vendibles' ? `<button class="btn ghost sm" data-a="canjear">${ic('qr', 16)} Canjear cupón</button><button class="btn sm" data-pv="">${ic('plus', 16)} Promo</button>` : st.ptab === 'cupones' ? `<button class="btn sm" data-cu="">${ic('plus', 16)} Cupón</button>` : st.ptab === 'regalos' ? `<button class="btn sm" data-a="vregalo">${ic('gift', 16)} Vender tarjeta</button>` : '')}${tabs([['vendibles', 'Promos con cupos'], ['ofertas', 'Ofertas'], ['cupones', 'Invita a un amigo y cupones'], ['regalos', 'Tarjetas de regalo']], st.ptab, 'ptab')}${body}`);
   }
   function anuncio() {
+    if (!S.ANUNCIOS) return '';
     const t = T(), on = S.destacado(t);
     return `<div class="card glass"><div class="row wrapx"><div class="ico" style="background:var(--grad);color:var(--ink);border:0;width:48px;height:48px">${ic('bolt', 22)}</div><div class="g" style="min-width:200px"><div class="b">${on ? 'Tu negocio está destacado en Glow' : 'Sal de primero en Glow'}</div><div class="xs mut">${on ? 'Apareces arriba en "Cerca de ti" con la etiqueta Destacado hasta el ' + t.destacado.hasta.slice(8) + '/' + t.destacado.hasta.slice(5, 7) + '.' : 'Los clientes cerca de ti te ven antes que a los demás, con tus promos y estrellas.'}</div></div><button class="btn ${on ? 'ghost' : ''} sm" data-a="destacar">${on ? 'Extender' : 'Anunciarme'}</button></div></div>`;
   }
   const PLU = Object.fromEntries(Object.entries(OFICIOS).map(([k, o]) => [k, o.n.toLowerCase()]));
   function destacar() {
+    if (!S.ANUNCIOS) return;
     const t = T(); const P = [['Semana', 7, 15], ['Quincena', 15, 25], ['Mes', 30, 45]]; let sel = 0;
     const otros = S.destacadosDe(t.tipo).filter(x => x.id !== t.id);
     if (otros.length >= S.CUPOS_DEST && !S.destacado(t)) { const libre = otros.map(x => x.destacado.hasta).sort()[0]; return sheet(`<div class="c"><div style="font-size:40px">⏳</div><h2>Cupos llenos esta semana</h2><p class="mut">Solo hay ${S.CUPOS_DEST} lugares destacados por semana para ${PLU[t.tipo] || 'tu tipo de negocio'}, para que los clientes no vean solo anuncios. El próximo cupo se libera el ${libre.slice(8)}/${libre.slice(5, 7)}.</p><button class="btn w" data-x="1">Entendido</button></div>`), $('.sheet [data-x]').onclick = closeSheet; }
