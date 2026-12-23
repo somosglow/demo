@@ -153,12 +153,12 @@ export async function crearCita(env, n, { servicio_id, profesional_id, inicio, n
   const s = await leer(env, `negocios/${n.id}/services/${servicio_id}`);
   if (!(await apartarHora(env, n.id, { id: uid('ia'), staffId: profesional_id, inicio: inicio.slice(0, 16), dur: s.dur || 30 }))) return { error: 'Esa hora se acaba de ocupar. Ofrece otras.' };
   let c = await clientePorTel(env, n, telefono);
-  if (!c) { c = { id: uid('c'), tid: n.id, nombre, tel: telefono, email: '', creado: ahora(), sellos: 0, notas: '', cumple: '', origen }; await escribir(env, `negocios/${n.id}/clients/${c.id}`, c); }
+  if (!c) { c = { id: uid('c'), tid: n.id, nombre, tel: telefono, email: '', creado: ahoraEn(tzDe(n)), sellos: 0, notas: '', cumple: '', origen }; await escribir(env, `negocios/${n.id}/clients/${c.id}`, c); }
   const codigo = String(n.slug || 'GL').slice(0, 2).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
-  const b = { id: uid('b'), tid: n.id, cid: c.id, items: [servicio_id], extras: [], staffId: profesional_id, inicio, dur: s.dur, total: s.precio, estado: 'confirmada', origen, nota, codigo, creado: ahora(), sucursal: 'principal' };
+  const b = { id: uid('b'), tid: n.id, cid: c.id, items: [servicio_id], extras: [], staffId: profesional_id, inicio, dur: s.dur, total: s.precio, estado: 'confirmada', origen, nota, codigo, creado: ahoraEn(tzDe(n)), sucursal: 'principal' };
   await escribir(env, `negocios/${n.id}/bookings/${b.id}`, b);
   await escribir(env, `negocios/${n.id}/ocupado/${b.id}`, { staffId: b.staffId, inicio, dur: b.dur, items: b.items || [], estado: 'confirmada', sucursal: 'principal' });
-  await escribir(env, `negocios/${n.id}/outbox/${uid('m')}`, { tid: n.id, canal: 'Panel', estado: 'entregado', tipo: 'Nueva cita por el asistente', texto: `${nombre} agendó ${s.nombre} el ${inicio.replace('T', ' a las ')} por ${origen}.`, fecha: ahora(), para: 'dueno' });
+  await escribir(env, `negocios/${n.id}/outbox/${uid('m')}`, { tid: n.id, canal: 'Panel', estado: 'entregado', tipo: 'Nueva cita por el asistente', texto: `${nombre} agendó ${s.nombre} el ${inicio.replace('T', ' a las ')} por ${origen}.`, fecha: ahoraEn(tzDe(n)), para: 'dueno' });
   return { ok: true, codigo, pase: `https://somosglowapp.com/plataforma/?nube=1#/s/${n.slug}?cita=${codigo}`, cita_id: b.id };
 }
 export async function proximaCita(env, tid, tel) {
@@ -179,7 +179,7 @@ export async function cancelarCita(env, tid, id) {
 }
 export async function pasarAPersona(env, tid, ch, motivo) {
   await escribir(env, `negocios/${tid}/chats/${ch.id}`, { estado: 'humano', actualizado: ahora() });
-  await escribir(env, `negocios/${tid}/outbox/${uid('m')}`, { tid, canal: 'Panel', estado: 'entregado', tipo: 'Cliente pide una persona', texto: motivo, fecha: ahora(), para: 'dueno' });
+  await escribir(env, `negocios/${tid}/outbox/${uid('m')}`, { tid, canal: 'Panel', estado: 'entregado', tipo: 'Cliente pide una persona', texto: motivo, fecha: ahoraPA(), para: 'dueno' });
 }
 
 /* ---------- envío real de avisos (envios.js) ---------- */
