@@ -86,3 +86,7 @@ test('si piden una hora ocupada, dice que no hay disponibilidad y ofrece las má
   const no = await h('11:00'); assert.equal(no.disponible, false); assert.match(no.nota, /no hay disponibilidad/); assert.deepEqual(no.mas_cercanas.map(x => x.hora), ['15:00']); assert.doesNotMatch(JSON.stringify(no), /Luis/);
   assert.equal((await h('15:00')).disponible, true); assert.equal((await h('9:30', 5)).disponible, false);
 });
+test('encender los avisos de citas no enciende las promociones', async () => {
+  const { conPromos, PROMOS } = await import('./envios.js'), { tocaHoy } = await import('./campanas.js'), n = { id: 'k', slug: 'king-via', plan: 'Business', estado: 'activo' }, env = { ENVIO_REAL: '1', ENVIO_NEGOCIOS: 'king-via', CAMPANAS_NEGOCIOS: 'prueba-glow' };
+  assert.equal(conPromos(env, n), false); assert.equal(tocaHoy(n, {}, env, '2026-12-28T11:00'), false); assert.equal(tocaHoy(n, {}, { ...env, CAMPANAS_NEGOCIOS: 'king-via' }, '2026-12-28T11:00'), true); assert.ok(!PROMOS.includes('rec24') && !PROMOS.includes('confirmacion'));
+});

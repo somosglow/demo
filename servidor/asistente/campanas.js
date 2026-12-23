@@ -7,7 +7,7 @@ import * as DB from './db.js';
 import { flujo, rellenar, valoresWA } from '../../plataforma/js/flujos.js';
 import { activo, texto, variables, fechaTxt } from './recordatorios.js';
 import { faltaTarjeta } from './cobros.js';
-import { permitido } from './envios.js';
+import { permitido, conPromos } from './envios.js';
 
 export const CUPO_CAMP = { Pro: 100, Business: 400, Negocio: 100 }; // campañas al mes por plan (igual que CUPO en store.js)
 const POR_CORRIDA = 2; // negocios por corrida de 5 minutos (en 7 horas alcanza para unos 160)
@@ -15,7 +15,7 @@ const dia = (hoy, n) => new Date(Date.parse(hoy + 'T12:00:00Z') + n * 864e5).toI
 
 export function tocaHoy(n, hechos, env, ahora) {
   const h = +ahora.slice(11, 13);
-  return !!CUPO_CAMP[n.plan] && n.estado !== 'pausado' && !faltaTarjeta(n) && permitido(env, n) && h >= 10 && h < 17 && hechos?.[n.id] !== ahora.slice(0, 10);
+  return !!CUPO_CAMP[n.plan] && n.estado !== 'pausado' && !faltaTarjeta(n) && permitido(env, n) && conPromos(env, n) && h >= 10 && h < 17 && hechos?.[n.id] !== ahora.slice(0, 10);
 }
 
 export async function campanas(env) {

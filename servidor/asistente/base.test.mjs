@@ -66,7 +66,7 @@ test('recordatorios: si el aviso no se pudo guardar, la cita no queda marcada (n
 test('escala: 60 negocios caben en las 50 peticiones por corrida', async () => {
   const volver = salto(); const b = {}; for (let i = 0; i < 60; i++) { Object.assign(b, salon('n' + i)); b[`negocios/n${i}/bookings/b1`].inicio = en(600); }
   const w = mundo(b); try { const { generar } = await fresco('./recordatorios.js'); const { enviarPendientes } = await import('./envios.js'); const antes = w.log.http;
-    assert.equal(await generar(env(), new Date('2027-01-05T03:01:00Z')), 60, 'salen los 60'); await enviarPendientes(env({ ENVIO_REAL: '1', ENVIO_NEGOCIOS: '*', GLOW_WA_PHONE_ID: '1', GLOW_WA_TOKEN: 't', WA_PLANTILLA: 'aviso' })); assert.equal(w.log.wa.length, 30, 'manda 30 y deja el resto para la siguiente'); assert.ok(w.log.http - antes <= 45, 'peticiones: ' + (w.log.http - antes)); } finally { w.fin(); volver(); }
+    assert.equal(await generar(env(), new Date('2027-01-05T03:01:00Z')), 60, 'salen los 60'); await enviarPendientes(env({ ENVIO_REAL: '1', ENVIO_NEGOCIOS: '*', CAMPANAS_NEGOCIOS: '*', GLOW_WA_PHONE_ID: '1', GLOW_WA_TOKEN: 't', WA_PLANTILLA: 'aviso' })); assert.equal(w.log.wa.length, 30, 'manda 30 y deja el resto para la siguiente'); assert.ok(w.log.http - antes <= 45, 'peticiones: ' + (w.log.http - antes)); } finally { w.fin(); volver(); }
 });
 
 test('envíos: aparta el mensaje antes de mandarlo; si la base falla no se manda', async () => {
@@ -124,7 +124,7 @@ test('campañas: salen solas, respetan permisos y no se repiten', async () => {
     assert.match([...w.m.values()].find(v => v.flujo === 'tetoca').texto, /Hola Ana.*Glam.*somosglowapp\.com\/glam/s); assert.equal(w.m.get(`topes/g_${D(0).slice(0, 7)}_camp`).n, 4);
     await delNegocio(env(), t, D(0) + 'T11:30'); assert.equal(o().length, 5, 'no repite');
   } finally { w.fin(); }
-  const E = { ENVIO_NEGOCIOS: '*,-otro' }; assert.ok(tocaHoy(t, {}, E, '2027-01-05T10:00')); assert.ok(!tocaHoy(t, { g: '2027-01-05' }, E, '2027-01-05T10:00')); assert.ok(!tocaHoy(t, {}, E, '2027-01-05T21:00'));
+  const E = { ENVIO_NEGOCIOS: '*,-otro', CAMPANAS_NEGOCIOS: '*' }; assert.ok(tocaHoy(t, {}, E, '2027-01-05T10:00')); assert.ok(!tocaHoy(t, { g: '2027-01-05' }, E, '2027-01-05T10:00')); assert.ok(!tocaHoy(t, {}, E, '2027-01-05T21:00'));
   assert.ok(!tocaHoy({ ...t, slug: 'otro' }, {}, E, '2027-01-05T10:00')); assert.ok(!tocaHoy({ ...t, plan: 'Básico' }, {}, E, '2027-01-05T10:00')); assert.ok(!tocaHoy(t, {}, {}, '2027-01-05T10:00'));
 });
 

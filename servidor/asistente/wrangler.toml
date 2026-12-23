@@ -25,6 +25,7 @@ FIREBASE_PROJECT = "glow-plataforma"
 ENVIO_REAL = "1"
 # Solo estos negocios (id o slug, separados por comas) envían de verdad. "*" = todos los activos; "*,-slug" = todos menos ese. Aprobado por Wander para King cuando esté en Glow.
 ENVIO_NEGOCIOS = "prueba-glow"
+CAMPANAS_NEGOCIOS = "prueba-glow"   # quién manda además promociones (te toca, te extrañamos, cumpleaños). Aparte: necesita su propio sí
 GLOW_WA_PHONE_ID = "1520646717800792"   # phone_number_id del número de Glow en WhatsApp Cloud API (no es secreto)
 WA_APROBADAS = "glow_confirmacion,glow_rec24,glow_rec_antes,glow_cambio_hora,glow_cancelacion_2,glow_espera_libre,glow_no_show,glow_gracias,glow_premio,glow_tetoca,glow_extranamos,glow_cumple"       # plantillas ya aprobadas por Meta, separadas por comas (glow_confirmacion,glow_rec24,…). Se crean con el flujo "Plantillas de WhatsApp"
 WA_PLANTILLA = ""       # nombre de la plantilla aprobada en Meta, cuerpo sugerido: "Aviso de {{1}}: {{2}}"
