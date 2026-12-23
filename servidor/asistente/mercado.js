@@ -23,3 +23,9 @@ export async function repasoDiario(env, { db = DB, ahora = Date.now() } = {}) {
   const viejos = (await db.consulta(env, '', 'negocios', 'publico', true)).filter(n => !n.demo && ahora - (n.mk?.f || 0) > 20 * 3600e3).slice(0, 8);
   for (const n of viejos) await refrescar(env, n.id, { db, ahora, negocio: n }).catch(e => console.error('mercado', n.id, e.message)); return viejos.length;
 }
+/** Una visita a la página del negocio que llegó por Glow, Google o el cartel. Se guarda por mes en privado/alcance (solo la ve el dueño). */
+export async function visita(env, { tid, via } = {}, { db = DB, ahora = Date.now() } = {}) {
+  if (!/^[\w-]{3,40}$/.test(String(tid || '')) || !['glow', 'google', 'qr'].includes(via)) return { ok: false };
+  const n = await db.leer(env, 'negocios/' + tid); if (!n || n.demo) return { ok: false };
+  await db.sumar(env, `negocios/${tid}/privado/alcance`, ['m' + new Date(ahora - 5 * 3600e3).toISOString().slice(0, 7).replace('-', ''), via]); return { ok: true };
+}

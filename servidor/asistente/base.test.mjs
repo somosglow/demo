@@ -203,3 +203,9 @@ test('Marketplace: el resumen trae servicios, promos y estrellas reales, sin ocu
   assert.equal((await refrescar({}, 'uno', { db })).ok, true); const mk = w[0][1].mk; assert.deepEqual(mk.s.map(x => x.nombre), ['Barba', 'Corte']); assert.equal(mk.r, 4.5); assert.equal(mk.rn, 2); assert.equal(mk.p.length, 1);
   assert.equal((await refrescar({}, 'demo', { db })).ok, false); assert.equal((await refrescar({}, '../x', { db })).ok, false); assert.equal(await repasoDiario({}, { db }), 1);
 });
+
+test('Visitas: cuenta por mes de Panamá y vía; ignora ejemplos y vías raras', async () => {
+  const { visita } = await import('./mercado.js'); const s = [], N = { uno: {}, demo: { demo: true } }, db = { leer: async (e, r) => N[r.split('/')[1]], sumar: async (e, r, c) => { s.push([r, c.join('.')]); } }, ahora = Date.UTC(2027, 0, 1, 3);
+  assert.equal((await visita({}, { tid: 'uno', via: 'qr' }, { db, ahora })).ok, true); assert.deepEqual(s, [['negocios/uno/privado/alcance', 'm202612.qr']]);
+  for (const x of [{ tid: 'demo', via: 'qr' }, { tid: 'uno', via: 'x.y' }, { tid: 'nada', via: 'glow' }, { tid: '../a', via: 'qr' }]) assert.equal((await visita({}, x, { db, ahora })).ok, false); assert.equal(s.length, 1);
+});

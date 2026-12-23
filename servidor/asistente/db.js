@@ -227,6 +227,11 @@ export async function escribirLote(env, docs) {
     await api(env, `${base(env)}:commit`, { method: 'POST', body: JSON.stringify({ writes }) });
   }
 }
+/** Suma 1 a un contador sin leerlo. `campos` usa rutas simples: ['m202612', 'qr']. */
+export async function sumar(env, ruta, campos) {
+  const raiz = base(env).replace('https://firestore.googleapis.com/v1/', '');
+  await api(env, `${base(env)}:commit`, { method: 'POST', body: JSON.stringify({ writes: [{ transform: { document: `${raiz}/${ruta}`, fieldTransforms: [{ fieldPath: campos.join('.'), increment: { integerValue: '1' } }] } }] }) });
+}
 export const outboxPendiente = async (env, tid) => (await consulta(env, `negocios/${tid}`, 'outbox', 'estado', 'pendiente')).filter(m => (m.canal || 'WhatsApp') === 'WhatsApp');
 export const marcarEnvio = (env, tid, id, datos) => escribir(env, `negocios/${tid}/outbox/${id}`, datos);
 /* Conteo de avisos enviados por número y día: topes/{tid}_{AAAA-MM-DD} = { t<digitos>: n } (solo lo usa el servidor). */

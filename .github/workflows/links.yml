@@ -3,7 +3,7 @@ name: Links cortos de negocios
 on:
   schedule: [{ cron: '23 9 * * *' }]
   workflow_dispatch:
-  push: { branches: [main], paths: ['servidor/links/generar.mjs', '.github/workflows/links.yml'] }
+  push: { branches: [main], paths: ['servidor/links/**', '.github/workflows/links.yml'] }
 permissions: { contents: write }
 concurrency: links
 jobs:

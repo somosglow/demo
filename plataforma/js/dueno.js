@@ -145,6 +145,17 @@ export function render(el, [slug, sec = 'inicio']) {
     return `<div class="card flat in2" style="margin-top:12px"><div class="row sp wrapx"><div><div class="xs mut">Lo que Glow hizo por ti en ${S.nombreMes(v.mes)}</div><h3 style="margin-top:2px">Tu negocio trabajó solo mientras atendías</h3></div><span class="pill">El día 1 te llega el resumen</span></div>
       <div class="grid rsp" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:12px">${it.map(([i, n, l, d]) => `<div><div class="row" style="gap:8px">${ic(i, 18)}<b style="font-size:22px">${n}</b></div><div class="sm">${l}</div><div class="xs mut">${d}</div></div>`).join('')}</div></div>`;
   }
+  /* Clientes que llegaron por Glow, por Google y por el cartel del local. Las visitas las cuenta el servidor. */
+  let alcance = null;
+  function trajoGlow() {
+    const t = T(), mes = S.ymd(new Date()).slice(0, 7), r = S.llegaron(tid, mes), vis = alcance?.['m' + mes.replace('-', '')] || {}, enMapa = t.publico !== false && t.mercado !== false;
+    if (alcance === null) { alcance = {}; import('./nube.js').then(N => N.user() ? N.leerPrivado(tid, 'alcance') : null).then(d => { if (d) { alcance = d; const x = $('#trajo'); if (x) x.outerHTML = trajoGlow(); } }).catch(() => {}); }
+    const suma = k => r.glow[k] + r.google[k], filas = [...(enMapa ? [['glow', 'Mapa y buscador de Glow'], ['google', 'Google']] : []), ['qr', 'El cartel de tu local']];
+    const nada = filas.every(([k]) => !r[k].citas && !r[k].nuevos && !(vis[k] > 0));
+    return `<div class="card flat in2" id="trajo" style="margin-top:12px"><div class="row sp wrapx"><div><h3>${enMapa ? 'Clientes que te trajo Glow' : 'Clientes que llegaron por tu cartel'}</h3><div class="xs mut">En ${S.nombreMes(mes)}. Solo cuenta como nuevo quien no estaba en tu lista.</div></div><button class="btn ghost sm" data-a="cartel">${ic('qr', 15)} Imprimir mi cartel</button></div>
+      ${enMapa ? `<div class="row" style="align-items:baseline;gap:10px;margin-top:10px"><b style="font-size:38px;line-height:1">${suma('nuevos')}</b><span class="sm">${suma('nuevos') === 1 ? 'cliente nuevo' : 'clientes nuevos'}${suma('ventas') ? ` · ${S.money(suma('ventas'))} en ventas` : ''}</span></div>` : ''}
+      ${nada ? `<p class="mut sm" style="margin:12px 0 0">Todavía no hay visitas este mes. Pon tu cartel en la caja y en los espejos para empezar a contar.</p>` : `<table class="t" style="margin-top:10px"><thead><tr><th>De dónde</th><th>Visitas</th><th>${S.conCitas(t) ? 'Reservas' : 'Tarjetas'}</th><th>Nuevos</th></tr></thead><tbody>${filas.map(([k, n]) => `<tr><td>${n}</td><td>${vis[k] || 0}</td><td>${S.conCitas(t) ? r[k].citas : r[k].nuevos}</td><td class="b">${r[k].nuevos}</td></tr>`).join('')}</tbody></table>`}</div>`;
+  }
   function mesVsMes() {
     const hoy = new Date(); const d = hoy.getDate(); const y = hoy.getFullYear(), mo = hoy.getMonth();
     const ini = new Date(y, mo, 1), iniP = new Date(y, mo - 1, 1), diasMes = new Date(y, mo + 1, 0).getDate(), diasP = new Date(y, mo, 0).getDate();
@@ -236,7 +247,7 @@ export function render(el, [slug, sec = 'inicio']) {
         <div class="kpi tilt"><div class="l">Vendido en el mes</div><div class="v pop grad-t" data-n="${mm.ingresos}" data-pre="$">0</div><div class="xs mut">Ganancia aprox. ${S.money(mm.ingresos - gastos)}</div></div>
         <div class="kpi tilt"><div class="l">Reputación</div><div class="v pop">${rt.length ? prom.toFixed(1) : '—'}</div><div class="xs">${rt.length ? `${estrellas(prom, 13)} <span class="mut">${rt.length}</span>` : '<span class="mut">Aún sin reseñas</span>'}</div></div>
       </div>
-      ${mesVsMes()}${valorGlow()}
+      ${mesVsMes()}${trajoGlow()}${valorGlow()}
       <div class="grid rsp" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr);margin-top:12px">
         <div class="card flat in2"><div class="row sp"><h3>Ventas · últimos 14 días</h3><span class="pill">${S.money(ing.reduce((a, b) => a + b, 0))}</span></div>
           <div class="bars">${ing.map((v, i) => `<div class="bw" title="${S.money(v)}"><div class="bar ${i === 13 ? 'hoy' : ''}" style="height:${Math.max(2, v / mx * 100)}%;animation-delay:${i * .04}s"></div><small>${dias[i].getDate()}</small></div>`).join('')}</div></div>
@@ -1100,14 +1111,16 @@ export function render(el, [slug, sec = 'inicio']) {
   }
 
   function compartir() {
-    const t = T(); const link = location.href.split('#')[0] + '#/s/' + t.slug; const q = qrcode(0, 'M'); q.addData(link); q.make();
+    const t = T(); const link = S.linkSalon(t.slug); const q = qrcode(0, 'M'); q.addData(link + (link.includes('?') ? '&' : '?') + 'via=qr'); q.make();
     sheet(`<div class="c"><h2>${S.conCitas(t) ? 'Tu app de reservas' : 'Tu tarjeta de sellos'}</h2><p class="mut sm">${S.conCitas(t) ? 'Ponlo en tu bio, tu WhatsApp y en el mostrador.' : 'Imprime este código y ponlo en la caja. Tu cliente lo escanea y abre su tarjeta.'}</p>
       <div class="qr" style="margin:14px 0;border:1px solid var(--line)">${q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }).replace('<svg ', '<svg style="width:220px;height:220px" ')}</div>
       <div class="b">${esc(t.nombre)}</div><div class="xs mut" style="margin-bottom:14px">${S.conCitas(t) ? 'Escanea y reserva en segundos' : 'Escanea y abre tu tarjeta'}</div>
       <div class="row"><input readonly value="${link}"><button class="ico" data-a="copiar">${ic('copy')}</button></div>
-      <div class="grid g2" style="margin-top:12px"><a class="btn ghost" target="_blank" href="${wa('', S.conCitas(t) ? `Reserva tu cita en ${t.nombre} aquí: ${link}` : `Abre tu tarjeta de sellos de ${t.nombre} aquí: ${link}`)}">${ic('wa', 17)} Enviar</a><button class="btn" data-imprimir>Imprimir</button></div></div>`);
+      <div class="grid g2" style="margin-top:12px"><a class="btn ghost" target="_blank" href="${wa('', S.conCitas(t) ? `Reserva tu cita en ${t.nombre} aquí: ${link}` : `Abre tu tarjeta de sellos de ${t.nombre} aquí: ${link}`)}">${ic('wa', 17)} Enviar</a><button class="btn" data-a="cartel">Imprimir cartel</button></div></div>`);
+    $('.sheet [data-a=cartel]').onclick = imprimirCartel;
     $('.sheet [data-a=copiar]').onclick = copiar;
   }
+  function imprimirCartel() { import('./cartel.js').then(C => C.imprimir(T())); }
   function copiar() { const link = S.linkSalon(T().slug); navigator.clipboard?.writeText(link).then(() => toast('Link copiado'), () => toast(link, 'link')); }
   function mas() {
     const t = T();
@@ -1186,6 +1199,7 @@ export function render(el, [slug, sec = 'inicio']) {
       $('#vg-ok').onclick = () => { const g = S.venderRegalo(tid, { monto: +$('#vg-m').value || 0, para: $('#vg-p').value, de: $('#vg-d').value, metodo: $('#vg-k').value }); closeSheet(); toast('Tarjeta ' + g.codigo + ' creada'); }; }
     if (a === 'pf') return conectarPF();
     if (a === 'yp') return conectarYappy();
+    if (a === 'cartel') return imprimirCartel();
     if (a === 'mercado') { x.classList.toggle('on'); const on = x.classList.contains('on'); S.saveTenant({ id: tid, mercado: on }); toast(on ? 'Ya apareces en el marketplace' : 'Ya no apareces en el marketplace'); return; }
     if (a === 'refsw') { x.classList.toggle('on'); S.saveTenant({ id: tid, referidos: { ...T().referidos, activo: x.classList.contains('on') } }); toast(x.classList.contains('on') ? 'Invita a un amigo activado' : 'Invita a un amigo pausado'); }
     if (a === 'quitarfotos') { S.saveTenant({ id: tid, portada: '', logo: '' }); ajustes(); }

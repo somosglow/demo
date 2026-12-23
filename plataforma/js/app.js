@@ -62,10 +62,19 @@ async function guardia(hq) {
   return true;
 }
 let yaPinto = false;
+/* De dónde llega la visita a un negocio: del cartel (?via=qr), de Google (?via=google) o de la portada de Glow. */
+let hqAntes = null;
+function anotarVia(h, hq) {
+  const m = hq.match(/^#\/s\/([^/?]+)\/?$/), antes = hqAntes; hqAntes = hq; if (!m) return; const slug = decodeURIComponent(m[1]);
+  const via = new URLSearchParams(h.split('?')[1] || '').get('via') || (/^#?\/?$/.test(antes ?? 'x') ? 'glow' : ''); if (!S.marcarVia(slug, via)) return;
+  setTimeout(() => { const t = S.tenant(slug); if (t && !t.demo) import('./pagos.js').then(P => fetch(P.servidor() + '/mercado/visita', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tid: t.id, via }) })).catch(() => {}); }, 4000);
+}
 async function ir() {
   let h = location.hash || '#/';
   const q = new URLSearchParams(location.search); if (q.get('s') && h === '#/') { h = '#/s/' + q.get('s'); history.replaceState(null, '', location.pathname + h); }
-  const hq = h.split('?')[0];
+  /* un link viejo puede llegar como #/s/negocio&fbclid=…: lo que sigue al primer & son parámetros, no el nombre */
+  if (/^#\/[^?]*&/.test(h)) { h = h.replace('&', '?'); history.replaceState(null, '', location.pathname + location.search + h); }
+  const hq = h.split('?')[0]; anotarVia(h, hq);
   for (const [re, mod] of rutas) {
     const m = hq.match(re); if (!m) continue;
     try { limpiar && limpiar(); } catch (e) {}

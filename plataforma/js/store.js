@@ -401,6 +401,22 @@ export function saldoFavor(tid, cid) {
     Como Square ("cut-off window") y Reservio (límite para cancelar): dentro de la ventana lo atiende una persona del negocio. */
 export const horasCambio = t => (t?.cancelHoras ?? 4);
 export function puedeCambiar(b, ahora = new Date()) { const h = horasCambio(tenant(b.tid)); return !h || parse(b.inicio).getTime() - ahora.getTime() >= h * 3600e3; }
+/* ---------- de dónde llegó el cliente ----------
+   glow = portada, mapa o buscador de Glow · google = directorio de Glow en Google · qr = cartel del local. Se recuerda 7 días en su teléfono (manda la primera). */
+export const VIAS = ['glow', 'google', 'qr'];
+const leerVias = () => { try { return JSON.parse(localStorage.getItem('glow.via')) || {}; } catch (e) { return {}; } };
+export function viaDe(slug) { const v = leerVias()[slug]; return v && Date.now() - v.f < 7 * 864e5 && VIAS.includes(v.v) ? v.v : ''; }
+export function marcarVia(slug, via) { if (!slug || !VIAS.includes(via) || viaDe(slug)) return false; const o = leerVias(); o[slug] = { v: via, f: Date.now() }; for (const k of Object.keys(o)) if (Date.now() - o[k].f > 7 * 864e5) delete o[k]; try { localStorage.setItem('glow.via', JSON.stringify(o)); } catch (e) {} return true; }
+/** Clientes, reservas y ventas que llegaron por cada vía en un mes. Es «nuevo» solo si su número no aparece antes en el negocio (ni importado). */
+export function llegaron(tid, mes = ymd(new Date()).slice(0, 7)) {
+  const dg = c => String(c?.tel || '').replace(/\D/g, '').slice(-8), primera = new Map();
+  const ver = (k, f) => { if (k && f && (!primera.has(k) || f < primera.get(k))) primera.set(k, f); };
+  clients(tid).forEach(c => ver(dg(c), c.etiquetas === 'importado' || c.origen === 'importado' ? '0' : c.creado)); bookings(tid).forEach(b => ver(dg(client(b.cid)), b.creado));
+  const r = Object.fromEntries(VIAS.map(v => [v, { citas: 0, nuevos: 0, ventas: 0 }])), ya = new Set(), cob = new Map(sales(tid).filter(v => v.bid).map(v => [v.bid, v.sub || 0]));
+  const cuenta = (via, cid, f) => { const k = dg(client(cid)); if (!k || ya.has(k)) return; const p = primera.get(k); if (p && p !== '0' && (parse(f) - parse(p)) < 6e5) { ya.add(k); r[via].nuevos++; } };
+  bookings(tid).filter(b => VIAS.includes(b.via) && String(b.creado).startsWith(mes) && b.estado !== 'cancelada').sort((a, b) => a.creado.localeCompare(b.creado)).forEach(b => { r[b.via].citas++; r[b.via].ventas += cob.get(b.id) || 0; cuenta(b.via, b.cid, b.creado); });
+  clients(tid).filter(c => VIAS.includes(c.via) && String(c.creado).startsWith(mes)).forEach(c => cuenta(c.via, c.id, c.creado)); return r;
+}
 export function upsertClient(tid, { nombre, tel, email, promos, consentimiento }) {
   const dig = String(tel || '').replace(/\D/g, '').slice(-8);
   let c = clients(tid).find(x => String(x.tel).replace(/\D/g, '').slice(-8) === dig && dig);
@@ -508,7 +524,7 @@ export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, n
   const c = upsertClient(tid, cliente);
   if (esClase(items[0]) && activas(tid).some(b => b.id !== excl && b.inicio === inicio && b.items?.[0] === items[0] && b.cid === c.id)) throw new Error('Ya estás inscrito en esa clase.');
   const t = tenant(tid); const ya = excl ? (vieja.pago?.pagado || 0) : 0;
-  const b = { id: uid('b'), tid, cid: c.id, items, extras, staffId, inicio, dur: q.dur, total: q.total, bruto: q.sub, descuento: q.descuento, cupon: q.cupon?.codigo || '', estado: 'confirmada', origen, nota, sucursal,
+  const b = { id: uid('b'), tid, cid: c.id, items, extras, staffId, inicio, dur: q.dur, total: q.total, bruto: q.sub, descuento: q.descuento, cupon: q.cupon?.codigo || '', estado: 'confirmada', origen, ...(origen === 'app' && viaDe(t.slug) ? { via: viaDe(t.slug) } : {}), nota, sucursal,
     pago: { deposito: ya + deposito, pagado: ya + (deposito > 0 ? deposito : 0), metodo: metodo || (ya ? vieja.pago.metodo : '') }, creado: iso(new Date()), codigo: codigo(t), avisos: {}, ...(excl ? { reagendada: excl } : {}) };
   /* Abono real con Tilopay: la cita nace sin pagar; el servidor marca el pago cuando Tilopay lo aprueba.
      Si el abono es obligatorio queda "pendiente" (aparta la hora 30 min); si es opcional, la cita ya está confirmada.
@@ -597,7 +613,7 @@ export function unirTarjetas(tid, tel) { const d = String(tel).replace(/\D/g, ''
 /** Deshace un sello puesto por error (si ya dio un premio, no se toca). */
 export function quitarSello(vid) { const v = (db.visitas || []).find(x => x.id === vid); if (!v || v.anulada || v.lleno) return false; const c = client(v.cid); if (c) put('clients', { id: c.id, sellos: Math.max(0, (c.sellos || 0) - (v.n || 1)) }); put('visitas', { id: vid, anulada: true }); return true; }
 /** El cliente abre su tarjeta con su nombre y su WhatsApp; la primera vez recibe los sellos de regalo. */
-export function abrirTarjeta(tid, datos) { const t = tenant(tid); let c = upsertClient(tid, datos); c = client(c.id); const r = t.fidelidad?.regalo ?? 1;
+export function abrirTarjeta(tid, datos) { const t = tenant(tid), habia = clients(tid).length; let c = upsertClient(tid, datos); if (viaDe(t.slug) && clients(tid).length > habia) put('clients', { id: c.id, via: viaDe(t.slug) }); c = client(c.id); const r = t.fidelidad?.regalo ?? 1;
   if (daSellos(t) && !c.bienvenida && !(c.sellos > 0)) put('clients', { id: c.id, sellos: Math.min(r, (t.fidelidad?.meta || 12) - 1), bienvenida: iso(new Date()) }); return client(c.id); }
 /** Invita a un amigo: clientes nuevos que llegaron invitados, quién trae más y el árbol de quién trajo a quién. */
 export function referidosInfo(tid, dias = 7) {
