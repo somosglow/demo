@@ -182,3 +182,15 @@ test('Glow por WhatsApp: contesta a quien usa nombre de usuario (sin teléfono) 
   try { for (const m of ms) await enviar(env, m, 'hola'); } finally { globalThis.fetch = f; }
   assert.equal(c[0].recipient, 'PA.123'); assert.equal(c[0].to, undefined); assert.equal(c[1].to, '50760000000');
 });
+
+test('Bandeja de Glow: solo administradores; contestar a mano pausa la IA y respeta las 24 h', async () => {
+  const { bandeja } = await import('./glow.js'); const ahora = Date.now(), docs = { 'admins/jefe': { ok: 1 }, 'glow_chats/whatsapp_5076': { canal: 'whatsapp', de: '50760000000', nombre: 'Ana', msgs: [{ de: 'cliente', t: 'hola', f: ahora - 1000 }], actualizado: ahora, pide: { f: ahora, motivo: 'precio' } }, 'glow_chats/whatsapp_viejo': { canal: 'whatsapp', de: '50761111111', msgs: [{ de: 'cliente', t: 'hola', f: ahora - 30 * 3600e3 }], actualizado: ahora - 30 * 3600e3 } };
+  const db = { leer: async (e, r) => docs[r] || null, escribir: async (e, r, d) => { Object.assign(docs[r], d); }, rango: async () => Object.entries(docs).filter(([k]) => k.startsWith('glow_chats/')).map(([k, v]) => ({ ...v, id: k.split('/')[1] })) };
+  const env = [], llamar = (uid, body) => bandeja(new Request('https://x/', { method: 'POST', headers: { authorization: 'Bearer ' + uid }, body: JSON.stringify(body) }), {}, { db, verificar: async (e, t) => { if (!t) throw new Error('x'); return { uid: t }; }, enviar: async (e, m, t) => { env.push([m.de, t]); return new Response('{}'); } });
+  assert.equal((await llamar('', { accion: 'lista' })).status, 401); assert.equal((await llamar('otro', { accion: 'lista' })).status, 403);
+  const l = await (await llamar('jefe', { accion: 'lista' })).json(); assert.equal(l.chats[0].nombre, 'Ana'); assert.equal(l.chats[0].nuevo, true); assert.equal(l.chats[0].pide.motivo, 'precio');
+  assert.equal((await llamar('jefe', { accion: 'ver', id: '../admins/jefe' })).status, 400);
+  const j = await (await llamar('jefe', { accion: 'responder', id: 'whatsapp_5076', texto: 'Hola Ana' })).json(); assert.deepEqual(env, [['50760000000', 'Hola Ana']]); assert.equal(j.chat.msgs.at(-1).de, 'wander'); assert.ok(j.chat.pausada > ahora + 3600e3); assert.equal(j.chat.pide, null);
+  assert.equal((await (await llamar('jefe', { accion: 'ia', id: 'whatsapp_5076', pausar: false })).json()).chat.pausada, 0);
+  assert.equal((await llamar('jefe', { accion: 'responder', id: 'whatsapp_viejo', texto: 'x' })).status, 409); assert.equal(env.length, 1);
+});

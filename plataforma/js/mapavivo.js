@@ -29,9 +29,9 @@ const NOMBRE = { amanecer: 'Amanecer', dia: 'De día', atardecer: 'Atardecer', n
 /* t tierra · b barrio · p parque · a agua · c calle · m avenida · x autopista · o contorno · e edificios bajo→alto · n nombres · h halo · l luz · i fuerza */
 const COLOR = {
   amanecer: { t: '#F6EEE8', b: '#F1E6DF', p: '#CFE0BE', a: '#9CC6DC', c: '#FFFFFF', m: '#FFF6EC', x: '#FFC58F', o: '#E2D2C6', e: ['#F3E7DE', '#EBD5C8', '#DDBFB2'], n: '#4B3F3A', h: '#FFFAF6', na: '#3F7189', l: '#FFD9B8', i: .45, cielo: ['#8FB9DC', '#FFD3B0', '#FFE9D8'] },
-  dia: { t: '#F4F2EC', b: '#EFECE4', p: '#C9E3B4', a: '#8CCBEA', c: '#FFFFFF', m: '#FFFFFF', x: '#FFD48A', o: '#DAD5C9', e: ['#F2EFE8', '#E6E1D7', '#D3CCBF'], n: '#33363D', h: '#FFFFFF', na: '#2E6F92', l: '#FFFFFF', i: .35, cielo: ['#6FB4E6', '#CFE8F7', '#F2F7FA'] },
+  dia: { t: '#EFE9DC', b: '#EAE3D4', p: '#B5DB9C', a: '#6FC0E8', c: '#FFFFFF', m: '#FFE7A8', x: '#FFB85C', o: '#CFC5B2', e: ['#FBF8F2', '#F3E7D6', '#E3CDB4'], n: '#33363D', h: '#FFFFFF', na: '#2E6F92', l: '#FFFFFF', i: .35, cielo: ['#6FB4E6', '#CFE8F7', '#F2F7FA'] },
   atardecer: { t: '#EADCD6', b: '#E3D2CC', p: '#B7C6A0', a: '#7A9DBE', c: '#FBF1EA', m: '#FFE9D6', x: '#FFA56B', o: '#CDB8AE', e: ['#EBD6CB', '#DDB9A8', '#C7988A'], n: '#43333A', h: '#FBEFE8', na: '#2F4F72', l: '#FF9E5E', i: .6, cielo: ['#4F6FA8', '#FF9A6B', '#FFD0A8'] },
-  noche: { t: '#141A2A', b: '#171E30', p: '#17302C', a: '#0B1C36', c: '#2C3650', m: '#46506B', x: '#C98A4B', o: '#10151F', e: ['#222C44', '#2E3A57', '#48536F'], n: '#D9DEEC', h: '#0F1420', na: '#7FA6D6', l: '#AFC3FF', i: .22, cielo: ['#070B16', '#1A2440', '#232D49'] },
+  noche: { t: '#1B2233', b: '#1F273A', p: '#1D3B35', a: '#0E2747', c: '#3E4A68', m: '#8C7552', x: '#F0A04E', o: '#121826', e: ['#33405F', '#52607F', '#A08B78'], n: '#D9DEEC', h: '#0F1420', na: '#7FA6D6', l: '#DDE4FF', i: .3, cielo: ['#070B16', '#1A2440', '#232D49'] },
 };
 const anc = (...p) => ['interpolate', ['exponential', 1.5], ['zoom'], ...p];
 const via = (...k) => ['all', ['match', ['get', 'class'], k, true, false], ['!=', ['get', 'brunnel'], 'tunnel']];
@@ -62,7 +62,7 @@ function estilo(c) {
       L('edificios', 'fill-extrusion', 'building', { minzoom: 13, filter: ['!', ['has', 'hide_3d']], paint: { 'fill-extrusion-color': ['interpolate', ['linear'], ALTO, 0, c.e[0], 45, c.e[1], 180, c.e[2]], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 13, 0, 14.4, ALTO], 'fill-extrusion-opacity': .94, 'fill-extrusion-vertical-gradient': true } }),
       { id: 'marca', type: 'fill-extrusion', source: 'marca', paint: { 'fill-extrusion-color': ['get', 'color'], 'fill-extrusion-height': ['+', ['get', 'alto'], .6], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': .95 } },
       L('n-agua', 'symbol', 'water_name', { layout: { ...tx(12.5, 'Italic'), 'text-max-width': 6, 'text-letter-spacing': .12 }, paint: { 'text-color': c.na, 'text-halo-color': c.a, 'text-halo-width': 1 } }),
-      L('n-lugar', 'symbol', 'poi', { minzoom: 15.4, filter: ['all', ['<=', ['get', 'rank'], 12], ['match', ['get', 'class'], ['park', 'hospital', 'college', 'school', 'stadium', 'shop', 'railway', 'museum', 'attraction', 'town_hall'], true, false]], layout: { ...tx(11), 'text-max-width': 8 }, paint: { 'text-color': c.na, 'text-halo-color': c.h, 'text-halo-width': 1.3, 'text-opacity': .85 } }),
+      L('n-lugar', 'symbol', 'poi', { minzoom: 15.4, filter: ['all', ['<=', ['get', 'rank'], 12], ['match', ['get', 'class'], ['park', 'hospital', 'college', 'school', 'stadium', 'railway', 'museum', 'attraction', 'town_hall'], true, false]], layout: { ...tx(11), 'text-max-width': 8 }, paint: { 'text-color': c.na, 'text-halo-color': c.h, 'text-halo-width': 1.3, 'text-opacity': .85 } }),
       L('n-barrio', 'symbol', 'place', { minzoom: 11, maxzoom: 16.5, filter: ['match', ['get', 'class'], ['suburb', 'neighbourhood', 'quarter', 'village'], true, false], layout: { ...tx(['interpolate', ['linear'], ['zoom'], 11, 10.5, 15, 14.5], 'Bold'), 'text-max-width': 7 }, paint: { 'text-color': c.n, 'text-halo-color': c.h, 'text-halo-width': 1.8, 'text-opacity': .8 } }),
       L('n-ciudad', 'symbol', 'place', { maxzoom: 13.5, filter: ['match', ['get', 'class'], ['city', 'town'], true, false], layout: { ...tx(['interpolate', ['linear'], ['zoom'], 5, 11, 12, 19], 'Bold'), 'text-max-width': 8, 'symbol-sort-key': ['get', 'rank'] }, paint: { 'text-color': c.n, 'text-halo-color': c.h, 'text-halo-width': 2 } }),
     ] };
@@ -70,7 +70,7 @@ function estilo(c) {
 
 export async function mapaVivo(cont, o = {}) {
   const respaldo = () => { cont.classList.remove('mv'); return mapaGlow(cont, o); };
-  if (!/[?&]mapa=vivo/.test(location.href) || !puede() || navigator.onLine === false) return respaldo();
+  if (!puede() || navigator.onLine === false) return respaldo();
   cont.innerHTML = '<div class="mg-cargando"><span><span class="mg-spin"></span>Abriendo el mapa…</span></div>'; cont.classList.add('mg', 'mv');
   /* la vista previa espera a estar en pantalla para no gastar datos ni batería */
   let vivo = true, impl = null; const mango = { volar: t => impl?.volar(t), quitar: () => { vivo = false; impl?.quitar(); } };
@@ -113,7 +113,7 @@ async function armar(cont, { negocios = [], centro = [8.983, -79.52], zoom = 12.
   const htmlPin = p => `<span class="mr-cab">${p.t.logo ? `<i style="background-image:url(${p.t.logo})"></i>` : `<b>${esc(ini(p.t.nombre))}</b>`}</span>${estatico ? '' : `<span class="mr-et"><span class="mr-n">${esc(p.t.nombre)}</span>${p.r ? `<span class="mr-s">★ ${p.r.toFixed(1)}</span>` : ''}</span>${p.dest ? '<span class="mr-d">Destacado</span>' : ''}`}<span class="mr-punta"></span>`;
   function pines(fuerza) {
     if (!fuerza && Math.abs(map.getZoom() - zAnt) < .3) return; zAnt = map.getZoom(); marcas.forEach(m => m.remove()); marcas = [];
-    const k = 512 * 2 ** zAnt / 360, gr = []; for (const p of ps) { const g = p.t === sel ? null : gr.find(g => !g.solo && Math.hypot(g.ll[0] - p.ll[0], g.ll[1] - p.ll[1]) * k < 50); if (g) g.items.push(p); else gr.push({ ll: p.ll, items: [p], solo: p.t === sel }); }
+    const k = 512 * 2 ** zAnt / 360, gr = []; for (const p of ps) { const g = p.t === sel ? null : gr.find(g => !g.solo && Math.hypot(g.ll[0] - p.ll[0], g.ll[1] - p.ll[1]) * k < 72); if (g) g.items.push(p); else gr.push({ ll: p.ll, items: [p], solo: p.t === sel }); }
     for (const g of gr) { const el = document.createElement('button'), uno = g.items.length === 1, p = g.items[0]; el.className = 'mv-m';
       if (uno) { el.innerHTML = `<span class="mr-pin mg-pin ${p.dest ? 'dest' : ''} ${p.t === sel ? 'sel' : ''}" style="--c:${esc(p.t.color)};--c2:${esc(p.t.color2)}">${htmlPin(p)}</span>`; el.setAttribute('aria-label', p.t.nombre); }
       else { const col = g.items.slice(0, 3); el.innerHTML = `<span class="mv-g">${col.map(q => `<i style="--c:${esc(q.t.color)};--c2:${esc(q.t.color2)}">${q.t.logo ? `<img src="${esc(q.t.logo)}" alt="">` : esc(ini(q.t.nombre))}</i>`).join('')}<b>${g.items.length}</b></span>`; el.setAttribute('aria-label', g.items.length + ' negocios juntos'); }
@@ -134,7 +134,7 @@ async function armar(cont, { negocios = [], centro = [8.983, -79.52], zoom = 12.
 
   /* ---------- entrada de cámara ---------- */
   const vela = cont.querySelector('.mv-vela'); vela.classList.add('fuera'); setTimeout(() => vela.remove(), 700);
-  if (estatico) { if (!quieto) map.easeTo({ zoom: 15.4, pitch: 64, bearing: 25, duration: 26000, easing: t => 1 - (1 - t) ** 2 }); else map.jumpTo({ zoom: 15.2, pitch: 60 }); }
+  if (estatico) { if (!quieto) map.easeTo({ zoom: 15.4, pitch: 64, bearing: 25, padding: { left: cont.clientWidth > 800 ? cont.clientWidth * .28 : 0, right: 0, top: 0, bottom: 70 }, duration: 26000, easing: t => 1 - (1 - t) ** 2 }); else map.jumpTo({ zoom: 15.2, pitch: 60 }); }
   else if (vista === 'pais') map.fitBounds([[-83, 7.2], [-77.2, 9.6]], { padding: relleno(), pitch: 25, duration: quieto ? 0 : 1800 });
   else if (ps.length > 1) { const b = new M.LngLatBounds(); ps.forEach(p => b.extend(p.ll)); if (yo) b.extend([yo[1], yo[0]]); map.fitBounds(b, { padding: relleno(), maxZoom: 15.5, pitch: 52, bearing: -16, duration: quieto ? 0 : 2400 }); }
   else map.easeTo({ zoom: Math.max(zoom, 14.5), pitch: 55, bearing: -16, duration: quieto ? 0 : 2200 });

@@ -35,6 +35,15 @@ export default {
       return new Response(JSON.stringify({ ok: !!r?.ok, modelo: env.MODELO, status: r?.status || 0, respuesta: r?.ok ? String(j.content?.[0]?.text || '').slice(0, 40) : String(j.error?.type || '') }), { headers: { 'content-type': 'application/json' } });
     }
     if (url.pathname === '/glow/manychat') return GLOW.manychat(req, env).catch(e => { console.error('manychat', e); return new Response('{"version":"v2","content":{"type":"instagram","messages":[]}}', { headers: { 'content-type': 'application/json' } }); });
+    // Bandeja «Mensajes» del panel de Glow (solo administradores)
+    if (url.pathname === '/glow/mensajes') {
+      const origenOk = PAG.fijarOrigen(req, env), h = { ...PAG.cors(), 'access-control-allow-headers': 'content-type, authorization' };
+      if (req.method === 'OPTIONS') return new Response(null, { status: origenOk ? 204 : 403, headers: h });
+      if (req.method !== 'POST' || !origenOk) return new Response('no', { status: 403 });
+      const r = PAG.demasiados(req, 60) ? new Response('{"error":"Demasiados intentos. Espera un minuto."}', { status: 429, headers: { 'content-type': 'application/json' } })
+        : await GLOW.bandeja(req, env, { verificar: REG.verificarToken }).catch(e => { console.error('bandeja', e.message); return new Response('{"error":"No se pudo abrir la bandeja."}', { status: 500, headers: { 'content-type': 'application/json' } }); });
+      Object.entries(h).forEach(([k, v]) => r.headers.set(k, v)); return r;
+    }
     if (url.pathname === '/glow/estado') {
       const f = await GLOW.suscribir(env).catch(e => ({ fallo: String(e.message || e).slice(0, 200) }));
       return new Response(JSON.stringify({ ...(await GLOW.estado(env)), ...(f || {}) }), { headers: { 'content-type': 'application/json' } });
