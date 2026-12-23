@@ -307,5 +307,8 @@ export function render(el) {
   const itPh = setInterval(() => { if (!ph) return; const q0 = $('#q', el); ph.style.display = q0.value || document.activeElement === q0 ? 'none' : ''; const w = EJ[ei]; if (!borrando) { ec++; if (ec > w.length + 18) borrando = true; } else { ec -= 2; if (ec <= 0) { borrando = false; ec = 0; ei = (ei + 1) % EJ.length; } } ph.textContent = w.slice(0, Math.min(ec, w.length)); }, 55);
   const itReloj = setInterval(() => $$('[data-vence]', el).forEach(r => r.textContent = '' + cuenta(r.dataset.vence)), 30000);
   if (!ubic() && navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(r => { if (r.state === 'granted') navigator.geolocation.getCurrentPosition(p => { sessionStorage.setItem('glow.ubic', JSON.stringify({ lat: p.coords.latitude, lng: p.coords.longitude, nombre: 'Tu ubicación' })); pinta(); }); }).catch(() => {});
-  return () => { mr && mr.quitar(); pararSvg && pararSvg(); clearInterval(itReloj); clearInterval(itPh); io.disconnect(); cerrarHist(); removeEventListener('pointermove', par); };
+  /* los negocios llegan de la nube después de dibujar la portada: se vuelve a pintar solo si cambió algo de lo que se ve */
+  const firma = () => JSON.stringify(MK.visibles().map(t => [t.id, t.nombre, t.color, t.zona, t.mk?.f || 0, S.services(t.id).length])); let fAntes = firma(), tPinta = null;
+  const quitarOir = S.onChange(() => { if (tPinta) return; tPinta = setTimeout(() => { tPinta = null; const f = firma(); if (f === fAntes) return; fAntes = f; pinta(); }, 250); });
+  return () => { quitarOir(); clearTimeout(tPinta); mr && mr.quitar(); pararSvg && pararSvg(); clearInterval(itReloj); clearInterval(itPh); io.disconnect(); cerrarHist(); removeEventListener('pointermove', par); };
 }
