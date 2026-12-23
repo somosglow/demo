@@ -170,7 +170,7 @@ export function render(el) {
   const cerrarHist = () => { clearTimeout(histT); histOn && histOn.remove(); histOn = null; };
   let histLista = [];
   function historias(todos) {
-    histLista = todos.slice().sort((a, b) => (MK.destacado(b.t) - MK.destacado(a.t)) || a.d - b.d).slice(0, 12);
+    histLista = todos.slice().sort((a, b) => !!a.t.demo - !!b.t.demo || (MK.destacado(b.t) - MK.destacado(a.t)) || a.d - b.d).slice(0, 12);
     let vistos = []; try { vistos = JSON.parse(sessionStorage.getItem('glow.hist') || '[]'); } catch (e) {}
     $('#ex-hist', el).innerHTML = histLista.map(({ t }, i) => `<button class="ex-h ${vistos.includes(t.id) ? 'visto' : ''}" data-hist="${i}" style="--c:${t.color};--c2:${t.color2}"><span class="ex-h-ring">${logo(t, 'ex-h-av')}</span><span class="xs">${esc(t.nombre.split(' ').slice(0, 2).join(' '))}</span>${MK.destacado(t) ? '<i class="ex-h-ad">Destacado</i>' : ''}</button>`).join('');
   }
