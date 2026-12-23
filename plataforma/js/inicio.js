@@ -153,7 +153,7 @@ export function render(el) {
   /* negocios cerca, en una fila que se desliza */
   function orbita(lista) {
     const o = $('#ex-orb', el); if (!o) return;
-    o.innerHTML = lista.slice(0, 12).map(({ t, d }) => { const [r] = rating(t); const pr = MK.promos(t)[0]; return `<a class="ex-oc" href="#/s/${t.slug}" style="--c:${t.color};--c2:${t.color2}">${portada(t, 92)}<div class="ex-oc-b"><div class="b">${esc(t.nombre)}</div><div class="xs mut">${r ? '★ ' + r.toFixed(1) + ' · ' : ''}${km(d)}</div>${pr ? `<div class="xs ex-oc-p">-${Math.round((1 - pr.precio / pr.normal) * 100)}% en ${esc(pr.titulo)}</div>` : ''}</div></a>`; }).join('');
+    o.innerHTML = lista.slice(0, 12).map(({ t, d }) => { const [r] = rating(t); const pr = MK.promos(t)[0]; return `<a class="ex-oc" href="#/s/${t.slug}" style="--c:${t.color};--c2:${t.color2}">${portada(t, 92)}<div class="ex-oc-b"><div class="b">${esc(t.nombre)}</div><div class="xs mut">${t.demo ? 'Ejemplo · ' : r ? '★ ' + r.toFixed(1) + ' · ' : ''}${km(d)}</div>${pr ? `<div class="xs ex-oc-p">-${Math.round((1 - pr.precio / pr.normal) * 100)}% en ${esc(pr.titulo)}</div>` : ''}</div></a>`; }).join('');
   }
 
   /* ===== Historias: lo nuevo de cada negocio, a pantalla completa ===== */
@@ -228,7 +228,7 @@ export function render(el) {
     tilt(el);
     $$('[data-ad]', cuerpo).forEach(a => anuncioEvento(a.dataset.t, 'v'));
     /* vista previa animada del mapa (abre el mapa a pantalla completa) */
-    const prev = $('#ex-mapa-prev', el); if (prev) { prev.innerHTML = `<div class="mp-svg" id="mp-radar"></div><div class="mp-cap"><div><span class="ex-live" style="background:rgba(15,20,32,.75);color:#fff;border:0"><i></i> Con la luz de ahora</span><h2>El mapa de Glow</h2><p>${lista.length === 1 ? '1 negocio de Glow' : lista.length + ' negocios de Glow'} cerca. Toca uno para ver precios, horario y reservar.</p></div><span class="btn">${ic('globe', 17)} Abrir el mapa</span></div>`; const mini = prev.querySelector('#mp-radar'); mapaVivo(mini, { negocios: lista.slice(0, 14), centro: yo, zoom: st.radio <= 5 ? 13.2 : st.radio <= 10 ? 12.2 : 11, yo: ubic() ? yo : null, radioKm: st.radio, estatico: true }).then(x => { mrPrev = x; }); }
+    const prev = $('#ex-mapa-prev', el); if (prev) { prev.innerHTML = `<div class="mp-svg" id="mp-radar"></div><div class="mp-cap"><div><span class="ex-live" style="background:rgba(15,20,32,.75);color:#fff;border:0"><i></i> Con la luz de ahora</span><h2>El mapa de Glow</h2><p>${lista.some(x => x.t.demo) ? 'Así se ven los negocios en Glow.' : (lista.length === 1 ? '1 negocio' : lista.length + ' negocios') + ' de Glow cerca.'} Toca uno para ver precios, horario y reservar.</p></div><span class="btn">${ic('globe', 17)} Abrir el mapa</span></div>`; const mini = prev.querySelector('#mp-radar'); mapaVivo(mini, { negocios: lista.slice(0, 14), centro: yo, zoom: st.radio <= 5 ? 13.2 : st.radio <= 10 ? 12.2 : 11, yo: ubic() ? yo : null, radioKm: st.radio, estatico: true }).then(x => { mrPrev = x; }); }
   }
   /* ===== Mapa a pantalla completa: mapa 3D + tarjetas abajo sincronizadas (desliza y el mapa vuela) ===== */
   function abrirMapa(modo = 'cerca') {
