@@ -4,7 +4,9 @@ on:
     inputs:
       slug: { description: 'Link del negocio (ej. king-coronado)', required: true }
       accion: { description: 'Qué hacer', type: choice, options: [ver, ocultar, mostrar, prueba], default: ver }
-permissions: { contents: read }
+  schedule: # aprobado por Wander el 23 dic: los 4 salones de la familia salen en el marketplace el 26 de diciembre (6:40 a. m. de Panamá, con dos repeticiones por si GitHub se salta una)
+    - cron: '40 11,12,13 26 12 *'
+permissions: { contents: read, actions: write }
 jobs:
   cambiar:
     runs-on: ubuntu-latest
@@ -12,8 +14,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - name: Solo en 2026
+        if: github.event_name == 'schedule'
+        run: '[ "$(date +%Y)" = 2026 ] || exit 1'
       - run: node servidor/visibilidad.mjs
         env:
-          SLUG: ${{ inputs.slug }}
-          ACCION: ${{ inputs.accion }}
+          SLUG: ${{ inputs.slug || 'king-coronado,king-via,wanda-coronado,wanda-vistaalegre' }}
+          ACCION: ${{ inputs.accion || 'mostrar' }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: Rehacer links y directorio de Google
+        if: ${{ github.event_name == 'schedule' || inputs.accion != 'ver' }}
+        run: curl -sf -X POST -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github+json" https://api.github.com/repos/${{ github.repository }}/actions/workflows/links.yml/dispatches -d '{"ref":"main"}'
