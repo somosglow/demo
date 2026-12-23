@@ -12,7 +12,6 @@
 
 - Marketplace: mapa y buscador donde los clientes encuentran negocios de Glow cerca, con precios, horario y reserva (https://somosglowapp.com/plataforma/). Incluido en todos los planes.
 - Mi Glow: el cliente ve en un solo lugar todas sus tarjetas de sellos, premios y citas de distintos negocios.
-- Directorio público: https://somosglowapp.com/directorio/
 
 ## Precios (USD al mes, sin contrato, 15 días gratis)
 - Personal $25 (1 profesional) · Básico $49 (hasta 5) · Pro $79 (hasta 12, con asistente IA) · Business $119 (varias sucursales).
