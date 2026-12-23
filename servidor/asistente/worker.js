@@ -104,6 +104,7 @@ export default {
     ctx.waitUntil(SAL.latido(env, 'cron').then(() => generarRecordatorios(env)).then(() => SAL.latido(env, 'okRecordatorios')).catch(e => SAL.falla(env, 'recordatorios', e)).then(() => enviarPendientes(env)).then(() => SAL.latido(env, 'okEnvios')).catch(e => SAL.falla(env, 'envios', e)).then(() => campanas(env)).then(() => SAL.latido(env, 'okCampanas')).catch(e => SAL.falla(env, 'campanas', e)));
     // Cobro automático de mensualidades: una vez al día, 8:00 a. m. de Panamá (13:00 UTC).
     ctx.waitUntil(PAG.liberarSinPagar(env).catch(e => console.error('liberar', e.message)));
+    ctx.waitUntil(GLOW.repasar(env).catch(e => console.error('repaso', e.message)));
     ctx.waitUntil(GLOW.suscribir(env).catch(e => console.error('glow suscribir', e)));
     const d = new Date(evento.scheduledTime || Date.now()); if (d.getUTCHours() === 13 && d.getUTCMinutes() < 5) ctx.waitUntil(COB.cobrosDelDia(env).then(() => SAL.latido(env, 'cobros')).catch(e => SAL.falla(env, 'cobros', e)));
   },
@@ -178,7 +179,7 @@ async function pensar(env, negocio, chat, m) {
   for (let vuelta = 0; vuelta < 6; vuelta++) {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: env.MODELO, max_tokens: 600, system: sistema(negocio, m), tools: HERRAMIENTAS, messages: mensajes }),
+      body: JSON.stringify({ model: env.MODELO, max_tokens: 2000, output_config: { effort: 'low' }, system: sistema(negocio, m), tools: HERRAMIENTAS, messages: mensajes }),
     });
     if (!r.ok) { console.error('claude', r.status, await r.text()); await DB.pasarAPersona(env, negocio.id, chat, 'El asistente no pudo responder. Contéstale tú.').catch(() => {}); return 'Uy, tuve un problema. Te paso con una persona del equipo 🙏'; }
     const res = await r.json();

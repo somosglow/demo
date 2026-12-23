@@ -191,6 +191,23 @@ const turnos = msgs => msgs.map(x => ({ role: x.de === 'cliente' ? 'user' : 'ass
   .reduce((a, x) => { const u = a[a.length - 1]; if (u && u.role === x.role) u.content += '\n' + x.content; else a.push({ ...x }); return a; }, [])
   .filter((x, i) => !(i === 0 && x.role === 'assistant'));
 
+/** Red de seguridad (cada 5 min): chats de WhatsApp cuyo último mensaje es de la persona y nadie contestó. Hasta 3 intentos, dentro de las 24 h que permite Meta. */
+export async function repasar(env, deps = {}) {
+  if (!env.GLOW_WA_TOKEN || !env.ANTHROPIC_API_KEY) return 0;
+  const h = Date.now(), chats = (await (deps.rango || DB.rango)(env, '', 'glow_chats', 'actualizado', h - 23 * 3600e3, h - 120e3)).filter(c => {
+    const u = c.msgs?.[c.msgs.length - 1]; return c.canal === 'whatsapp' && c.de && u?.de === 'cliente' && (c.callarHasta || 0) < h && (c.repasoDe === u.f ? c.repasos || 0 : 0) < 3; }).slice(0, 10);
+  let n = 0;
+  for (const c of chats) try {
+    const u = c.msgs[c.msgs.length - 1], m = { canal: 'whatsapp', de: c.de, texto: u.t, id: u.id || '', voz: u.t === NOTA_VOZ };
+    await DB.escribir(env, ruta(m), { repasoDe: u.f, repasos: (c.repasoDe === u.f ? c.repasos || 0 : 0) + 1 });
+    const t = m.voz ? RESPUESTA_VOZ : await (deps.pensar || pensar)(env, m, c.msgs, c);
+    if (!t) { await rastro(env, { paso: 'repaso: la IA no contestó', detalle: String(c.fallo || '').replace(/\d{7,}/g, '#') }); continue; }
+    const e = await (deps.enviar || enviar)(env, m, t), j = e && !e.ok ? await e.json().catch(() => ({})) : null;
+    await rastro(env, { paso: j ? 'repaso: Meta rechazó el envío' : 'contestado en el repaso', detalle: j ? `${e.status} ${j.error?.code || ''} ${String(j.error?.message || '').replace(/\d{7,}/g, '#')}`.slice(0, 200) : '' });
+    if (!j) { n++; const d = (await DB.leer(env, ruta(m)).catch(() => null))?.msgs || c.msgs; await DB.escribir(env, ruta(m), { msgs: d.concat({ de: 'ia', t, f: Date.now() }).slice(-30) }); }
+  } catch (e) { console.error('repaso', e.message); await rastro(env, { paso: 'repaso: error', detalle: String(e.message).replace(/\d{7,}/g, '#').slice(0, 200) }); }
+  return n;
+}
 async function escribiendo(env, m) {
   await fetch(`${GRAPH}/${env.GLOW_WA_PHONE_ID}/messages`, { method: 'POST', headers: { authorization: `Bearer ${env.GLOW_WA_TOKEN}`, 'content-type': 'application/json' },
     body: JSON.stringify({ messaging_product: 'whatsapp', status: 'read', message_id: m.id, typing_indicator: { type: 'text' } }) }).catch(() => {});
@@ -206,7 +223,7 @@ async function pensar(env, m, msgs, doc) {
   for (let vuelta = 0; vuelta < 4; vuelta++) {
     const pedir = () => fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
       headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: env.MODELO, max_tokens: 400, system: sys, tools: HERRAMIENTAS, messages: mensajes }) });
+      body: JSON.stringify({ model: env.MODELO, max_tokens: 2000, output_config: { effort: 'low' }, system: sys, tools: HERRAMIENTAS, messages: mensajes }) });
     let r = await pedir(); if (r.status === 429 || r.status >= 500) { await new Promise(ok => setTimeout(ok, 2500)); r = await pedir(); } // un segundo intento si la IA está ocupada
     if (!r.ok) { const j = await r.json().catch(() => ({})); doc.fallo = `IA ${r.status} ${j.error?.type || ''}: ${String(j.error?.message || '').slice(0, 160)}`; console.error('glow ia', doc.fallo); return ''; }
     const res = await r.json(); doc.fallo = `IA sin texto: fin ${res.stop_reason}, bloques ${(res.content || []).map(c => c.type).join(',') || 'ninguno'}, tokens ${res.usage?.output_tokens}`;
