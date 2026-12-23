@@ -7,4 +7,4 @@ test('Directorio: zona y oficio con 2 negocios; ficha con precios escapados; nad
   assert.deepEqual(Object.keys(out).sort(), ['directorio/', 'directorio/coronado/', 'directorio/coronado/barberias/', 'directorio/negocio/a/', 'directorio/negocio/b/', 'directorio/negocio/c/']); assert.equal(urls.length, 6);
   const f = out['directorio/negocio/a/']; assert.match(f, /Corte &lt;b&gt;/); assert.doesNotMatch(f, /Corte <b>/); assert.match(f, /\/a\/\?via=google/); assert.match(f, /Cerrado/); assert.doesNotMatch(f, /location\.replace|aggregateRating/); assert.match(out['directorio/negocio/c/'], /tarjeta de sellos/);
 });
-test('Directorio: con un solo negocio no hay páginas de lista', () => { assert.deepEqual(Object.keys(directorio([n('a')], OF).out), ['directorio/negocio/a/']); assert.deepEqual(directorio([], OF).urls, []); });
+test('Directorio: con un solo negocio no hay páginas de zona', () => { assert.deepEqual(Object.keys(directorio([n('a')], OF).out), ['directorio/', 'directorio/negocio/a/']); assert.deepEqual(directorio([], OF).urls, []); });

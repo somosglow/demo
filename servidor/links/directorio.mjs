@@ -1,5 +1,5 @@
 // Directorio de Glow para Google: páginas con contenido de verdad (servicios, precios, horario, dirección), sin saltos automáticos.
-//   /directorio/                    todos los negocios
+//   /directorio/                    todos los negocios (desde el primero)
 //   /directorio/<zona>/             desde 2 negocios en la zona
 //   /directorio/<zona>/<oficio>/    desde 2 negocios de ese oficio en la zona
 //   /directorio/negocio/<slug>/     ficha de cada negocio
@@ -59,7 +59,7 @@ export function directorio(todos, OF) {
   const ns = orden(todos.filter(entra)), out = {}, urls = []; const pon = (r, h) => { out[r.slice(1)] = h; urls.push(URLB + r); };
   const porZona = new Map(); for (const n of ns) { const z = zonaDe(n); if (!z) continue; const k = enUrl(z); if (!k || k === 'negocio') continue; (porZona.get(k) || porZona.set(k, { nombre: z, ns: [] }).get(k)).ns.push(n); }
   const zonas = new Map([...porZona].filter(([, z]) => z.ns.length >= MIN_ZONA));
-  if (ns.length >= MIN_ZONA) pon('/directorio/', marco({ titulo: 'Directorio de negocios en Panamá con precios y reservas', ruta: '/directorio/', desc: `${ns.length} negocios de Panamá con precios, horario y reservas en línea: ${junta([...new Set(ns.map(n => plural(n.tipo, OF).toLowerCase()))].slice(0, 5))}.`, ld: [ldLista(ns.slice(0, 50))],
+  if (ns.length) pon('/directorio/', marco({ titulo: 'Directorio de negocios en Panamá con precios y reservas', ruta: '/directorio/', desc: `${ns.length === 1 ? 'Negocios' : ns.length + ' negocios'} de Panamá con precios, horario y reservas en línea: ${junta([...new Set(ns.map(n => plural(n.tipo, OF).toLowerCase()))].slice(0, 5))}.`, ld: [ldLista(ns.slice(0, 50))],
     cuerpo: `<h1>Negocios en Panamá con precios a la vista</h1><p class="m">Compara servicios y horarios, y reserva en línea.</p>${zonas.size ? `<h2>Por zona</h2><ul class="z">${[...zonas].map(([k, z]) => `<li><a href="/directorio/${k}/">${esc(z.nombre)}</a></li>`).join('')}</ul>` : ''}<h2>Todos</h2>${lista(ns, OF)}` }));
   for (const [k, z] of zonas) { const tipos = [...new Set(z.ns.map(n => n.tipo))], con = tipos.map(t => [t, z.ns.filter(n => n.tipo === t)]).filter(([, l]) => l.length >= MIN_ZONA), r = `/directorio/${k}/`, nom = junta(tipos.map(t => plural(t, OF).toLowerCase()).slice(0, 4)), mg = [['Directorio', '/directorio/'], [z.nombre, r]];
     pon(r, marco({ titulo: `${nom[0].toUpperCase() + nom.slice(1)} en ${z.nombre}: precios y reservas`, ruta: r, desc: `${z.ns.length} negocios en ${z.nombre}, Panamá, con precios, horario y reservas en línea.`, ld: [ldLista(z.ns), ldMigas(mg)], cuerpo: `${migas(mg)}<h1>${esc(nom[0].toUpperCase() + nom.slice(1))} en ${esc(z.nombre)}</h1><p class="m">${z.ns.length} negocios con precios y horario.</p>${con.length ? `<ul class="z">${con.map(([t]) => `<li><a href="${r}${enUrl(plural(t, OF))}/">${esc(plural(t, OF))}</a></li>`).join('')}</ul>` : ''}${lista(z.ns, OF)}` }));
