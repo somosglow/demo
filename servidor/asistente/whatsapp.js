@@ -18,7 +18,7 @@ export async function usuario(env, req) {
   const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${env.FIREBASE_API_KEY}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken: tk }) });
   const j = await r.json().catch(() => ({})); const u = j.users?.[0]; return u && !u.disabled ? u.localId : null;
 }
-export const datosValidos = d => /^[\w-]{3,40}$/.test(d.tid || '') && typeof d.code === 'string' && d.code.length > 10 && d.code.length < 2000 && /^\d{5,25}$/.test(String(d.waba_id || '')) && /^\d{5,25}$/.test(String(d.phone_number_id || ''));
+export const datosValidos = d => /^[\w-]{3,40}$/.test(d.tid || '') && typeof d.code === 'string' && d.code.length > 10 && d.code.length < 2000 && /^\d{5,25}$/.test(String(d.waba_id || '')) && (!d.phone_number_id || /^\d{5,25}$/.test(String(d.phone_number_id)));
 
 /** POST /whatsapp/conectar { tid, code, waba_id, phone_number_id, coexistencia } con Authorization: Bearer <token de Firebase>. */
 export async function conectar(req, env, cors) {
@@ -33,6 +33,8 @@ export async function conectar(req, env, cors) {
   const t = await fetch(`${GRAPH}/oauth/access_token?client_id=${env.META_APP_ID}&client_secret=${env.META_APP_SECRET}&code=${encodeURIComponent(d.code)}`).then(r => r.json()).catch(() => ({}));
   if (!t.access_token) return json({ error: 'Meta no aceptó la conexión: ' + (t.error?.message || 'intenta de nuevo') }, 502, cors);
   const auth = { authorization: `Bearer ${t.access_token}`, 'content-type': 'application/json' };
+  // con la app WhatsApp Business, Meta puede mandar solo la cuenta: buscamos su número
+  if (!d.phone_number_id) { const l = await fetch(`${GRAPH}/${d.waba_id}/phone_numbers?fields=id,is_on_biz_app`, { headers: auth }).then(r => r.json()).catch(() => ({})), ns = l.data || []; d.phone_number_id = (ns.find(x => x.is_on_biz_app) || (ns.length === 1 ? ns[0] : null))?.id; if (!d.phone_number_id) return json({ error: 'No pudimos identificar tu número en Meta. Intenta de nuevo.' }, 502, cors); }
   // 2) suscribimos la app de Glow a la cuenta de WhatsApp del negocio (así nos llegan sus mensajes al webhook)
   const sub = await fetch(`${GRAPH}/${d.waba_id}/subscribed_apps`, { method: 'POST', headers: auth }).then(r => r.json()).catch(() => ({}));
   if (!sub.success) return json({ error: 'No pudimos activar los mensajes: ' + (sub.error?.message || 'intenta de nuevo') }, 502, cors);

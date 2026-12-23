@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       waba: { description: 'ID de la cuenta de WhatsApp Business', required: true }
-      accion: { description: 'Qué hacer', type: choice, options: [ver, crear, conexion], default: ver }
+      accion: { description: 'Qué hacer', type: choice, options: [ver, crear, conexion, webhook], default: ver }
 permissions: { contents: read }
 jobs:
   plantillas:
@@ -17,4 +17,6 @@ jobs:
         env:
           WABA: ${{ inputs.waba }}
           ACCION: ${{ inputs.accion }}
+          META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+          META_VERIFY_TOKEN: ${{ secrets.META_VERIFY_TOKEN }}
           GLOW_WA_TOKEN: ${{ secrets.GLOW_WA_TOKEN }}

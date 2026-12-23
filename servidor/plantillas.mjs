@@ -3,6 +3,13 @@
 import { WA, plantillaWA } from '../plataforma/js/flujos.js';
 const { WABA, GLOW_WA_TOKEN: T, ACCION = 'ver' } = process.env; if (!/^\d{8,20}$/.test(WABA || '') || !T) { console.error('Falta WABA o el secreto GLOW_WA_TOKEN'); process.exit(1); }
 const g = async (r, o = {}) => (await fetch('https://graph.facebook.com/v21.0/' + r, { ...o, headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' } })).json();
+if (ACCION === 'webhook') { // qué avisos nos manda Meta: agrega los que faltan sin quitar los que ya están
+  const { META_APP_ID: A = '1473286254918287', META_APP_SECRET: SEC, META_VERIFY_TOKEN: V } = process.env, at = encodeURIComponent(`${A}|${SEC}`), url = `https://graph.facebook.com/v21.0/${A}/subscriptions?access_token=${at}`;
+  const ver = async () => ((await (await fetch(url)).json()).data || []).find(x => x.object === 'whatsapp_business_account'), y = await ver(); if (!y) { console.error('No hay webhook de WhatsApp'); process.exit(1); }
+  const tiene = y.fields.map(f => f.name), quiere = [...new Set([...tiene, 'messages', 'smb_message_echoes', 'account_update'])]; console.log('Avisos antes:', tiene.join(', '));
+  if (quiere.length > tiene.length) { const r = await (await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ object: 'whatsapp_business_account', callback_url: y.callback_url, verify_token: V, fields: quiere.join(',') }) })).json(); console.log('Cambio:', r.error ? 'ERROR ' + r.error.code + ' ' + (r.error.error_subcode || '') : r.success); }
+  console.log('Avisos ahora:', (await ver()).fields.map(f => f.name).join(', ')); process.exit(0);
+}
 if (ACCION === 'conexion') {
   const k = (await g(`debug_token?input_token=${encodeURIComponent(T)}`)).data || {}; // solo permisos: nunca imprime la llave
   console.log('Llave:', k.is_valid ? 'válida' : 'NO válida', '| permisos:', (k.scopes || []).join(', ')); for (const x of k.granular_scopes || []) console.log('Permiso', x.scope, '→', (x.target_ids || ['todas']).join(', '));

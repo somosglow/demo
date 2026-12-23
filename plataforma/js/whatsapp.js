@@ -5,8 +5,10 @@
 import * as PG from './pagos.js';
 import * as N from './nube.js';
 
-const meta = () => window.GLOW_META || {};   // { appId, configId } — los pone Glow cuando su app de Meta esté aprobada
-export const disponible = t => !!(meta().appId && meta().configId && PG.real(t) && N.activa());
+/* Identificadores públicos de la app de Glow en Meta. «solo»: mientras Meta revisa la app, únicamente estos negocios ven el botón. Al aprobarla, se quita. */
+const META = { appId: '1473286254918287', configId: '1325911843034273', solo: ['prueba-glow'] };
+const meta = () => window.GLOW_META || META;
+export const disponible = t => !!(meta().appId && meta().configId && PG.real(t) && N.activa() && (!meta().solo || meta().solo.includes(t.slug)));
 
 let sdk;
 function cargarSDK() {
@@ -36,7 +38,7 @@ export async function conectar(t) {
       config_id: meta().configId, response_type: 'code', override_default_response_type: true,
       extras: { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' } }));
     await new Promise(r => setTimeout(r, 800));   // el mensaje con el número a veces llega justo después
-    if (datos.cancelado || !datos.phone_number_id) throw new Error('No terminaste de elegir el número. Intenta de nuevo.');
+    if (datos.cancelado || !datos.waba_id) throw new Error('No terminaste de elegir el número. Intenta de nuevo.');
     const token = await N.user()?.getIdToken?.(); if (!token) throw new Error('Inicia sesión otra vez para conectar WhatsApp.');
     const r = await fetch(PG.servidor() + '/whatsapp/conectar', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ tid: t.id, code, ...datos }) });
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'No se pudo conectar. Intenta de nuevo.');
