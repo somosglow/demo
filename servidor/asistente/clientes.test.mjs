@@ -71,3 +71,13 @@ test('el link abre la cita en cualquier celular, solo con su código, y no muest
   assert.equal((await pide({ codigo: 'KV-XXXX' })).st, 404); const v = await pide({}); assert.equal(v.st, 200); assert.equal(v.o.nombre, 'Ana'); assert.doesNotMatch(JSON.stringify(v.o), /6000|Pérez/);
   assert.ok((await pide({ accion: 'confirmar' })).o.cita.confirmo); assert.equal((await pide({ accion: 'mover', inicio: dia(4) + 'T15:00', staffId: 's1' })).o.cita.inicio, dia(4) + 'T15:00'); assert.equal((await pide({ accion: 'cancelar' })).o.cita.estado, 'cancelada');
 });
+test('número propio: si el dueño contesta desde su teléfono, el asistente se calla en ese chat', async () => {
+  const { ecosNegocio } = await import('./worker.js'); const w = {}, db = { negocioPorCuenta: async () => ({ id: 't1' }), yaProcesado: async () => false, chat: async () => ({ id: 'ch1', tid: 't1' }), guardarMensaje: async () => {}, escribirLote: async (_, l) => l.forEach(([r, d]) => { w[r] = d; }) };
+  const k = await ecosNegocio({ object: 'whatsapp_business_account', entry: [{ changes: [{ field: 'smb_message_echoes', value: { metadata: { phone_number_id: '9' }, message_echoes: [{ id: 'x', to: '50760001111', text: { body: 'Hola' } }] } }] }] }, {}, db);
+  assert.equal(k, 1); assert.ok(w['negocios/t1/chats/ch1'].callarHasta > Date.now() + 3600e3);
+});
+test('número propio: crea sus plantillas que faltan y anota las aprobadas', async () => {
+  const { plantillas } = await import('./whatsapp.js'); let creadas = 0, g; const db = { leer: async () => ({ whatsapp: { token: 't', waba: '1' } }), escribir: async (_, r, d) => { g = d; } };
+  const n = await plantillas({}, 't1', { db, f: async (u, o) => { if (o.method === 'POST') { creadas++; return {}; } return { json: async () => ({ data: [{ name: 'glow_rec24', status: 'APPROVED' }, { name: 'glow_confirmacion', status: 'PENDING' }] }) }; } });
+  assert.equal(n, 1); assert.equal(creadas, 10); assert.deepEqual(g.whatsapp.aprobadas, ['glow_rec24']); assert.equal(g.whatsapp.token, 't');
+});

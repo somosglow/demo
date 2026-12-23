@@ -99,7 +99,7 @@ export async function enviarPendientes(env) {
   for (const { n, pend, hoy } of activos) {
     try {
       const canales = docs[`negocios/${n.id}/privado/canales`] || {}, topes = Object.fromEntries(Object.entries(docs[`topes/${n.id}_${hoy}`] || {}).filter(([k]) => /^t\d+$/.test(k)).map(([k, v]) => [k.slice(1), +v || 0]));
-      const propio = canales.whatsapp?.token && n.cuentas?.whatsapp; const phoneId = propio ? n.cuentas.whatsapp : env.GLOW_WA_PHONE_ID, token = propio ? canales.whatsapp.token : env.GLOW_WA_TOKEN;
+      const propio = canales.whatsapp?.token && n.cuentas?.whatsapp && (canales.whatsapp.aprobadas?.length || canales.whatsapp.plantilla); /* mientras Meta aprueba sus plantillas, los avisos siguen saliendo del número de Glow */ const phoneId = propio ? n.cuentas.whatsapp : env.GLOW_WA_PHONE_ID, token = propio ? canales.whatsapp.token : env.GLOW_WA_TOKEN;
       const plantilla = canales.whatsapp?.plantilla || env.WA_PLANTILLA || ''; const aprobadas = new Set(propio ? canales.whatsapp.aprobadas || [] : String(env.WA_APROBADAS || '').split(',').map(x => x.trim()).filter(Boolean));
       const ventana = plantilla ? new Set() : await DB.ventana24h(env, n.id); // con plantilla aprobada no hace falta: sirve dentro y fuera de las 24 h
       const plan = planear(pend, { enviadosHoy: topes, ventana, plantilla, aprobadas, codigo: codigoTel(n) });

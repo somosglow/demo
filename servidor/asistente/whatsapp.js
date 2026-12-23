@@ -7,6 +7,7 @@
    Seguridad: solo un miembro del negocio puede conectarlo (verificamos su sesión de Firebase), el token del negocio se guarda
    en privado (lo lee solo el servidor) y el número queda asociado al negocio desde el servidor, nunca desde el navegador. */
 import * as DB from './db.js';
+import { WA, plantillaWA, nombreWA } from '../../plataforma/js/flujos.js';
 
 const GRAPH = 'https://graph.facebook.com/v21.0';
 const json = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', ...h } });
@@ -46,5 +47,20 @@ export async function conectar(req, env, cors) {
   const priv = (await DB.leer(env, `negocios/${d.tid}/privado/canales`)) || {};
   await DB.escribir(env, `negocios/${d.tid}/privado/canales`, { whatsapp: { ...(priv.whatsapp || {}), token: t.access_token, waba: String(d.waba_id), coexistencia: !!d.coexistencia, desde: DB.ahoraPA() } });
   await DB.escribir(env, `negocios/${d.tid}`, { cuentas: { ...(n.cuentas || {}), whatsapp: String(d.phone_number_id) }, whatsapp: { conectado: true, numero: info.display_phone_number || '', nombre: info.verified_name || '', desde: DB.ahoraPA(), coexistencia: !!d.coexistencia } });
+  await plantillas(env, d.tid).catch(e => console.error('plantillas', e.message)); // sus avisos necesitan sus propias plantillas aprobadas por Meta
   return json({ ok: true, numero: info.display_phone_number || '' }, 200, cors);
+}
+
+/** Crea en la cuenta de WhatsApp del negocio las plantillas que falten y anota cuáles ya aprobó Meta. Devuelve cuántas están aprobadas. */
+export async function plantillas(env, tid, { db = DB, f = fetch } = {}) {
+  const ruta = `negocios/${tid}/privado/canales`, c = await db.leer(env, ruta), w = c?.whatsapp; if (!w?.token || !w.waba) return 0;
+  const h = { authorization: `Bearer ${w.token}`, 'content-type': 'application/json' };
+  const l = await f(`${GRAPH}/${w.waba}/message_templates?fields=name,status&limit=200`, { headers: h }).then(r => r.json()); if (!Array.isArray(l.data)) throw new Error('Meta no mostró las plantillas: ' + (l.error?.code || '?'));
+  const hay = Object.fromEntries(l.data.map(x => [x.name, x.status])), ks = Object.keys(WA);
+  for (const k of ks.filter(k => !hay[nombreWA(k)])) await f(`${GRAPH}/${w.waba}/message_templates`, { method: 'POST', headers: h, body: JSON.stringify(plantillaWA(k)) }).catch(() => {});
+  const aprobadas = ks.map(nombreWA).filter(x => hay[x] === 'APPROVED'); await db.escribir(env, ruta, { whatsapp: { ...w, aprobadas } }); return aprobadas.length;
+}
+/** Cada hora: revisa los negocios con número propio cuyas plantillas todavía no están todas aprobadas. */
+export async function revisarPlantillas(env, db = DB) {
+  for (const n of (await db.negociosReales(env)).filter(n => n.cuentas?.whatsapp)) try { const w = (await db.leer(env, `negocios/${n.id}/privado/canales`))?.whatsapp; if (w?.token && (w.aprobadas || []).length < Object.keys(WA).length) await plantillas(env, n.id, { db }); } catch (e) { console.error('plantillas', n.id, e.message); }
 }
