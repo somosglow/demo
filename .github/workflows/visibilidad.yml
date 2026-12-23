@@ -1,0 +1,19 @@
+name: Mostrar u ocultar un negocio
+on:
+  workflow_dispatch:
+    inputs:
+      slug: { description: 'Link del negocio (ej. king-coronado)', required: true }
+      accion: { description: 'Qué hacer', type: choice, options: [ver, ocultar, mostrar, prueba], default: ver }
+permissions: { contents: read }
+jobs:
+  cambiar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node servidor/visibilidad.mjs
+        env:
+          SLUG: ${{ inputs.slug }}
+          ACCION: ${{ inputs.accion }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
