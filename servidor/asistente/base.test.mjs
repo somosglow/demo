@@ -173,3 +173,12 @@ test('prueba gratis: el dueño se entera por correo antes del cobro, y quien no 
     assert.deepEqual(correos.map(c => c.to[0]), ['a@a.com', 'b@b.com']); // una sola vez cada uno
   } finally { w.fin(); }
 });
+
+test('Glow por WhatsApp: contesta a quien usa nombre de usuario (sin teléfono) y a stickers', async () => {
+  const { deGlow, enviar } = await import('./glow.js'); const env = { GLOW_WA_PHONE_ID: '9', GLOW_WA_TOKEN: 't' };
+  const d = { object: 'whatsapp_business_account', entry: [{ changes: [{ value: { metadata: { phone_number_id: '9' }, messages: [{ from_user_id: 'PA.123', id: 'a', type: 'text', text: { body: 'buenas' } }, { from: '50760000000', id: 'b', type: 'sticker' }] } }] }] };
+  const ms = deGlow(env, d).mensajes; assert.deepEqual(ms.map(x => [x.de, x.texto]), [['PA.123', 'buenas'], ['50760000000', '[sticker]']]);
+  const f = globalThis.fetch, c = []; globalThis.fetch = async (u, o) => { c.push(JSON.parse(o.body)); return new Response('{}'); };
+  try { for (const m of ms) await enviar(env, m, 'hola'); } finally { globalThis.fetch = f; }
+  assert.equal(c[0].recipient, 'PA.123'); assert.equal(c[0].to, undefined); assert.equal(c[1].to, '50760000000');
+});

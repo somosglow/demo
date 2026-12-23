@@ -114,7 +114,7 @@ export function entrantes(data) {
   if (data.object === 'whatsapp_business_account') {
     for (const e of data.entry || []) for (const c of e.changes || []) {
       const v = c.value || {}; const nombres = Object.fromEntries((v.contacts || []).map(x => [x.wa_id, x.profile?.name]));
-      for (const m of v.messages || []) { const x = GLOW.leerWA(m); if (x) out.push({ canal: 'whatsapp', cuenta: v.metadata?.phone_number_id, de: m.from, nombre: nombres[m.from] || '', ...x, id: m.id }); }
+      for (const m of v.messages || []) { const x = GLOW.leerWA(m); if (x && !x.adjunto && m.from) out.push({ canal: 'whatsapp', cuenta: v.metadata?.phone_number_id, de: m.from, nombre: nombres[m.from] || '', ...x, id: m.id }); }
     }
   }
   if (data.object === 'page' || data.object === 'instagram') {
