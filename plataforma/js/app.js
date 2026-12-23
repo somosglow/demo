@@ -52,7 +52,7 @@ async function guardia(hq) {
     await N.abrirAliado(cod); return true;
   }
   if (mc) {
-    if (!N.user()) await N.anonimo();
+    if (!N.user()) await Promise.race([N.anonimo(), new Promise(r => setTimeout(r, 5000))]);
     const tid = await N.tidPorSlug(decodeURIComponent(mc[1])); if (!tid) { A.aviso(app, 'No encontramos ese negocio', 'Revisa el enlace.'); return false; }
     if (!N.esAnonimo() && await N.esMiembro(tid)) await N.abrirNegocio(tid); else await N.abrirCliente(tid);
     return true;
@@ -80,7 +80,10 @@ async function ir() {
     const m = hq.match(re); if (!m) continue;
     try { limpiar && limpiar(); } catch (e) {}
     limpiar = null; closeSheet(); document.querySelectorAll('.gift-veil').forEach(x => x.remove()); window.scrollTo(0, 0);
-    if (!(await guardia(hq).catch(e => { console.warn('nube', e); import('./pagos.js').then(P => P.reportar('nube-inicio', e)).catch(() => {}); return true; }))) return;
+    const g = guardia(hq).catch(e => { console.warn('nube', e); import('./pagos.js').then(P => P.reportar('nube-inicio', e)).catch(() => {}); return true; });
+    /* negocio que ya está guardado en este celular: si la base tarda, se abre con lo guardado y se pone al día solo */
+    const mc = hq.match(/^#\/s\/([^/]+)\/?$/), tl = mc && S.tenant(decodeURIComponent(mc[1])), listoYa = tl && !tl.demo && S.services(tl.id).length;
+    if (!(await (listoYa ? Promise.race([g, new Promise(r => setTimeout(r, 2500, true))]) : g))) return; if ((location.hash || '#/').split('?')[0] !== hq && listoYa) return;
     fijarPais(hq);
     const M = await mod();
     const pinta = () => { limpiar = M.render(app, m.slice(1)) || null; tilt(app); contar(app); };

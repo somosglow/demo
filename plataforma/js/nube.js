@@ -14,6 +14,9 @@ let fb, app, auth, fs, usuario = null, modo = null, subs = [], cola = new Map(),
 export const user = () => usuario;
 export const esAnonimo = () => !!usuario?.isAnonymous;
 
+/* Ningún paso con la base espera para siempre: pasado el plazo se sigue y lo que falte llega después. */
+const plazo = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
+const sencillo = () => { try { return !!sessionStorage.getItem('glow.simple'); } catch (e) { return false; } }; // lo pone arranque.js si el celular se quedó trabado con lo guardado
 export function iniciar() {
   if (!activa()) return Promise.resolve(null);
   if (listo) return listo;
@@ -21,11 +24,11 @@ export function iniciar() {
     fb = await import('../vendor/firebase.mjs');
     app = fb.initializeApp(CFG);
     // sin el módulo de ventanas (Google/Apple): solo se carga en las pantallas que lo usan, para no frenar la reserva
-    auth = fb.initializeAuth(app, { persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence] });
-    let cache; try { cache = fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }); } catch (e) {}
+    auth = fb.initializeAuth(app, { persistence: sencillo() ? [fb.browserLocalPersistence] : [fb.indexedDBLocalPersistence, fb.browserLocalPersistence] });
+    let cache; if (!sencillo()) try { cache = fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }); } catch (e) {}
     fs = fb.initializeFirestore(app, cache ? { localCache: cache } : {});
     if (CFG.emulador) { fb.connectAuthEmulator(auth, 'http://' + CFG.emulador.auth, { disableWarnings: true }); const [h, p] = CFG.emulador.firestore.split(':'); fb.connectFirestoreEmulator(fs, h, +p); }
-    await new Promise(r => { const off = fb.onAuthStateChanged(auth, u => { usuario = u; off(); r(); }); });
+    await plazo(new Promise(r => { const off = fb.onAuthStateChanged(auth, u => { usuario = u; off(); r(); }); }), 5000);
     fb.onAuthStateChanged(auth, u => { usuario = u; });
     S._nube.hook = encolar;
     return usuario;
