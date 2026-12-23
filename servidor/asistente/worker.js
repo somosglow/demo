@@ -32,7 +32,7 @@ export default {
       if (!env.ANTHROPIC_API_KEY) return new Response(JSON.stringify({ ok: false, motivo: 'sin llave' }), { headers: { 'content-type': 'application/json' } });
       if (PAG.demasiados(req, 3)) return new Response('{"ok":false,"motivo":"espera un minuto"}', { status: 429 });
       const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-        body: JSON.stringify({ model: env.MODELO, max_tokens: 20, messages: [{ role: 'user', content: 'Responde solo: listo' }] }) }).catch(() => null);
+        body: JSON.stringify({ inference_geo: 'us', model: env.MODELO, max_tokens: 20, messages: [{ role: 'user', content: 'Responde solo: listo' }] }) }).catch(() => null);
       const j = r ? await r.json().catch(() => ({})) : {};
       return new Response(JSON.stringify({ ok: !!r?.ok, modelo: env.MODELO, status: r?.status || 0, respuesta: r?.ok ? String(j.content?.[0]?.text || '').slice(0, 40) : String(j.error?.type || '') }), { headers: { 'content-type': 'application/json' } });
     }
@@ -209,7 +209,7 @@ async function pensar(env, negocio, chat, m) {
   for (let vuelta = 0; vuelta < 6; vuelta++) {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: env.MODELO, max_tokens: 2000, output_config: { effort: 'low' }, system: sistema(negocio, m), tools: m.canal === 'whatsapp' ? HERR_WA : HERRAMIENTAS, messages: mensajes }),
+      body: JSON.stringify({ inference_geo: 'us', model: env.MODELO, max_tokens: 2000, output_config: { effort: 'low' }, system: sistema(negocio, m), tools: m.canal === 'whatsapp' ? HERR_WA : HERRAMIENTAS, messages: mensajes }),
     });
     if (!r.ok) { console.error('claude', r.status, await r.text()); await DB.pasarAPersona(env, negocio.id, chat, 'El asistente no pudo responder. Contéstale tú.').catch(() => {}); return 'Uy, tuve un problema. Te paso con una persona del equipo 🙏'; }
     const res = await r.json();

@@ -45,5 +45,9 @@ META_APP_ID = "1473286254918287"   # app "Glow" de Meta (WhatsApp, Messenger, In
 [triggers]
 crons = ["*/5 * * * *"]
 
+# Corre junto a la base (Firestore nam5, EE. UU.): menos espera, y es lo que se declaró a Meta.
+[placement]
+region = "gcp:us-central1"
+
 [observability]
 enabled = true

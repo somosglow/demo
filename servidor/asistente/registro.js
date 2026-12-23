@@ -127,7 +127,7 @@ export async function leerPrecios(req, env, fetcher = fetch, modo = 'precios') {
   if (!env.ANTHROPIC_API_KEY) return res({ error: 'sin-ia' }, 503);
   if (env.FIREBASE_SERVICE_ACCOUNT) try { await verificarToken(env, d.token); } catch (e) { return res({ error: 'Inicia sesión para leer fotos con IA' }, 401); } // solo dueños con cuenta: la IA cuesta
   const r = await fetcher('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: env.MODELO_VISION || env.MODELO || 'claude-sonnet-5-5', max_tokens: modo === 'clientes' ? 8000 : 4000, messages: [{ role: 'user', content: [
+    body: JSON.stringify({ inference_geo: 'us', model: env.MODELO_VISION || env.MODELO || 'claude-sonnet-5-5', max_tokens: modo === 'clientes' ? 8000 : 4000, messages: [{ role: 'user', content: [
       ...fotos.map(m => ({ type: 'image', source: { type: 'base64', media_type: m[1], data: m[2] } })),
       { type: 'text', text: (fotos.length > 1 ? `Son ${fotos.length} fotos de páginas de la MISMA lista: junta todo en una sola lista y no repitas.\n` : '') + (modo === 'clientes' ? PROMPT_CLIENTES : PROMPT_PRECIOS(String(d.tipo || '').slice(0, 20))) }] }] }) });
   if (!r.ok) { console.error('leer precios', r.status, (await r.text()).slice(0, 300)); return res({ error: 'No pudimos leer la foto. Intenta con otra o escríbelos a mano.' }, 502); }

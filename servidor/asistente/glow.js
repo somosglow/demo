@@ -283,7 +283,7 @@ async function pensar(env, m, msgs, doc) {
   for (let vuelta = 0; vuelta < (cli ? 8 : 4); vuelta++) {
     const pedir = () => fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
       headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: env.MODELO, max_tokens: 2000, output_config: { effort: 'low' }, system: sys, tools: cli ? HERR_CITAS : HERRAMIENTAS, messages: mensajes }) });
+      body: JSON.stringify({ inference_geo: 'us', model: env.MODELO, max_tokens: 2000, output_config: { effort: 'low' }, system: sys, tools: cli ? HERR_CITAS : HERRAMIENTAS, messages: mensajes }) });
     let r = await pedir(); if (r.status === 429 || r.status >= 500) { await new Promise(ok => setTimeout(ok, 2500)); r = await pedir(); } // un segundo intento si la IA está ocupada
     if (!r.ok) { const j = await r.json().catch(() => ({})); doc.fallo = `IA ${r.status} ${j.error?.type || ''}: ${String(j.error?.message || '').slice(0, 160)}`; console.error('glow ia', doc.fallo); return ''; }
     const res = await r.json(); doc.fallo = `IA sin texto: fin ${res.stop_reason}, bloques ${(res.content || []).map(c => c.type).join(',') || 'ninguno'}, tokens ${res.usage?.output_tokens}`;
