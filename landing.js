@@ -99,8 +99,10 @@ function poner(k,mano){if(!OF[k])return;act=k;const o=OF[k];
 Object.entries(OF).forEach(([k,o])=>{const b=document.createElement("button");b.type="button";b.dataset.k=k;b.setAttribute("aria-pressed",k===act);b.setAttribute("aria-label",o[0]);b.innerHTML=`<img src="plataforma/img/3d/${k}.webp" width="64" height="64" alt="">`;b.onclick=()=>poner(k,true);$("ofs").append(b)});
 /* nombre y color en vivo dentro del celular 3D */
 function ponerNombre(){const n=nombre(),neg=$("negocio");if(neg&&n&&!neg.dataset.tocado)neg.value=n;const d=datos();$("mkn").textContent=n||"Tu negocio";plano();E&&E.pon({n:d.n})}
-const ini=(qs.get("negocio")||"").slice(0,24);if(ini)vivo.value=ini;
-vivo.addEventListener("input",()=>{tocado=true;clearInterval(t);ponerNombre()});
+/* el oficio se adivina por el nombre: «Barbería Don Beto» se ve como barbería */
+const porNombre=n=>(["barberia:barber|fade","unas:nail|u[ñn]a","dental:dent|sonrisa|odont","cafeteria:caf[eé]|coffee","mascotas:mascota|pet\\b|patit|canin|perr","autolavado:car ?wash|autolav|lavado","spa:\\bspa\\b|masaje","salon:sal[oó]n|beauty|peluquer|hair"].find(x=>new RegExp(x.split(":")[1],"i").test(n))||"").split(":")[0];
+const ini=(qs.get("negocio")||"").slice(0,24);if(ini)vivo.value=ini;const adiv=!qs.get("tipo")&&porNombre(ini);if(adiv){act=adiv;tocado=true}
+vivo.addEventListener("input",()=>{tocado=true;clearInterval(t);const k=porNombre(nombre());if(k&&k!==act)poner(k);ponerNombre()});
 $("negocio")&&$("negocio").addEventListener("input",e=>e.target.dataset.tocado=1);
 document.querySelectorAll(".sw button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".sw button").forEach(x=>x.setAttribute("aria-pressed",x===b));color=b.dataset.c;plano();E&&E.pon({c:color})});
 /* celular plano: para computadoras y celulares sin 3D, así nadie ve solo el objeto suelto */
