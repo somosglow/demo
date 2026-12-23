@@ -24,6 +24,7 @@ export default {
     // Qué funciones opcionales están encendidas (la app esconde las que no tienen clave)
     if (url.pathname === '/salud') return SAL.respuesta(env).catch(e => new Response(JSON.stringify({ ok: false, problemas: ['No se pudo leer la base: ' + e.message] }), { status: 503 }));
     // ¿La llave de la IA funciona? (una pregunta mínima; nunca devuelve la llave). Máx. 3 por minuto.
+    if (url.pathname === '/ia/whatsapp') return new Response(JSON.stringify(await GLOW.estadoWhatsApp(env)), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
     if (url.pathname === '/ia/estado') {
       if (!env.ANTHROPIC_API_KEY) return new Response(JSON.stringify({ ok: false, motivo: 'sin llave' }), { headers: { 'content-type': 'application/json' } });
       if (PAG.demasiados(req, 3)) return new Response('{"ok":false,"motivo":"espera un minuto"}', { status: 429 });

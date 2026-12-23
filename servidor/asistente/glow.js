@@ -82,13 +82,25 @@ export function deGlow(env, data, meta = {}) {
   return { mensajes, ecos, comentarios };
 }
 
+/* Rastro del último mensaje de WhatsApp (sin textos ni teléfonos) para saber dónde se cortó: /ia/whatsapp */
+const rastro = (env, x) => DB.escribir(env, 'sistema/whatsapp', { ...x, fecha: new Date().toISOString() }).catch(() => {});
+export async function estadoWhatsApp(env) {
+  const d = (await DB.leer(env, 'sistema/whatsapp').catch(() => null)) || {};
+  return { recibido: d.recibido || null, paso: d.paso || null, detalle: d.detalle || '', fecha: d.fecha || null, llave: !!env.GLOW_WA_TOKEN, numero: !!env.GLOW_WA_PHONE_ID };
+}
 export async function procesar(env, data, deps = {}) {
   if (data.object === 'whatsapp_business_account') {
-    for (const m of deGlow(env, data).mensajes) {
+    const v = data.entry?.[0]?.changes?.[0]?.value || {}, mensajes = deGlow(env, data).mensajes;
+    if (v.messages?.length) await rastro(env, { recibido: new Date().toISOString(), paso: mensajes.length ? 'recibido' : 'descartado', detalle: mensajes.length ? '' : `tipo ${v.messages[0].type}; número ${String(v.metadata?.phone_number_id) === String(env.GLOW_WA_PHONE_ID) ? 'de Glow' : 'de otro'}; campos ${Object.keys(v.messages[0]).join(',')}` });
+    for (const m of mensajes) try {
       if (await DB.yaProcesado(env, m.id)) continue;
       const respuesta = await atender(env, m, deps);
-      if (respuesta) await (deps.enviar || enviar)(env, m, respuesta);
-    }
+      if (!respuesta) { await rastro(env, { paso: 'sin respuesta de la IA o en silencio' }); continue; }
+      const r = await (deps.enviar || enviar)(env, m, respuesta);
+      const j = r && !r.ok ? await r.json().catch(() => ({})) : null;
+      await rastro(env, { paso: j ? 'Meta rechazó el envío' : 'contestado', detalle: j ? `${r.status} ${j.error?.code || ''} ${String(j.error?.message || '').replace(/\d{7,}/g, '#')}`.slice(0, 200) : '' });
+      if (j) aviso(env, '⚠️ Glow no pudo contestar un WhatsApp', `${j.error?.message || r.status}\nEscríbele tú: https://wa.me/${String(m.de).replace(/\D/g, '')}`);
+    } catch (e) { await rastro(env, { paso: 'error', detalle: String(e?.message || e).replace(/\d{7,}/g, '#').slice(0, 200) }); throw e; }
     return;
   }
   if (data.object !== 'page' && data.object !== 'instagram') return;
