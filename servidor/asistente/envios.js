@@ -55,6 +55,12 @@ async function pendientes(env, negocios) {
 /** ¿Este negocio ya envía WhatsApp de verdad? ENVIO_NEGOCIOS = lista de ids o slugs, o "*" para todos los activos ("*,-slug" = todos menos ese). */
 export const permitido = (env, n) => { const l = String(env.ENVIO_NEGOCIOS || '').split(',').map(x => x.trim()).filter(Boolean); return !l.includes('-' + n.slug) && (l.includes(n.id) || l.includes(n.slug) || l.includes('*')); };
 
+/** Si el aviso salió del número de Glow, anota de qué negocio era: así, cuando el cliente conteste, la IA sabe que es cliente de ese negocio y no le vende Glow (glow.js, clienteDe). */
+export function avisoCliente({ n, m, para, propio }) {
+  if (propio || m.para !== 'cliente' || !para) return null; const link = (String(m.texto || '').match(/https?:\/\/\S+/g) || [])[0] || (n.slug ? `https://somosglowapp.com/${n.slug}` : '');
+  return ['glow_clientes/' + para, { tid: n.id, negocio: n.nombre || '', telNegocio: n.tel ? '+' + paraWA(n.tel, codigoTel(n)) : '', reserva: n.slug ? `https://somosglowapp.com/${n.slug}` : '', link: link.replace(/[.,)]+$/, ''), texto: String(m.texto || '').slice(0, 500), flujo: m.flujo || '', f: Date.now() }];
+}
+
 /** Lo que llama el Cron Trigger. Devuelve un resumen por negocio (también sale en los logs del Worker).
     Junta la cola de todos los negocios: lee todo en un par de peticiones, aparta los mensajes, los manda y guarda el resultado de una vez. */
 export async function enviarPendientes(env) {
@@ -87,14 +93,15 @@ export async function enviarPendientes(env) {
   }
   // se apartan todos antes de enviar: si la base falla, no se manda (así nadie recibe el mismo mensaje cada 5 minutos)
   if (cambios.length) await DB.escribirLote(env, cambios);
-  const fin = [], cuentas = {}; let errores = 0;
+  const fin = [], cuentas = {}, avisados = {}; let errores = 0;
   for (const x of van) {
     let res, j = {};
     try { res = await fetch(`${GRAPH}/${x.phoneId}/messages`, { method: 'POST', headers: { authorization: `Bearer ${x.token}`, 'content-type': 'application/json' }, body: JSON.stringify(cuerpoWA(x.accion, x.para, x.m.texto, { plantilla: x.plantilla, negocio: x.n.nombre, flujo: x.m.flujo, valores: x.m.wv })) }); j = await res.json().catch(() => ({})); } catch (e) { j = { error: { message: e.message } }; }
-    if (res?.ok) { fin.push([x.ruta, { estado: 'enviado', wa: { id: j.messages?.[0]?.id || '', modo: x.accion, desde: x.propio ? 'negocio' : 'glow', fecha: DB.ahoraPA() } }]);
+    if (res?.ok) { const a = avisoCliente(x); if (a) avisados[a[0]] = a[1]; fin.push([x.ruta, { estado: 'enviado', wa: { id: j.messages?.[0]?.id || '', modo: x.accion, desde: x.propio ? 'negocio' : 'glow', fecha: DB.ahoraPA() } }]);
       const c = (cuentas[`topes/${x.n.id}_${x.hoy}`] ||= { tid: x.n.id, dia: x.hoy }); c['t' + x.para] = (c['t' + x.para] ?? (x.topes[x.para] || 0)) + 1; }
     else { errores++; fin.push([x.ruta, { estado: 'error', wa: { error: String(j.error?.message || res?.status).slice(0, 200), fecha: DB.ahoraPA() } }]); }
   }
+  fin.push(...Object.entries(avisados));
   if (real) fin.push(['sistema/salud', { erroresWhatsApp: errores }]);
   if (fin.length) await DB.escribirLote(env, fin);
   console.log('envios', real ? 'REAL' : 'ensayo', JSON.stringify(resumen));
