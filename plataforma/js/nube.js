@@ -181,7 +181,12 @@ export async function abrirAliado(cod) {
 }
 /** Lista pública de negocios (portada y mapa). */
 let dirAbierto = false;
-export async function abrirDirectorio() { if (dirAbierto) return; dirAbierto = true; if (!modo) modo = 'directorio'; /* también al volver desde un negocio (antes la portada quedaba vacía) */ subs.push(fb.onSnapshot(fb.query(fb.collection(fs, 'negocios'), fb.where('publico', '==', true)), s => S._remoto('tenants', s.docs.map(d => limpio({ id: d.id, ...d.data() }))))); }
+export async function abrirDirectorio() { if (dirAbierto) return; dirAbierto = true; if (!modo) modo = 'directorio'; /* también al volver desde un negocio (antes la portada quedaba vacía) */ subs.push(fb.onSnapshot(fb.query(fb.collection(fs, 'negocios'), fb.where('publico', '==', true)), s => {
+  const l = s.docs.map(d => limpio({ id: d.id, ...d.data() })), hay = new Set(l.map(t => t.id));
+  /* un negocio que se ocultó o cerró deja de salir también en los celulares que lo tenían guardado de antes */
+  if (!s.metadata.fromCache) S.tenants().forEach(t => { if (!t.demo && t.publico !== false && !hay.has(t.id)) l.push({ id: t.id, publico: false }); });
+  S._remoto('tenants', l);
+})); }
 
 /* ---------- escribir ---------- */
 const DE_GLOW = ['aliados', 'pagos', 'comisiones', 'prospectos']; // viven en negocios/glow: solo los ve el equipo de Glow
