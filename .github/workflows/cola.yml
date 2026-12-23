@@ -1,0 +1,17 @@
+name: Ver la cola de WhatsApp de un negocio
+on:
+  workflow_dispatch:
+    inputs:
+      slug: { description: 'Link del negocio', required: true, default: prueba-glow }
+permissions: { contents: read }
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node servidor/cola.mjs
+        env:
+          SLUG: ${{ inputs.slug }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
