@@ -97,7 +97,8 @@ export async function usarCitas(env, n, tel, nombre, inp, { quien = '', db = DB 
   if (nombre === 'cancelar_cita') { const b = await una(); return b ? cancelar(env, n, b, via, db) : ajena; }
   if (nombre === 'cambiar_cita') { const b = await una(); if (!b) return ajena; const { cita, ...r } = await mover(env, n, b, { inicio: inp.inicio, staffId: inp.profesional_id }, via, db); return r; }
   if (nombre === 'horas_libres') {
-    if (!/^20\d\d-\d\d-\d\d$/.test(inp.fecha || '')) return { error: 'La fecha va como AAAA-MM-DD.' }; let l;
+    if (!/^20\d\d-\d\d-\d\d$/.test(inp.fecha || '')) return { error: 'La fecha va como AAAA-MM-DD.' }; 
+    const cierre = (n.cierres || []).find(c => c.fecha === inp.fecha); if (cierre) return { fecha: fechaTxt(inp.fecha), cerrado: true, nota: `Ese día el negocio está cerrado${cierre.motivo ? ` (${String(cierre.motivo).slice(0, 40)})` : ''}. Díselo y ofrece otro día.` }; let l;
     if (inp.cita_id) { const b = await una(); if (!b) return ajena; l = await db.horasLibres(env, n.id, b.items?.[0], inp.fecha, inp.profesional_id, { dur: b.dur, excl: b.id }); const suyas = l.filter(h => h.profesional_id === b.staffId); if (suyas.length) l = suyas; }
     else l = await db.horasLibres(env, n.id, inp.servicio_id, inp.fecha, inp.profesional_id);
     /* cada hora una sola vez, con todos los que la tienen libre: así la IA puede decir con quién o preguntar a quién prefiere */
