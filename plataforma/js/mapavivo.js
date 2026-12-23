@@ -82,7 +82,7 @@ export async function mapaVivo(cont, o = {}) {
 async function armar(cont, { negocios = [], centro = [8.983, -79.52], zoom = 12.5, yo = null, radioKm = 0, onElegir = null, estatico = false, vista = null }, lib) {
   const M = await lib(), quieto = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const ps = negocios.map((x, i) => { const g = S.geoDe(x.t), rs = S.reviews(x.t.id); return { ...x, i, ll: [g[1], g[0]], r: rs.length ? rs.reduce((a, y) => a + y.estrellas, 0) / rs.length : 0 }; });
-  let elegido = null; try { elegido = localStorage.getItem('glow.mapaLuz'); } catch (e) {} if (!COLOR[elegido]) elegido = null;
+  let elegido = null; try { elegido = localStorage.getItem('glow.mapaLuz'); } catch (e) {} if (estatico || !COLOR[elegido]) elegido = null;
   const astro = sol(centro[0], centro[1]); let mom = elegido || momentoDe(astro);
   cont.innerHTML = `<div class="mv-c"></div><div class="mg-cargando mv-vela"><span><span class="mg-spin"></span>Abriendo el mapa…</span></div>${estatico ? '' : `<div class="mg-ctrl"><button data-z="1" aria-label="Acercar">+</button><button data-z="-1" aria-label="Alejar">−</button><button data-z="3d" class="mg-3d on" aria-label="Ver en 3D o desde arriba">3D</button><button data-z="yo" aria-label="Mi ubicación">◎</button></div>
     <button class="mg-brujula" aria-label="Poner el norte arriba"><i></i></button><div class="mv-luz"><button data-z="luz" aria-label="Cambiar la hora del mapa"><i></i><span></span></button>${ps.length > 1 ? '<button data-z="tour">▶ Recorrido</button>' : ''}</div>`}<div class="mg-attr">OpenFreeMap © OpenMapTiles · Datos de OpenStreetMap</div>`;
