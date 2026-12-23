@@ -10,3 +10,9 @@ const l = (await DB.consulta(env, `negocios/${n.id}`, 'outbox', 'tid', n.id)).fi
 l.slice(-15).forEach(m => console.log('Mensaje ·', m.fecha, '·', m.canal || 'WhatsApp', '·', m.flujo || limpio(m.tipo), '· para', m.para, '·', m.estado, '· dígitos', String(m.tel || '').replace(/\D/g, '').length, '· valores', m.wv?.length ?? '-', m.wa ? `· ${m.wa.modo || ''} ${m.wa.estado || ''} ${limpio(m.wa.error)}` : '', m.entrega ? `· ENTREGA ${m.entrega.estado} ${m.entrega.codigo || ''} ${limpio(m.entrega.motivo)}` : ''));
 if (process.env.REENVIAR === 'si' && slug === 'prueba-glow') { const m = l.filter(m => m.flujo === 'confirmacion' && m.wa?.id).pop(); if (m) { await DB.escribir(env, `negocios/${n.id}/outbox/${m.id}`, { estado: 'pendiente' }); console.log('Total · la última confirmación vuelve a la cola'); } } // solo en el negocio de prueba
 console.log('Total hoy:', bs.length, 'citas,', l.length, 'mensajes');
+if (slug === 'prueba-glow') for (const c of await DB.consulta(env, '', 'glow_clientes', 'tid', n.id)) { // conversación con la IA, solo del negocio de prueba y sin nombres, teléfonos ni códigos
+  const ch = await DB.leer(env, 'glow_chats/whatsapp_' + c.id).catch(() => null); if (!ch) { console.log('Mensaje · la persona avisada todavía no ha escrito'); continue; }
+  const nombres = String(ch.nombre || '').split(/\s+/).filter(x => x.length > 2), tapa = t => nombres.reduce((a, x) => a.split(x).join('[nombre]'), String(t)).replace(/\?(cita|confirmar)=\w+/g, '?$1=***').replace(/[\d+-]{7,}/g, '#').replace(/\n/g, ' ');
+  console.log('Mensaje · chat · aviso', new Date(c.f - 5 * 3600e3).toISOString().slice(11, 16), '· IA en pausa:', (ch.callarHasta || 0) > Date.now());
+  (ch.msgs || []).filter(x => x.f > c.f - 15 * 60e3).slice(-8).forEach(x => console.log('Mensaje ·', new Date(x.f - 5 * 3600e3).toISOString().slice(11, 16), '·', x.de, '·', tapa(x.t).slice(0, 420)));
+}
