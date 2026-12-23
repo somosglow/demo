@@ -191,11 +191,11 @@ const turnos = msgs => msgs.map(x => ({ role: x.de === 'cliente' ? 'user' : 'ass
   .reduce((a, x) => { const u = a[a.length - 1]; if (u && u.role === x.role) u.content += '\n' + x.content; else a.push({ ...x }); return a; }, [])
   .filter((x, i) => !(i === 0 && x.role === 'assistant'));
 
-/** Red de seguridad (cada 5 min): chats de WhatsApp cuyo último mensaje es de la persona y nadie contestó. Hasta 3 intentos, dentro de las 24 h que permite Meta. */
+/** Red de seguridad (cada 5 min): chats de WhatsApp cuyo último mensaje es de la persona y nadie contestó. Hasta 24 intentos (2 horas), dentro de las 24 h que permite Meta. */
 export async function repasar(env, deps = {}) {
   if (!env.GLOW_WA_TOKEN || !env.ANTHROPIC_API_KEY) return 0;
   const h = Date.now(), chats = (await (deps.rango || DB.rango)(env, '', 'glow_chats', 'actualizado', h - 23 * 3600e3, h - 120e3)).filter(c => {
-    const u = c.msgs?.[c.msgs.length - 1]; return c.canal === 'whatsapp' && c.de && u?.de === 'cliente' && (c.callarHasta || 0) < h && (c.repasoDe === u.f ? c.repasos || 0 : 0) < 3; }).slice(0, 10);
+    const u = c.msgs?.[c.msgs.length - 1]; return c.canal === 'whatsapp' && c.de && u?.de === 'cliente' && (c.callarHasta || 0) < h && (c.repasoDe === u.f ? c.repasos || 0 : 0) < 24; }).slice(0, 10);
   let n = 0;
   for (const c of chats) try {
     const u = c.msgs[c.msgs.length - 1], m = { canal: 'whatsapp', de: c.de, texto: u.t, id: u.id || '', voz: u.t === NOTA_VOZ };
