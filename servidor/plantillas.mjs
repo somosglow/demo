@@ -4,6 +4,8 @@ import { WA, plantillaWA } from '../plataforma/js/flujos.js';
 const { WABA, GLOW_WA_TOKEN: T, ACCION = 'ver' } = process.env; if (!/^\d{8,20}$/.test(WABA || '') || !T) { console.error('Falta WABA o el secreto GLOW_WA_TOKEN'); process.exit(1); }
 const g = async (r, o = {}) => (await fetch('https://graph.facebook.com/v21.0/' + r, { ...o, headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' } })).json();
 if (ACCION === 'conexion') {
+  const k = (await g(`debug_token?input_token=${encodeURIComponent(T)}`)).data || {}; // solo permisos: nunca imprime la llave
+  console.log('Llave:', k.is_valid ? 'válida' : 'NO válida', '| permisos:', (k.scopes || []).join(', ')); for (const x of k.granular_scopes || []) console.log('Permiso', x.scope, '→', (x.target_ids || ['todas']).join(', '));
   const apps = async () => { const r = await g(`${WABA}/subscribed_apps`); return r.error ? 'ERROR ' + r.error.code : (r.data || []).map(x => x.whatsapp_business_api_data?.name).join(', ') || 'ninguna'; };
   console.log('Apps enlazadas antes:', await apps());
   const s = await g(`${WABA}/subscribed_apps`, { method: 'POST' }); console.log('Enlazar:', s.error ? `ERROR ${s.error.code} ${s.error.error_subcode || ''}` : s.success);
