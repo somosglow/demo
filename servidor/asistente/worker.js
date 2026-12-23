@@ -12,6 +12,7 @@ import * as SAL from './salud.js';
 import * as PP from './paypal.js';
 import * as VEN from './ventas.js';
 import * as GLOW from './glow.js';
+import * as CIT from './citas.js';
 import { PAISES, confPais, formatear } from '../../plataforma/js/paises.js';
 import { generar as generarRecordatorios } from './recordatorios.js';
 import { campanas } from './campanas.js';
@@ -89,6 +90,7 @@ export default {
       if (url.pathname === '/pagos/sdk' && req.method === 'POST') return PAG.sdk(req, env, { montoMensual: COB.montoMensual, cuotaInstalacion: COB.cuotaInstalacion }).catch(falla);
       if (url.pathname === '/pagos/probar' && req.method === 'POST') return PAG.probar(req).catch(falla);
       if (url.pathname === '/pagos/calentar') return PAG.calentar(req, env).catch(falla);
+      if (url.pathname === '/citas/mia' && req.method === 'POST') { const { o, st } = await CIT.mia(req, env); return new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...PAG.cors() } }); }
       if (url.pathname === '/citas/guardar' && req.method === 'POST') return PAG.guardarCita(req, env).catch(falla);
       if (url.pathname === '/citas/apartar' && req.method === 'POST') return PAG.apartarCita(req, env).catch(falla);
       if (url.pathname === '/diag' && req.method === 'POST') return PAG.diag(req).catch(falla);

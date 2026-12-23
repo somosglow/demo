@@ -10,6 +10,11 @@ export const abonoEnLinea = t => !!PROVEEDOR && real(t) && !!t?.pagos?.enLinea;
 /** ¿El negocio conectó su Yappy Comercial (Botón de Pago) para recibir abonos directo? */
 export const yappyEnLinea = t => real(t) && !!t?.pagos?.yappy;
 /** ¿Cobra abonos en línea por algún medio (tarjeta con Tilopay o Yappy directo)? */
+/** La cita del link, desde cualquier celular: el servidor la busca por su id y comprueba el código. accion: ver | confirmar | cancelar | mover | llegue */
+export async function miCita(tid, b, accion, extra = {}) {
+  const r = await fetch(servidor() + '/citas/mia', { method: 'POST', signal: AbortSignal.timeout(12000), headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tid, bid: b.id, codigo: b.codigo, accion, ...extra }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'No se pudo en este momento. Intenta otra vez.'); return j;
+}
 export const abonoReal = t => abonoEnLinea(t) || yappyEnLinea(t);
 /** Pide al servidor el enlace de pago y lleva al cliente a la página segura de pago. Reintenta si la cita todavía no llegó a la nube. */
 export async function irAPagar(ruta, datos, intentos = 6) {

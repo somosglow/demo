@@ -22,5 +22,5 @@ test('cancelada o pasada: nada', () => {
 test('textos', () => {
   assert.equal(fechaTxt('2026-12-12T09:00'), 'sábado 12 de diciembre'); assert.equal(hora12('15:05'), '3:05 pm'); assert.equal(minutos('2026-12-11T10:30') - minutos('2026-12-11T10:00'), 30);
   const v = variables(t, cita('2026-12-12T09:00', { items: ['s1'], codigo: 'KB-1' }), { cliente: { nombre: 'Rubén Castillo' }, profesional: { nombre: 'Iván Pérez' }, servicios: { s1: { nombre: 'Corte' } }, link: 'L' });
-  assert.equal(v.nombre, 'Rubén'); assert.equal(v.servicio, 'Corte'); assert.equal(v.link_cita, 'L?cita=KB-1');
+  assert.equal(v.nombre, 'Rubén'); assert.equal(v.servicio, 'Corte'); assert.equal(v.link_cita, 'L?cita=KB-1&b=' + cita('2026-12-12T09:00').id);
 });

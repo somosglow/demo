@@ -86,14 +86,15 @@ export const ultimosMensajes = async (env, ch, n) => ((await leer(env, `negocios
 export const servicios = async (env, tid, n = null) => (await lista(env, `negocios/${tid}/services`)).filter(s => s.activo !== false && !s.borrado && !s.clase?.cupo).map(s => ({ id: s.id, nombre: s.nombre, precio: formatear(s.precio, confPais(n)), minutos: s.dur }));
 
 /* Horas libres: horario del negocio (o del profesional) menos las citas ocupadas, cada 15 minutos, hora de Panamá. */
-export async function horasLibres(env, tid, sid, fecha, staffId) {
+export async function horasLibres(env, tid, sid, fecha, staffId, { dur = 0, excl = '' } = {}) {
   const [n, s, equipo, ocup, svcs] = await Promise.all([leer(env, `negocios/${tid}`), leer(env, `negocios/${tid}/services/${sid}`), lista(env, `negocios/${tid}/staff`), rango(env, `negocios/${tid}`, 'ocupado', 'inicio', fecha, fecha + '~'), lista(env, `negocios/${tid}/services`)]);
   if (!s) throw new Error('Ese servicio no existe');
+  const D = dur || s.dur; if ((n.cierres || []).some(c => c.fecha === fecha)) return []; // dur y excl: al cambiar una cita cuenta su duración completa y no choca consigo misma
   if (s.clase?.cupo) throw new Error('Las clases con cupos se reservan desde el link del negocio');
-  const sv = id => svcs.find(x => x.id === id); const deDia = ocup.filter(o => (o.inicio || '').startsWith(fecha) && !['cancelada', 'no-show'].includes(o.estado));
+  const sv = id => svcs.find(x => x.id === id); const deDia = ocup.filter(o => (o.inicio || '').startsWith(fecha) && o.id !== excl && !['cancelada', 'no-show'].includes(o.estado));
   // salas y equipos que pide el servicio: no puede haber más usos a la vez que la cantidad (una clase cuenta una vez)
   const recursoOk = t => (s.recursos || []).every(rid => { const r = (n.recursos || []).find(z => z.id === rid); if (!r) return true;
-    const usos = new Set(deDia.filter(o => { const a = toMin(o.inicio.slice(11, 16)); return a < t + s.dur && a + (o.dur || 30) > t && (o.items || []).some(i => (sv(i)?.recursos || []).includes(rid)); }).map(o => sv(o.items?.[0])?.clase ? 'c' + o.items[0] + o.inicio : o.inicio + Math.random()));
+    const usos = new Set(deDia.filter(o => { const a = toMin(o.inicio.slice(11, 16)); return a < t + D && a + (o.dur || 30) > t && (o.items || []).some(i => (sv(i)?.recursos || []).includes(rid)); }).map(o => sv(o.items?.[0])?.clase ? 'c' + o.items[0] + o.inicio : o.inicio + Math.random()));
     return usos.size < +r.cantidad; });
   const dia = new Date(fecha + 'T12:00:00').getDay();
   const ahoraN = ahoraEn(tzDe(n)); const pa = new Date(ahoraN + ':00');
@@ -104,8 +105,8 @@ export async function horasLibres(env, tid, sid, fecha, staffId) {
     const tramos = (m.horario || n.horario || {})[dia] || [];
     const ocupado = deDia.filter(o => o.staffId === m.id).map(o => [toMin(o.inicio.slice(11, 16)), toMin(o.inicio.slice(11, 16)) + (o.dur || 30)])
       .concat(svcs.filter(x => x.clase?.cupo && !x.borrado).flatMap(x => (x.clase.horarios || []).filter(h => +h[0] === dia && h[2] === m.id).map(h => [toMin(h[1]), toMin(h[1]) + (x.dur || 60)])));
-    for (const [a, b] of tramos) for (let t = toMin(a); t + s.dur <= toMin(b); t += 15) {
-      if (esHoy && t < minAhora) continue; if (ocupado.some(([x, y]) => t < y && t + s.dur > x) || !recursoOk(t)) continue;
+    for (const [a, b] of tramos) for (let t = toMin(a); t + D <= toMin(b); t += 15) {
+      if (esHoy && t < minAhora) continue; if (ocupado.some(([x, y]) => t < y && t + D > x) || !recursoOk(t)) continue;
       out.push({ hora: hhmm(t), profesional_id: m.id, profesional: String(m.nombre).split(' ')[0] });
     }
   }

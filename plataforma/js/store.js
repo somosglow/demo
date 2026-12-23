@@ -201,7 +201,7 @@ export function varsFlujo(t, ctx = {}) {
   const b = ctx.b; const c = ctx.c || (b && client(b.cid)); const m = ctx.m || (b && member(b.staffId));
   const v = { negocio: t.nombre, link: linkNegocio(t), nombre: (c?.nombre || ctx.nombre || '').split(' ')[0], cliente: c?.nombre || ctx.nombre || '',
     profesional: (m?.nombre || '').split(' ')[0], meta: t.fidelidad?.meta || 12, premio: t.fidelidad?.premio || 'un servicio gratis' };
-  if (b) Object.assign(v, { link_cita: v.link + '?cita=' + (b.codigo || ''), link_confirmar: v.link + '?confirmar=' + (b.codigo || ''), link_resena: v.link + '?resena=' + (b.codigo || ''), fecha: fechaTxt(b.inicio), hora: hora12(b.inicio.slice(11)), servicio: (b.items || []).map(i => service(i)?.nombre).filter(Boolean).join(' + '), codigo: b.codigo || '', origen: b.origen || '' });
+  if (b) Object.assign(v, { link_cita: linkSalon(t.slug) + '?cita=' + (b.codigo || '') + '&b=' + b.id, link_confirmar: linkSalon(t.slug) + '?confirmar=' + (b.codigo || '') + '&b=' + b.id, link_resena: v.link + '?resena=' + (b.codigo || ''), fecha: fechaTxt(b.inicio), hora: hora12(b.inicio.slice(11)), servicio: (b.items || []).map(i => service(i)?.nombre).filter(Boolean).join(' + '), codigo: b.codigo || '', origen: b.origen || '' });
   return Object.assign(v, ctx.v || {});
 }
 /* Mensajes de WhatsApp incluidos por plan (los manda el número de Glow o el del negocio en Pro).

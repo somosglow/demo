@@ -324,6 +324,19 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
         const r = await S(p, (S, b) => { const n = S.bookings(b.tid).find(x => x.reagendada === b.id); return n && { dir: n.domicilio?.direccion, firma: !!n.ficha?.firma, bruto: n.bruto, vieja: S.booking(b.id).estado }; }, b1);
         prueba('spa: la cita nueva conserva domicilio (con recargo) y la ficha', r && r.dir === b1.domicilio.direccion && r.firma && r.bruto === b1.bruto && r.vieja === 'cancelada', JSON.stringify(r)); }
       prueba('sin errores', !p.errs.length, p.errs.join(' · ')); }
+    console.log('16. Abrir la cita del link en otro celular (23 dic)');
+    { const p = await nueva(br, true); const pedidos = []; const hoy = new Date(Date.now() + 3 * 864e5), F = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`; let cita = null;
+      await p.route('**/citas/mia', async r => { const m = r.request().method(), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }; if (m === 'OPTIONS') return r.fulfill({ status: 204, headers: h }); const d = r.request().postDataJSON(); pedidos.push(d.accion);
+        if (d.accion === 'confirmar') cita.confirmo = 'x'; if (d.accion === 'cancelar') cita.estado = 'cancelada'; if (d.accion === 'mover') Object.assign(cita, { inicio: d.inicio, staffId: d.staffId }); return r.fulfill({ status: 200, headers: h, contentType: 'application/json', body: JSON.stringify({ ok: true, nombre: 'Ana', cita }) }); });
+      await p.goto(B + '#/s/nails-ejemplo'); await esperar(p, 1000);
+      cita = await S(p, (S, F) => { const t = S.tenant('nails-ejemplo'); S._remoto('tenants', [{ ...t, demo: false }]); const s = S.services(t.id)[0], m = S.staff(t.id).find(m => S.puede(m, [s.id])); return { id: 'bLink1', tid: t.id, cid: 'cX', codigo: 'NA-LK01', inicio: F + 'T10:00', dur: s.dur, estado: 'confirmada', staffId: m.id, items: [s.id], extras: [], sucursal: 'principal', confirmo: '', pago: {} }; }, F);
+      const abre = async q => { await p.goto('about:blank'); await p.goto(B + '#/s/nails-ejemplo?' + q); await esperar(p, 1500); };
+      await abre('confirmar=NA-LK01&b=bLink1'); prueba('el link de confirmar abre el pase y la confirma en el servidor', pedidos.includes('confirmar') && /NA-LK01/.test(await p.locator('.sheet').innerText().catch(() => '')), pedidos.join());
+      await abre('cita=NA-LK01&b=bLink1'); prueba('el pase trae Cambiar hora y Cancelar', await p.locator('#ps-cam').count() && await p.locator('#ps-can').count());
+      await tocar(p, '#ps-cam'); await tocar(p, '[data-dia]:not(.off)', 5); await tocar(p, '[data-hora]'); await tocar(p, '[data-a=sig]'); await tocar(p, '#mv-ok'); await esperar(p, 900);
+      prueba('cambia la hora sin volver a escribir los datos', pedidos.includes('mover') && !cita.inicio.startsWith(F) && /NA-LK01/.test(await p.locator('.sheet').innerText().catch(() => '')), JSON.stringify(cita));
+      await p.locator('#ps-can').click(); await esperar(p, 500); await p.locator('#ps-can').click(); await esperar(p, 800); prueba('cancela con dos toques', pedidos.includes('cancelar') && cita.estado === 'cancelada', pedidos.join());
+      prueba('sin errores', !p.errs.length, p.errs.join(' · ')); }
   } finally { await br.close(); srv.kill(); }
   console.log(`\n${ok} bien · ${mal} mal`); process.exit(mal ? 1 : 0);
 })();

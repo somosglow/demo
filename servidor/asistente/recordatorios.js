@@ -36,7 +36,7 @@ export function porEnviar(t, citas, ahora) {
 export function variables(t, b, { cliente, profesional, servicios, link }) {
   const v = { negocio: t.nombre, nombre: (cliente?.nombre || '').split(' ')[0], cliente: cliente?.nombre || '', profesional: (profesional?.nombre || '').split(' ')[0],
     servicio: (b.items || []).map(i => servicios[i]?.nombre).filter(Boolean).join(' + '), fecha: fechaTxt(b.inicio), hora: hora12(b.inicio.slice(11, 16)),
-    link, link_cita: `${link}?cita=${b.codigo || ''}`, link_confirmar: `${link}?confirmar=${b.codigo || ''}`, meta: t.fidelidad?.meta || 12, premio: t.fidelidad?.premio || 'un servicio gratis' };
+    link, link_cita: `${link}?cita=${b.codigo || ''}&b=${b.id}`, link_confirmar: `${link}?confirmar=${b.codigo || ''}&b=${b.id}`, meta: t.fidelidad?.meta || 12, premio: t.fidelidad?.premio || 'un servicio gratis' };
   return v;
 }
 

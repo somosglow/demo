@@ -251,8 +251,17 @@ export function render(el, [slug]) {
     const on = $('.day.on', el); on && on.scrollIntoView({ inline: 'center', block: 'nearest' });
   }
 
+  /* Cambio de hora de una cita abierta desde el link: no hay que volver a escribir los datos */
+  function moverExt(b) {
+    sheet(`<h2>Cambiar mi cita</h2><div class="card flat" style="margin-top:12px"><div class="xs mut">Antes</div><div class="sm"><s>${fechaL(S.parse(b.inicio))}, ${h12(b.inicio.slice(11, 16))}</s></div><div class="xs mut" style="margin-top:10px">Ahora</div><div class="b">${fechaL(S.parse(st.fecha + 'T00:00'))}, ${h12(st.hora)}</div><div class="sm mut">con ${esc(S.member(st.asignado)?.nombre || '')}</div></div><button class="btn w" id="mv-ok" style="margin-top:14px">Confirmar el cambio</button>`);
+    const x = $('#mv-ok'); x.onclick = async () => { x.disabled = true; x.textContent = 'Cambiando…';
+      try { const id = guardaExt(await PG.miCita(tid, b, 'mover', { inicio: `${st.fecha}T${st.hora}`, staffId: st.asignado })); Object.assign(st, { reag: null, items: [], extras: [], fecha: null, hora: null }); closeSheet(); inicio(); setTimeout(() => { verPase(id); toast('Listo, tu cita cambió de hora'); }, 350); }
+      catch (e) { toast(e.message, 'x'); closeSheet(); st.hora = null; hora(); } };
+  }
+
   /* ================= CONFIRMAR ================= */
   function confirmar() {
+    const mv = st.reag && S.booking(st.reag); if (mv?._ext) return moverExt(mv);
     st.paso = 3; const y = yo(); const t = T(); const c = q(); const m = S.member(st.asignado);
     const ya = st.reag ? (S.booking(st.reag)?.pago?.pagado || 0) : 0; const ab = ya ? null : abonoDe(t, c.total, y.tel); const dep = ab?.obligatorio ? ab.monto : 0; const confia = (t.demo || PG.abonoReal(t)) && !!S.abonoConf(t) && !ab && !ya; const paga = ab && (ab.obligatorio || st.abonar);
     const pais = y.pais || S.pais().tel;
@@ -454,11 +463,9 @@ export function render(el, [slug]) {
       ${c ? '<p class="c xs" style="margin:18px 0 0"><a href="#/mio">Ver mis tarjetas y citas de otros negocios</a></p>' : ''}`);
     $('#m-salir').onclick = () => { localStorage.removeItem(yoKey); closeSheet(); mis(); };
     const mi = $('#m-inv'); if (mi) mi.onclick = () => { closeSheet(); invita(); };
-    $$('[data-can]').forEach(x => x.onclick = () => { if (!dosToques(x, '¿Seguro? Toca otra vez')) return; if (!S.puedeCambiar(S.booking(x.dataset.can))) { toast('Ya no se puede cancelar desde la app: escríbenos', 'x'); return mis(); } S.estado(x.dataset.can, 'cancelada', { nota: 'Cancelada por el cliente' }); toast('Cita cancelada'); closeSheet(); mis(); });
+    $$('[data-can]').forEach(x => x.onclick = () => { if (!dosToques(x, '¿Seguro? Toca otra vez')) return; if (!S.puedeCambiar(S.booking(x.dataset.can))) { toast('Ya no se puede cancelar desde la app: escríbenos', 'x'); return mis(); } cancelarMia(x.dataset.can).then(ok => { if (ok) { closeSheet(); mis(); } }); });
     /* Cambiar la hora: la cita nueva conserva el diseño de uñas, la foto de referencia, el domicilio y la ficha ya firmada (Max, 21 dic) */
-    $$('[data-reag]').forEach(x => x.onclick = () => { const b = S.booking(x.dataset.reag); const dz = b.diseno?.id && S.disenos(tid).some(d => d.id === b.diseno.id) ? b.diseno.id : '';
-      Object.assign(st, { items: b.items, extras: (b.extras || []).filter(e => typeof e === 'string'), staffId: b.staffId, fecha: null, hora: null, reag: b.id, diseno: dz, ref: { ...(b.referencia || {}) }, dom: b.domicilio ? { modo: 'casa', zona: b.domicilio.zona, direccion: b.domicilio.direccion || '', referencia: b.domicilio.referencia || '' } : null, ficha: null });
-      closeSheet(); hora(); toast('Elige la nueva hora', 'cal'); });
+    $$('[data-reag]').forEach(x => x.onclick = () => cambiarHora(x.dataset.reag));
     $$('[data-rep]').forEach(x => x.onclick = () => { const b = S.booking(x.dataset.rep); Object.assign(st, { items: b.items.filter(S.service), extras: [], staffId: b.staffId, fecha: null, hora: null }); closeSheet(); hora(); });
     $$('[data-pase]').forEach(x => x.onclick = () => { closeSheet(); verPase(x.dataset.pase); });
     $$('[data-pagab]').forEach(x => x.onclick = async () => { const bb = S.bookings(tid).find(z => z.id === x.dataset.pagab); if (!bb) return;
@@ -484,8 +491,32 @@ export function render(el, [slug]) {
     return tarjeta();
   }
   const refCode = c => (c.nombre.split(' ')[0].normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().slice(0, 5) + c.id.slice(-3).toUpperCase());
-  function verPase(bid) { sheet(pase(S.booking(bid))); tilt(document.querySelector('.sheet')); const ll = $('.sheet [data-a=llegue]'); if (ll) ll.onclick = () => llegue(bid); }
-  function llegue(bid) { const b = S.booking(bid); S.estado(bid, 'llegó'); S.msg(tid, { cid: b.cid, bid, tipo: 'Llegada', canal: 'Panel', texto: `${S.client(b.cid)?.nombre} llegó a su cita (${b.inicio.slice(11)}).` }); closeSheet(); confetti(); toast('¡Bienvenido! Ya le avisamos a tu profesional'); inicio(); }
+  /* El pase con todo lo que se puede hacer con la cita. Si se abrió desde el link en otro celular (_ext), los cambios los hace el servidor. */
+  function verPase(bid) {
+    const b = S.booking(bid), t = T(), viva = ['confirmada', 'pendiente'].includes(b.estado) && b.inicio > S.iso(new Date()), puede = viva && S.puedeCambiar(b);
+    sheet(pase(b) + (puede ? `<div class="row" style="margin-top:14px"><button class="btn ghost g" id="ps-cam">${ic('edit', 16)} Cambiar hora</button><button class="btn danger g" id="ps-can">Cancelar cita</button></div>`
+      : viva ? `<p class="xs mut c" style="margin-top:12px">Faltan menos de ${S.horasCambio(t)} h: para cambiarla o cancelarla escríbele al negocio${t.tel ? ` <a target="_blank" href="${wa(t.tel, `Hola ${t.nombre}, necesito cambiar mi cita de ${fechaL(S.parse(b.inicio))} a las ${h12(b.inicio.slice(11, 16))} (código ${b.codigo}).`)}">por WhatsApp</a>` : ''}.</p>`
+      : b.estado === 'cancelada' ? `<button class="btn w" style="margin-top:14px" id="ps-otra">${ic('cal', 16)} Reservar otra hora</button>` : ''));
+    tilt(document.querySelector('.sheet')); const ll = $('.sheet [data-a=llegue]'); if (ll) ll.onclick = () => llegue(bid);
+    const cm = $('#ps-cam'), cn = $('#ps-can'), ot = $('#ps-otra'); if (cm) cm.onclick = () => cambiarHora(bid); if (ot) ot.onclick = () => { closeSheet(); inicio(); };
+    if (cn) cn.onclick = async () => { if (!dosToques(cn, '¿Seguro? Toca otra vez')) return; cn.disabled = true; if (await cancelarMia(bid)) { closeSheet(); inicio(); } else cn.disabled = false; };
+  }
+  const guardaExt = j => { S._remoto('bookings', [{ ...j.cita, _ext: true }]); return j.cita.id; };
+  async function cancelarMia(bid) { const b = S.booking(bid); try { if (b._ext) guardaExt(await PG.miCita(tid, b, 'cancelar')); else S.estado(bid, 'cancelada', { nota: 'Cancelada por el cliente' }); toast('Cita cancelada'); return true; } catch (e) { toast(e.message, 'x'); return false; } }
+  /** Abre la cita de un link (?cita= o ?confirmar=): primero la busca en este celular y, si no está, se la pide al servidor. */
+  async function abrirCita(codigo, bid, confirma) {
+    const mia = () => S.bookings(tid).find(x => x.codigo === codigo && !x._ext), fin = (id, ok) => { if (!el.isConnected) return; verPase(id); if (ok) toast('¡Gracias! Tu cita quedó confirmada'); };
+    const local = b => { const ok = confirma && b.estado === 'confirmada'; if (ok) S.confirmarCita(b.id); fin(b.id, ok); };
+    let b = mia(); if (b) return local(b);
+    if (bid && !T().demo) { try { const j = await PG.miCita(tid, { id: bid, codigo }, confirma ? 'confirmar' : 'ver'); b = mia(); return fin(b ? b.id : guardaExt(j), confirma); }
+      catch (e) { if (confirma) try { return fin(guardaExt(await PG.miCita(tid, { id: bid, codigo }, 'ver'))); } catch (x) {} return toast(e.message, 'x'); } }
+    for (let i = 0; i < 16 && el.isConnected; i++) { await new Promise(ok => setTimeout(ok, 500)); if ((b = mia())) return local(b); } // sus citas todavía están bajando de la nube
+    if (el.isConnected) toast('No encontramos esa cita en este celular. Búscala en Mis citas.', 'x');
+  }
+  async function llegue(bid) { const b = S.booking(bid); if (b._ext) { try { guardaExt(await PG.miCita(tid, b, 'llegue')); } catch (e) { return toast(e.message, 'x'); } closeSheet(); confetti(); toast('¡Bienvenido! Ya le avisamos a tu profesional'); return inicio(); } S.estado(bid, 'llegó'); S.msg(tid, { cid: b.cid, bid, tipo: 'Llegada', canal: 'Panel', texto: `${S.client(b.cid)?.nombre} llegó a su cita (${b.inicio.slice(11)}).` }); closeSheet(); confetti(); toast('¡Bienvenido! Ya le avisamos a tu profesional'); inicio(); }
+  function cambiarHora(bid) { const b = S.booking(bid); const dz = b.diseno?.id && S.disenos(tid).some(d => d.id === b.diseno.id) ? b.diseno.id : '';
+      Object.assign(st, { items: b.items, extras: (b.extras || []).filter(e => typeof e === 'string'), staffId: b.staffId, fecha: null, hora: null, reag: b.id, diseno: dz, ref: { ...(b.referencia || {}) }, dom: b.domicilio ? { modo: 'casa', zona: b.domicilio.zona, direccion: b.domicilio.direccion || '', referencia: b.domicilio.referencia || '' } : null, ficha: null });
+      closeSheet(); hora(); toast('Elige la nueva hora', 'cal'); }
   function dosToques(btn, txt) { if (btn.dataset.ok) return Date.now() - btn.dataset.ok > 350; /* un doble toque sin querer no cuenta */ const antes = btn.innerHTML; btn.dataset.ok = Date.now(); btn.textContent = txt; setTimeout(() => { if (!btn.dataset.ok) return; delete btn.dataset.ok; btn.innerHTML = antes; }, 6000); return false; }
   function resena(bid, c) {
     let n = 5; const b = S.booking(bid);
@@ -679,10 +710,10 @@ export function render(el, [slug]) {
     $('#ab-ver').onclick = () => { closeSheet(); verPase(bq.id); };
     $('#ab-re').onclick = async () => { const cuerpo = { tid, bid: bq.id, cita: bq };
       try { await pagarAbono(bq, falta, 'Abono de tu cita', { alCancelar: () => verPase(bq.id), alPagar: nb => verPase(nb.id) }); } catch (e) { toast(e.message, 'x'); } };
-  } else if (bq) verPase(bq.id);
+  } else if (cita) abrirCita(cita, qs.get('b'), false);
   if (qs.get('pago') === 'ok') { confetti(); toast('¡Abono recibido! Tu cita quedó apartada', 'check'); }
   if (qs.get('pago') === 'no' && !(bq && PG.abonoReal(T()))) toast('El pago no se completó. Puedes intentarlo de nuevo desde Mis citas.', 'x');
-  const conf = qs.get('confirmar'); if (conf) { const b = S.bookings(tid).find(x => x.codigo === conf); if (b && b.estado === 'confirmada') { S.confirmarCita(b.id); verPase(b.id); toast('¡Gracias! Tu cita quedó confirmada'); } }
+  const conf = qs.get('confirmar'); if (conf) abrirCita(conf, qs.get('b'), true);
   const res = qs.get('resena'); if (res) { const b = S.bookings(tid).find(x => x.codigo === res); if (b && b.estado === 'completada' && !S.reviews(tid).some(r => r.bid === b.id)) setTimeout(() => resena(b.id, S.client(b.cid)), 400); }
   return () => { off(); el.onclick = null; cv3 && cv3.destruir(); };
 }
