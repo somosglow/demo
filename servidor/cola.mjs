@@ -3,6 +3,7 @@ import * as DB from './asistente/db.js';
 const env = { FIREBASE_SERVICE_ACCOUNT: process.env.FIREBASE_SERVICE_ACCOUNT, FIREBASE_PROJECT: 'glow-plataforma' }, slug = String(process.env.SLUG || '');
 if (!/^[a-z0-9][a-z0-9-]{1,60}$/.test(slug)) throw new Error('Slug no válido');
 const [n] = await DB.consulta(env, '', 'negocios', 'slug', slug); if (!n) throw new Error('No existe'); const hoy = DB.hoyEn(DB.tzDe(n)), limpio = t => String(t || '').replace(/\d{5,}/g, '#').slice(0, 160);
+console.log('Negocio · horario', JSON.stringify(n.horario), '· cierres', JSON.stringify((n.cierres || []).map(c => c.fecha)));
 console.log('Negocio · estado', n.estado, '· plan', n.plan, '· abono', !!n.deposito?.activo, '· cancelHoras', n.cancelHoras ?? 4, '· ahora', DB.ahoraEn(DB.tzDe(n)));
 const bs = (await DB.consulta(env, `negocios/${n.id}`, 'bookings', 'tid', n.id)).filter(b => String(b.creada || b.creado || b.fecha || b.inicio) >= hoy);
 bs.slice(-8).forEach(b => console.log('Cita ·', b.estado, '· inicio', b.inicio, '· creada', b.creada || b.creado || '?', '· autor', !!b._autor, '· origen', b.origen, '· auto', JSON.stringify(b.auto || null), '· campos', Object.keys(b).sort().join(',')));

@@ -100,12 +100,15 @@ export async function usarCitas(env, n, tel, nombre, inp, { quien = '', db = DB 
     if (!/^20\d\d-\d\d-\d\d$/.test(inp.fecha || '')) return { error: 'La fecha va como AAAA-MM-DD.' }; let l;
     if (inp.cita_id) { const b = await una(); if (!b) return ajena; l = await db.horasLibres(env, n.id, b.items?.[0], inp.fecha, inp.profesional_id, { dur: b.dur, excl: b.id }); const suyas = l.filter(h => h.profesional_id === b.staffId); if (suyas.length) l = suyas; }
     else l = await db.horasLibres(env, n.id, inp.servicio_id, inp.fecha, inp.profesional_id);
+    /* cada hora una sola vez, con todos los que la tienen libre: así la IA puede decir con quién o preguntar a quién prefiere */
+    const por = new Map(); for (const h of l) { if (!por.has(h.hora)) por.set(h.hora, { hora: h.hora, se_dice: hora12(h.hora), con: [] }); por.get(h.hora).con.push({ profesional_id: h.profesional_id, profesional: h.profesional }); }
+    const hs = [...por.values()].sort((a, b) => a.hora.localeCompare(b.hora)), dia = fechaTxt(inp.fecha);
     if (/^\d{1,2}:\d\d$/.test(inp.hora || '')) {
-      const pide = inp.hora.padStart(5, '0'), min = x => +x.slice(0, 2) * 60 + +x.slice(3), con = l.filter(h => h.hora === pide), dice = h => ({ ...h, se_dice: hora12(h.hora) }); if (con.length) return { fecha: fechaTxt(inp.fecha), hora: hora12(pide), disponible: true, con: con.map(dice) };
-      const vistas = new Set(), cerca = [...l].sort((a, b) => Math.abs(min(a.hora) - min(pide)) - Math.abs(min(b.hora) - min(pide))).filter(h => !vistas.has(h.hora) && vistas.add(h.hora)).slice(0, 3).sort((a, b) => a.hora.localeCompare(b.hora));
-      return { fecha: fechaTxt(inp.fecha), hora: hora12(pide), disponible: false, nota: cerca.length ? 'Dile claro que a esa hora no hay disponibilidad y ofrécele las más cercanas.' : 'Dile claro que ese día no hay espacio y pregúntale por otro día.', mas_cercanas: cerca.map(dice) };
+      const pide = inp.hora.padStart(5, '0'), min = x => +x.slice(0, 2) * 60 + +x.slice(3); if (por.has(pide)) return { fecha: dia, disponible: true, ...por.get(pide) };
+      const cerca = [...hs].sort((a, b) => Math.abs(min(a.hora) - min(pide)) - Math.abs(min(b.hora) - min(pide))).slice(0, 3).sort((a, b) => a.hora.localeCompare(b.hora));
+      return { fecha: dia, hora: hora12(pide), disponible: false, nota: cerca.length ? 'Dile claro que a esa hora no hay disponibilidad y ofrécele las más cercanas.' : 'Dile claro que ese día no hay espacio y pregúntale por otro día.', mas_cercanas: cerca };
     }
-    const paso = Math.max(1, Math.ceil(l.length / 40)); return l.length ? { fecha: fechaTxt(inp.fecha), horas: l.filter((_, i) => i % paso === 0).map(h => ({ ...h, se_dice: hora12(h.hora) })) } : { fecha: fechaTxt(inp.fecha), nota: 'Ese día no hay espacio. Prueba otro.' };
+    const paso = Math.max(1, Math.ceil(hs.length / 24)); return hs.length ? { fecha: dia, horas: hs.filter((_, i) => i % paso === 0) } : { fecha: dia, nota: 'Ese día no hay espacio. Prueba otro.' };
   }
   if (nombre === 'ver_servicios') return db.servicios(env, n.id, n);
   if (nombre === 'agendar_cita') {
