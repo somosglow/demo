@@ -1081,3 +1081,17 @@ button.switch{border:0;padding:0;cursor:pointer;flex:none}.switch.on{background:
 .ng-arco{display:flex;overflow:clip;overflow-clip-margin:20px;margin:0 -4px;justify-content:center;gap:clamp(0px,1.4vw,18px);padding:26px 0 6px}.ng-arco span{transform:translateY(calc(var(--i)*var(--i)*5px)) rotate(calc(var(--i)*4deg))}.ng-arco .o3{max-width:100%;width:clamp(36px,9.6vw,120px)!important;height:auto!important;aspect-ratio:1;animation:llega .7s var(--rebote) both;animation-delay:calc((var(--i) + 3)*.06s);transition:transform .5s var(--rebote)}.ng-arco span:hover .o3{transform:translateY(-10px) scale(1.12)}
 /* guardar en el celular */
 .wl-b{background:#17140F!important;color:#fff!important;border:0!important}[data-estilo=elegante] .wl-b{background:#F4F1EA!important;color:#17140F!important}.wl-p{padding-left:22px;line-height:1.7;margin:14px 0}.wl-p li{margin:8px 0}
+/* mapa vivo: calles y edificios reales */
+.mv-c{position:absolute!important;inset:0;height:100%}.mp-map.mv>.mg-ctrl,.mp-map.mv>.mv-luz,.mp-map.mv>.mg-attr{height:auto}.mp-map.mv>.mv-vela{height:100%}
+.mv-vela{z-index:2;background:#E9EEF1;transition:opacity .6s}.mv-vela.fuera{opacity:0;pointer-events:none}.mv::after{display:none}
+.mv-m{border:0;background:none;padding:0;cursor:pointer;font:inherit}.mv-m .mg-pin{position:relative;display:flex;transform:none!important}.mv-m:hover{z-index:4}.mv-m:has(.sel){z-index:5}
+.mv.lejos .mr-et,.mv.lejos .mr-d{display:none}
+.mv .mg-pin .mr-cab{border-radius:14px;box-shadow:0 0 0 2px #fff,0 8px 18px -6px rgba(0,0,0,.5)!important;animation:none!important}
+.mv-g{display:flex;align-items:center;padding:4px;border-radius:999px;background:#fff;box-shadow:0 8px 20px -8px rgba(0,0,0,.5)}
+.mv-g i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;overflow:hidden;font-style:normal;font-size:10.5px;font-weight:800;color:#fff;background:var(--c);border:2px solid #fff}.mv-g i+i{margin-left:-11px}.mv-g img{width:100%;height:100%;object-fit:contain;background:#fff}
+.mv-g b{padding:0 9px 0 6px;font-size:14px;color:#17140F}
+.mv-luz{position:absolute;left:12px;bottom:302px;z-index:3;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.mv-luz button{display:flex;align-items:center;gap:8px;border:0;border-radius:12px;padding:10px 13px;background:#fff;color:#17140F;font:inherit;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 8px 20px -10px rgba(0,0,0,.45)}.mv-luz button.on{background:#FF7A59}
+.mv-luz i{width:14px;height:14px;border-radius:50%;background:#FFC94D}.mv[data-mom=atardecer] .mv-luz i{background:#FF8A4C}.mv[data-mom=amanecer] .mv-luz i{background:#FFB48A}.mv[data-mom=noche] .mv-luz i{background:#C9D4F5;box-shadow:inset -4px -1px 0 #55638C}
+.mv button.mg-brujula{border:0;padding:0;cursor:pointer}.mv .mg-brujula i{transform-origin:50% 60%}.mp-svg.mv{transform:none!important}
+@media(max-width:640px){.mv-luz{bottom:296px}.mv-luz button{padding:9px 11px;font-size:12.5px}}
