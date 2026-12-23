@@ -194,3 +194,12 @@ test('Bandeja de Glow: solo administradores; contestar a mano pausa la IA y resp
   assert.equal((await (await llamar('jefe', { accion: 'ia', id: 'whatsapp_5076', pausar: false })).json()).chat.pausada, 0);
   assert.equal((await llamar('jefe', { accion: 'responder', id: 'whatsapp_viejo', texto: 'x' })).status, 409); assert.equal(env.length, 1);
 });
+
+test('Marketplace: el resumen trae servicios, promos y estrellas reales, sin ocultos; no toca ejemplos', async () => {
+  const { refrescar, repasoDiario } = await import('./mercado.js'); const w = [];
+  const col = { services: [{ id: 'a', nombre: 'Corte', precio: 12, dur: 30, orden: 2 }, { id: 'b', nombre: 'Barba', precio: 8, orden: 1 }, { id: 'c', nombre: 'Secreto', precio: 1, oculto: true }], promos: [{ id: 'p', titulo: '2x1', precio: 10, normal: 20, cupos: 5, activa: true }, { id: 'q', titulo: 'x', precio: 1, normal: 2, activa: false }], reviews: [{ estrellas: 5 }, { estrellas: 4 }, { estrellas: 99 }] };
+  const N = { uno: { id: 'uno', publico: true }, demo: { id: 'demo', demo: true, publico: true } };
+  const db = { leer: async (e, r) => N[r.split('/')[1]], lista: async (e, r) => col[r.split('/')[2]], escribir: async (e, r, d) => { w.push([r, d]); }, consulta: async () => Object.values(N) };
+  assert.equal((await refrescar({}, 'uno', { db })).ok, true); const mk = w[0][1].mk; assert.deepEqual(mk.s.map(x => x.nombre), ['Barba', 'Corte']); assert.equal(mk.r, 4.5); assert.equal(mk.rn, 2); assert.equal(mk.p.length, 1);
+  assert.equal((await refrescar({}, 'demo', { db })).ok, false); assert.equal((await refrescar({}, '../x', { db })).ok, false); assert.equal(await repasoDiario({}, { db }), 1);
+});

@@ -1,5 +1,6 @@
 import * as S from './store.js';
 import { esc, ini } from './ui.js';
+import { nota } from './mercado.js';
 
 /* ================================================================
    Mapa Glow: mapa propio, dibujado por nosotros en el navegador.
@@ -183,7 +184,7 @@ export async function mapaGlow(cont, { negocios = [], centro = [8.98, -79.52], z
     gr.sort((a, b) => a.y - b.y);
     h += gr.map(g => { const sc = Math.max(.55, Math.min(1.15, g.f)).toFixed(2);
       if (g.items.length > 1 && !g.items.some(p => p.t === selT)) return `<button class="mg-grp" data-gx="${g.x}" data-gy="${g.y}" style="left:${g.x}px;top:${g.y}px;--s:${sc}"><span>${g.items.length}</span></button>`;
-      const p = g.items.find(p => p.t === selT) || g.items[0]; const t = p.t; const r = S.reviews(t.id); const rt = r.length ? r.reduce((a, x) => a + x.estrellas, 0) / r.length : 0;
+      const p = g.items.find(p => p.t === selT) || g.items[0]; const t = p.t; const rt = nota(t)[0];
       return `<button class="mr-pin mg-pin ${p.dest ? 'dest' : ''} ${t === selT ? 'sel' : ''}" data-pi="${p.i}" style="left:${g.x}px;top:${g.y}px;--c:${t.color};--c2:${t.color2};--s:${sc}"><i class="mg-sombra"></i><span class="mr-cab">${t.logo ? `<i style="background-image:url(${t.logo})"></i>` : `<b>${esc(ini(t.nombre))}</b>`}</span>${cam.z >= 12 || t === selT ? `<span class="mr-et"><span class="mr-n">${esc(t.nombre)}</span>${rt ? `<span class="mr-s">★ ${rt.toFixed(1)}</span>` : ''}</span>` : ''}${p.dest ? '<span class="mr-d">Destacado</span>' : ''}<span class="mr-punta"></span></button>`; }).join('');
     capa.innerHTML = h;
   }

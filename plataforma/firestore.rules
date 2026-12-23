@@ -45,7 +45,7 @@ service cloud.firestore {
       allow read: if true;                       // nombre, logo, horario y dirección del negocio son públicos
       allow create: if admin();
       // El dueño cambia su app (nombre, colores, horario, plan...), pero no su cobro, su estado ni los datos de alta.
-      allow update: if admin() || (miembro(tid) && !cambiaNegocio().hasAny(['invitacion', 'duenoUid', 'duenoCorreo', 'origen', 'terminos', 'estado']) && cobroIntacto());
+      allow update: if admin() || (miembro(tid) && !cambiaNegocio().hasAny(['invitacion', 'duenoUid', 'duenoCorreo', 'origen', 'terminos', 'estado', 'mk']) && cobroIntacto());
       allow delete: if false;
 
       function cambiaNegocio() { return request.resource.data.diff(resource.data).affectedKeys(); }

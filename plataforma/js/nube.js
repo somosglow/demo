@@ -183,16 +183,19 @@ export async function vaciar() {
   for (let i = 0; i < items.length; i += 150) {
     const b = fb.writeBatch(fs);
     items.slice(i, i + 150).forEach(([col, o]) => escribir(b, col, o));
-    try { await b.commit(); } catch (e) { console.warn('nube: no se pudo guardar', e.code || e.message); import('./pagos.js').then(P => P.reportar('nube-guardar', e)).catch(() => {}); if (e.code === 'permission-denied') items.slice(i, i + 150).forEach(([c, o]) => reintentoSolo(c, o)); }
+    try { await b.commit(); items.slice(i, i + 150).forEach(([c, o]) => { if (['services', 'promos', 'reviews'].includes(c)) avisarMercado(o.tid); }); } catch (e) { console.warn('nube: no se pudo guardar', e.code || e.message); import('./pagos.js').then(P => P.reportar('nube-guardar', e)).catch(() => {}); if (e.code === 'permission-denied') items.slice(i, i + 150).forEach(([c, o]) => reintentoSolo(c, o)); }
   }
 }
+/* El servidor rehace el resumen público del negocio (servicios, promos y estrellas) unos segundos después del último cambio. */
+const porAvisar = new Map();
+function avisarMercado(tid) { clearTimeout(porAvisar.get(tid)); porAvisar.set(tid, setTimeout(() => { porAvisar.delete(tid); import('./pagos.js').then(P => fetch(P.servidor() + '/mercado/actualizar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tid }) })).catch(() => {}); }, 5000)); }
 function escribir(b, col, o) {
   const d = empacar(JSON.parse(JSON.stringify(o))); if (esCliente()) d._autor = usuario.uid;
   if (col === 'staff') { const pin = d.pin; delete d.pin; if (pin != null) b.set(fb.doc(fs, 'negocios', o.tid, 'privado', 'pins'), { [o.id]: String(pin) }, { merge: true });
     const priv = {}; ['comision', 'tel', 'email'].forEach(k => { if (d[k] != null) priv[k] = d[k]; delete d[k]; }); if (Object.keys(priv).length && !esCliente()) b.set(fb.doc(fs, 'negocios', o.tid, 'privado', 'equipo'), { [o.id]: priv }, { merge: true }); }
   if (col === 'tenants') { d.publico = d.demo ? false : d.publico !== false;
     // la ficha del negocio es pública: el código de invitación y el correo del dueño van aparte, en privado/acceso
-    const inv = d.invitacion; ['invitacion', 'duenoCorreo'].forEach(k => delete d[k]);
+    const inv = d.invitacion; ['invitacion', 'duenoCorreo', 'mk'].forEach(k => delete d[k]);
     if (inv && !esCliente()) b.set(fb.doc(fs, 'negocios', o.id, 'privado', 'acceso'), { invitacion: String(inv) }, { merge: true }); }
   b.set(fb.doc(fs, ...ruta(col, o)), d, { merge: true });
   if (col === 'bookings') b.set(fb.doc(fs, 'negocios', o.tid, 'ocupado', o.id), { staffId: o.staffId || null, inicio: o.inicio, dur: o.dur || 30, items: (o.items || []).slice(0, 10), estado: o.estado || 'confirmada', sucursal: o.sucursal || '', ...(esCliente() ? { _autor: usuario.uid } : {}) }, { merge: true });

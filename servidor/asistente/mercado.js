@@ -1,0 +1,25 @@
+/* Marketplace de Glow: resumen público de cada negocio (campo `mk` de su ficha) para que la portada y el mapa lo encuentren por servicio, precio,
+   promo y estrellas sin leer decenas de documentos. Solo lo escribe el servidor (las reglas no dejan que el dueño lo toque).
+   mk = { s: [[id, nombre, precio, dur, cat]], n: cuántos servicios, r: promedio, rn: reseñas, p: [{ id, titulo, precio, normal, cupos, vendidos, vence }], f: fecha } */
+import * as DB from './db.js';
+const t = (v, n) => String(v ?? '').slice(0, n), num = v => Math.max(0, Math.round((+v || 0) * 100) / 100);
+export function resumir({ services = [], promos = [], reviews = [] }) {
+  const s = services.filter(x => !x.borrado && !x.oculto && x.nombre).sort((a, b) => (a.orden ?? 9999) - (b.orden ?? 9999));
+  const e = reviews.filter(x => !x.borrado && x.estrellas >= 1 && x.estrellas <= 5).map(x => +x.estrellas);
+  return { s: s.slice(0, 40).map(x => ({ id: t(x.id, 40), nombre: t(x.nombre, 60), precio: num(x.precio), dur: +x.dur || 30, cat: t(x.cat, 30) })), n: s.length,
+    r: e.length ? Math.round(e.reduce((a, b) => a + b, 0) / e.length * 10) / 10 : 0, rn: e.length,
+    p: promos.filter(x => x.activa && !x.borrado && x.titulo && +x.normal > 0).slice(0, 6).map(x => ({ id: t(x.id, 40), titulo: t(x.titulo, 60), precio: num(x.precio), normal: num(x.normal), cupos: +x.cupos || 0, vendidos: +x.vendidos || 0, vence: t(x.vence, 10), activa: true })) };
+}
+/** Actualiza el resumen de un negocio. Como mucho una vez por minuto. */
+export async function refrescar(env, tid, { db = DB, ahora = Date.now(), negocio = null } = {}) {
+  if (!/^[\w-]{3,40}$/.test(String(tid || ''))) return { ok: false };
+  const n = negocio || await db.leer(env, 'negocios/' + tid); if (!n || n.demo || n.publico === false) return { ok: false };
+  if (n.mk?.f && ahora - n.mk.f < 60e3) return { ok: true, igual: true };
+  const [services, promos, reviews] = await Promise.all(['services', 'promos', 'reviews'].map(c => db.lista(env, `negocios/${tid}/${c}`)));
+  await db.escribir(env, 'negocios/' + tid, { mk: { ...resumir({ services, promos, reviews }), f: ahora } }); return { ok: true };
+}
+/** Repaso diario: entre 5 y 6 a. m. de Panamá, de 8 en 8 (Cloudflare limita las peticiones por visita). */
+export async function repasoDiario(env, { db = DB, ahora = Date.now() } = {}) {
+  const viejos = (await db.consulta(env, '', 'negocios', 'publico', true)).filter(n => !n.demo && ahora - (n.mk?.f || 0) > 20 * 3600e3).slice(0, 8);
+  for (const n of viejos) await refrescar(env, n.id, { db, ahora, negocio: n }).catch(e => console.error('mercado', n.id, e.message)); return viejos.length;
+}
