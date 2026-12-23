@@ -1,6 +1,6 @@
 # Glow App
 
-> Glow App (somosglowapp.com) es una app de citas con la marca de cada negocio para salones de belleza, barberías, spas, estéticas y salones de uñas en Panamá. Hecha en Panamá.
+> Glow App (somosglowapp.com) es una app de citas con la marca de cada negocio para salones de belleza, barberías, spas, clínicas, cafeterías, mascotas y otros negocios en Panamá. Hecha en Panamá.
 
 ## Qué hace
 - Cada negocio tiene su propia app de reservas con su nombre, logo y colores; sus clientes reservan en 3 toques, las 24 horas, sin registrarse.
@@ -9,6 +9,10 @@
 - Tarjeta de fidelidad digital (también en Google Wallet), reseñas en Google, promociones y tarjetas de regalo.
 - Panel para el dueño, el equipo y la recepción; caja y reportes.
 - En los planes Pro y Business: asistente con IA que responde y agenda solo por WhatsApp, Instagram y Facebook.
+
+- Marketplace: mapa y buscador donde los clientes encuentran negocios de Glow cerca, con precios, horario y reserva (https://somosglowapp.com/plataforma/). Incluido en todos los planes.
+- Mi Glow: el cliente ve en un solo lugar todas sus tarjetas de sellos, premios y citas de distintos negocios.
+- Directorio público: https://somosglowapp.com/directorio/
 
 ## Precios (USD al mes, sin contrato, 15 días gratis)
 - Personal $25 (1 profesional) · Básico $49 (hasta 5) · Pro $79 (hasta 12, con asistente IA) · Business $119 (varias sucursales).

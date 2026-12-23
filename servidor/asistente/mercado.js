@@ -29,3 +29,10 @@ export async function visita(env, { tid, via } = {}, { db = DB, ahora = Date.now
   const n = await db.leer(env, 'negocios/' + tid); if (!n || n.demo) return { ok: false };
   await db.sumar(env, `negocios/${tid}/privado/alcance`, ['m' + new Date(ahora - 5 * 3600e3).toISOString().slice(0, 7).replace('-', ''), via]); return { ok: true };
 }
+/** «Pide tu lugar favorito»: cuenta cuántas personas quieren reservar en un negocio que todavía no usa Glow. No guarda nada de quien lo pide. */
+export async function pedir(env, { nombre, zona } = {}, { db = DB, ahora = Date.now() } = {}) {
+  const limpio = (v, n) => String(v ?? '').replace(/[<>"`\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, n), n = limpio(nombre, 60), z = limpio(zona, 40);
+  const id = n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50);
+  if (id.length < 3 || /https?:|www\./i.test(n + z)) return { ok: false };
+  const ruta = 'negocios/glow/pedidos/' + id; await db.escribir(env, ruta, { id, nombre: n, ...(z ? { zona: z } : {}), ultimo: new Date(ahora).toISOString() }); await db.sumar(env, ruta, ['n']); return { ok: true };
+}

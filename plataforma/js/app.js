@@ -13,6 +13,7 @@ const rutas = [
   [/^#\/s\/([^/]+)\/panel(?:\/(\w+))?\/?$/, () => import('./dueno.js')],
   [/^#\/glow(?:\/(\w+))?\/?$/, () => import('./glow.js')],
   [/^#\/(crear)\/?$/, () => import('./glow.js')],
+  [/^#\/mio\/?$/, () => import('./miglow.js')],
   [/^#\/negocios\/?$/, () => import('./negocios.js')],
   [/^#\/s\/([^/]+)\/tv\/?$/, () => import('./tv.js')],
   [/^#\/s\/([^/]+)\/recepcion\/?$/, () => import('./recepcion.js')],
@@ -58,7 +59,7 @@ async function guardia(hq) {
   }
   const mpg = hq.match(/^#\/pagar\/([^/?]+)/);
   if (mpg) { if (!N.user()) await N.anonimo(); await N.tidPorSlug(decodeURIComponent(mpg[1])); return true; } // link de pago a Glow: carga el negocio de la nube
-  if (/^#?\/?$/.test(hq) || /^#\/negocios/.test(hq)) { await N.abrirDirectorio(); }
+  if (/^#?\/?$/.test(hq) || /^#\/(negocios|mio)/.test(hq)) { await N.abrirDirectorio(); }
   return true;
 }
 let yaPinto = false;
@@ -78,19 +79,22 @@ async function ir() {
   for (const [re, mod] of rutas) {
     const m = hq.match(re); if (!m) continue;
     try { limpiar && limpiar(); } catch (e) {}
-    limpiar = null; closeSheet(); window.scrollTo(0, 0);
+    limpiar = null; closeSheet(); document.querySelectorAll('.gift-veil').forEach(x => x.remove()); window.scrollTo(0, 0);
     if (!(await guardia(hq).catch(e => { console.warn('nube', e); import('./pagos.js').then(P => P.reportar('nube-inicio', e)).catch(() => {}); return true; }))) return;
     fijarPais(hq);
     const M = await mod();
     const pinta = () => { limpiar = M.render(app, m.slice(1)) || null; tilt(app); contar(app); };
     /* cambio de pantalla como en una app nativa: la que sale se aleja y la que entra se acerca */
     if (document.startViewTransition && yaPinto && !document.hidden && !matchMedia('(prefers-reduced-motion:reduce)').matches) { const v = document.startViewTransition(pinta), q = () => {}; v.ready.catch(q); v.finished.catch(q); } else { app.classList.remove('vt'); void app.offsetWidth; app.classList.add('vt'); pinta(); }
-    yaPinto = true;
+    yaPinto = true; fotoMia();
     return;
   }
   location.hash = '#/';
 }
 /* Multipaís: moneda e impuesto del negocio que se está viendo (en el panel de Glow y la página general, dólares). */
+/* En la página de un negocio, guarda en este celular cómo van mis sellos y mis citas (Mi Glow). */
+let tFoto = null; function fotoMia() { const m = location.hash.match(/^#\/s\/([^/?]+)\/?(\?|$)/); if (!m || tFoto) return; tFoto = setTimeout(() => { tFoto = null; const t = S.tenant(decodeURIComponent(m[1])); if (t) import('./mio.js').then(M => M.foto(t.id)).catch(() => {}); }, 900); }
+S.onChange(fotoMia);
 let slugPais = null;
 function fijarPais(hq) { const m = hq.match(/^#\/s\/([^/?]+)/); slugPais = m ? decodeURIComponent(m[1]).toLowerCase() : null; aplicarPais(); }
 function aplicarPais() { try { const t = slugPais && S.tenant(slugPais); S.usarPais(t || null); } catch (e) {} }

@@ -66,6 +66,23 @@ export async function guardarPerfil(datos = {}) {
   try { await Promise.race([fb.setDoc(fb.doc(fs, 'usuarios', usuario.uid), d, { merge: true }), new Promise(r => setTimeout(r, 2500))]); /* con señal mala no detiene la entrada: Firestore lo termina de guardar solo */ } catch (e) { console.warn('perfil', e.code || e.message); }
 }
 export async function perfil() { await iniciar(); if (!usuario || usuario.isAnonymous) return null; let p = {}; try { const x = await fb.getDoc(fb.doc(fs, 'usuarios', usuario.uid)); if (x.exists()) p = sano(x.data()); } catch (e) {} return { ...p, nombre: p.nombre || nombreCuenta(), correo: correoCuenta() }; }
+/** Mi Glow: trae mis sellos y citas de los negocios donde ya soy cliente (como mucho 12, una sola lectura cada uno, sin quedarse escuchando).
+    Con cuenta, la lista de negocios vive en mi perfil y me sigue a otro celular. Devuelve los negocios que quedaron al día. */
+export async function refrescarMios(tids = [], mios = []) {
+  if (!usuario) return []; const con = !usuario.isAnonymous; let l = [...new Set(tids)], m = new Set(mios);
+  if (con) { const ref = fb.doc(fs, 'usuarios', usuario.uid); let g = []; try { g = ((await fb.getDoc(ref)).data()?.mios || []).filter(x => /^[\w-]{3,40}$/.test(x)); } catch (e) {}
+    const todos = [...new Set([...mios, ...g])].slice(0, 60); if (todos.length > g.length) await fb.setDoc(ref, { mios: todos }, { merge: true }).catch(e => console.warn('mios', e.code)); g.forEach(x => m.add(x)); l = [...new Set([...l, ...g])]; }
+  const ok = [], M = await import('./mio.js');
+  await Promise.all(l.slice(0, 12).map(async tid => { try {
+    if (!S.tenant(tid)) { const t = await fb.getDoc(fb.doc(fs, 'negocios', tid)); if (!t.exists()) return; S._remoto('tenants', [limpio({ id: t.id, ...t.data() })]); }
+    if (!m.has(tid) || S.tenant(tid).demo) return; const q = c => fb.getDocs(fb.query(fb.collection(fs, 'negocios', tid, c), fb.where('_autor', '==', usuario.uid)));
+    const [c, b] = await Promise.all([q('clients'), q('bookings')]); const cs = c.docs.filter(idSano).map(d => limpio({ id: d.id, ...d.data() }));
+    S._remoto('clients', cs); S._remoto('bookings', b.docs.filter(idSano).map(d => limpio({ id: d.id, ...d.data() })));
+    cs.forEach(d => { const p = d.ultPremio; if (p?.id && p.codigo) S._remoto('vouchers', [{ id: String(p.id), tid, cid: d.id, tipo: 'premio', titulo: p.titulo || '', codigo: String(p.codigo), estado: p.estado || 'activo', creado: p.creado || '', vence: p.vence || '' }]); });
+    if (cs[0]) M.recordarme(tid, cs.sort((x, y) => String(y.creado).localeCompare(String(x.creado)))[0]); ok.push(tid);
+  } catch (e) { console.warn('mio', tid, e.code || e.message); } }));
+  return ok;
+}
 /* Quien reserva como cliente firma lo suyo, tenga cuenta o sea invitado (antes, el dueño de otro negocio no podía reservar). */
 const esCliente = () => !!usuario && (usuario.isAnonymous || (modo || '').startsWith('cliente:'));
 /** Token de sesión (Firebase) para que el servidor sepa quién es el dueño. Vacío si es invitado. */
@@ -91,7 +108,7 @@ export async function tidPorSlug(slug) {
 }
 
 /* ---------- suscripciones ---------- */
-function limpiarSubs() { subs.forEach(f => { try { f(); } catch (e) {} }); subs = []; }
+function limpiarSubs() { subs.forEach(f => { try { f(); } catch (e) {} }); subs = []; dirAbierto = false; }
 /* Firestore no acepta listas dentro de listas (por ejemplo, el horario [["09:00","18:00"]]): se guardan como texto y se recuperan al leer. */
 const empacar = v => Array.isArray(v) ? (v.some(Array.isArray) ? { _na: JSON.stringify(v) } : v.map(empacar)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, empacar(x)])) : v;
 const desempacar = v => Array.isArray(v) ? v.map(desempacar) : v && typeof v === 'object' ? (typeof v._na === 'string' && Object.keys(v).length === 1 ? JSON.parse(v._na) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, desempacar(x)]))) : v;
@@ -148,7 +165,7 @@ export async function abrirGlow() {
   if (modo === 'glow') return; limpiarSubs(); modo = 'glow';
   S._purgar('aliados', a => a.demo); S._purgar('comisiones', c => !c.creadoNube && S.aliado(c.aliado) == null);
   subs.push(fb.onSnapshot(fb.collection(fs, 'negocios'), s => S._remoto('tenants', s.docs.map(d => limpio({ id: d.id, ...d.data() })))));
-  [...DE_GLOW, 'outbox'].forEach(c => oir(fb.collection(fs, 'negocios', 'glow', c), c, null));
+  [...DE_GLOW, 'outbox', 'pedidos'].forEach(c => oir(fb.collection(fs, 'negocios', 'glow', c), c, null));
 }
 /* ---------- aliados (por ejemplo, Diva's) ---------- */
 export async function esCuentaAliado(cod) { if (!usuario || usuario.isAnonymous) return false; try { return (await fb.getDoc(fb.doc(fs, 'negocios', 'glow', 'aliados', cod.toUpperCase(), 'cuentas', usuario.uid))).exists(); } catch (e) { return false; } }
@@ -163,7 +180,8 @@ export async function abrirAliado(cod) {
   subs.push(fb.onSnapshot(fb.collection(fs, 'negocios', 'glow', 'aliados', cod, 'avisos'), s => S._remoto('outbox', s.docs.map(d => limpio({ id: d.id, ...d.data() })))));
 }
 /** Lista pública de negocios (portada y mapa). */
-export async function abrirDirectorio() { if (modo) return; modo = 'directorio'; subs.push(fb.onSnapshot(fb.query(fb.collection(fs, 'negocios'), fb.where('publico', '==', true)), s => S._remoto('tenants', s.docs.map(d => limpio({ id: d.id, ...d.data() }))))); }
+let dirAbierto = false;
+export async function abrirDirectorio() { if (dirAbierto) return; dirAbierto = true; if (!modo) modo = 'directorio'; /* también al volver desde un negocio (antes la portada quedaba vacía) */ subs.push(fb.onSnapshot(fb.query(fb.collection(fs, 'negocios'), fb.where('publico', '==', true)), s => S._remoto('tenants', s.docs.map(d => limpio({ id: d.id, ...d.data() }))))); }
 
 /* ---------- escribir ---------- */
 const DE_GLOW = ['aliados', 'pagos', 'comisiones', 'prospectos']; // viven en negocios/glow: solo los ve el equipo de Glow

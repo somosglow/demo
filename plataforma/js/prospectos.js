@@ -92,6 +92,11 @@ function csv() {
   return [cols.join(','), ...lista().map(p => cols.map(c => q(p[c])).join(','))].join('\n');
 }
 
+/* Negocios que la gente pidió desde la app («¿Falta tu lugar favorito?») y que todavía no son prospectos. */
+function pedidos() {
+  const ya = new Set([...lista().map(p => p.negocio.toLowerCase()), ...S.tenants().map(t => t.nombre.toLowerCase())]), l = (S._col('pedidos') || []).filter(x => x.nombre && !ya.has(x.nombre.toLowerCase())).sort((a, b) => (b.n || 0) - (a.n || 0)).slice(0, 12);
+  return l.length ? `<section style="margin-top:18px"><h2 style="font-size:20px">Los piden sus clientes</h2><p class="mut sm" style="margin:2px 0 8px">Gente que quiere reservar ahí desde Glow. Son los más fáciles de visitar.</p>${l.map(x => `<div class="li"><div class="g"><b class="sm">${esc(x.nombre)}</b><div class="xs mut">${x.zona ? esc(x.zona) + ', ' : ''}${+x.n || 1} ${(+x.n || 1) === 1 ? 'persona' : 'personas'}</div></div><button class="btn sm" data-pedido="${esc(x.id)}">Pasar a prospectos</button></div>`).join('')}</section>` : '';
+}
 export function render(el, NAV) {
   let filtro = 'hoy';
   const pintar = () => {
@@ -139,8 +144,10 @@ export function render(el, NAV) {
         <button class="btn ghost sm" data-add>${ic('plus', 15)} Agregar negocio</button><button class="btn ghost sm" data-pegar>Pegar lista</button><label class="btn ghost sm" style="cursor:pointer">Subir archivo<input type="file" data-archivo accept=".csv,text/csv" aria-label="Subir archivo de prospectos" style="position:absolute;width:1px;height:1px;opacity:0;padding:0"></label>
       </div>
       <div id="pform"></div>
+      ${pedidos()}
       <div class="grid rsp" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;margin-top:14px">${ver.length > 60 ? `<p class="xs mut" style="grid-column:1/-1;margin:0">Mostrando 60 de ${ver.length}.</p>` : ''}${(filtro === 'hoy' ? ver.slice(0, Math.max(TOPE_DIA - enviadosHoy, 0) + ver.filter(p => p.toque).length) : ver).slice(0, 60).map(fila).join('') || `<div class="card flat"><b>${filtro === 'hoy' ? 'No hay toques pendientes hoy.' : 'No hay negocios en esta lista.'}</b><div class="sm mut" style="margin-top:6px">Agrega negocios uno por uno o pega la lista que prepara Valeria.</div></div>`}</div>
     </main>`;
+    $$('[data-pedido]', el).forEach(b => b.onclick = () => { const x = S._col('pedidos').find(y => y.id === b.dataset.pedido), n = +x.n || 1; nuevo({ negocio: x.nombre, zona: x.zona || '', origen: 'pedido', detalle: n > 1 ? `${n} clientes suyos nos pidieron poder reservar con ustedes en línea` : 'Un cliente suyo nos pidió poder reservar con ustedes en línea' }); toast('Pasó a prospectos', 'check'); pintar(); });
     const P = id => lista().find(x => x.id === id);
     $$('[data-est]', el).forEach(s => s.onchange = () => { cambiar(P(s.dataset.est), s.value); toast('Estado: ' + s.value); pintar(); });
     $$('[data-env]', el).forEach(b => b.onclick = () => { if (enviadosHoy >= TOPE_DIA) return toast(`Ya van ${TOPE_DIA} hoy. Sigue mañana para que WhatsApp no te bloquee`, 'x'); enviado(P(b.dataset.env)); toast('Toque anotado'); pintar(); });

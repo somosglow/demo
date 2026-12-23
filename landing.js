@@ -94,26 +94,37 @@ const datos=()=>{const o=OF[act];return{tipo:act,n:nombre()||o[1],lema:o[2],prem
 function poner(k,mano){if(!OF[k])return;act=k;const o=OF[k];
   V.style.setProperty("--fondo",o[5]);[...$("ofs").children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===k));
   if(pal.textContent!==o[0]){if(RM)pal.textContent=o[0];else{pal.classList.add("sale");setTimeout(()=>{pal.textContent=o[0];pal.classList.remove("sale");pal.classList.add("entra");void pal.offsetWidth;pal.classList.remove("entra")},190)}}
-  $("escimg").src=`plataforma/img/3d/${k}.webp`;$("crear1").href=`plataforma/?nube=1&tipo=${k}#/crear`;E&&E.pon(datos());
+  $("escimg").src=`plataforma/img/3d/${k}.webp`;$("mki").src=`plataforma/img/3d/${k}.webp`;$("mkn").textContent=nombre()||"Tu negocio";plano();$("crear1").href=`plataforma/?nube=1&tipo=${k}#/crear`;E&&E.pon(datos());
   if(mano){tocado=true;clearInterval(t)}}
 Object.entries(OF).forEach(([k,o])=>{const b=document.createElement("button");b.type="button";b.dataset.k=k;b.setAttribute("aria-pressed",k===act);b.setAttribute("aria-label",o[0]);b.innerHTML=`<img src="plataforma/img/3d/${k}.webp" width="64" height="64" alt="">`;b.onclick=()=>poner(k,true);$("ofs").append(b)});
 /* nombre y color en vivo dentro del celular 3D */
-function ponerNombre(){const n=nombre(),neg=$("negocio");if(neg&&n&&!neg.dataset.tocado)neg.value=n;const d=datos();E&&E.pon({n:d.n})}
+function ponerNombre(){const n=nombre(),neg=$("negocio");if(neg&&n&&!neg.dataset.tocado)neg.value=n;const d=datos();$("mkn").textContent=n||"Tu negocio";plano();E&&E.pon({n:d.n})}
 const ini=(qs.get("negocio")||"").slice(0,24);if(ini)vivo.value=ini;
 vivo.addEventListener("input",()=>{tocado=true;clearInterval(t);ponerNombre()});
 $("negocio")&&$("negocio").addEventListener("input",e=>e.target.dataset.tocado=1);
-document.querySelectorAll(".sw button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".sw button").forEach(x=>x.setAttribute("aria-pressed",x===b));color=b.dataset.c;E&&E.pon({c:color})});
+document.querySelectorAll(".sw button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".sw button").forEach(x=>x.setAttribute("aria-pressed",x===b));color=b.dataset.c;plano();E&&E.pon({c:color})});
+/* celular plano: para computadoras y celulares sin 3D, así nadie ve solo el objeto suelto */
+let F=null;const sin3D=()=>{if(F)return;F=document.createElement("div");F.className="cel";$("esc").appendChild(F);$("esc").classList.add("listo");plano()};
+const e_=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function plano(){if(!F)return;const d=datos(),n=e_(d.n),q=[
+ ()=>`<h4>${e_(d.titulo)}</h4>${d.sv.map(s=>`<div class="c-s"><span><b>${s[0]}</b><i>${s[1]}</i></span><b>${s[2]}</b></div>`).join("")}<div class="c-b">Reservar</div>`,
+ ()=>`<h4>Elige tu hora</h4><div class="c-d"><b>Jue 7</b><i>Vie 8</i><i>Sáb 9</i></div><div class="c-h">${["9:00","9:45","10:30","11:15","2:00","2:45","3:30","4:15"].map((h,i)=>`<span class="${i===4?"on":""}">${h}</span>`).join("")}</div><div class="c-b">Confirmar 2:00</div>`,
+ ()=>`<h4>WhatsApp</h4><div class="c-m">Hola, Ana. Tu cita en ${n} es mañana a las 2:00 p. m. ¿Vienes?</div><div class="c-m yo">Sí, ahí estaré</div><div class="c-m">Confirmada. Te esperamos.</div>`,
+ ()=>`<h4>Tu tarjeta</h4><div class="c-t">${Array.from({length:10},(_,i)=>`<span class="${i<7?"on":""}"></span>`).join("")}</div><p>7 de 10 sellos<br><b>${e_(d.premio)}</b> al completarla</p>`,
+ ()=>`<h4>Tu día</h4>${[["9:00","Ana",0],["10:30","Luis",1],["2:00","Marta",2],["3:30","Pedro",3]].map(([h,p,i])=>`<div class="c-s"><span><b>${h} · ${p}</b><i>${d.sv[i%d.sv.length][0]}</i></span><b>${d.sv[i%d.sv.length][2]}</b></div>`).join("")}`];
+ const k=act+n+d.c+av;if(F.dataset.k===k)return;F.dataset.k=k;F.style.setProperty("--c",d.c);F.innerHTML=`<div class="c-c"><b>${n}</b><img src="plataforma/img/3d/${act}.webp" width="74" height="74" alt=""></div><div class="c-q">${q[act==="cafeteria"?[0,0,3,3,3][av]||0:Math.min(av,4)]()}</div>`}
 /* el celular cuenta la historia con el scroll */
 const P=[...document.querySelectorAll(".v-p")];let ped=false;
-function medir(){ped=false;const m=innerHeight*(innerWidth<900?.74:.55);let a=0;P.forEach((p,i)=>{const r=p.getBoundingClientRect();if(r.top<m)a=i;p.classList.toggle("on",r.top<innerHeight*.86&&r.bottom>innerHeight*.12)});if(a!==av){av=a;E&&E.avance(a)}}
+function medir(){ped=false;const m=innerHeight*(innerWidth<900?.74:.55);let a=0;P.forEach((p,i)=>{const r=p.getBoundingClientRect();if(r.top<m)a=i;p.classList.toggle("on",r.top<innerHeight*.86&&r.bottom>innerHeight*.12)});if(a!==av){av=a;plano();E&&E.avance(a)}}
 addEventListener("scroll",()=>{if(!ped){ped=true;requestAnimationFrame(medir)}},{passive:true});addEventListener("resize",medir);
 /* filas de oficios que se mueven con el scroll */
 const filas=[...document.querySelectorAll(".gal-f")];if(!RM)addEventListener("scroll",()=>{const r=$("gal").getBoundingClientRect();if(r.bottom<-200||r.top>innerHeight+200)return;const q=(innerHeight-r.top)/(innerHeight+r.height);filas.forEach((f,i)=>{const m=Math.max(0,f.scrollWidth-f.parentElement.clientWidth);f.style.transform=`translate3d(${-m*Math.max(0,Math.min(1,i?1-q:q))}px,0,0)`})},{passive:true});
 /* las secciones entran al llegar */
 if(!RM&&"IntersectionObserver"in window){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("ya");io.unobserve(e.target)}}),{rootMargin:"0px 0px -8% 0px"});document.querySelectorAll(".sec>h2,.sec>.sub2,.pains>div,.feats>article,.flow>div,.safe li,.plan,.extras").forEach(e=>{e.classList.add("lle");io.observe(e)})}
+if(Date.now()>=Date.parse("2027-01-01T00:00:00-05:00"))$("arranque").remove();
 poner(OF[qs.get("tipo")]?qs.get("tipo"):act);medir();
 if(!RM)t=setInterval(()=>{if(tocado||document.hidden||scrollY>innerHeight*.5)return;const k=Object.keys(OF);poner(k[(k.indexOf(act)+1)%k.length])},4200);
-const cargar=()=>import("./plataforma/vendor/escena3d.mjs").then(async M=>{if(!M.puede3D())return;try{await Promise.all([document.fonts.load("700 20px Poppins"),document.fonts.load('600 20px "Hanken Grotesk"')])}catch(e){}$("esc").addEventListener("glow:lento",()=>{$("esc").classList.remove("listo");E&&E.destruir();E=null},{once:true});E=M.escenario($("esc"),datos());E.avance(av);$("esc").classList.add("listo")}).catch(e=>console.warn("3d",e.message));
+const cargar=()=>import("./plataforma/vendor/escena3d.mjs").then(async M=>{if(!M.puede3D()){sin3D();return}try{await Promise.all([document.fonts.load("700 20px Poppins"),document.fonts.load('600 20px "Hanken Grotesk"')])}catch(e){}$("esc").addEventListener("glow:lento",()=>{$("esc").classList.remove("listo");E&&E.destruir();E=null;sin3D()},{once:true});E=M.escenario($("esc"),datos());E.avance(av);$("esc").classList.add("listo")}).catch(e=>{console.warn("3d",e.message);sin3D()});
 (window.requestIdleCallback||(f=>setTimeout(f,300)))(cargar,{timeout:1500});
 
 /* calculadora de equipo */
@@ -137,4 +148,4 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-tab]'); if (t) { e.preventDefault(); tab(t.dataset.tab); }
 });
 /* resaltar en el menú la sección visible */
-(() => { const links = [...document.querySelectorAll('.top nav a')]; ['oficios', 'como', 'seguridad', 'pn2', 'preguntas'].forEach(id => { const el = document.getElementById(id); if (el) new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) links.forEach(a => a.classList.toggle('on', a.dataset.s === id)); }), { rootMargin: '-45% 0px -50% 0px' }).observe(el); }); })();
+(() => { const links = [...document.querySelectorAll('.top nav a')]; ['oficios', 'mapa', 'como', 'seguridad', 'pn2', 'preguntas'].forEach(id => { const el = document.getElementById(id); if (el) new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) links.forEach(a => a.classList.toggle('on', a.dataset.s === id)); }), { rootMargin: '-45% 0px -50% 0px' }).observe(el); }); })();

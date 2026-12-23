@@ -6,6 +6,9 @@ import { mapa, CSS_MAPA, animarMapa, CIUDADES } from './mapa.js';
 import * as MK from './mercado.js';
 const rating = MK.nota;
 import { mapaVivo } from './mapavivo.js';
+import * as M from './mio.js';
+import { hace } from './miglow.js';
+import { pedir } from './pedir.js';
 
 /* Glow para clientes: buscar, explorar en el mapa, destacados (anuncios) y promos con cupos de los negocios cercanos */
 const BASE = ['barberia', 'salon', 'unas'];
@@ -22,7 +25,7 @@ export function anuncioEvento(tid, tipo) {
 
 export function render(el) {
   setBrand(null); document.title = 'Glow · Reserva en barberías, salones y spas';
-  const st = { cat: sessionStorage.getItem('glow.cat') || 'todos', q: '', radio: +(sessionStorage.getItem('glow.radio') || 10), sel: null };
+  const st = { cat: sessionStorage.getItem('glow.cat') || 'todos', q: '', radio: +(sessionStorage.getItem('glow.radio') || 10), sel: null, f: new Set(JSON.parse(sessionStorage.getItem('glow.filtros') || '[]')), orden: sessionStorage.getItem('glow.orden') || 'cerca' };
   const ubic = () => { try { return JSON.parse(sessionStorage.getItem('glow.ubic')); } catch (e) { return null; } };
   let mr = null, pararSvg = null, mrPrev = null;
 
@@ -30,7 +33,7 @@ export function render(el) {
   el.innerHTML = `
   <header class="top ex-top"><div class="wide in-top">
     <a class="logo" href="#/"><img src="img/glow-logo.png" alt="Glow" style="height:28px;display:block"></a><div class="g"></div>
-    <button class="btn ghost sm hide-m" data-a="mapa">${ic('globe', 16)} Mapa</button><a class="btn ghost sm" href="#/negocios">${ic('bolt', 16)} Para negocios</a>
+    <button class="btn ghost sm hide-m" data-a="mapa">${ic('globe', 16)} Mapa</button><a class="btn ghost sm hide-m" href="#/mio">${ic('wallet', 16)} Mi Glow</a><a class="btn ghost sm" href="#/negocios">${ic('bolt', 16)} Para negocios</a>
   </div></header>
   <main class="ex" style="padding-bottom:90px">
     <section class="ex-hero2" id="ex-hero">
@@ -53,19 +56,26 @@ export function render(el) {
       <section style="margin-top:46px"><h2 class="c">Así de fácil</h2><div class="ex-pasos">${[['search', 'Encuentra', 'Busca por servicio o mira el mapa. Ves precios, horario y las estrellas que dejan sus clientes.'], ['cal', 'Reserva', 'Elige profesional y hora en 3 toques. Te llega la confirmación por WhatsApp.'], ['gift', 'Disfruta y gana', 'Cada visita suma un sello. Al completar tu tarjeta, te llevas un regalo.']].map(([i, t, d], n) => `<div class="ex-paso tilt"><div class="ex-pn">${n + 1}</div><div class="ex-pi">${ic(i, 26)}</div><h3>${t}</h3><p class="sm mut">${d}</p></div>`).join('')}</div></section>
       <section style="margin-top:46px" id="ex-voces"></section>
       <section class="ex-negcta" style="margin-top:46px"><div class="ex-negin"><span class="pill" style="background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.25)">Glow para negocios</span><h2>¿Tienes un negocio?</h2><p>Recibe reservas a toda hora, da tu tarjeta de sellos y aparece aquí cuando alguien busca cerca de ti.</p><a class="btn" href="#/negocios" style="background:#fff;color:#0F1420">Conoce Glow para negocios ${ic('next', 16)}</a></div></section>
-      <nav class="ex-nav"><a href="#/" data-nav="top">${ic('home', 20)}<span>Inicio</span></a><a href="#/" data-nav="ai">${ic('spark', 20)}<span>Asistente</span></a><a href="#/" data-nav="mapa">${ic('globe', 20)}<span>Mapa</span></a><a href="#/" data-nav="promos">${ic('gift', 20)}<span>Promos</span></a></nav>
+      <nav class="ex-nav"><a href="#/" data-nav="top">${ic('home', 20)}<span>Inicio</span></a><a href="#/" data-nav="ai">${ic('spark', 20)}<span>Asistente</span></a><a href="#/" data-nav="mapa">${ic('globe', 20)}<span>Mapa</span></a><a href="#/mio">${ic('wallet', 20)}<span>Mi Glow</span></a></nav>
       <p class="c dim xs" style="margin-top:26px">Glow · Hecho en Panamá para Latinoamérica · Los negocios marcados como ejemplo son de muestra.</p>
     </div>
   </main>`;
   if (!document.getElementById('css-mapa')) { const s0 = document.createElement('style'); s0.id = 'css-mapa'; s0.textContent = CSS_MAPA; document.head.append(s0); }
   const cuerpo = $('#ex-cuerpo', el);
 
+  const desde = t => { const p = MK.servicios(t).map(s => +s.precio).filter(x => x > 0); return p.length ? Math.min(...p) : 0; };
   function datos() {
     const u = ubic() || CENTRO_DEF; const yo = [u.lat, u.lng]; const q = st.q.trim().toLowerCase();
     let lista = MK.visibles().map(t => ({ t, d: S.km(yo, S.geoDe(t)) })).filter(x => x.d <= st.radio);
     if (st.cat !== 'todos') lista = lista.filter(x => x.t.tipo === st.cat);
     if (q) lista = lista.filter(x => (x.t.nombre + ' ' + (S.TIPOS[x.t.tipo] || '') + ' ' + x.t.zona + ' ' + MK.servicios(x.t).map(s => s.nombre).join(' ')).toLowerCase().includes(q));
-    lista.sort((a, b) => a.d - b.d);
+    if (st.f.has('abierto')) lista = lista.filter(x => MK.abierto(x.t)?.si);
+    if (st.f.has('promo')) lista = lista.filter(x => MK.promos(x.t).length);
+    if (st.f.has('sellos')) lista = lista.filter(x => S.daSellos(x.t));
+    if (st.f.has('fav')) lista = lista.filter(x => M.esFav(x.t.id));
+    /* los negocios reales siempre van antes que los de ejemplo */
+    const por = { cerca: (a, b) => a.d - b.d, mejor: (a, b) => rating(b.t)[0] - rating(a.t)[0] || a.d - b.d, precio: (a, b) => (desde(a.t) || 1e9) - (desde(b.t) || 1e9) || a.d - b.d }[st.orden] || ((a, b) => a.d - b.d);
+    lista.sort((a, b) => !!a.t.demo - !!b.t.demo || por(a, b));
     const dest = Object.values(lista.filter(x => MK.destacado(x.t)).reduce((o, x) => ((o[x.t.tipo] = o[x.t.tipo] || []).length < S.CUPOS_DEST && o[x.t.tipo].push(x), o), {})).flat();
     lista.forEach(x => x.dest = dest.includes(x));
     const promos = lista.flatMap(x => MK.promos(x.t).map(p => ({ p, t: x.t, d: x.d }))).sort((a, b) => (a.p.precio / a.p.normal) - (b.p.precio / b.p.normal));
@@ -79,24 +89,23 @@ export function render(el) {
   const km = d => d < 1 ? Math.round(d * 1000) + ' m' : d.toFixed(1) + ' km';
   const portada = (t, h) => t.portada ? `<div class="ex-cov" style="height:${h}px;background-image:url(${t.portada})"></div>` : `<div class="ex-cov pat-${t.tipo}" style="height:${h}px;--c:${t.color};--c2:${t.color2}">${img3d(OFICIOS[t.tipo] ? t.tipo : 'otro', Math.min(150, h * 1.02), 'ex-3d')}</div>`;
   const logo = (t, cls = '') => `<div class="av ${cls}" style="--c:linear-gradient(135deg,${t.color2},${t.color})${t.logo ? `;background:#fff url(${t.logo}) center/contain no-repeat` : ''}">${t.logo ? '' : esc(ini(t.nombre))}</div>`;
-  const tarjeta = ({ t, d, dest }) => { const [r, n] = rating(t); const p = prox(t); return `<a class="ex-card ${dest ? 'dest' : ''}" href="#/s/${t.slug}" data-t="${t.id}" ${dest ? 'data-ad="1"' : ''}>
+  const tarjeta = ({ t, d, dest }) => { const [r, n] = rating(t), p = prox(t), pd = desde(t), fv = M.esFav(t.id); return `<div class="ex-cw"><a class="ex-card ${dest ? 'dest' : ''}" href="#/s/${t.slug}" data-t="${t.id}" ${dest ? 'data-ad="1"' : ''}>
       ${portada(t, 120)}${dest ? '<span class="tag-dest">Destacado</span>' : ''}${t.demo ? '<span class="ex-ej">ejemplo</span>' : ''}
       <div class="ex-cb">${logo(t, 'ex-logo')}<div class="b ex-nom">${esc(t.nombre)}</div>
-        <div class="xs mut">${esc(S.TIPOS[t.tipo] || '')} · ${esc((t.zona || '').split(',')[0])} · ${km(d)}</div>
-        <div class="row sp" style="margin-top:8px">${r ? `<span class="sm">${estrellas(r, 12)} <b>${r.toFixed(1)}</b> <span class="xs mut">(${n})</span></span>` : `<span class="xs mut">${t.demo ? 'Negocio de ejemplo' : 'Nuevo en Glow'}</span>`}${p ? `<span class="pill ok">${p}</span>` : ''}</div></div></a>`; };
+        <div class="xs mut">${esc(S.TIPOS[t.tipo] || '')} · ${esc((t.zona || '').split(',')[0])} · ${km(d)}${pd ? ' · desde ' + S.money(pd) : ''}</div>
+        <div class="row sp" style="margin-top:8px">${r ? `<span class="sm">${estrellas(r, 12)} <b>${r.toFixed(1)}</b> <span class="xs mut">(${n})</span></span>` : `<span class="xs mut">${t.demo ? 'Negocio de ejemplo' : 'Nuevo en Glow'}</span>`}${p ? `<span class="pill ok">${p}</span>` : ''}</div></div></a><button class="ex-fav ${fv ? 'on' : ''}" data-fav="${t.id}" aria-pressed="${fv}" aria-label="Guardar ${esc(t.nombre)}">${ic('heart', 19)}</button></div>`; };
 
   function libresHoy(lista) {
     const out = []; const ahora = new Date(); const m0 = ahora.getHours() * 60 + ahora.getMinutes();
     lista.slice(0, 10).forEach(({ t, d }, k) => { const sv = S.services(t.id); let desde = m0 + 20 + (k % 4) * 30; [sv[0], sv[1]].filter(Boolean).forEach(sv0 => { const sl = S.slots(t.id, [sv0.id], null, ahora).find(x => S.toMin(x.hora) >= desde); if (sl) { out.push({ t, d, sv: sv0, hora: sl.hora }); desde = S.toMin(sl.hora) + 75; } }); });
     return out.sort((a, b) => a.hora.localeCompare(b.hora)).slice(0, 14);
   }
+  /* lo tuyo sale de la foto guardada en este celular: funciona aunque el negocio no esté cargado */
   function misCitas() {
-    const hoy = S.iso(new Date()); const out = [];
-    S.tenants().forEach(t => { let y = null; try { y = JSON.parse(localStorage.getItem('glow.yo.' + t.id)); } catch (e) {} if (!y?.tel) return; const dg = String(y.tel).replace(/\D/g, '').slice(-8);
-      const c = S.clients(t.id).find(x => x.tel.replace(/\D/g, '').slice(-8) === dg); if (!c) return;
-      S.bookings(t.id).filter(b => b.cid === c.id && b.inicio >= hoy.slice(0, 16) && ['confirmada', 'llegó'].includes(b.estado)).forEach(b => out.push({ t, b }));
-      S.premiosDe(t.id, c.id).forEach(v => out.push({ t, v })); });
-    return out.sort((a, b) => (a.b?.inicio || 'z').localeCompare(b.b?.inicio || 'z')).slice(0, 6);
+    const h = S.ymd(new Date()), l = M.lista(), out = [];
+    l.forEach(x => { x.citas.filter(c => c.inicio.slice(0, 10) >= h).forEach(c => out.push({ k: c.inicio, t: x.t, c })); x.premios.forEach(v => out.push({ k: '0', t: x.t, v })); });
+    const con = new Set(out.filter(x => x.c).map(x => x.t.id)); l.filter(x => x.ult?.svc && !con.has(x.t.id) && S.conCitas(x.t)).forEach(x => out.push({ k: 'x' + x.ult.inicio, t: x.t, u: x.ult })); l.filter(x => x.n > 0 && !out.some(y => y.t.id === x.t.id)).forEach(x => out.push({ k: 'z', t: x.t, n: x.n }));
+    return out.sort((a, b) => a.k.localeCompare(b.k)).slice(0, 6);
   }
   function cuenta(f) { const ms = Math.max(0, new Date(f + 'T23:59:59') - new Date()); const dd = Math.floor(ms / 864e5), hh = Math.floor(ms % 864e5 / 36e5), mm = Math.floor(ms % 36e5 / 6e4); return dd > 0 ? `${dd}d ${hh}h` : `${hh}h ${mm}m`; }
 
@@ -145,7 +154,7 @@ export function render(el) {
         ${out.length ? `<div class="xs" style="opacity:.85;margin:10px 0 8px">${nota || `Encontré ${out.length} opci${out.length > 1 ? 'ones' : 'ón'} para ti:`}</div><div class="ai-lista">${out.slice(0, 6).map((x, i) => `<a class="ai-op" style="--c:${x.t.color};--c2:${x.t.color2};animation-delay:${i * .07}s" href="#/s/${x.t.slug}?svc=${x.sv.id}&dia=${S.ymd(dia)}&hora=${x.sl.hora}&pro=${x.sl.staffId}">
           ${i === 0 ? '<span class="ai-best">Mejor opción</span>' : ''}<div class="row" style="gap:10px">${logo(x.t, '')}<div class="g" style="min-width:0"><div class="b sm">${esc(x.sv.nombre)} · ${S.money(x.sv.precio)}</div><div class="xs" style="opacity:.75">${esc(x.t.nombre)} · ${km(x.d)}${x.r ? ' · ★ ' + x.r.toFixed(1) : ''}</div></div></div>
           <div class="ai-hora"><b>${diaTxt} ${h12(x.sl.hora)}</b><span>con ${esc(S.member(x.sl.staffId)?.nombre || '')}</span><span class="ai-cta">Reservar ${ic('next', 14)}</span></div></a>`).join('')}</div>`
-        : otros.length ? '' : `<p class="sm" style="margin:12px 0 4px">${q0.re || q0.tipo ? `No encontré espacios con eso${q0.desde ? ' a esa hora' : ''}. Prueba otro día, otra hora o un radio más grande.` : 'Todavía no hay eso en Glow cerca de ti. Prueba con otra palabra o un radio más grande.'}</p>`}${otros.length ? `<div class="xs" style="opacity:.85;margin:12px 0 8px">${out.length ? 'También en Glow:' : 'Esto encontré en Glow:'}</div><div class="ai-lista">${otros.map(filaN).join('')}</div>` : ''}</div>`;
+        : otros.length ? '' : `<p class="sm" style="margin:12px 0 4px">${q0.re || q0.tipo ? `No encontré espacios con eso${q0.desde ? ' a esa hora' : ''}. Prueba otro día, otra hora o un radio más grande.` : 'Todavía no hay eso en Glow cerca de ti. Prueba con otra palabra o un radio más grande.'}</p><button class="btn ghost sm" style="margin-top:8px" data-a="pedir" data-n="${q0.re || q0.tipo ? '' : esc(txt.slice(0, 40))}">${ic('plus', 15)} Pedir un negocio</button>`}${otros.length ? `<div class="xs" style="opacity:.85;margin:12px 0 8px">${out.length ? 'También en Glow:' : 'Esto encontré en Glow:'}</div><div class="ai-lista">${otros.map(filaN).join('')}</div>` : ''}</div>`;
     }, 650);
   }
 
@@ -206,9 +215,9 @@ export function render(el) {
     const re = todos.filter(x => !x.t.demo), nr = re.reduce((a, x) => a + rating(x.t)[1], 0); $('#ex-stats', el).hidden = re.length < MK.MINIMO;
     if (re.length >= MK.MINIMO) $('#ex-stats', el).innerHTML = `<div><b data-n="${re.length}">0</b><span>negocios cerca de ti</span></div><div><b data-n="${re.reduce((a, x) => a + MK.cuantosServicios(x.t), 0)}">0</b><span>servicios con precio</span></div>${nr ? `<div><b>${rProm.toFixed(1)} ★</b><span>${nr} reseñas de clientes</span></div>` : ''}${promos.length ? `<div><b data-n="${promos.length}">0</b><span>${promos.length === 1 ? 'promo' : 'promos'} con cupos</span></div>` : ''}`;
     contarN($('#ex-stats', el));
-    const mias = misCitas();
-    $('#ex-mias', el).innerHTML = mias.length ? `<section style="margin-top:26px"><h2>Lo tuyo</h2><div class="scroll-x" style="margin-top:10px">${mias.map(({ t, b, v }) => v ? `<a class="ex-mia prem" href="#/s/${t.slug}"><span class="ic-g">${ic('gift', 26)}</span><div><div class="b sm">Regalo listo</div><div class="xs">${esc(v.titulo)} · ${esc(t.nombre)}</div></div></a>`
-      : `<a class="ex-mia" href="#/s/${t.slug}?cita=${b.id}">${logo(t, '')}<div><div class="b sm">${fechaCorta(b.inicio)} · ${h12(b.inicio.slice(11))}</div><div class="xs mut">${esc(b.items.map(i => S.service(i)?.nombre).join(' + '))} · ${esc(t.nombre)}</div></div><span class="pill ok">${b.estado === 'llegó' ? 'Llegaste' : 'Confirmada'}</span></a>`).join('')}</div></section>` : '';
+    const mias = misCitas(), dd = iso => Math.round((new Date(S.ymd(new Date()) + 'T12:00') - new Date(iso.slice(0, 10) + 'T12:00')) / 864e5);
+    $('#ex-mias', el).innerHTML = mias.length ? `<section style="margin-top:26px"><div class="row sp"><h2>Lo tuyo</h2><a class="sm" href="#/mio">Ver todo en Mi Glow</a></div><div class="scroll-x" style="margin-top:10px">${mias.map(({ t, c, v, u, n }) => { const [b1, b2, url] = v ? [v.titulo || 'Premio listo', t.nombre + ', úsalo cuando quieras', ''] : c ? [`${fechaCorta(c.inicio)} · ${h12(c.inicio.slice(11, 16))}`, `${c.txt || 'Cita'}, ${t.nombre}`, '?cita=' + c.cod] : u ? ['Repetir: ' + (u.txt || 'tu servicio'), `${t.nombre}, ${hace(dd(u.inicio))}`, '?svc=' + u.svc] : [`${n} de ${t.fidelidad?.meta || 12} sellos`, t.nombre, ''];
+      return `<a class="ex-mia ${v ? 'prem' : ''}" href="#/s/${esc(t.slug)}${esc(url)}">${v ? `<span class="ic-g">${ic('gift', 26)}</span>` : logo(t, '')}<div><div class="b sm">${esc(b1)}</div><div class="xs mut">${esc(b2)}</div></div></a>`; }).join('')}</div></section>` : '';
     $('#ex-cats', el).innerHTML = cats().map(([k, n]) => { const c = k === 'todos' ? todos.length : todos.filter(x => x.t.tipo === k).length; return `<button class="ex-cat2 tilt ${st.cat === k ? 'on' : ''}" data-cat="${k}"><span class="ex-cat-e">${k === 'todos' ? img3d('otrofid', 84) : img3d(k, 84)}</span><b>${n}</b><span class="xs">${c} cerca</span></button>`; }).join('');
     cuerpo.innerHTML = `
       ${dest.length ? `<section style="margin-top:34px"><div class="row sp"><h2>Destacados cerca de ti</h2><span class="xs mut" title="Negocios que pagan para salir primero">Anuncio</span></div>
@@ -223,7 +232,9 @@ export function render(el) {
       ${rts.length ? `<section style="margin-top:34px"><h2>Los mejor calificados</h2><div class="ex-top5" style="margin-top:12px">${rts.map((x, i) => `<a class="ex-rank" href="#/s/${x.t.slug}"><span class="ex-med m${i}">${i < 3 ? ['', '', ''][i] : i + 1}</span>${logo(x.t, '')}<div class="g" style="min-width:0"><div class="b sm">${esc(x.t.nombre)}</div><div class="xs mut">${esc(S.TIPOS[x.t.tipo] || '')} · ${km(x.d)}</div></div><div style="text-align:right"><b>${x.r[0].toFixed(1)}</b> <span style="color:#F5A623">★</span><div class="xs mut">${x.r[1]} reseñas</div></div></a>`).join('')}</div></section>` : ''}
       <section style="margin-top:34px" id="ex-mapa-sec"><div class="row sp wrapx" style="gap:10px"><div><h2>Cerca de ti</h2><p class="mut sm" style="margin:2px 0 0">${lista.length} negocio${lista.length === 1 ? '' : 's'} a menos de ${st.radio} km de ${esc(u.nombre || 'ti')}${st.cat !== 'todos' ? ' · ' + cats().find(c => c[0] === st.cat)?.[1] : ''}</p></div>
         <div class="seg">${[3, 5, 10, 25].map(r => `<button class="${r === st.radio ? 'on' : ''}" data-r="${r}">${r} km</button>`).join('')}</div></div>
-        <div class="ex-lista" style="margin-top:14px">${lista.length ? lista.map(tarjeta).join('') : `<div class="card flat c" style="padding:30px"><h3>No encontramos negocios a menos de ${st.radio} km</h3><p class="mut sm">Prueba otra categoría o un radio más grande.</p><button class="btn ghost sm" data-r="25">Ver hasta 25 km</button></div>`}</div></section>`;
+        <div class="ex-fl" role="group" aria-label="Filtros">${[['abierto', 'Abierto ahora'], ['promo', 'Con promo'], ['sellos', 'Da sellos'], ['fav', 'Guardados']].filter(([k]) => st.f.has(k) || k === 'abierto' || k === 'fav' || (k === 'promo' ? todos.some(x => MK.promos(x.t).length) : todos.some(x => S.daSellos(x.t)))).map(([k, n]) => `<button class="${st.f.has(k) ? 'on' : ''}" aria-pressed="${st.f.has(k)}" data-f="${k}">${n}</button>`).join('')}<label class="ex-or">Orden <select id="ex-or">${[['cerca', 'Más cerca'], ['precio', 'Menor precio'], ['mejor', 'Mejor calificado']].map(([k, n]) => `<option value="${k}" ${st.orden === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+        <div class="ex-lista" style="margin-top:14px">${lista.length ? lista.map(tarjeta).join('') : `<div class="card flat c" style="padding:30px"><h3>${st.f.size ? 'Nada cumple esos filtros ahora' : `No encontramos negocios a menos de ${st.radio} km`}</h3><p class="mut sm">${st.f.size ? 'Quita alguno para ver más negocios.' : 'Prueba otra categoría o un radio más grande.'}</p>${st.f.size ? '<button class="btn ghost sm" data-f="">Quitar filtros</button>' : '<button class="btn ghost sm" data-r="25">Ver hasta 25 km</button>'}</div>`}
+          <button class="ex-pide" data-a="pedir">${ic('plus', 24)}<b>¿Falta tu lugar favorito?</b><span>Dinos cuál es y lo invitamos a entrar.</span></button></div></section>`;
     $('#ex-voces', el).innerHTML = resenas.length ? `<h2 class="c">Lo que dicen los clientes</h2><div class="ex-marq"><div class="ex-marq-in">${[...resenas, ...resenas].map(({ r, t }) => `<div class="ex-voz"><div style="color:#F5A623;letter-spacing:2px">${'★'.repeat(r.estrellas)}</div><p>“${esc(r.texto)}”</p><div class="row xs mut" style="gap:6px">${logo(t, 'ex-xs')}<b style="color:var(--txt)">${esc((S.client(r.cid)?.nombre || 'Cliente').split(' ')[0])}</b> en ${esc(t.nombre)}</div></div>`).join('')}</div></div>` : '';
     tilt(el);
     $$('[data-ad]', cuerpo).forEach(a => anuncioEvento(a.dataset.t, 'v'));
@@ -267,6 +278,8 @@ export function render(el) {
   el.onclick = e => {
     const ad = e.target.closest('[data-ad]'); if (ad) anuncioEvento(ad.dataset.t, 'c');
     const nv = e.target.closest('[data-nav]'); if (nv) { e.preventDefault(); const k = nv.dataset.nav; if (k === 'top') scrollTo({ top: 0, behavior: 'smooth' }); if (k === 'ai') { $('#ai-box', el).scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => $('#q', el).focus(), 500); } if (k === 'mapa') abrirMapa(); if (k === 'promos') ($('#ex-promos', el) || $('#ex-mapa-sec', el))?.scrollIntoView({ behavior: 'smooth' }); return; }
+    const fv = e.target.closest('[data-fav]'); if (fv) { const on = M.cambiarFav(fv.dataset.fav); $$(`[data-fav="${fv.dataset.fav}"]`, el).forEach(b => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); return toast(on ? 'Guardado en Mi Glow' : 'Quitado de guardados', 'heart'); }
+    const fl = e.target.closest('[data-f]'); if (fl) { const k = fl.dataset.f; if (!k) st.f.clear(); else st.f.has(k) ? st.f.delete(k) : st.f.add(k); sessionStorage.setItem('glow.filtros', JSON.stringify([...st.f])); return pinta(); }
     const ej = e.target.closest('[data-ej]'); if (ej) { $('#q', el).value = ej.dataset.ej; return asistente(ej.dataset.ej); }
     const hs = e.target.closest('[data-hist]'); if (hs) return abrirHist(+hs.dataset.hist);
     if (e.target.closest('[data-a=ai]')) return asistente($('#q', el).value);
@@ -274,10 +287,12 @@ export function render(el) {
     const x = e.target.closest('[data-cat],[data-r],[data-a]'); if (!x) return;
     if (x.dataset.cat) { st.cat = x.dataset.cat; sessionStorage.setItem('glow.cat', st.cat); pinta(); return $('#ex-mapa-sec', el)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     if (x.dataset.r) { st.radio = +x.dataset.r; sessionStorage.setItem('glow.radio', st.radio); return pinta(); }
+    if (x.dataset.a === 'pedir') return pedir(x.dataset.n || '');
     if (x.dataset.a === 'ubic') return cambiarUbic();
     if (x.dataset.a === 'mapa') return abrirMapa();
     if (x.dataset.a === 'cerrarpop') { $('#ex-pop', cuerpo).innerHTML = ''; $$('.ex-card', cuerpo).forEach(c => c.classList.remove('sel')); }
   };
+  el.onchange = e => { if (e.target.id === 'ex-or') { st.orden = e.target.value; sessionStorage.setItem('glow.orden', st.orden); pinta(); } };
   $('#q', el).onkeydown = e => { if (e.key === 'Enter') asistente(e.target.value); };
   pinta();
   const hero = $('#ex-hero', el); const par = e => { if (!hero) return; const r = hero.getBoundingClientRect(); hero.style.setProperty('--mx', (e.clientX - r.left) + 'px'); hero.style.setProperty('--my', (e.clientY - r.top) + 'px'); };

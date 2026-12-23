@@ -19,8 +19,9 @@ service cloud.firestore {
     }
     function campo(d, k, n) { return !(k in d) || (d[k] is string && d[k].size() <= n); }
     function perfilSano(d) {
-      return d.keys().hasOnly(['nombre', 'correo', 'tel', 'pais', 'entrada', 'acepto', 'creado', 'ultimo']) && campo(d, 'nombre', 80) && campo(d, 'correo', 120)
-        && campo(d, 'tel', 30) && campo(d, 'pais', 5) && campo(d, 'entrada', 30) && campo(d, 'acepto', 30) && campo(d, 'creado', 40) && campo(d, 'ultimo', 40);
+      return d.keys().hasOnly(['nombre', 'correo', 'tel', 'pais', 'entrada', 'acepto', 'creado', 'ultimo', 'mios']) && campo(d, 'nombre', 80) && campo(d, 'correo', 120)
+        && campo(d, 'tel', 30) && campo(d, 'pais', 5) && campo(d, 'entrada', 30) && campo(d, 'acepto', 30) && campo(d, 'creado', 40) && campo(d, 'ultimo', 40)
+        && (!('mios' in d) || (d.mios is list && d.mios.size() <= 60)); // negocios donde es cliente, para verlos en otro celular
     }
 
     // Aliados (por ejemplo, Diva's): cada aliado ve solo su ficha, sus comisiones y sus avisos.

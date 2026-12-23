@@ -209,3 +209,10 @@ test('Visitas: cuenta por mes de Panamá y vía; ignora ejemplos y vías raras',
   assert.equal((await visita({}, { tid: 'uno', via: 'qr' }, { db, ahora })).ok, true); assert.deepEqual(s, [['negocios/uno/privado/alcance', 'm202612.qr']]);
   for (const x of [{ tid: 'demo', via: 'qr' }, { tid: 'uno', via: 'x.y' }, { tid: 'nada', via: 'glow' }, { tid: '../a', via: 'qr' }]) assert.equal((await visita({}, x, { db, ahora })).ok, false); assert.equal(s.length, 1);
 });
+
+test('pedir un negocio: junta los nombres iguales, no acepta links y no guarda quién lo pidió', async () => {
+  const { pedir } = await import('./mercado.js'); const e = [], n = []; const db = { escribir: async (x, r, d) => e.push([r, d]), sumar: async (x, r, c) => n.push([r, c]) };
+  assert.equal((await pedir({}, { nombre: ' Barbería  <b>Don Beto</b>', zona: 'San Miguelito', tel: '60000000' }, { db })).ok, true); await pedir({}, { nombre: 'barberia bdon beto/b' }, { db });
+  assert.equal(e[0][0], e[1][0]); assert.deepEqual(n[0][1], ['n']); assert.ok(!('tel' in e[0][1])); assert.ok(!/[<>]/.test(e[0][1].nombre));
+  for (const x of ['', 'ab', 'http://malo.com', '///']) assert.equal((await pedir({}, { nombre: x }, { db })).ok, false);
+});
