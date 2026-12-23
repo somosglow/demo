@@ -2,7 +2,7 @@
    Flujo: Meta manda el mensaje → buscamos el negocio dueño de ese número/página → si es Pro y el asistente está
    encendido, Claude responde usando herramientas que leen y escriben la agenda real → contestamos por el mismo canal. */
 import * as DB from './db.js';
-import { enviarPendientes } from './envios.js';
+import { enviarPendientes, permitido } from './envios.js';
 import * as COB from './cobros.js';
 import * as PAG from './pagos.js';
 import * as REG from './registro.js';
@@ -49,7 +49,7 @@ export default {
       const f = await GLOW.suscribir(env).catch(e => ({ fallo: String(e.message || e).slice(0, 200) }));
       return new Response(JSON.stringify({ ...(await GLOW.estado(env)), ...(f || {}) }), { headers: { 'content-type': 'application/json' } });
     }
-    if (url.pathname === '/negocios/funciones') { PAG.fijarOrigen(req, env); return new Response(JSON.stringify({ ia: !!env.ANTHROPIC_API_KEY, yappyGlow: !!PAG.credYappyGlow(env), paypal: PP.idPublico(env), paypalEstado: PP.estado(env) }), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=300', ...PAG.cors() } }); }
+    if (url.pathname === '/negocios/funciones') { PAG.fijarOrigen(req, env); return new Response(JSON.stringify({ avisos: env.ENVIO_REAL === '1' && permitido(env, { id: url.searchParams.get('tid') || '-', slug: url.searchParams.get('slug') || '-' }), ia: !!env.ANTHROPIC_API_KEY, yappyGlow: !!PAG.credYappyGlow(env), paypal: PP.idPublico(env), paypalEstado: PP.estado(env) }), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=300', ...PAG.cors() } }); }
     // Pagos en línea con Tilopay: abono de citas (al negocio) y cobros de Glow (a los negocios)
     // Conectar el WhatsApp del negocio (Embedded Signup de Meta)
     if (url.pathname === '/whatsapp/conectar') {

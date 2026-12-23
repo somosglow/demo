@@ -427,7 +427,7 @@ export function render(el, [slug, sec = 'inicio']) {
       <div class="grid g2 rsp" style="margin-top:12px"><div class="card flat"><h3>Clientes nuevos · de dónde vienen</h3><p class="xs mut" style="margin:2px 0 8px">Te llega este informe cada lunes.</p>${r.nuevos.length ? r.nuevos.slice(0, 12).map(x => `<div class="li">${avatar(x.c, 'r', 'width:32px;height:32px;font-size:12px')}<div class="g"><div class="sm b">${esc(x.c.nombre)}</div><div class="xs mut">invitado por ${esc(x.por.nombre.split(' ')[0])}</div></div><span class="pill ${x.vino ? 'ok' : ''}">${x.vino ? 'Ya vino' : 'Reservó'}</span></div>`).join('') : '<div class="empty">Cuando un cliente invite a un amigo, aquí ves quién lo trajo.</div>'}</div>
       <div class="card flat"><h3>Quién te trae más clientes</h3>${r.raices.length ? r.raices.slice(0, 4).map(x => nodo(x, 0)).join('') : '<div class="empty">Aún nadie. Recuérdales el botón de su tarjeta.</div>'}</div></div>`;
   }
-  function dosToquesD(btn, txt) { if (btn.dataset.ok) return true; btn.dataset.ok = 1; btn.textContent = txt; setTimeout(() => { delete btn.dataset.ok; }, 3000); return false; }
+  function dosToquesD(btn, txt) { if (btn.dataset.ok) return true; const antes = btn.innerHTML; btn.dataset.ok = 1; btn.textContent = txt; setTimeout(() => { if (!btn.dataset.ok) return; delete btn.dataset.ok; btn.innerHTML = antes; }, 6000); return false; }
   /* Conectar Tilopay del negocio: las credenciales se guardan en privado (solo el negocio y el servidor las leen) */
   function conectarPF() {
     const t = T(); const servidor = PG.servidor();
