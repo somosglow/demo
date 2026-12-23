@@ -101,7 +101,7 @@ export async function procesar(env, data, deps = {}) {
     for (const m of mensajes) try {
       if (await DB.yaProcesado(env, m.id)) continue;
       const respuesta = await atender(env, m, deps);
-      if (!respuesta) { await rastro(env, { paso: 'sin respuesta de la IA o en silencio' }); continue; }
+      if (!respuesta) { await rastro(env, m.fallo ? { paso: 'la IA no contestó', detalle: m.fallo.replace(/\d{7,}/g, '#') } : { paso: 'en silencio o se contesta en el mensaje siguiente', detalle: '' }); continue; }
       const r = await (deps.enviar || enviar)(env, m, respuesta);
       const j = r && !r.ok ? await r.json().catch(() => ({})) : null;
       await rastro(env, { paso: j ? 'Meta rechazó el envío' : 'contestado', detalle: j ? `${r.status} ${j.error?.code || ''} ${String(j.error?.message || '').replace(/\d{7,}/g, '#')}`.slice(0, 200) : '' });
@@ -166,6 +166,7 @@ async function atender(env, m, deps = {}) {
   if (!deps.pensar && m.canal === 'whatsapp') await escribiendo(env, m);
   if (espera) { await new Promise(ok => setTimeout(ok, espera)); hilo = (await DB.leer(env, ruta(m)).catch(() => null))?.msgs || msgs; const u = hilo.filter(x => x.de === 'cliente').pop(); if (u?.id && u.id !== String(m.id)) return ''; }
   const respuesta = m.voz ? RESPUESTA_VOZ : await (deps.pensar || pensar)(env, m, hilo, doc);
+  m.fallo = respuesta ? '' : doc.fallo || 'sin motivo';
   if (!respuesta) aviso(env, `⚠️ La IA no pudo contestar un mensaje por ${m.canal}`, m.texto + (m.canal === 'whatsapp' ? contactoWA(m) : '\nContéstale tú desde la bandeja.'));
   if (respuesta) await DB.escribir(env, ruta(m), { msgs: (espera ? (await DB.leer(env, ruta(m)).catch(() => null))?.msgs || hilo : hilo).concat({ de: 'ia', t: respuesta, f: Date.now() }).slice(-30) });
   return respuesta || '';
@@ -194,6 +195,11 @@ async function escribiendo(env, m) {
   await fetch(`${GRAPH}/${env.GLOW_WA_PHONE_ID}/messages`, { method: 'POST', headers: { authorization: `Bearer ${env.GLOW_WA_TOKEN}`, 'content-type': 'application/json' },
     body: JSON.stringify({ messaging_product: 'whatsapp', status: 'read', message_id: m.id, typing_indicator: { type: 'text' } }) }).catch(() => {});
 }
+/** Prueba la IA con las instrucciones completas y una pregunta fija (no guarda nada ni escribe a nadie). */
+export async function probarIA(env) {
+  const doc = {}, t = await pensar(env, { canal: 'prueba', de: 'prueba' }, [{ de: 'cliente', t: 'buenas' }, { de: 'cliente', t: 'Tengo una barbería con 4 barberos, ¿cuánto sería?' }], doc).catch(e => { doc.fallo = 'error ' + String(e.message).slice(0, 160); return ''; });
+  return { ok: !!t, respuesta: t, motivo: t ? '' : doc.fallo || 'sin motivo' };
+}
 async function pensar(env, m, msgs, doc) {
   const mensajes = turnos(msgs);
   const sys = SISTEMA + `\nCanal: ${m.canal}.${m.canal === 'whatsapp' ? ` ${esTel(m.de) ? `El WhatsApp de esta persona es ${m.de}.` : 'No tenemos su teléfono: si se interesa, pídeselo.'}` : ''}${doc.registrado ? ' Esta persona ya quedó registrada como interesada.' : ''}`;
@@ -202,8 +208,8 @@ async function pensar(env, m, msgs, doc) {
       headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({ model: env.MODELO, max_tokens: 400, system: sys, tools: HERRAMIENTAS, messages: mensajes }) });
     let r = await pedir(); if (r.status === 429 || r.status >= 500) { await new Promise(ok => setTimeout(ok, 2500)); r = await pedir(); } // un segundo intento si la IA está ocupada
-    if (!r.ok) { console.error('glow ia', r.status); return ''; }
-    const res = await r.json();
+    if (!r.ok) { const j = await r.json().catch(() => ({})); doc.fallo = `IA ${r.status} ${j.error?.type || ''}: ${String(j.error?.message || '').slice(0, 160)}`; console.error('glow ia', doc.fallo); return ''; }
+    const res = await r.json(); doc.fallo = `IA sin texto: fin ${res.stop_reason}, bloques ${(res.content || []).map(c => c.type).join(',') || 'ninguno'}, tokens ${res.usage?.output_tokens}`;
     mensajes.push({ role: 'assistant', content: res.content });
     if (res.stop_reason !== 'tool_use') return res.content.filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
     const out = [];
