@@ -224,7 +224,8 @@ function escribir(b, col, o) {
   if (col === 'bookings') b.set(fb.doc(fs, 'negocios', o.tid, 'ocupado', o.id), { staffId: o.staffId || null, inicio: o.inicio, dur: o.dur || 30, items: (o.items || []).slice(0, 10), estado: o.estado || 'confirmada', sucursal: o.sucursal || '', ...(esCliente() ? { _autor: usuario.uid } : {}) }, { merge: true });
 }
 /* Si un lote falla por permisos (por ejemplo, un cliente intentando cambiar algo que no puede), se reintenta documento por documento para no perder lo demás. */
-async function reintentoSolo(col, o) { const b = fb.writeBatch(fs); escribir(b, col, o); try { await b.commit(); } catch (e) { console.warn('nube: sin permiso para', col, o.id); } }
+async function reintentoSolo(col, o) { const b = fb.writeBatch(fs); escribir(b, col, o); try { await b.commit(); } catch (e) { console.warn('nube: sin permiso para', col, o.id);
+  if (col === 'bookings' && o.estado === 'cancelada' && o.codigo && esCliente()) import('./pagos.js').then(P => P.miCita(o.tid, o, 'cancelar')).catch(() => {}); /* una cancelación nunca se pierde: la hace el servidor con el código */ } }
 export async function subirTodo(tid) {
   const items = [['tenants', S.tenant(tid)], ...S.COLECCIONES.filter(c => c !== 'tenants' && !DE_GLOW.includes(c)).flatMap(c => S._col(c).filter(x => x.tid === tid).map(x => [c, x]))];
   items.forEach(([c, o]) => cola.set(c + '|' + o.id, [c, o])); await vaciar();

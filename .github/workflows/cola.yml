@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       slug: { description: 'Link del negocio', required: true, default: prueba-glow }
-      reenviar: { description: 'Reenviar la última confirmación (solo Prueba Glow)', type: choice, options: ['no', 'si'], default: 'no' }
+      reenviar: { description: 'Solo Prueba Glow: si = reenviar la última confirmación, pro = ponerlo en plan Pro', type: choice, options: ['no', 'si', 'pro'], default: 'no' }
 permissions: { contents: read }
 jobs:
   ver:

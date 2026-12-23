@@ -261,7 +261,7 @@ export function render(el, [slug]) {
 
   /* ================= CONFIRMAR ================= */
   function confirmar() {
-    const mv = st.reag && S.booking(st.reag); if (mv?._ext) return moverExt(mv);
+    const mv = st.reag && S.booking(st.reag); if (mv && porServidor(mv) && !S.esClase(st.items[0])) return moverExt(mv);
     st.paso = 3; const y = yo(); const t = T(); const c = q(); const m = S.member(st.asignado);
     const ya = st.reag ? (S.booking(st.reag)?.pago?.pagado || 0) : 0; const ab = ya ? null : abonoDe(t, c.total, y.tel); const dep = ab?.obligatorio ? ab.monto : 0; const confia = (t.demo || PG.abonoReal(t)) && !!S.abonoConf(t) && !ab && !ya; const paga = ab && (ab.obligatorio || st.abonar);
     const pais = y.pais || S.pais().tel;
@@ -501,19 +501,22 @@ export function render(el, [slug]) {
     const cm = $('#ps-cam'), cn = $('#ps-can'), ot = $('#ps-otra'); if (cm) cm.onclick = () => cambiarHora(bid); if (ot) ot.onclick = () => { closeSheet(); inicio(); };
     if (cn) cn.onclick = async () => { if (!dosToques(cn, '¿Seguro? Toca otra vez')) return; cn.disabled = true; if (await cancelarMia(bid)) { closeSheet(); inicio(); } else cn.disabled = false; };
   }
-  const guardaExt = j => { S._remoto('bookings', [{ ...j.cita, _ext: true }]); return j.cita.id; };
-  async function cancelarMia(bid) { const b = S.booking(bid); try { if (b._ext) guardaExt(await PG.miCita(tid, b, 'cancelar')); else S.estado(bid, 'cancelada', { nota: 'Cancelada por el cliente' }); toast('Cita cancelada'); return true; } catch (e) { toast(e.message, 'x'); return false; } }
+  /* En un negocio real, todo lo que el cliente hace con su cita pasa por el servidor: así siempre llega al negocio, aunque la cita la haya anotado el salón o se abra en otro celular. */
+  const porServidor = b => !T().demo && !!b?.codigo;
+  const guardaExt = j => { const ya = S.booking(j.cita.id); S._remoto('bookings', [ya?.codigo && !ya._ext ? { id: j.cita.id, inicio: j.cita.inicio, staffId: j.cita.staffId, estado: j.cita.estado, confirmo: j.cita.confirmo } : { ...j.cita, _ext: true }]); return j.cita.id; };
+  async function cancelarMia(bid) { const b = S.booking(bid); try { if (porServidor(b)) guardaExt(await PG.miCita(tid, b, 'cancelar')); else S.estado(bid, 'cancelada', { nota: 'Cancelada por el cliente' }); toast('Cita cancelada'); return true; } catch (e) { toast(e.message, 'x'); return false; } }
   /** Abre la cita de un link (?cita= o ?confirmar=): primero la busca en este celular y, si no está, se la pide al servidor. */
   async function abrirCita(codigo, bid, confirma) {
     const mia = () => S.bookings(tid).find(x => x.codigo === codigo && !x._ext), fin = (id, ok) => { if (!el.isConnected) return; verPase(id); if (ok) toast('¡Gracias! Tu cita quedó confirmada'); };
     const local = b => { const ok = confirma && b.estado === 'confirmada'; if (ok) S.confirmarCita(b.id); fin(b.id, ok); };
-    let b = mia(); if (b) return local(b);
-    if (bid && !T().demo) { try { const j = await PG.miCita(tid, { id: bid, codigo }, confirma ? 'confirmar' : 'ver'); b = mia(); return fin(b ? b.id : guardaExt(j), confirma); }
-      catch (e) { if (confirma) try { return fin(guardaExt(await PG.miCita(tid, { id: bid, codigo }, 'ver'))); } catch (x) {} return toast(e.message, 'x'); } }
+    let b = mia(); const id = bid || b?.id;
+    if (id && !T().demo) { let j = null, er = null; try { j = await PG.miCita(tid, { id, codigo }, confirma ? 'confirmar' : 'ver'); } catch (e) { er = e; if (confirma) j = await PG.miCita(tid, { id, codigo }, 'ver').catch(() => null); }
+      if (j) return fin(guardaExt(j), confirma && !er); if ((b = mia())) return fin(b.id); return toast(er?.message || 'No se pudo abrir tu cita', 'x'); }
+    if (b) return local(b);
     for (let i = 0; i < 16 && el.isConnected; i++) { await new Promise(ok => setTimeout(ok, 500)); if ((b = mia())) return local(b); } // sus citas todavía están bajando de la nube
     if (el.isConnected) toast('No encontramos esa cita en este celular. Búscala en Mis citas.', 'x');
   }
-  async function llegue(bid) { const b = S.booking(bid); if (b._ext) { try { guardaExt(await PG.miCita(tid, b, 'llegue')); } catch (e) { return toast(e.message, 'x'); } closeSheet(); confetti(); toast('¡Bienvenido! Ya le avisamos a tu profesional'); return inicio(); } S.estado(bid, 'llegó'); S.msg(tid, { cid: b.cid, bid, tipo: 'Llegada', canal: 'Panel', texto: `${S.client(b.cid)?.nombre} llegó a su cita (${b.inicio.slice(11)}).` }); closeSheet(); confetti(); toast('¡Bienvenido! Ya le avisamos a tu profesional'); inicio(); }
+  async function llegue(bid) { const b = S.booking(bid); if (porServidor(b)) { try { guardaExt(await PG.miCita(tid, b, 'llegue')); } catch (e) { return toast(e.message, 'x'); } closeSheet(); confetti(); toast('¡Bienvenido! Ya le avisamos a tu profesional'); return inicio(); } S.estado(bid, 'llegó'); S.msg(tid, { cid: b.cid, bid, tipo: 'Llegada', canal: 'Panel', texto: `${S.client(b.cid)?.nombre} llegó a su cita (${b.inicio.slice(11)}).` }); closeSheet(); confetti(); toast('¡Bienvenido! Ya le avisamos a tu profesional'); inicio(); }
   function cambiarHora(bid) { const b = S.booking(bid); const dz = b.diseno?.id && S.disenos(tid).some(d => d.id === b.diseno.id) ? b.diseno.id : '';
       Object.assign(st, { items: b.items, extras: (b.extras || []).filter(e => typeof e === 'string'), staffId: b.staffId, fecha: null, hora: null, reag: b.id, diseno: dz, ref: { ...(b.referencia || {}) }, dom: b.domicilio ? { modo: 'casa', zona: b.domicilio.zona, direccion: b.domicilio.direccion || '', referencia: b.domicilio.referencia || '' } : null, ficha: null });
       closeSheet(); hora(); toast('Elige la nueva hora', 'cal'); }

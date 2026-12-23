@@ -61,6 +61,10 @@ export async function apartar(t, { staffId, inicio, dur, excl }) {
 /** Respaldo: la reserva del cliente también va al servidor, así el negocio la recibe aunque el celular no logre escribir en la nube. */
 export function respaldarCita(t, b, cliente) {
   if (!real(t) || !b?.id) return;
+  /* unos segundos después: primero la guarda el celular, con todos sus detalles y a nombre del cliente. Si cierra la página, sale enseguida. */
+  let ya = false; const va = () => { if (ya) return; ya = true; removeEventListener('pagehide', va); mandar(t, b, cliente); }; addEventListener('pagehide', va); setTimeout(va, 6000);
+}
+function mandar(t, b, cliente) {
   fetch(servidor() + '/citas/guardar', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tid: t.id, cita: b, cliente: cliente ? { id: cliente.id, nombre: cliente.nombre, tel: cliente.tel } : null }) })
     .then(r => { if (!r.ok) r.json().then(j => reportar('respaldo', { message: j.error || r.status })).catch(() => {}); }).catch(e => reportar('respaldo', e));
 }
