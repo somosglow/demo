@@ -55,6 +55,21 @@ async function pendientes(env, negocios) {
 /** ¿Este negocio ya envía WhatsApp de verdad? ENVIO_NEGOCIOS = lista de ids o slugs, o "*" para todos los activos ("*,-slug" = todos menos ese). */
 export const permitido = (env, n) => { const l = String(env.ENVIO_NEGOCIOS || '').split(',').map(x => x.trim()).filter(Boolean); return !l.includes('-' + n.slug) && (l.includes(n.id) || l.includes(n.slug) || l.includes('*')); };
 
+/** Dónde se anota cada WhatsApp enviado, para saber después si Meta lo entregó o lo rechazó. */
+export const rutaEnvio = id => 'wa_envios/' + String(id).replace(/[^\w-]/g, '_').slice(0, 200);
+/** Estados que Meta manda después de aceptar un mensaje (entregado, leído o fallido, con su motivo). Aceptado no es lo mismo que entregado. */
+export async function estados(env, data, { db = DB, espera = 5000 } = {}) {
+  let n = 0;
+  for (const e of data.entry || []) for (const c of e.changes || []) for (const s of c.value?.statuses || []) {
+    if (!s.id || !['delivered', 'read', 'failed'].includes(s.status)) continue;
+    const leer = () => db.leer(env, rutaEnvio(s.id)).catch(() => null); let d = await leer(); if (!d && espera) { await new Promise(ok => setTimeout(ok, espera)); d = await leer(); } // el aviso puede llegar antes de que terminemos de anotar el envío
+    if (!d?.ruta) continue; const er = s.errors?.[0], entrega = { estado: { delivered: 'entregado', read: 'leido', failed: 'fallo' }[s.status], fecha: DB.ahoraPA() };
+    if (er) Object.assign(entrega, { codigo: er.code || 0, motivo: String(er.error_data?.details || er.title || er.message || '').slice(0, 200) });
+    await db.escribir(env, d.ruta, { entrega, ...(er || s.status === 'failed' ? { estado: 'error' } : {}) }); n++;
+  }
+  return n;
+}
+
 /** Si el aviso salió del número de Glow, anota de qué negocio era: así, cuando el cliente conteste, la IA sabe que es cliente de ese negocio y no le vende Glow (glow.js, clienteDe). */
 export function avisoCliente({ n, m, para, propio }) {
   if (propio || m.para !== 'cliente' || !para) return null; const link = (String(m.texto || '').match(/https?:\/\/\S+/g) || [])[0] || (n.slug ? `https://somosglowapp.com/${n.slug}` : '');
@@ -97,7 +112,7 @@ export async function enviarPendientes(env) {
   for (const x of van) {
     let res, j = {};
     try { res = await fetch(`${GRAPH}/${x.phoneId}/messages`, { method: 'POST', headers: { authorization: `Bearer ${x.token}`, 'content-type': 'application/json' }, body: JSON.stringify(cuerpoWA(x.accion, x.para, x.m.texto, { plantilla: x.plantilla, negocio: x.n.nombre, flujo: x.m.flujo, valores: x.m.wv })) }); j = await res.json().catch(() => ({})); } catch (e) { j = { error: { message: e.message } }; }
-    if (res?.ok) { const a = avisoCliente(x); if (a) avisados[a[0]] = a[1]; fin.push([x.ruta, { estado: 'enviado', wa: { id: j.messages?.[0]?.id || '', modo: x.accion, desde: x.propio ? 'negocio' : 'glow', fecha: DB.ahoraPA() } }]);
+    if (res?.ok) { const a = avisoCliente(x); if (a) avisados[a[0]] = a[1]; const wid = j.messages?.[0]?.id; if (wid) fin.push([rutaEnvio(wid), { ruta: x.ruta, f: Date.now() }]); fin.push([x.ruta, { estado: 'enviado', wa: { id: j.messages?.[0]?.id || '', modo: x.accion, desde: x.propio ? 'negocio' : 'glow', fecha: DB.ahoraPA() } }]);
       const c = (cuentas[`topes/${x.n.id}_${x.hoy}`] ||= { tid: x.n.id, dia: x.hoy }); c['t' + x.para] = (c['t' + x.para] ?? (x.topes[x.para] || 0)) + 1; }
     else { errores++; fin.push([x.ruta, { estado: 'error', wa: { error: String(j.error?.message || res?.status).slice(0, 200), fecha: DB.ahoraPA() } }]); }
   }

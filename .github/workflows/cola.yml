@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       slug: { description: 'Link del negocio', required: true, default: prueba-glow }
+      reenviar: { description: 'Reenviar la última confirmación (solo Prueba Glow)', type: choice, options: ['no', 'si'], default: 'no' }
 permissions: { contents: read }
 jobs:
   ver:
@@ -14,4 +15,5 @@ jobs:
       - run: node servidor/cola.mjs
         env:
           SLUG: ${{ inputs.slug }}
+          REENVIAR: ${{ inputs.reenviar }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

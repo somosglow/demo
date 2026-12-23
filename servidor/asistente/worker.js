@@ -2,7 +2,7 @@
    Flujo: Meta manda el mensaje → buscamos el negocio dueño de ese número/página → si es Pro y el asistente está
    encendido, Claude responde usando herramientas que leen y escriben la agenda real → contestamos por el mismo canal. */
 import * as DB from './db.js';
-import { enviarPendientes, permitido } from './envios.js';
+import { enviarPendientes, permitido, estados } from './envios.js';
 import * as COB from './cobros.js';
 import * as PAG from './pagos.js';
 import * as REG from './registro.js';
@@ -144,6 +144,7 @@ export function entrantes(data) {
 }
 
 async function procesar(data, env) {
+  if (data.object === 'whatsapp_business_account') await estados(env, data).catch(e => console.error('estados', e)); // si Meta entregó o rechazó cada WhatsApp
   await GLOW.procesar(env, data).catch(e => console.error('glow', e)); // mensajes a la cuenta propia de Glow
   for (const m of entrantes(data)) await responder(m, env).catch(e => console.error('asistente', m.canal, e.message)); // un mensaje con error no frena a los demás
 }
