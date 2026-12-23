@@ -12,6 +12,7 @@
    - Número que envía: el del negocio si tiene WhatsApp conectado (Pro); si no, el número de Glow (GLOW_WA_PHONE_ID + secreto GLOW_WA_TOKEN). */
 import * as DB from './db.js';
 import { PAISES } from '../../plataforma/js/paises.js';
+import { WA, nombreWA, camposWA, rellenar } from '../../plataforma/js/flujos.js';
 const codigoTel = n => PAISES[n?.pais]?.tel || '507';
 
 export const TOPE_DIA = 5;
@@ -32,7 +33,7 @@ export function planear(msgs, { enviadosHoy = {}, ventana = new Set(), plantilla
   return [...msgs].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))).map(m => {
     const d = paraWA(m.tel, codigo); if (d.length < 8) return { m, accion: 'sin_numero' };
     if ((cuenta[d] || 0) >= TOPE_DIA) return { m, accion: 'tope' };
-    const propia = aprobadas.has('glow_' + m.flujo) && Array.isArray(m.wv) && m.wv.length < 9 && m.wv.every(x => typeof x === 'string' && x); // plantilla de ese aviso, aprobada por Meta
+    const propia = aprobadas.has(nombreWA(m.flujo)) && Array.isArray(m.wv) && m.wv.length < 9 && m.wv.every(x => typeof x === 'string' && x); // plantilla de ese aviso, aprobada por Meta
     const accion = ventana.has(d) ? 'texto' : propia ? 'propia' : plantilla ? 'plantilla' : 'falta_plantilla';
     if (accion !== 'falta_plantilla') cuenta[d] = (cuenta[d] || 0) + 1;
     return { m, accion };
@@ -40,7 +41,7 @@ export function planear(msgs, { enviadosHoy = {}, ventana = new Set(), plantilla
 }
 
 export function cuerpoWA(accion, para, texto, { plantilla, negocio, idioma = 'es', flujo, valores }) {
-  if (accion === 'propia') return { messaging_product: 'whatsapp', to: para, type: 'template', template: { name: 'glow_' + flujo, language: { code: idioma }, components: [{ type: 'body', parameters: valores.map(x => ({ type: 'text', text: x.replace(/\s+/g, ' ').slice(0, 200) })) }] } };
+  if (accion === 'propia') return { messaging_product: 'whatsapp', to: para, type: 'template', template: { name: nombreWA(flujo), language: { code: idioma }, components: [{ type: 'body', parameters: (WA[flujo] ? valores.slice(0, camposWA(flujo).length) : valores).map(x => ({ type: 'text', text: x.replace(/\s+/g, ' ').slice(0, 200) })) }] } };
   if (accion === 'texto') return { messaging_product: 'whatsapp', to: para, type: 'text', text: { body: texto } };
   return { messaging_product: 'whatsapp', to: para, type: 'template', template: { name: plantilla, language: { code: idioma },
     components: [{ type: 'body', parameters: [{ type: 'text', text: String(negocio).slice(0, 60) }, { type: 'text', text: String(texto).replace(/\s*\n+\s*/g, ' ').slice(0, 1000) }] }] } };
@@ -71,9 +72,12 @@ export async function estados(env, data, { db = DB, espera = 5000 } = {}) {
 }
 
 /** Si el aviso salió del número de Glow, anota de qué negocio era: así, cuando el cliente conteste, la IA sabe que es cliente de ese negocio y no le vende Glow (glow.js, clienteDe). */
-export function avisoCliente({ n, m, para, propio }) {
-  if (propio || m.para !== 'cliente' || !para) return null; const link = (String(m.texto || '').match(/https?:\/\/\S+/g) || [])[0] || (n.slug ? `https://somosglowapp.com/${n.slug}` : '');
-  return ['glow_clientes/' + para, { tid: n.id, negocio: n.nombre || '', telNegocio: n.tel ? '+' + paraWA(n.tel, codigoTel(n)) : '', reserva: n.slug ? `https://somosglowapp.com/${n.slug}` : '', link: link.replace(/[.,)]+$/, ''), texto: String(m.texto || '').slice(0, 500), flujo: m.flujo || '', f: Date.now() }];
+export function avisoCliente({ n, m, para, propio, accion }) {
+  if (propio || m.para !== 'cliente' || !para) return null;
+  // lo que de verdad leyó el cliente: si salió con plantilla, su texto con los valores puestos (ahí va el link de SU cita)
+  const texto = accion === 'propia' && WA[m.flujo] ? rellenar(WA[m.flujo][1], Object.fromEntries(camposWA(m.flujo).map((c, i) => [c, m.wv?.[i] || '']))) : String(m.texto || '');
+  const urls = [...texto.matchAll(/https?:\/\/\S+/g), ...(m.wv || []).join(' ').matchAll(/https?:\/\/\S+/g)].map(x => x[0]), link = urls.find(u => /[?&](cita|confirmar)=./.test(u)) || urls[0] || (n.slug ? `https://somosglowapp.com/${n.slug}` : '');
+  return ['glow_clientes/' + para, { tid: n.id, negocio: n.nombre || '', telNegocio: n.tel ? '+' + paraWA(n.tel, codigoTel(n)) : '', reserva: n.slug ? `https://somosglowapp.com/${n.slug}` : '', link: link.replace(/[.,)]+$/, ''), texto: texto.slice(0, 500), flujo: m.flujo || '', f: Date.now() }];
 }
 
 /** Lo que llama el Cron Trigger. Devuelve un resumen por negocio (también sale en los logs del Worker).

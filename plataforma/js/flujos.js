@@ -96,7 +96,7 @@ export const WA = {
   rec24: [U, 'Hola {nombre}, te recordamos tu cita de mañana a las {hora} en {negocio}. Confírmala o cámbiala aquí: {link_confirmar} . Gracias.'],
   rec_antes: [U, 'Hola {nombre}, hoy tienes cita a las {hora} en {negocio} con {profesional}. Aquí está tu pase: {link_cita} . Nos vemos pronto.'],
   cambio_hora: [U, 'Hola {nombre}, tu cita en {negocio} se movió al {fecha} a las {hora}. Si no te queda bien, cámbiala aquí: {link_cita} . Gracias por entender.'],
-  cancelacion: [U, 'Hola {nombre}, tu cita del {fecha} a las {hora} en {negocio} quedó cancelada. Si quieres otra hora, resérvala aquí: {link} . Gracias.'],
+  cancelacion: [U, 'Hola {nombre}, tu cita del {fecha} a las {hora} en {negocio} quedó cancelada. Si no pediste este cambio, responde a este mensaje.'],
   espera_libre: [U, 'Hola {nombre}, se liberó un espacio el {fecha} en {negocio}, como nos pediste. Puedes apartarlo aquí: {link} . Se asigna por orden de llegada.'],
   no_show: [U, 'Hola {nombre}, hoy tenías cita a las {hora} en {negocio} y no pudimos atenderte. Puedes reagendarla aquí: {link} . Esperamos que todo esté bien.'],
   gracias: [M, 'Hola {nombre}, gracias por venir a {negocio}. Si tienes un minuto, cuéntanos cómo te fue aquí: {link_resena} . Tu opinión nos ayuda mucho.'],
@@ -106,8 +106,11 @@ export const WA = {
   cumple: [M, 'Hola {nombre}, feliz cumpleaños de parte de {negocio}. Si quieres celebrarlo con nosotros, aparta tu cita aquí: {link} . Que lo pases muy bien.'],
 };
 const EJ = { nombre: 'Ana', negocio: 'Salón Aurora', fecha: 'viernes 8 de enero', hora: '3:00 pm', profesional: 'Carla', premio: 'Corte gratis', cupon: 'PREMIO-A1B2', link: 'https://somosglowapp.com/salon-aurora', link_cita: 'https://somosglowapp.com/salon-aurora?cita=AB12', link_confirmar: 'https://somosglowapp.com/salon-aurora?confirmar=AB12', link_resena: 'https://somosglowapp.com/salon-aurora?resena=AB12' };
-const camposWA = k => [...(WA[k]?.[1] || '').matchAll(/\{(\w+)\}/g)].map(m => m[1]);
+/* Si hay que cambiar el texto de una plantilla ya aprobada, va con otro nombre. La primera de cancelación invitaba a reservar y Meta la pasó a promoción (cuesta 6 veces más). */
+const OTRO_NOMBRE = { cancelacion: 'glow_cancelacion_2' };
+export const nombreWA = k => OTRO_NOMBRE[k] || 'glow_' + k;
+export const camposWA = k => [...(WA[k]?.[1] || '').matchAll(/\{(\w+)\}/g)].map(m => m[1]);
 /** Lo que se manda a Meta para que apruebe la plantilla. */
-export const plantillaWA = k => { let i = 0; return { name: 'glow_' + k, language: 'es', category: WA[k][0], components: [{ type: 'BODY', text: WA[k][1].replace(/\{\w+\}/g, () => `{{${++i}}}`), example: { body_text: [camposWA(k).map(c => EJ[c])] } }] }; };
+export const plantillaWA = k => { let i = 0; return { name: nombreWA(k), language: 'es', category: WA[k][0], components: [{ type: 'BODY', text: WA[k][1].replace(/\{\w+\}/g, () => `{{${++i}}}`), example: { body_text: [camposWA(k).map(c => EJ[c])] } }] }; };
 /** Los valores de un aviso, en el orden de su plantilla; null si falta alguno (entonces no se usa la plantilla). */
 export const valoresWA = (k, v) => { const xs = camposWA(k).map(c => String(v?.[c] ?? '').replace(/\s+/g, ' ').trim().slice(0, 200)); return xs.length && xs.every(Boolean) ? xs : null; };

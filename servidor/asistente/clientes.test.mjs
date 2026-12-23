@@ -26,3 +26,7 @@ test('si Meta rechaza un mensaje después de aceptarlo, queda como error con su 
   await estados({}, d({ id: 'wamid.A/b==', status: 'delivered' }), { db, espera: 0 }); assert.equal(w['negocios/t1/outbox/m1'].entrega.estado, 'entregado'); assert.equal(w['negocios/t1/outbox/m1'].estado, undefined);
   assert.equal(await estados({}, d({ id: 'otro', status: 'failed' }), { db, espera: 0 }), 0); assert.equal(await estados({}, d({ id: 'wamid.A/b==', status: 'sent' }), { db, espera: 0 }), 0);
 });
+test('el link que recibe la IA es el de la cita de la persona, no el general del negocio', () => {
+  const [, d] = avisoCliente({ n, accion: 'propia', para: '50760001111', m: { para: 'cliente', flujo: 'confirmacion', texto: 'Cita lista. Reserva otra: https://somosglowapp.com/king-via', wv: ['Ana', 'King', 'jueves', '9:00 am', 'Leo', 'https://somosglowapp.com/king-via?cita=AB-12'] } });
+  assert.equal(d.link, 'https://somosglowapp.com/king-via?cita=AB-12'); assert.match(d.texto, /jueves a las 9:00 am con Leo/);
+});
