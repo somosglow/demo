@@ -104,9 +104,9 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
     { const p = await nueva(br); await p.goto(B + '#/aliado/DIVAS'); await esperar(p, 900); await pin(p, '4444');
       prueba('panel de aliado abre con el PIN de demo', /Tu link de venta/.test(await texto(p)));
       await p.goto(B + '?nube=0#/unete/DIVAS'); await esperar(p, 900);
-      prueba('demo: "Crear la app" lleva al alta', (await p.locator('a:visible', { hasText: 'Crear la app' }).getAttribute('href')) === '#/crear'); // desde el 16 dic el salón se registra solo en #/crear
+      prueba('demo: "Crear mi app" lleva al alta', (await p.locator('a:visible', { hasText: 'Crear mi app' }).getAttribute('href')) === '#/crear'); // desde el 16 dic el salón se registra solo en #/crear
       await p.goto(B + '?nube=1#/unete/DIVAS'); await esperar(p, 3500);
-      const h = await p.locator('a:visible', { hasText: /Quiero la app/ }).getAttribute('href').catch(() => '');
+      const h = await p.locator('a:visible', { hasText: /Prefiero preguntar/ }).getAttribute('href').catch(() => '');
       prueba('versión real: el salón escribe a Glow con el código del aliado', /^https:\/\/wa\.me\/50760029723\?text=.*DIVAS/.test(h), h);
       await p.goto(B + '?nube=0#/unete/DIVAS'); await esperar(p, 1200);
       await p.goto(B + '?nube=1#/crear'); await esperar(p, 3000); prueba('registro: Google en un toque o a mano (nombre, WhatsApp, correo y contraseña)', (await p.locator('.btn-prov.google').count()) === 1 && (await p.locator('#ln,#lt,#lc,#lp').count()) === 4); await p.goto(B + '?nube=0#/unete/DIVAS'); await esperar(p, 1200);
@@ -122,7 +122,7 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
         prueba('una clínica tiene pacientes', of.voz === 'Pacientes');
         await p.goto('about:blank'); await p.goto(B + '?nube=0#/s/' + of.slug); await esperar(p, 1500); prueba('una cafetería abre su tarjeta, no una agenda', (await p.locator('main.fi').count()) === 1);
         await p.goto(B + '?nube=0#/unete/DIVAS'); await esperar(p, 1000); }
-      prueba('?nube=0 apaga la nube en esa misma carga', (await p.locator('a:visible', { hasText: 'Crear la app' }).count()) === 1); }
+      prueba('?nube=0 apaga la nube en esa misma carga', (await p.locator('a:visible', { hasText: 'Crear mi app' }).count()) === 1); }
 
     console.log('7. Asistente IA (Probarlo)');
     { const p = await nueva(br); await panel(p, 'asistente');

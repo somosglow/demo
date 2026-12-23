@@ -1,18 +1,17 @@
 import * as S from './store.js';
-import { esc, ic, ini, setBrand, tilt, estrellas, toast, h12 } from './ui.js';
+import { esc, ic, ini, setBrand, tilt } from './ui.js';
 import { img3d } from './tres.js';
-import { mapa, CSS_MAPA, animarMapa, CIUDADES } from './mapa.js';
 
-const ESE = ['Tu app de reservas con tu marca, tu link y tu QR', 'Página del negocio con portada, galería, mapa y reseñas', 'Reservas 24/7 con precio por profesional y extras', 'Confirmación y recordatorios automáticos', 'Pase QR, «Ya llegué» y fila sin cita', 'Pantalla TV para recepción', 'Agenda por profesional (arrastrar y mover)', 'Caja con ITBMS, productos, gastos y cierre del día', 'Clientes: ficha, notas, importar y exportar', 'Tarjeta de fidelidad y programa de referidos', 'App del equipo con PIN y comisiones', 'Asistente 24/7 en tu app', 'Español e inglés', 'Hasta 3 profesionales'];
-const PRO = ['Asistente con IA en WhatsApp que agenda por ti', 'Depósitos para apartar con Yappy o tarjeta', 'Ofertas, cupones y tarjetas de regalo', 'Paquetes prepago y membresías mensuales', 'Campañas: te toca tu corte, cumpleaños, día flojo y reseñas', 'Inventario de productos con alertas', 'Reportes completos y exportables', 'Fotos antes/después en la ficha del cliente', 'Hasta 10 profesionales'];
-const NEG = ['Varias sucursales en un solo panel', 'Profesionales ilimitados', 'Inventario y reportes por sucursal', 'Soporte prioritario y capacitación del equipo', 'Gerente de cuenta dedicado'];
-
+/* Los planes dicen lo mismo que la página principal: salen de S.FUNCION, la misma lista que abre o cierra cada función. */
+const PARA = { Personal: 'Tu app, reservas, recordatorios, tarjeta de sellos y ficha de clientes', 'Básico': 'Todo lo de Personal, y además', Pro: 'Todo lo de Básico, y además', Business: 'Todo lo de Pro, y además' };
+const incluye = P => [P.pros ? (P.pros === 1 ? 'Para 1 persona' : `Hasta ${P.pros} personas atendiendo`) : 'Personas sin límite y hasta 3 sucursales', `${P.wa.toLocaleString('es-PA')} recordatorios por WhatsApp al mes`,
+  ...Object.values(S.FUNCION).filter(([k]) => k === P.k).map(([, n]) => n), ...(P.camp ? [`${P.camp} mensajes de campaña al mes`] : []), ...(P.k === 'Business' ? ['Inventario y reportes por sucursal', 'Soporte prioritario'] : [])];
 export function render(el) {
   setBrand(null);
-  const ts = S.tenants();
+  const ts = ['barberia-ejemplo', 'nails-ejemplo', 'spa-ejemplo'].map(S.tenant).filter(Boolean);
   const f = [
     ['cal', 'Reservas 24/7', 'Tus clientes reservan solos, en 3 toques, a cualquier hora.'],
-    ['bell', 'Cero plantones', 'Recordatorios automáticos y confirmación con un toque.'],
+    ['bell', 'Menos plantones', 'Recordatorios automáticos y confirmación con un toque.'],
     ['cash', 'Caja con ITBMS', 'Cobra con Yappy, tarjeta o efectivo y cierra el día en segundos.'],
     ['gift', 'Clientes que vuelven', 'Tarjeta de sellos, premios y campañas para los que no regresan.'],
     ['chart', 'Tus números claros', 'Ingresos, ocupación, servicios estrella y quién rinde más.'],
@@ -21,8 +20,8 @@ export function render(el) {
   el.innerHTML = `
   <header class="top"><div class="wide in-top">
     <a class="logo" href="#/"><img src="img/glow-logo-dark.png" alt="Glow" style="height:28px;display:block"></a><div class="g"></div>
-    <a class="btn ghost sm" href="#/">${ic('search', 17)} Buscar negocios</a><a class="btn ghost sm hide-m" href="#/guia">${ic('book', 17)} Guía</a>
-    <a class="btn sm" href="#/glow">Panel Glow</a>
+    <a class="btn ghost sm hide-m" href="#/">${ic('search', 17)} Buscar negocios</a><a class="btn ghost sm hide-m" href="#/guia">${ic('book', 17)} Guía</a>
+    <a class="btn sm" href="#/crear">Crear mi app</a>
   </div></header>
   <main class="wide" style="padding-bottom:80px">
     <section class="c" style="padding:34px 0 10px">
@@ -36,10 +35,10 @@ export function render(el) {
     </section>
 
     <section style="margin-top:46px">
-      <div class="row sp" style="margin-bottom:12px"><h2>¿Tienes un negocio? Pruébalo en vivo</h2><span class="pill"><i class="dot"></i> Sincronizado</span></div>
+      <div class="row sp" style="margin-bottom:12px"><h2>Pruébalo con un negocio de ejemplo</h2></div>
       <p class="mut sm" style="margin:-4px 0 16px">Abre la app del cliente y reserva. Luego entra como dueño: la cita aparece al instante.</p>
       <div class="grid g3 stagger">
-        ${ts.filter(t => t.demo).map(t => `
+        ${ts.map(t => `
         <div class="card tilt glass" style="--brand:${t.color};--brand2:${t.color2};--grad:linear-gradient(135deg,${t.color2},${t.color})">
           <div class="row pop"><div class="av" style="--c:linear-gradient(135deg,${t.color2},${t.color})">${esc(ini(t.nombre))}</div>
             <div class="g"><h3>${esc(t.nombre)}</h3><div class="mut xs">${esc(S.TIPOS[t.tipo] || '')} · ${esc(t.zona)}</div></div>
@@ -53,10 +52,7 @@ export function render(el) {
     </section>
 
 
-    <section style="margin-top:46px">
-      <div class="row sp wrapx" style="margin-bottom:12px"><div><h2>Glow en Latinoamérica</h2><p class="mut sm" style="margin:4px 0 0">Nacimos en Panamá y vamos a toda la región. Toca un pin para ver su app.</p></div><span class="pill"><i class="dot"></i> ${S.tenants().filter(t => t.estado === 'activo').length} negocios</span></div>
-      <div id="mapa-latam">${mapa({ vista: 'latam', alto: Math.min(560, Math.max(380, innerWidth * .6)) })}</div>
-    </section>
+    <section style="margin-top:46px"><a class="card flat" href="#/" style="display:flex;gap:16px;align-items:center;text-decoration:none;color:inherit">${img3d('cafeteria', 84)}<div class="g"><h2 style="font-size:22px">También sales en el mapa de Glow</h2><p class="mut sm" style="margin:4px 0 0">Quien busca cerca ve tus precios, tu horario y reserva. Va incluido en todos los planes, y tu panel cuenta los clientes nuevos que llegan por ahí.</p></div>${ic('next', 20)}</a></section>
 
     <section style="margin-top:46px">
       <h2 style="margin-bottom:16px">Todo lo que tu negocio necesita</h2>
@@ -67,21 +63,18 @@ export function render(el) {
 
     <section style="margin-top:46px" id="planes">
       <h2>Planes</h2><p class="mut sm" style="margin:4px 0 16px">${S.PRUEBA_DIAS} días gratis. Sin contrato de permanencia. Paga mensual o anual (2 meses gratis).</p>
-      <div class="grid g2 rsp stagger">${S.PLANES.map((P, i) => { const f = [P.pros ? `Hasta ${P.pros} profesional${P.pros > 1 ? 'es' : ''}` : 'Profesionales ilimitados y hasta 3 sucursales', `${P.wa} recordatorios por WhatsApp al mes`, ...(i < 2 ? ESE.filter(x => x !== 'Hasta 3 profesionales').slice(0, i ? 13 : 7) : [...ESE.filter(x => x !== 'Hasta 3 profesionales'), ...PRO.filter(x => x !== 'Hasta 10 profesionales'), ...(i === 3 ? NEG : [])]), ...(P.camp ? [`${P.camp} mensajes de campaña al mes`] : [])]; const top = P.k === 'Pro'; return `<div class="card ${top ? 'glass' : 'flat'} tilt" style="${top ? 'border:2px solid var(--brand)' : ''}"><div class="pop"><div class="row sp"><h3>${P.k}</h3>${top ? '<span class="pill br">Más elegido</span>' : ''}</div><p class="xs mut" style="margin:4px 0 10px">${P.d}</p>
-        <div style="font-size:38px;font-weight:800;letter-spacing:-.03em">$${P.p}<span class="sm mut" style="font-weight:500">/mes</span></div><div class="xs mut">o $${S.anual(P.k)}/año (2 meses gratis)</div>
-        <div class="col" style="gap:6px;margin:14px 0">${f.map(x => { const nuevo = (i >= 2 && PRO.includes(x)) || (i === 3 && NEG.includes(x)); return `<div class="row sm" style="gap:8px;align-items:flex-start;${nuevo ? 'font-weight:600' : ''}"><span style="color:${nuevo ? 'var(--brand)' : 'var(--ok)'}">${ic(nuevo ? 'spark' : 'check', 16)}</span>${x}</div>`; }).join('')}</div><a class="btn ${top ? '' : 'ghost'} w" href="#/crear">Probar ${S.PRUEBA_DIAS} días gratis</a></div></div>`; }).join('')}</div>
+      <div class="grid g2 rsp stagger">${S.PLANES.map(P => `<div class="card flat"><h3>${P.k}</h3><p class="xs mut" style="margin:4px 0 10px">${P.d}</p>
+        <div style="font-size:38px;font-weight:700;letter-spacing:-.03em">$${P.p}<span class="sm mut" style="font-weight:500">/mes</span></div><div class="xs mut">o $${S.anual(P.k)} al año, con 2 meses gratis</div>
+        <p class="sm b" style="margin:16px 0 8px">${PARA[P.k]}</p><div class="col" style="gap:7px;margin:0 0 16px">${incluye(P).map(x => `<div class="row sm" style="gap:8px;align-items:flex-start"><span style="color:var(--ok)">${ic('check', 16)}</span>${esc(x)}</div>`).join('')}</div><a class="btn ${P.k === 'Básico' ? '' : 'ghost'} w" href="#/crear">Probar ${S.PRUEBA_DIAS} días gratis</a></div>`).join('')}</div>
       <div class="card flat" style="margin-top:14px"><h3 style="margin:0 0 6px">Sin instalación ni contrato</h3><p class="sm mut" style="margin:0">Creas tu app tú mismo en menos de 10 minutos con la guía paso a paso. Pruébala ${S.PRUEBA_DIAS} días gratis con tus clientes reales y te ayudamos gratis por WhatsApp.</p></div>
     </section>
 
     <section class="card glass c" style="margin-top:46px;padding:30px 20px">
       <h2>Tu app lista hoy mismo</h2>
-      <p class="mut" style="margin:8px auto 18px;max-width:460px">Dinos el nombre, el tipo de negocio y tus colores. En un minuto tienes tu link para compartir.</p>
+      <p class="mut" style="margin:8px auto 18px;max-width:460px">Dinos el nombre, el tipo de negocio y tus colores. En menos de 10 minutos tienes tu link para compartir.</p>
       <a class="btn" href="#/crear">${ic('bolt', 18)} Crear mi negocio gratis</a>
     </section>
-    <p class="c dim xs" style="margin-top:30px">Glow · Panamá · Versión demo: los datos se guardan solo en este navegador.</p>
+    <p class="c dim xs" style="margin-top:30px">Glow, hecho en Panamá. Los negocios marcados como ejemplo son de muestra.</p>
   </main>`;
   tilt(el);
-  if (!document.getElementById('css-mapa')) { const st = document.createElement('style'); st.id = 'css-mapa'; st.textContent = CSS_MAPA; document.head.append(st); }
-  const pararL = animarMapa(el.querySelector('#mapa-latam'));
-  return () => { pararL(); };
 }

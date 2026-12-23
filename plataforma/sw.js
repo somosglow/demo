@@ -1,6 +1,6 @@
 // Glow abre al instante: la app completa se guarda en el celular por versión y se abre desde ahí; la versión nueva baja sola por detrás.
 // Cada versión se guarda entera (nunca se mezclan archivos de dos versiones). Los datos del negocio NO pasan por aquí: siempre vienen en vivo.
-const C = 'glow-plataforma-v202612230332', IMG = 'glow-img-1';
+const C = 'glow-plataforma-v202612230343', IMG = 'glow-img-1';
 const V = C.split('-v')[1];
 const BASE = ['./', 'css/app.css', 'css/fonts.css', 'vendor/qrcode.mjs', 'vendor/firebase.mjs', ...['app', 'store', 'ui', 'nube', 'nube-config', 'acceso', 'oficios', 'fiel', 'tres', 'wallet', 'paises', 'vitrina', 'flujos', 'cliente', 'pagos', 'checkout'].map(x => `js/${x}.js`)];
 const clave = u => { const x = new URL(u, self.registration.scope); return x.origin + x.pathname; };

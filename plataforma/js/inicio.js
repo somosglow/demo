@@ -176,7 +176,7 @@ export function render(el) {
   }
   function slidesDe(t) {
     const [r, n] = rating(t); const pr = MK.promos(t); const sv = MK.servicios(t).slice(0, 4); const rv = t.demo ? null : S.reviews(t.id).filter(x => x.texto).slice(-1)[0];
-    const out = [`<div class="hs-c">${logo(t, 'hs-logo')}<div class="hs-t">${esc(t.nombre)}</div><div class="hs-s">${esc(S.TIPOS[t.tipo] || '')} · ${esc((t.zona || '').split(',')[0])}</div>${r ? `<div class="hs-big">★ ${r.toFixed(1)}</div><div class="hs-s">${n} reseñas</div>` : ''}</div>`];
+    const out = [`<div class="hs-c">${logo(t, 'hs-logo')}<div class="hs-t">${esc(t.nombre)}</div><div class="hs-s">${esc(S.TIPOS[t.tipo] || '')} · ${esc((t.zona || '').split(',')[0])}</div>${r ? `<div class="hs-big">★ ${r.toFixed(1)}</div><div class="hs-s">${n} reseña${n === 1 ? '' : 's'}</div>` : ''}</div>`];
     pr.slice(0, 2).forEach(p => out.push(`<div class="hs-c"><div class="hs-pct">-${Math.round((1 - p.precio / p.normal) * 100)}%</div><div class="hs-t">${esc(p.titulo)}</div><div class="hs-big">${S.money(p.precio)} <s style="font-size:22px;opacity:.6">${S.money(p.normal)}</s></div><div class="hs-s">Quedan ${p.cupos - (p.vendidos || 0)} de ${p.cupos}</div><a class="hs-btn" href="#/s/${t.slug}?promo=${p.id}">Comprar cupón</a></div>`));
     if (sv.length) out.push(`<div class="hs-c"><div class="hs-t">Lo que más piden</div><div class="hs-lista">${sv.map(x => `<div><span>${esc(x.nombre)}</span><b>${S.money(x.precio)}</b></div>`).join('')}</div></div>`);
     if (rv) out.push(`<div class="hs-c"><div style="font-size:30px;color:#FFD166;letter-spacing:4px">${'★'.repeat(rv.estrellas)}</div><div class="hs-q">“${esc(rv.texto)}”</div><div class="hs-s">${esc((S.client(rv.cid)?.nombre || 'Cliente').split(' ')[0])}</div></div>`);
