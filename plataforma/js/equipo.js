@@ -49,14 +49,14 @@ export function render(el, [slug]) {
         ${dia === 0 ? (() => { const av = S.outbox(t.id).filter(x => x.canal === 'Equipo' && x.staffId === m.id && !x.visto).slice(-4).reverse(); return av.length ? `<div class="avisos in2" style="margin-top:10px"><div class="row sp" style="margin-bottom:6px"><b>Avisos para ti</b><button class="btn ghost sm" data-a="visto">Entendido</button></div>${av.map(x => `<div class="sm" style="margin:6px 0">${esc(x.texto)}</div>`).join('')}</div>` : ''; })() : ''}
         ${dia === 0 ? AV.tarjeta(t, m.id) : ''}
         ${sig && dia === 0 ? `<div class="card glass tilt in2" style="margin-top:10px"><div class="pop"><div class="row sp"><span class="pill br">${sig.estado === 'en curso' ? 'En curso' : mins > 0 ? `En ${mins >= 60 ? Math.floor(mins / 60) + ' h ' : ''}${mins % 60} min` : 'Ahora'}</span><span class="b">${h12(sig.inicio.slice(11))}</span></div>
-          <h2 style="margin:12px 0 2px">${esc(S.client(sig.cid)?.nombre)}</h2><div class="mut sm">${sig.items.map(i => esc(S.service(i)?.nombre)).join(' + ')} · ${durL(sig.dur)}</div>
+          <h2 style="margin:12px 0 2px">${esc(S.nombreCita(sig))}</h2><div class="mut sm">${sig.items.map(i => esc(S.service(i)?.nombre)).join(' + ')} · ${durL(sig.dur)}</div>
           ${resumenCli(sig.cid, m)}
           <div class="row" style="margin-top:14px">${acciones(sig)}<button class="btn ghost sm" data-fc="${sig.cid}">Ficha</button></div></div></div>` : ''}
         ${dia === 0 ? (() => { const hechos = mias.filter(b => b.estado === 'completada'); const hoyV = S.sales(t.id).filter(v => v.staffId === m.id && v.fecha.startsWith(d)); const gan = hoyV.reduce((a, v) => a + S.baseCom(v), 0) * m.comision / 100 + hoyV.reduce((a, v) => a + (v.propina || 0), 0); const faltan = mias.filter(b => ['confirmada', 'llegó', 'en curso'].includes(b.estado)).length;
-          return `<div class="grid g3 eq-kpi in3" style="margin-top:14px"><div class="kpi"><div class="l">Atendidos</div><div class="v">${hechos.length}</div></div><div class="kpi"><div class="l">Te faltan</div><div class="v">${faltan}</div></div><div class="kpi"><div class="l">Ganaste hoy</div><div class="v grad-t">${S.money(gan)}</div></div></div>`; })() : ''}
-        <div class="row sp" style="margin:22px 0 8px"><h3>${mias.length} cita${mias.length === 1 ? '' : 's'}</h3><button class="btn ghost sm" data-a="bloq">${ic('lock', 15)} Bloquear: almuerzo, día libre o falta</button></div>
+          return `<div class="grid g3 eq-kpi in3" style="margin-top:14px"><div class="kpi"><div class="l">Atendidos</div><div class="v">${hechos.length}</div></div><div class="kpi"><div class="l">Te faltan</div><div class="v">${faltan}</div></div>${S.permite(m, 'dinero') ? `<div class="kpi"><div class="l">Ganaste hoy</div><div class="v grad-t">${S.money(gan)}</div></div>` : ''}</div>`; })() : ''}
+        <div class="row sp" style="margin:22px 0 8px"><h3>${mias.length} cita${mias.length === 1 ? '' : 's'}</h3>${S.permite(m, 'bloquear') ? `<button class="btn ghost sm" data-a="bloq">${ic('lock', 15)} Bloquear: almuerzo, día libre o falta</button>` : ''}</div>
         <div class="col stagger">${mias.length ? mias.map(b => `<div class="card flat" style="padding:14px;border-left:3px solid ${b.estado === 'completada' ? 'var(--ok)' : b.estado === 'no-show' ? 'var(--bad)' : 'var(--brand)'}">
-          <div class="row" data-fc="${b.cid}" style="cursor:pointer"><div style="width:74px;white-space:nowrap"><div class="b">${h12(b.inicio.slice(11))}</div><div class="xs mut">${durL(b.dur)}</div></div><div class="g"><div class="b">${esc(S.client(b.cid)?.nombre)}</div><div class="xs mut">${b.items.map(i => esc(S.service(i)?.nombre)).join(' + ')}</div></div>${pill(b.estado)}</div>${disenoHtml(b, b.diseno && S.diseno(b.diseno.id), 96)}
+          <div class="row" data-fc="${b.cid}" style="cursor:pointer"><div style="width:74px;white-space:nowrap"><div class="b">${h12(b.inicio.slice(11))}</div><div class="xs mut">${durL(b.dur)}</div></div><div class="g"><div class="b">${esc(S.nombreCita(b))}</div><div class="xs mut">${b.items.map(i => esc(S.service(i)?.nombre)).join(' + ')}</div></div>${pill(b.estado)}</div>${disenoHtml(b, b.diseno && S.diseno(b.diseno.id), 96)}
           ${['llegó', 'en curso'].includes(b.estado) || (b.estado === 'confirmada' && dia === 0 && Math.abs(S.parse(b.inicio) - new Date()) < 3600000) ? `<div class="row" style="margin-top:10px">${acciones(b)}</div>` : ''}</div>`).join('') : `<div class="empty">${ic('sun', 36)}<p>Día libre de citas.</p></div>`}</div>
         ${(m.bloqueos || []).filter(x => x.fecha === d).map(x => `<div class="card flat sm" style="margin-top:8px">${h12(x.desde)} – ${h12(x.hasta)} · ${esc(x.motivo || 'Bloqueado')} <button class="btn ghost sm" data-unb="${x.desde}">Quitar</button></div>`).join('')}`;
     } else if (vista === 'num') {
@@ -68,7 +68,7 @@ export function render(el, [slug]) {
     } else if (vista === 'sem') {
       const dias = Array.from({ length: 14 }, (_, i) => S.addDays(new Date(), i));
       body = `<h2 class="in" style="margin:18px 0 14px">Tus próximos 14 días</h2>${dias.map(dd => { const k = S.ymd(dd); const bs = S.bookings(t.id).filter(b => b.staffId === m.id && b.inicio.startsWith(k) && b.estado !== 'cancelada'); const libre = (m.libres || []).includes(k) || !S.horarioDe(t.id, m.id, dd).length;
-        return `<div class="card flat" style="margin-bottom:8px;padding:12px 14px"><div class="row sp"><div class="b">${fechaL(dd)}</div>${libre ? '<span class="pill">Libre</span>' : `<span class="pill ${bs.length ? 'br' : ''}">${bs.length} citas</span>`}</div>${bs.length ? `<div class="xs mut" style="margin-top:4px">${bs.sort((a, b) => a.inicio.localeCompare(b.inicio)).map(b => h12(b.inicio.slice(11)) + ' ' + esc(S.client(b.cid)?.nombre.split(' ')[0])).join(' · ')}</div>` : ''}${!libre ? `<button class="btn ghost sm" style="margin-top:8px" data-libre="${k}">Pedir día libre</button>` : ''}</div>`; }).join('')}`;
+        return `<div class="card flat" style="margin-bottom:8px;padding:12px 14px"><div class="row sp"><div class="b">${fechaL(dd)}</div>${libre ? '<span class="pill">Libre</span>' : `<span class="pill ${bs.length ? 'br' : ''}">${bs.length} citas</span>`}</div>${bs.length ? `<div class="xs mut" style="margin-top:4px">${bs.sort((a, b) => a.inicio.localeCompare(b.inicio)).map(b => h12(b.inicio.slice(11)) + ' ' + esc(S.client(b.cid)?.nombre.split(' ')[0])).join(' · ')}</div>` : ''}${!libre && S.permite(m, 'bloquear') ? `<button class="btn ghost sm" style="margin-top:8px" data-libre="${k}">Pedir día libre</button>` : ''}</div>`; }).join('')}`;
     } else if (vista === 'nueva') {
       body = `<h2 class="in" style="margin:18px 0 14px">Cliente sin cita</h2><p class="mut sm">Registra a quien llegó sin reservar, para que cuente en caja y en sus sellos.</p>
         <div class="field"><label>Servicio</label><select id="n-s">${S.services(t.id).map(s => `<option value="${s.id}">${esc(s.nombre)} · ${S.money(s.precio)}</option>`).join('')}</select></div>
@@ -77,7 +77,7 @@ export function render(el, [slug]) {
     }
     el.innerHTML = `<header class="top"><div class="wrap in-top">${avatar(m, 'r', 'width:38px;height:38px;font-size:13px')}<div class="g"><div class="b">${esc(m.nombre)}</div><div class="xs mut">${esc(t.nombre)}</div></div><select data-est style="width:auto;padding:8px 10px;font-size:13px">${['disponible', 'ocupado', 'almorzando', 'fuera'].map(x => `<option ${m.estadoFila === x ? 'selected' : ''}>${x}</option>`).join('')}</select><button class="ico" data-a="salir" title="Salir">${ic('logout')}</button></div></header>
       <main class="wrap pb eq-main">${body}</main>
-      <nav class="tabbar">${tab('hoy', 'sun', 'Mi día')}${tab('sem', 'cal', '14 días')}${tab('nueva', 'plus', 'Sin cita')}${tab('num', 'chart', 'Números')}</nav>`;
+      <nav class="tabbar">${tab('hoy', 'sun', 'Mi día')}${tab('sem', 'cal', '14 días')}${tab('nueva', 'plus', 'Sin cita')}${S.permite(m, 'dinero') ? tab('num', 'chart', 'Números') : ''}</nav>`;
     tilt(el); contar(el);
     $('[data-est]', el).onchange = e => { S.saveStaff({ id: m.id, estadoFila: e.target.value }); toast('Estado: ' + e.target.value); };
     el.onclick = onClick;
@@ -92,7 +92,7 @@ export function render(el, [slug]) {
   }
   function ficha(cid) {
     const c = S.client(cid); const m = S.member(yo); const hist = S.bookings(t.id).filter(b => b.cid === cid && b.estado !== 'cancelada').sort((a, b) => b.inicio.localeCompare(a.inicio)).slice(0, 6);
-    sheet(`<div class="row">${avatar(c, 'lg r')}<div class="g"><h2>${esc(c.nombre)}</h2><div class="xs mut">${esc(c.tel || '')}</div></div>${c.tel ? `<a class="ico" target="_blank" href="${wa(c.tel, `Hola ${c.nombre.split(' ')[0]}, soy ${m.nombre} de ${t.nombre}.`)}">${ic('wa', 18)}</a>` : ''}</div>
+    sheet(`<div class="row">${avatar(c, 'lg r')}<div class="g"><h2>${esc(c.nombre)}</h2><div class="xs mut">${S.permite(m, 'tel') ? esc(c.tel || '') : ''}</div></div>${c.tel && S.permite(m, 'tel') ? `<a class="ico" target="_blank" href="${wa(c.tel, `Hola ${c.nombre.split(' ')[0]}, soy ${m.nombre} de ${t.nombre}.`)}">${ic('wa', 18)}</a>` : ''}</div>
       ${resumenCli(cid, m)}${premioBanner(S.premiosDe(t.id, cid))}
       ${(c.fotos || []).length ? `<h3 style="margin:16px 0 8px">Fotos de sus cortes</h3><div class="grid g4">${c.fotos.map(f => `<div style="aspect-ratio:1;border-radius:12px;background:url(${f}) center/cover"></div>`).join('')}</div>` : ''}
       <h3 style="margin:16px 0 6px">Historial</h3>${hist.map(b => `<div class="li"><div style="width:62px" class="xs"><b>${S.parse(b.inicio).getDate()}/${S.parse(b.inicio).getMonth() + 1}</b></div><div class="g sm">${esc(b.items.map(i => S.service(i)?.nombre).join(' + '))}<div class="xs mut">con ${esc(S.member(b.staffId)?.nombre || '')}</div></div>${pill(b.estado)}</div>`).join('')}
@@ -104,7 +104,7 @@ export function render(el, [slug]) {
   }
   const pill = e => `<span class="pill ${e === 'completada' ? 'ok' : e === 'no-show' ? 'bad' : e === 'en curso' ? 'br' : ''}">${e}</span>`;
   const acciones = b => b.estado === 'confirmada' ? `<button class="btn ok sm g" data-e="llegó|${b.id}">${ic('check', 15)} Llegó</button>${b.inicio <= S.iso(new Date()) ? `<button class="btn danger sm" data-e="no-show|${b.id}">No vino</button>` : ''}`
-    : b.estado === 'llegó' ? `<button class="btn sm g" data-e="en curso|${b.id}">${ic('play', 14)} Empezar</button>` : b.estado === 'en curso' ? `<button class="btn sm g" data-e="terminar|${b.id}">${ic('check', 15)} Terminar y cobrar</button>` : '';
+    : b.estado === 'llegó' ? `<button class="btn sm g" data-e="en curso|${b.id}">${ic('play', 14)} Empezar</button>` : b.estado === 'en curso' ? `<button class="btn sm g" data-e="terminar|${b.id}">${ic('check', 15)} ${S.permite(S.member(yo), 'cobrar') ? 'Terminar y cobrar' : 'Terminar'}</button>` : '';
   function top(m) { const n = {}; S.bookings(t.id).filter(b => b.staffId === m.id && b.estado === 'completada').forEach(b => n[b.cid] = (n[b.cid] || 0) + 1); return Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([c, k]) => [S.client(c), k]).filter(x => x[0]); }
   function onClick(e) {
     const x = e.target.closest('[data-avisos],[data-e],[data-fc],[data-v],[data-d],[data-a],[data-unb],[data-libre]'); if (!x) return; vibrar(8);
@@ -116,7 +116,7 @@ export function render(el, [slug]) {
     if (x.dataset.d) { dia += +x.dataset.d; return app(); }
     if (x.dataset.unb) { const m = S.member(yo); S.saveStaff({ id: m.id, bloqueos: (m.bloqueos || []).filter(b => !(b.fecha === S.ymd(S.addDays(new Date(), dia)) && b.desde === x.dataset.unb)) }); return; }
     if (x.dataset.e) { const [est, id] = x.dataset.e.split('|');
-      if (est === 'terminar') return cobrarSheet(id);
+      if (est === 'terminar') { if (S.permite(S.member(yo), 'cobrar')) return cobrarSheet(id); const c = S.booking(id); S.msg(t.id, { canal: 'Panel', estado: 'entregado', para: 'dueno', tipo: 'Listo para cobrar', texto: `💵 ${S.member(yo).nombre} terminó con ${S.nombreCita(c)}. Falta cobrar ${S.money(c.total)}.` }); S.guardar('bookings', { id, listo: true }); return toast('Avisado: recepción le cobra', 'cash'); }
       S.estado(id, est); toast(est === 'no-show' ? 'Marcado como no vino' : est === 'llegó' ? 'Llegada registrada' : 'Servicio en curso'); return; }
     const a = x.dataset.a;
     if (a === 'salir') { sessionStorage.removeItem(key); candado.olvidar(key + '.' + yo); yo = null; return login(); }

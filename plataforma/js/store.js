@@ -74,8 +74,9 @@ export const services = tid => cache('sv|' + tid, 'services', () => { const l = 
 export const service = id => porId('services', id);
 export const staff = tid => of('staff', tid).filter(s => !s.borrado);
 export const member = id => porId('staff', id);
-export const clients = tid => of('clients', tid);
-export const client = id => porId('clients', id);
+export const clients = tid => of('clients', tid).filter(c => !c.unidoA);
+/** Si era una ficha repetida que se unió con otra, devuelve la que quedó. */
+export const client = id => { const c = porId('clients', id); return c?.unidoA ? porId('clients', c.unidoA) || c : c; };
 export const bookings = tid => of('bookings', tid);
 export const booking = id => porId('bookings', id);
 export const sales = tid => of('sales', tid);
@@ -179,21 +180,21 @@ export const saveService = s => put('services', s);
 export const saveStaff = s => put('staff', s);
 export const saveClient = c => put('clients', c);
 export const saveBooking = b => put('bookings', b);
-/** Horas en que caben varios servicios, cada uno con su profesional. lineas: [{ s, m | '' }]. modo: 'seguido' (uno tras otro) o 'junto' (a la misma hora, con personas distintas).
+/** Horas en que caben varios servicios, cada uno con su profesional. lineas: [{ s, m | '', para? }] (`para`: nombre del acompañante). modo: 'seguido' (uno tras otro) o 'junto' (a la misma hora, con personas distintas).
     Devuelve [{ hora, asign: [{ s, m, inicio, dur }] }]. */
 export function combos(tid, lineas, fecha, modo = 'seguido', paso = 15) {
-  const ls = lineas.map(l => ({ s: l.s, dur: service(l.s)?.dur || 30, pros: l.m ? [member(l.m)].filter(Boolean) : staff(tid).filter(m => puede(m, [l.s])) })); if (!ls.length || ls.some(l => !l.pros.length)) return [];
+  const ls = lineas.map(l => ({ s: l.s, para: l.para || '', dur: service(l.s)?.dur || 30, pau: pausaDe([l.s]), pros: l.m ? [member(l.m)].filter(Boolean) : staff(tid).filter(m => puede(m, [l.s])) })); if (!ls.length || ls.some(l => !l.pros.length)) return [];
   const oc = {}, hr = {}; ls.forEach(l => l.pros.forEach(m => { oc[m.id] ||= ocupado(tid, m.id, fecha); hr[m.id] ||= horarioDe(tid, m.id, fecha); }));
-  const cabe = (m, a, d) => hr[m].some(([x, y]) => a >= x && a + d <= y) && !oc[m].some(([p, q]) => a < q && a + d > p), dia = ymd(fecha), ahora = new Date(), min = ymd(ahora) === dia ? ahora.getHours() * 60 + ahora.getMinutes() : 0; if (dia < ymd(ahora)) return [];
+  const cabe = (m, a, d, p0) => hr[m].some(([x, y]) => a >= x && a + d <= y) && !oc[m].some(([p, q]) => a < q && a + d + p0 > p), dia = ymd(fecha), ahora = new Date(), min = ymd(ahora) === dia ? ahora.getHours() * 60 + ahora.getMinutes() : 0; if (dia < ymd(ahora)) return [];
   const arma = (i, a, usados, previo) => { if (i === ls.length) return []; const l = ls[i], orden = modo === 'seguido' && previo ? [...l.pros].sort((x, y) => (y.id === previo) - (x.id === previo)) : l.pros; // si puede seguir la misma persona, mejor
-    for (const m of orden) { if ((modo === 'junto' && usados.has(m.id)) || !cabe(m.id, a, l.dur) || !recursosLibres(tid, [l.s], `${dia}T${fromMin(a)}`, l.dur)) continue; const r = arma(i + 1, modo === 'junto' ? a : a + l.dur, new Set([...usados, m.id]), m.id); if (r) return [{ s: l.s, m: m.id, inicio: fromMin(a), dur: l.dur }, ...r]; } return null; };
+    for (const m of orden) { if ((modo === 'junto' && usados.has(m.id)) || !cabe(m.id, a, l.dur, l.pau) || !recursosLibres(tid, [l.s], `${dia}T${fromMin(a)}`, l.dur)) continue; const r = arma(i + 1, modo === 'junto' ? a : a + l.dur + (ls[i + 1] && ls[i + 1].para !== l.para ? l.pau : 0), new Set([...usados, m.id]), m.id); if (r) return [{ s: l.s, m: m.id, inicio: fromMin(a), dur: l.dur, ...(l.para ? { para: l.para } : {}) }, ...r]; } return null; };
   const out = [], as = Object.values(hr).flat(), lo = Math.min(...as.map(x => x[0])), hi = Math.max(...as.map(x => x[1])); if (!as.length) return [];
   for (let a = Math.ceil(Math.max(lo, min) / paso) * paso; a < hi; a += paso) { const r = arma(0, a, new Set(), ''); if (r) out.push({ hora: fromMin(a), asign: r }); } return out;
 }
 /** Crea la cita con todos sus servicios. Los seguidos con la misma persona quedan en un solo bloque; el resto son citas unidas por `grupo` (una sola confirmación y un solo recordatorio al cliente). */
 export function crearGrupo(tid, { asign, dia, cliente, origen = 'recepción', nota = '' }) {
-  const bl = []; asign.forEach(a => { const u = bl.at(-1); if (u && u.m === a.m && u.fin === toMin(a.inicio)) { u.items.push(a.s); u.fin += a.dur; } else bl.push({ m: a.m, items: [a.s], inicio: a.inicio, fin: toMin(a.inicio) + a.dur }); });
-  const g = bl.length > 1 ? uid('g') : '', hechas = []; try { bl.forEach((x, i) => hechas.push(crearCita(tid, { items: x.items, staffId: x.m, inicio: `${dia}T${x.inicio}`, cliente, origen, nota, ...(g ? { grupo: g, grupoN: i, grupoDe: bl.length } : {}) }))); }
+  const bl = []; asign.forEach(a => { const u = bl.at(-1); if (u && u.m === a.m && u.para === (a.para || '') && u.fin === toMin(a.inicio)) { u.items.push(a.s); u.fin += a.dur; } else bl.push({ m: a.m, para: a.para || '', items: [a.s], inicio: a.inicio, fin: toMin(a.inicio) + a.dur }); });
+  const g = bl.length > 1 ? uid('g') : '', hechas = []; try { bl.forEach((x, i) => hechas.push(crearCita(tid, { items: x.items, staffId: x.m, inicio: `${dia}T${x.inicio}`, cliente, origen, nota, para: x.para, ...(g ? { grupo: g, grupoN: i, grupoDe: bl.length } : {}) }))); }
   catch (e) { hechas.forEach(b => estado(b.id, 'cancelada', { nota: 'No se completó la cita' }, { silencio: true })); throw e; } return hechas;
 }
 /** Las otras citas del mismo grupo que siguen en pie. */
@@ -439,6 +440,34 @@ export function llegaron(tid, mes = ymd(new Date()).slice(0, 7)) {
   bookings(tid).filter(b => VIAS.includes(b.via) && String(b.creado).startsWith(mes) && b.estado !== 'cancelada').sort((a, b) => a.creado.localeCompare(b.creado)).forEach(b => { r[b.via].citas++; r[b.via].ventas += cob.get(b.id) || 0; cuenta(b.via, b.cid, b.creado); });
   clients(tid).filter(c => VIAS.includes(c.via) && String(c.creado).startsWith(mes)).forEach(c => cuenta(c.via, c.id, c.creado)); return r;
 }
+/** Nombre de quien se sienta en la silla: el cliente, o la persona que trae. */
+export const nombreCita = b => b?.para ? `${b.para} (viene con ${client(b.cid)?.nombre?.split(' ')[0] || 'cliente'})` : client(b?.cid)?.nombre || '';
+const ocho = tel => String(tel || '').replace(/\D/g, '').slice(-8);
+/* ===== Clientes que ya no pueden reservar solos (faltan mucho). Recepción sí los puede agendar. ===== */
+export const AVISO_VETO = 'Para esta cita escríbele al negocio, por favor. Con gusto te la agendan.';
+export const vetado = (tid, tel) => { const d = ocho(tel); return d.length >= 7 && of('clients', tid).some(c => c.vetado && ocho(c.tel) === d); };
+/* ===== Fichas repetidas: mismo teléfono, o mismo nombre cuando a una le falta el teléfono ===== */
+const sinTilde = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
+export function repetidos(tid) {
+  const cs = clients(tid), out = [], ya = new Set(), junta = g => { if (g.length > 1) { out.push(g); g.forEach(c => ya.add(c.id)); } };
+  const por = (l, f) => { const m = new Map(); l.forEach(c => { const k = f(c); if (k) m.has(k) ? m.get(k).push(c) : m.set(k, [c]); }); return [...m.values()]; };
+  por(cs, c => { const d = ocho(c.tel); return d.length >= 7 && d; }).forEach(junta);
+  por(cs.filter(c => !ya.has(c.id)), c => { const n = sinTilde(c.nombre); return n.includes(' ') && n; }).forEach(g => { if (g.some(c => ocho(c.tel).length < 7)) junta(g); }); return out;
+}
+/** Une fichas en una sola: citas, ventas, sellos, notas y fotos pasan a la que queda. No borra nada: la repetida guarda a cuál se unió. */
+export function unirClientes(tid, queda, otros) {
+  const k = client(queda); if (!k) return 0; let n = 0; const id = k.id;
+  for (const oid of otros) { const o = porId('clients', oid); if (!o || o.tid !== tid || oid === id || o.unidoA) continue; const a = porId('clients', id);
+    for (const col of ['bookings', 'sales', 'cpackages', 'vouchers', 'giftcards', 'reviews', 'waitlist', 'queue']) (db[col] || []).filter(x => x.tid === tid && x.cid === oid).map(x => x.id).forEach(x => put(col, { id: x, cid: id }));
+    of('clients', tid).filter(c => c.invitadoPor === oid).forEach(c => put('clients', { id: c.id, invitadoPor: id }));
+    const junto = (x, y, s) => [...new Set([x, y].map(z => String(z || '').trim()).filter(Boolean))].join(s);
+    put('clients', { id, tel: ocho(a.tel).length >= 7 ? a.tel : o.tel || a.tel || '', email: a.email || o.email || '', cumple: a.cumple || o.cumple || '', sellos: (a.sellos || 0) + (o.sellos || 0), notas: junto(a.notas, o.notas, ' · '), etiquetas: junto(a.etiquetas, o.etiquetas, ', '), fotos: [...(o.fotos || []), ...(a.fotos || [])].slice(-8), creado: [a.creado, o.creado].filter(Boolean).sort()[0] || '',
+      ...(!a.membresia && o.membresia ? { membresia: o.membresia, socio: o.socio } : {}), ...(o.vetado ? { vetado: true } : {}), ...(!a.bienvenida && o.bienvenida ? { bienvenida: o.bienvenida } : {}) });
+    put('clients', { id: oid, unidoA: id, unido: iso(new Date()) }); n++; } return n;
+}
+/* ===== Permisos: qué ve y hace cada quien. Sin configurar, todo queda como siempre (permitido). ===== */
+export const PERMISOS = { equipo: [['tel', 'Ver el teléfono de los clientes'], ['cobrar', 'Cobrar'], ['bloquear', 'Bloquear su horario y pedir días libres'], ['dinero', 'Ver lo que gana y vende']], recepcion: [['ventas', 'Ver lo cobrado en el día'], ['cobrar', 'Cobrar'], ['bloquear', 'Bloquear horarios del equipo'], ['cancelar', 'Marcar que no vino']] };
+export const permite = (x, k) => x?.permisos?.[k] !== false;
 export function upsertClient(tid, { nombre, tel, email, promos, consentimiento }) {
   const dig = String(tel || '').replace(/\D/g, '').slice(-8);
   let c = clients(tid).find(x => String(x.tel).replace(/\D/g, '').slice(-8) === dig && dig);
@@ -536,7 +565,8 @@ export function cotizar(tid, { items, extras = [], staffId, cupon = '', diseno =
 export function cuponValido(tid, code) { if (!tiene(tenant(tid), 'promos') && !/^AMIGO-/i.test(String(code).trim())) return null; /* Personal: solo el cupón de referidos */ const c = coupons(tid).find(x => x.codigo.toUpperCase() === String(code).trim().toUpperCase()); if (!c || !c.activo) return null; if (c.vence && c.vence < ymd(new Date())) return null; if (c.max && (c.usos || 0) >= c.max) return null; return c; }
 /* reemplaza = id de la cita que se está cambiando de hora: la nueva se crea primero (si el horario ya no está libre, la vieja queda intacta),
    hereda el abono ya pagado y solo entonces la vieja pasa a "cancelada" sin avisar al cliente (Max, 9 dic). */
-export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, nota = '', origen = 'app', deposito = 0, metodo = '', cupon = '', sucursal = '', diseno = '', referencia = null, pagoEnLinea = null, domicilio = null, ficha = null, reemplaza = null, grupo = '', grupoN = 0, grupoDe = 0 }) {
+export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, nota = '', origen = 'app', deposito = 0, metodo = '', cupon = '', sucursal = '', diseno = '', referencia = null, pagoEnLinea = null, domicilio = null, ficha = null, reemplaza = null, grupo = '', grupoN = 0, grupoDe = 0, para = '' }) {
+  if (origen === 'app' && vetado(tid, cliente?.tel)) throw new Error(AVISO_VETO);
   const vieja = reemplaza ? booking(reemplaza) : null; const excl = vieja && vieja.tid === tid && ['confirmada', 'llegó', 'pendiente'].includes(vieja.estado) ? vieja.id : null;
   const q = cotizar(tid, { items, extras, staffId, cupon, diseno, domicilio, fecha: inicio });
   const zd = q.extras.find(e => e.domicilio);
@@ -547,7 +577,7 @@ export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, n
   if (esClase(items[0]) && activas(tid).some(b => b.id !== excl && b.inicio === inicio && b.items?.[0] === items[0] && b.cid === c.id)) throw new Error('Ya estás inscrito en esa clase.');
   const t = tenant(tid); const ya = excl ? (vieja.pago?.pagado || 0) : 0;
   const b = { id: uid('b'), tid, cid: c.id, items, extras, staffId, inicio, dur: q.dur, total: q.total, bruto: q.sub, descuento: q.descuento, cupon: q.cupon?.codigo || '', estado: 'confirmada', origen, ...(origen === 'app' && viaDe(t.slug) ? { via: viaDe(t.slug) } : {}), nota, sucursal,
-    pago: { deposito: ya + deposito, pagado: ya + (deposito > 0 ? deposito : 0), metodo: metodo || (ya ? vieja.pago.metodo : '') }, creado: iso(new Date()), codigo: codigo(t), avisos: {}, ...(grupo ? { grupo, grupoN, grupoDe } : {}), ...(excl ? { reagendada: excl } : {}) };
+    pago: { deposito: ya + deposito, pagado: ya + (deposito > 0 ? deposito : 0), metodo: metodo || (ya ? vieja.pago.metodo : '') }, creado: iso(new Date()), codigo: codigo(t), avisos: {}, ...(grupo ? { grupo, grupoN, grupoDe } : {}), ...(para ? { para: String(para).slice(0, 60) } : {}), ...(excl ? { reagendada: excl } : {}) };
   /* Abono real con Tilopay: la cita nace sin pagar; el servidor marca el pago cuando Tilopay lo aprueba.
      Si el abono es obligatorio queda "pendiente" (aparta la hora 30 min); si es opcional, la cita ya está confirmada.
      Si viene de un cambio de hora, lo ya pagado se conserva (Max, 18 dic). */
@@ -732,9 +762,11 @@ export function horarioDe(tid, staffId, fecha) {
   const h = (m?.horario && m.horario[dow]) || t.horario[dow] || [];
   return h.map(([a, b]) => [toMin(a), toMin(b)]);
 }
+/** Minutos que el profesional necesita después de un servicio (limpiar, preparar la silla). El cliente no los ve ni los paga. */
+export const pausaDe = items => (items || []).reduce((a, i) => Math.max(a, +service(i)?.pausa || 0), 0);
 export function ocupado(tid, staffId, fecha, excl = null) {
   const d = ymd(fecha);
-  const ev = delDia(tid, d).filter(b => b.id !== excl && b.staffId === staffId).map(b => [toMin(b.inicio.slice(11)), toMin(b.inicio.slice(11)) + b.dur]);
+  const ev = delDia(tid, d).filter(b => b.id !== excl && b.staffId === staffId).map(b => [toMin(b.inicio.slice(11)), toMin(b.inicio.slice(11)) + b.dur + pausaDe(b.items)]);
   const bl = (member(staffId)?.bloqueos || []).filter(x => x.fecha === d).map(x => [toMin(x.desde), toMin(x.hasta)]);
   // las clases que da este profesional ocupan su horario aunque todavía nadie se haya inscrito
   const cl = clasesDe(tid).flatMap(s => (s.clase.horarios || []).filter(h => +h[0] === fecha.getDay() && h[2] === staffId).map(h => [toMin(h[1]), toMin(h[1]) + (s.dur || 60)]));
@@ -743,7 +775,7 @@ export function ocupado(tid, staffId, fecha, excl = null) {
 export function libre(tid, staffId, inicio, dur, excl = null, items = null) {
   const f = parse(inicio); const a = toMin(inicio.slice(11)), b = a + dur;
   const dentro = horarioDe(tid, staffId, f).some(([x, y]) => a >= x && b <= y);
-  return dentro && !ocupado(tid, staffId, f, excl).some(([x, y]) => a < y && b > x) && (!items || recursosLibres(tid, items, inicio, dur, excl));
+  const p = pausaDe(items); return dentro && !ocupado(tid, staffId, f, excl).some(([x, y]) => a < y && b + p > x) && (!items || recursosLibres(tid, items, inicio, dur, excl));
 }
 
 /* ===== Salas y equipos (camilla, sala de masajes, máquina de láser…): t.recursos = [{ id, nombre, cantidad }], service.recursos = [ids] ===== */
@@ -792,7 +824,7 @@ export function puede(m, items) { return items.every(i => !m.servicios || m.serv
 export function slots(tid, items, staffId, fecha, paso = 15, extraDur = 0) {
   const dur = items.reduce((a, i) => a + (service(i)?.dur || 0), 0) + extraDur; if (!items.length) return [];
   if (esClase(items[0])) return sesiones(tid, items[0], fecha, staffId);
-  const pros = staffId ? [member(staffId)] : staff(tid).filter(m => puede(m, items));
+  const pros = staffId ? [member(staffId)] : staff(tid).filter(m => puede(m, items)), pau = pausaDe(items);
   const ahora = new Date(); const hoy = ymd(ahora) === ymd(fecha); const min = hoy ? ahora.getHours() * 60 + ahora.getMinutes() + 30 : 0;
   const out = new Map();
   pros.forEach(m => {
@@ -800,7 +832,7 @@ export function slots(tid, items, staffId, fecha, paso = 15, extraDur = 0) {
     horarioDe(tid, m.id, fecha).forEach(([x, y]) => {
       for (let a = Math.ceil(x / paso) * paso; a + dur <= y; a += paso) {
         if (a < min || out.has(a)) continue;
-        if (!oc.some(([p, q]) => a < q && a + dur > p) && recursosLibres(tid, items, `${ymd(fecha)}T${fromMin(a)}`, dur)) out.set(a, m.id);
+        if (!oc.some(([p, q]) => a < q && a + dur + pau > p) && recursosLibres(tid, items, `${ymd(fecha)}T${fromMin(a)}`, dur)) out.set(a, m.id);
       }
     });
   });

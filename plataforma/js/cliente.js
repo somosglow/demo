@@ -368,7 +368,8 @@ export function render(el, [slug]) {
     /* Candado en el servidor: si otra persona confirmó esta hora hace un segundo, se avisa y se escoge otra. */
     if (!S.esClase(st.items[0])) {
       if (st.apartando) return; st.apartando = true; if (!t.demo) toast('Apartando tu hora…', 'cal');
-      const esMia = await PG.apartar(t, { staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, dur: c.dur, excl: st.reag }); st.apartando = false;
+      const esMia = await PG.apartar(t, { staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, dur: c.dur, excl: st.reag, tel }); st.apartando = false;
+      if (esMia === 'vetado') return toast(S.AVISO_VETO, 'wa');
       if (!esMia) { toast('Esa hora se acaba de ocupar. Elige otra, por favor.', 'x'); st.hora = null; hora(); return; }
     }
     const hacer = (metodo) => {

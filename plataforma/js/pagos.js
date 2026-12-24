@@ -53,10 +53,10 @@ export function reportar(donde, e) {
 }
 /** Aparta la hora en el servidor justo antes de confirmar. false = otra persona la acaba de tomar. Si no hay señal o tarda, se sigue como siempre. */
 let quien = '';
-export async function apartar(t, { staffId, inicio, dur, excl }) {
+export async function apartar(t, { staffId, inicio, dur, excl, tel = '' }) {
   if (!real(t) || !staffId) return true; quien ||= 'cl' + Math.random().toString(36).slice(2, 14);
-  try { const r = await fetch(servidor() + '/citas/apartar', { method: 'POST', signal: AbortSignal.timeout(5000), headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tid: t.id, quien, staffId, inicio, dur, excl: excl || '' }) });
-    return !r.ok || (await r.json()).libre !== false; } catch (e) { return true; }
+  try { const r = await fetch(servidor() + '/citas/apartar', { method: 'POST', signal: AbortSignal.timeout(5000), headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tid: t.id, quien, staffId, inicio, dur, excl: excl || '', tel }) });
+    if (!r.ok) return true; const j = await r.json(); return j.vetado ? 'vetado' : j.libre !== false; } catch (e) { return true; }
 }
 /** Respaldo: la reserva del cliente también va al servidor, así el negocio la recibe aunque el celular no logre escribir en la nube. */
 export function respaldarCita(t, b, cliente) {

@@ -3,7 +3,7 @@ import { setBrand } from './ui.js';
 
 /* Términos del servicio de Glow para los negocios (salones, barberías, spas, uñas).
    Si cambias el texto, sube VERSION: el registro guarda qué versión aceptó cada dueño. */
-export const VERSION = '2026-12';
+export const VERSION = '2026-12b';
 
 export function render(el) {
   setBrand(null); document.title = 'Términos del servicio · Glow';
@@ -37,13 +37,20 @@ export function render(el) {
     <p>Tu negocio es el responsable de los datos de sus clientes y Glow los trata solo por encargo tuyo, para darte el servicio, conforme a la Ley 81 de 2019 de protección de datos personales. No los vendemos ni los compartimos con otros negocios. Los guardamos en servicios en la nube con acceso restringido a tu negocio y usamos proveedores como Google (Firebase), Cloudflare, WhatsApp y las pasarelas de pago solo para que Glow funcione. Tus clientes pueden ver cómo usas sus datos en tu página de privacidad.</p>
     <p>De ti, como dueño, guardamos tu nombre, correo, teléfono, datos del negocio y tu historial de pagos con Glow, para darte el servicio, facturarte y darte soporte.</p>
 
-    <h3>8. Disponibilidad y responsabilidad</h3>
+    <h3>8. Glow es nuestro: qué puedes hacer y qué no</h3>
+    <p>El programa, el diseño, las pantallas, las animaciones, los dibujos, los textos, las guías, los videos, el nombre y el logo de Glow son de Glow o los usamos con permiso. Mientras tu cuenta esté activa te damos permiso para usarlos solo para atender tu negocio. Ese permiso es personal: no lo puedes vender, alquilar ni pasar a otra persona. Las piezas de terceros y de código abierto que usamos siguen sus propias licencias.</p>
+    <p>Lo que es tuyo sigue siendo tuyo: tu marca, tus fotos, tus precios y los datos de tu negocio.</p>
+    <p>No está permitido, ni a ti ni a nadie a quien le des acceso:</p>
+    <ul style="padding-left:20px;margin:0 0 12px"><li>Copiar, clonar o adaptar el código, el diseño, los textos o las pantallas de Glow, completos o por partes.</li><li>Crear o usar una cuenta, una prueba gratis o el acceso de otro negocio con el fin de hacer un servicio que compita con Glow, o de ayudar a otro a hacerlo.</li><li>Desarmar el programa para sacar su código o su funcionamiento interno, salvo en lo que la ley lo permita.</li><li>Sacar información de Glow con robots u otros programas automáticos, o copiar en masa los negocios, precios o reseñas que aparecen en Glow.</li><li>Quitar los avisos de propiedad, presentar Glow como tuyo o usar su nombre o logo sin permiso escrito.</li><li>Prestar tu acceso a personas que no trabajan en tu negocio, o intentar entrar a datos de otros negocios.</li></ul>
+    <p>Si alguien incumple esta sección podemos suspender su cuenta y tomar las medidas legales que correspondan, incluido pedir que se retire lo copiado y que se paguen los daños. Si la cuenta es de un negocio, antes de cerrarla le avisamos y le entregamos sus datos, salvo que haya un riesgo para otros. Si nos envías una idea para mejorar Glow, podemos usarla sin pagarte por ella.</p>
+
+    <h3>9. Disponibilidad y responsabilidad</h3>
     <p>Trabajamos para que Glow esté siempre disponible, pero puede haber pausas por mantenimiento o fallas de proveedores. Glow no responde por pérdidas indirectas, como ventas o citas perdidas. En cualquier caso, nuestra responsabilidad máxima es lo que nos pagaste en los últimos 3 meses.</p>
 
-    <h3>9. Cambios a estos términos</h3>
+    <h3>10. Cambios a estos términos</h3>
     <p>Si cambiamos algo importante te avisamos por WhatsApp o correo antes de que aplique. Si sigues usando Glow después, aceptas la nueva versión.</p>
 
-    <h3>10. Ley aplicable y contacto</h3>
+    <h3>11. Ley aplicable y contacto</h3>
     <p>Estos términos se rigen por las leyes de la República de Panamá. Para cualquier duda, soporte o reclamo: WhatsApp <a href="https://wa.me/50760029723" target="_blank" rel="noopener noreferrer">+507 6002-9723</a> o <a href="mailto:somosglowapp@gmail.com">somosglowapp@gmail.com</a>.</p>
   </main>`;
 }

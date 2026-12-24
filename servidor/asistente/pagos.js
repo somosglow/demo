@@ -96,6 +96,7 @@ export async function liberarSinPagar(env) {
 export async function apartarCita(req, env) {
   const d = await req.json().catch(() => ({})); const ID = /^[\w-]{3,40}$/; const dur = Math.round(+d.dur);
   if (!ID.test(d.tid || '') || !ID.test(d.quien || '') || !ID.test(d.staffId || '') || !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(d.inicio || '') || !(dur >= 5 && dur <= 720)) return json({ error: 'faltan datos' }, 400);
+  if (d.tel) { const n = await DB.leer(env, `negocios/${d.tid}`).catch(() => null), c = n && await DB.clientePorTel(env, n, String(d.tel).slice(0, 30)).catch(() => null); if (c?.vetado) return json({ libre: false, vetado: true }); } // el negocio pidió que este cliente no reserve solo
   return json({ libre: await DB.apartarHora(env, d.tid, { id: d.quien, staffId: d.staffId, inicio: d.inicio, dur, excl: ID.test(d.excl || '') ? d.excl : '' }) });
 }
 /** POST /diag { donde, codigo, detalle }: errores de la app del cliente (para ver qué falla en cada celular). Solo va al registro. */

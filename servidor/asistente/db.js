@@ -93,6 +93,7 @@ export async function horasLibres(env, tid, sid, fecha, staffId, { dur = 0, excl
   if (s.clase?.cupo) throw new Error('Las clases con cupos se reservan desde el link del negocio');
   const sv = id => svcs.find(x => x.id === id); const deDia = ocup.filter(o => (o.inicio || '').startsWith(fecha) && o.id !== excl && !['cancelada', 'no-show'].includes(o.estado));
   // salas y equipos que pide el servicio: no puede haber más usos a la vez que la cantidad (una clase cuenta una vez)
+  const pausa = its => (its || []).reduce((a, i) => Math.max(a, +sv(i)?.pausa || 0), 0), P0 = pausa([sid]); // minutos que el profesional necesita después del servicio
   const recursoOk = t => (s.recursos || []).every(rid => { const r = (n.recursos || []).find(z => z.id === rid); if (!r) return true;
     const usos = new Set(deDia.filter(o => { const a = toMin(o.inicio.slice(11, 16)); return a < t + D && a + (o.dur || 30) > t && (o.items || []).some(i => (sv(i)?.recursos || []).includes(rid)); }).map(o => sv(o.items?.[0])?.clase ? 'c' + o.items[0] + o.inicio : o.inicio + Math.random()));
     return usos.size < +r.cantidad; });
@@ -103,11 +104,11 @@ export async function horasLibres(env, tid, sid, fecha, staffId, { dur = 0, excl
   for (const m of equipo.filter(m => m.activo !== false && (!staffId || m.id === staffId) && (!m.servicios || !m.servicios.length || m.servicios.includes(sid)))) {
     if ((m.libres || []).includes(fecha)) continue;
     const tramos = (m.horario || n.horario || {})[dia] || [];
-    const ocupado = deDia.filter(o => o.staffId === m.id).map(o => [toMin(o.inicio.slice(11, 16)), toMin(o.inicio.slice(11, 16)) + (o.dur || 30)])
+    const ocupado = deDia.filter(o => o.staffId === m.id).map(o => [toMin(o.inicio.slice(11, 16)), toMin(o.inicio.slice(11, 16)) + (o.dur || 30) + pausa(o.items)])
       .concat(svcs.filter(x => x.clase?.cupo && !x.borrado).flatMap(x => (x.clase.horarios || []).filter(h => +h[0] === dia && h[2] === m.id).map(h => [toMin(h[1]), toMin(h[1]) + (x.dur || 60)])));
     ocupado.push(...(m.bloqueos || []).filter(x => x.fecha === fecha).map(x => [toMin(x.desde), toMin(x.hasta)])); // almuerzo, permiso o cierre temprano que puso el equipo
     for (const [a, b] of tramos) for (let t = toMin(a); t + D <= toMin(b); t += 15) {
-      if (esHoy && t < minAhora) continue; if (ocupado.some(([x, y]) => t < y && t + D > x) || !recursoOk(t)) continue;
+      if (esHoy && t < minAhora) continue; if (ocupado.some(([x, y]) => t < y && t + D + P0 > x) || !recursoOk(t)) continue;
       out.push({ hora: hhmm(t), profesional_id: m.id, profesional: String(m.nombre).split(' ')[0] });
     }
   }
@@ -126,9 +127,9 @@ export async function clientePorTel(env, n, tel) {
   const formas = [...new Set([String(tel).trim(), ...formasTel(tel)])].slice(0, 30);
   const j = await api(env, `${base(env)}/negocios/${n.id}:runQuery`, { method: 'POST', body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'clients' }],
     where: { fieldFilter: { field: { fieldPath: 'tel' }, op: 'IN', value: aFS(formas) } }, limit: 5 } }) });
-  const c = (j || []).filter(x => x.document).map(x => doc(x.document))[0]; if (c) return c;
+  const cs = (j || []).filter(x => x.document).map(x => doc(x.document)), c = cs.find(x => !x.unidoA); if (c) return cs.some(x => x.vetado && !x.unidoA) ? { ...c, vetado: true } : c; // unidoA: ficha repetida que ya se unió a otra
   if (!n.pais || n.pais === 'PA') return null;
-  return (await lista(env, `negocios/${n.id}/clients`)).find(x => dig(x.tel) === dig(tel)) || null;
+  return (await lista(env, `negocios/${n.id}/clients`)).find(x => !x.unidoA && dig(x.tel) === dig(tel)) || null;
 }
 
 /* Candado de horas: evita que dos personas tomen la misma hora en el mismo segundo.
@@ -149,6 +150,7 @@ export async function apartarHora(env, tid, { id, staffId, inicio, dur, excl = '
 }
 
 export async function crearCita(env, n, { servicio_id, profesional_id, inicio, nombre, telefono, origen, nota }) {
+  if ((await clientePorTel(env, n, telefono).catch(() => null))?.vetado) return { error: 'Este cliente no puede agendar por este medio. Dile con amabilidad que el equipo del negocio le ayuda con su cita y pásale la conversación a una persona.' };
   const libres = await horasLibres(env, n.id, servicio_id, inicio.slice(0, 10), profesional_id);
   if (!libres.some(h => h.hora === inicio.slice(11, 16))) return { error: 'Esa hora ya no está libre. Ofrece otras.' };
   const s = await leer(env, `negocios/${n.id}/services/${servicio_id}`);
