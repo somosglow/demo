@@ -37,7 +37,9 @@
   /** Adorna la pantalla. op: { tipo: 'landing'|'hub'|'cliente'|'panel', color, color2, oscuro } */
   function poner(op) {
     var id = [op.tipo, op.color, op.color2].join(); if (luces && luces.dataset.id === id) return; quitar(); if (!modo) return; estilo(); H.classList.add('navidad');
-    var c1 = op.color || '#FF7A59', c2 = op.color2 || '#FFB547', panel = op.tipo === 'panel', claro = panel || op.tipo === 'claro', col = [c1, claro ? '#FF9A3D' : '#FFE3B0', c2];
+    /* un bombillo negro o gris parece quemado: si el color del negocio es muy oscuro, esa luz va en ámbar */
+    var luz = function (h, si) { var m = /^#([0-9a-f]{6})$/i.exec(h || ''); if (!m) return si; var n = parseInt(m[1], 16); return Math.max(n >> 16, n >> 8 & 255, n & 255) < 120 ? si : h; };
+    var c1 = luz(op.color, op.color ? '#FFB547' : '#FF7A59'), c2 = luz(op.color2, '#FFB547'), panel = op.tipo === 'panel', claro = panel || op.tipo === 'claro', col = [c1, claro ? '#FF9A3D' : '#FFE3B0', c2];
     luces = D.createElement('div'); luces.className = 'nv-l' + (panel ? ' nv-p' : ''); luces.dataset.id = id; luces.setAttribute('aria-hidden', 'true'); luces.style.top = panel ? '0' : '63px'; D.body.appendChild(luces);
     var g = { colores: col, cable: claro ? 'rgba(90,60,40,.55)' : 'rgba(255,235,210,.4)' }; guirnalda(luces, g); var w0 = innerWidth, este = luces; addEventListener('resize', function () { if (este === luces && Math.abs(innerWidth - w0) > 30) { w0 = innerWidth; guirnalda(este, g); } });
     nevar({ colores: claro ? [c2, c1] : ['#FFF6EA', '#FFE3B0', c2], alfa: claro ? .5 : .75, segundos: op.tipo === 'landing' ? 0 : panel ? 9 : 14, hasta: op.tipo === 'landing' ? .9 : 0 });
