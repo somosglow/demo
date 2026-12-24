@@ -51,7 +51,7 @@ function estilo(luzC, modo = 'mapa') {
   const ln = { 'line-cap': 'round', 'line-join': 'round' }, tx = (tam, peso = 'Regular') => ({ 'text-field': nom, 'text-font': [`Noto Sans ${peso}`], 'text-size': tam });
   const calle = (id, k, w, col, min, bor = c.o) => [L(id + '-o', 'line', 'transportation', { minzoom: min, filter: via(...k), layout: ln, paint: { 'line-color': bor, 'line-opacity': sat ? 0 : 1, 'line-width': anc(...w.map((x, i) => i % 2 ? x + (x > 3 ? 2 : 1) : x)) } }), L(id, 'line', 'transportation', { minzoom: min, filter: via(...k), layout: ln, paint: { 'line-color': col, 'line-opacity': sat ? .5 : 1, 'line-width': anc(...w.map((x, i) => i % 2 && sat ? x * .6 : x)) } })];
   const min = calle('menor', ['minor', 'service'], [12.5, .4, 14, 2, 16, 6, 18, 16], c.c, 12.5), med = calle('media', ['tertiary', 'secondary'], [9, .5, 12, 1.6, 14, 4, 16, 10, 18, 24], c.c, 9), may = calle('avenida', ['primary', 'trunk'], [7, .7, 11, 2, 14, 5.5, 16, 13, 18, 30], c.m, 7, c.mo), aut = calle('autopista', ['motorway'], [5, .8, 10, 2.4, 14, 6.5, 16, 14, 18, 32], c.x, 5, c.xo);
-  return { version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', sources: { [f]: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' }, marca: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }, radio: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }, sat: { type: 'raster', tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'], tileSize: 256, maxzoom: 14 } },
+  return { version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', sources: { [f]: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' }, marca: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }, radio: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }, guia: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }, sat: { type: 'raster', tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'], tileSize: 256, maxzoom: 14 } },
     layers: [
       { id: 'fondo', type: 'background', paint: { 'background-color': c.t } },
       { id: 'sat', type: 'raster', source: 'sat', layout: ver(sat), paint: { 'raster-saturation': .12, 'raster-contrast': .08, 'raster-brightness-min': .06 } },
@@ -64,8 +64,10 @@ function estilo(luzC, modo = 'mapa') {
       L('sendero', 'line', 'transportation', { minzoom: 15, filter: via('path', 'pedestrian'), layout: ln, paint: { 'line-color': c.m, 'line-width': anc(15, 1, 18, 5), 'line-dasharray': [1, 1.6] } }),
       min[0], med[0], may[0], aut[0], min[1], med[1], may[1], aut[1],
       L('tren', 'line', 'transportation', { minzoom: 12, filter: ['match', ['get', 'class'], ['rail', 'transit'], true, false], paint: { 'line-color': c.na, 'line-opacity': .55, 'line-width': anc(12, 1, 16, 3), 'line-dasharray': [3, 1.5] } }),
-      { id: 'radio-r', type: 'fill', source: 'radio', paint: { 'fill-color': '#FF7A59', 'fill-opacity': .05 } },
+      { id: 'radio-r', type: 'fill', source: 'radio', paint: { 'fill-color': '#FF7A59', 'fill-opacity': 0 } },
       { id: 'radio-l', type: 'line', source: 'radio', paint: { 'line-color': '#FF7A59', 'line-width': 1.6, 'line-dasharray': [2, 2], 'line-opacity': .8 } },
+      { id: 'guia-b', type: 'line', source: 'guia', layout: ln, paint: { 'line-color': '#FFFFFF', 'line-width': 9, 'line-opacity': .9 } },
+      { id: 'guia-l', type: 'line', source: 'guia', layout: ln, paint: { 'line-color': '#FF7A59', 'line-width': 5, 'line-dasharray': [.2, 1.8] } },
       L('frontera', 'line', 'boundary', { filter: ['all', ['<=', ['get', 'admin_level'], 4], ['!=', ['get', 'maritime'], 1]], paint: { 'line-color': c.n, 'line-opacity': .25, 'line-width': 1, 'line-dasharray': [3, 2] } }),
       L('n-calle', 'symbol', 'transportation_name', { minzoom: 13.5, filter: ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary', 'tertiary'], true, false], layout: { ...tx(['interpolate', ['linear'], ['zoom'], 13.5, 10.5, 17, 14]), 'symbol-placement': 'line', 'symbol-spacing': 320 }, paint: { 'text-color': c.n, 'text-halo-color': c.h, 'text-halo-width': 1.4, 'text-opacity': .85 } }),
       L('n-calle2', 'symbol', 'transportation_name', { minzoom: 15.6, filter: ['==', ['get', 'class'], 'minor'], layout: { ...tx(11.5), 'symbol-placement': 'line', 'symbol-spacing': 280 }, paint: { 'text-color': c.n, 'text-halo-color': c.h, 'text-halo-width': 1.3, 'text-opacity': .75 } }),
@@ -86,13 +88,13 @@ export async function mapaVivo(cont, o = {}) {
   if (!puede() || navigator.onLine === false) return respaldo();
   cont.innerHTML = '<div class="mg-cargando"><span><span class="mg-spin"></span>Abriendo el mapa…</span></div>'; cont.classList.add('mg', 'mv');
   /* la vista previa espera a estar en pantalla para no gastar datos ni batería */
-  let vivo = true, impl = null; const mango = { volar: t => impl?.volar(t), quitar: () => { vivo = false; impl?.quitar(); } };
+  let vivo = true, impl = null; const mango = { volar: t => impl?.volar(t), guiar: t => impl?.guiar ? impl.guiar(t) : false, quitar: () => { vivo = false; impl?.quitar(); } };
   const montar = async () => { let r = null; try { r = await armar(cont, o, cargarLib); } catch (e) { console.warn('mapa', e.message); r = vivo ? await respaldo() : null; } impl = r; if (!vivo) impl?.quitar(); };
   if (o.estatico && 'IntersectionObserver' in window) { const io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { io.disconnect(); if (vivo) montar(); } }, { rootMargin: '250px' }); io.observe(cont); } else await montar();
   return mango;
 }
 
-async function armar(cont, { negocios = [], centro = [8.983, -79.52], zoom = 12.5, yo = null, radioKm = 0, onElegir = null, estatico = false, vista = null }, lib) {
+async function armar(cont, { negocios = [], centro = [8.983, -79.52], zoom = 12.5, yo = null, radioKm = 0, onElegir = null, onGuia = null, estatico = false, vista = null }, lib) {
   const M = await lib(), quieto = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const ps = negocios.map((x, i) => { const g = S.geoDe(x.t), r = nota(x.t)[0]; return { ...x, i, ll: [g[1], g[0]], r }; });
   /* abre como un mapa de calles normal, a todo color; satélite y 3D están a un toque y se recuerdan */
@@ -141,11 +143,53 @@ async function armar(cont, { negocios = [], centro = [8.983, -79.52], zoom = 12.
   pines(true); map.on('zoom', () => pines()); map.on('idle', pintarEdificio);
   const br = cont.querySelector('.mg-brujula'); map.on('rotate', () => { if (br) br.firstChild.style.transform = `rotate(${-map.getBearing()}deg)`; }); if (br) br.onclick = () => map.easeTo({ bearing: 0, duration: 600 });
 
-  function volar(t, extra = {}) { const p = ps.find(x => x.t === t); if (!p) return; const cambia = sel !== t; sel = t; if (cambia) pines(true); const m = { center: p.ll, zoom: Math.max(map.getZoom(), 16.2), pitch: inc(60), bearing: modo === '3d' ? map.getBearing() + (cambia ? 22 : 0) : 0, offset: cont.clientHeight > 560 ? [0, -60] : [0, 0], duration: 1700, essential: true, ...extra }; quieto ? map.jumpTo(m) : map.flyTo(m); }
+  function volar(t, extra = {}) { const p = ps.find(x => x.t === t); if (!p) return; const cambia = sel !== t; sel = t; if (cambia) pines(true); const m = { center: p.ll, zoom: Math.max(map.getZoom(), 16.2), pitch: modo === 'mapa' ? 34 : inc(60), bearing: modo === '3d' ? map.getBearing() + (cambia ? 22 : 0) : 0, offset: cont.clientHeight > 560 ? [0, -60] : [0, 0], duration: 1700, essential: true, ...extra }; quieto ? map.jumpTo(m) : map.flyTo(m); }
   /* recorrido: la cámara visita los negocios uno por uno; se detiene al tocar */
   let tour = 0; const bt = cont.querySelector('[data-z=tour]');
   const parar = () => { if (!tour) return; clearTimeout(tour); tour = 0; if (bt) { bt.textContent = '▶ Recorrido'; bt.classList.remove('on'); } };
   const seguir = i => { if (i >= Math.min(ps.length, 12)) return parar(); const p = ps[i]; volar(p.t, { zoom: 16.6, duration: 2600, ...(modo === '3d' ? { bearing: map.getBearing() + 35 } : {}) }); onElegir && onElegir(p.t, p.d); tour = setTimeout(() => seguir(i + 1), 4600); };
+
+  /* ---------- llévame: la cámara va contigo ----------
+     Tu ubicación se queda en el celular: no se guarda ni se envía. La línea punteada es en línea recta; para indicaciones por calle y con voz está el botón de Waze. */
+  let g = null; const RAD = Math.PI / 180;
+  const metros = (a, b) => Math.hypot((b[0] - a[0]) * 111320 * Math.cos(a[1] * RAD), (b[1] - a[1]) * 110570), rumboA = (a, b) => (Math.atan2((b[0] - a[0]) * Math.cos(a[1] * RAD), b[1] - a[1]) / RAD + 360) % 360, giro = (a, b) => ((b - a + 540) % 360) - 180;
+  const largo = m => m < 950 ? Math.max(10, Math.round(m / 10) * 10) + ' m' : (m / 1000).toFixed(m < 9950 ? 1 : 0) + ' km';
+  function lineaGuia() { map.getSource('guia')?.setData(g?.v ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [g.v.ll, g.d] } } : { type: 'FeatureCollection', features: [] }); }
+  function guiar(t) {
+    const p = ps.find(x => x.t === t); if (!p || !navigator.geolocation) return false; parar(); terminar();
+    const el = document.createElement('div'); el.className = 'mv-flecha'; el.innerHTML = '<svg viewBox="0 0 48 48" width="52" height="52" aria-hidden="true"><path d="M24 4 41 42 24 33 7 42Z" fill="#FF7A59" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg>';
+    const ui = document.createElement('div'); ui.className = 'mv-guia'; ui.innerHTML = `<div class="mv-gt"><span class="mv-gd" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 3 19 20 12 16 5 20Z" fill="currentColor"/></svg></span><div class="g"><b data-gm>Buscando tu ubicación…</b><small>${esc(p.t.nombre)}</small></div><button data-gx aria-label="Terminar">✕</button></div>
+      <div class="mv-gb"><span class="mv-gv" hidden><b>0</b>km/h</span><span class="mv-gc" hidden></span><button data-gr hidden>Volver a mí</button><a target="_blank" rel="noopener" href="https://waze.com/ul?ll=${p.ll[1]},${p.ll[0]}&navigate=yes">Con voz en Waze</a></div>`;
+    cont.append(ui); cont.classList.add('guiando'); onGuia && onGuia(true); sel = p.t; pines(true);
+    g = { t, d: p.ll, ui, m: new M.Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'map' }), p: null, v: null, z: 17, ult: 0, sin: 0, llego: false };
+    ui.onclick = e => { e.stopPropagation(); if (e.target.closest('[data-gx]')) terminar(true); if (e.target.closest('[data-gr]')) { g.sin = 0; ui.querySelector('[data-gr]').hidden = true; } };
+    g.w = navigator.geolocation.watchPosition(x => g && fijo(x.coords), e => { if (!g || g.p) return; ui.querySelector('[data-gm]').textContent = e.code === 1 ? 'Activa tu ubicación para guiarte' : 'No encuentro tu ubicación'; }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
+    navigator.wakeLock?.request('screen').then(l => { if (g) g.luz = l; else l.release(); }).catch(() => {}); return true;
+  }
+  function fijo(c) {
+    const ll = [c.longitude, c.latitude], vel = c.speed > 0 ? c.speed * 3.6 : 0, mueve = g.p ? metros(g.p.ll, ll) : 0; let r = g.p ? g.p.r : rumboA(ll, g.d); // al empezar, mira hacia el negocio
+    if (c.heading != null && !isNaN(c.heading) && vel > 3) r = c.heading; else if (mueve > 8) r = rumboA(g.p.ll, ll); else if (g.p && mueve < 3 && vel < 2) ll.splice(0, 2, ...g.p.ll); // quieto: el GPS tiembla, la flecha no
+    const primera = !g.p; g.p = { ll, r, vel }; g.z = vel > 70 ? 15.4 : vel > 40 ? 16.1 : vel > 15 ? 16.7 : 17.3; // más rápido, más lejos se ve
+    if (primera) { g.v = { ll: [...ll], r }; g.m.setLngLat(ll).setRotation(r).addTo(map); g.sin = performance.now() + (quieto ? 0 : 1900); map.flyTo({ center: ll, zoom: g.z, pitch: 60, bearing: r, offset: [0, cont.clientHeight * .16], duration: quieto ? 0 : 1800, essential: true }); g.raf = requestAnimationFrame(cuadro); lineaGuia(); }
+    const dist = metros(ll, g.d), q = k => g.ui.querySelector(k); q('[data-gm]').textContent = dist < 60 ? 'Llegaste' : largo(dist) + ' en línea recta'; q('.mv-gv').hidden = vel < 4; q('.mv-gv b').textContent = Math.round(vel); if (dist < 60 && !g.llego) { g.llego = true; g.ui.classList.add('llego'); navigator.vibrate?.(60); } if (dist > 120) { g.llego = false; g.ui.classList.remove('llego'); }
+    try { const o = map.project(ll), f = map.queryRenderedFeatures([[o.x - 90, o.y - 90], [o.x + 90, o.y + 90]], { layers: ['n-calle', 'n-calle2'] })[0], n = f && (f.properties['name:es'] || f.properties.name); q('.mv-gc').hidden = !n; if (n) q('.mv-gc').textContent = n; } catch (e) {}
+  }
+  function cuadro(ts) {
+    if (!g) return; g.raf = requestAnimationFrame(cuadro); const dt = Math.min(.1, (ts - (g.ult || ts)) / 1000); g.ult = ts; if (document.hidden || !g.p) return;
+    const k = quieto ? 1 : 1 - Math.exp(-dt * 2.6), v = g.v, dr = giro(v.r, g.p.r), lejos = metros(v.ll, g.p.ll); const libre = performance.now() > g.sin, dz = g.z - map.getZoom();
+    if (lejos > 400) v.ll = [...g.p.ll]; else if (lejos > .15) v.ll = [v.ll[0] + (g.p.ll[0] - v.ll[0]) * k, v.ll[1] + (g.p.ll[1] - v.ll[1]) * k]; v.r = (v.r + dr * k + 360) % 360;
+    if (lejos > .15 || Math.abs(dr) > .2) { g.m.setLngLat(v.ll).setRotation(v.r); if (ts - (g.ln || 0) > 250) { g.ln = ts; lineaGuia(); } }
+    const b = giro(map.getBearing(), rumboA(v.ll, g.d)); g.ui.querySelector('.mv-gd').style.transform = `rotate(${b.toFixed(0)}deg)`;
+    const br = g.ui.querySelector('[data-gr]'); if (!libre) return; if (!br.hidden) br.hidden = true;
+    if (lejos > .15 || Math.abs(giro(map.getBearing(), v.r)) > .3 || Math.abs(dz) > .02 || Math.abs(map.getPitch() - 60) > .5 || g.vuelve) { g.vuelve = false; const kz = quieto ? 1 : 1 - Math.exp(-dt * 1.4), z = map.getZoom() + dz * kz, pi = map.getPitch() + (60 - map.getPitch()) * kz, be = map.getBearing() + giro(map.getBearing(), v.r) * k; map.easeTo({ center: v.ll, zoom: z, pitch: pi, bearing: be, offset: [0, cont.clientHeight * .16], duration: 0, animate: false }); }
+  }
+  /* si mueves el mapa con el dedo, espera 8 segundos y vuelve a ti */
+  const suelta = e => { if (!g?.p || !e.originalEvent) return; g.sin = performance.now() + 8000; g.vuelve = true; g.ui.querySelector('[data-gr]').hidden = false; };
+  if (!estatico) ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'].forEach(k => map.on(k, suelta));
+  function terminar(vuelve) { if (!g) return; const t = g.t; navigator.geolocation.clearWatch(g.w); cancelAnimationFrame(g.raf); g.luz?.release?.().catch?.(() => {}); g.m.remove(); g.ui.remove(); g = null; cont.classList.remove('guiando'); lineaGuia(); onGuia && onGuia(false); if (vuelve) volar(t); }
+  /* al acercarte el mapa se inclina y al alejarte se endereza, sin que tengas que tocar nada */
+  const inclina = () => { if (estatico || g || tour || quieto || modo === 'satelite' || map.isMoving()) return; const z = map.getZoom(), p = modo === '3d' ? 58 : Math.max(0, Math.min(42, (z - 14.8) * 24)); if (Math.abs(map.getPitch() - p) > 4 && !inclina.manual) map.easeTo({ pitch: p, duration: 500 }); };
+  if (!estatico) { map.on('pitchstart', e => { if (e.originalEvent) inclina.manual = true; }); map.on('zoomend', e => { if (e.originalEvent) setTimeout(inclina, 60); }); }
 
   /* ---------- entrada de cámara ---------- */
   const vela = cont.querySelector('.mv-vela'); vela.classList.add('fuera'); setTimeout(() => vela.remove(), 700);
@@ -156,13 +200,13 @@ async function armar(cont, { negocios = [], centro = [8.983, -79.52], zoom = 12.
 
   function cambiarLuz() { const lista = ['dia', 'atardecer', 'noche', 'amanecer'], k = lista[(lista.indexOf(mom) + 1) % 4]; elegido = k === 'dia' ? null : k; mom = k; try { elegido ? localStorage.setItem('glow.mapaLuz', k) : localStorage.removeItem('glow.mapaLuz'); } catch (e) {}
     repintar(); }
-  function repintar() { map.setStyle(estilo(COLOR[mom], modo), { diff: true }); const l = () => { luz(); radio(); pintarEdificio(); }; map.isStyleLoaded() ? l() : map.once('styledata', l); }
-  function cambiarModo(k) { if (k === modo) return; modo = k; cont.dataset.modo = k; try { localStorage.setItem('glow.mapaModo', k); } catch (e) {} cont.querySelectorAll('[data-modo]').forEach(b => b.setAttribute('aria-pressed', b.dataset.modo === k)); cont.querySelector('.mg-attr').textContent = k === 'satelite' ? CREDITO.satelite : CREDITO.calles; repintar();
-    map.easeTo({ pitch: inc(58), bearing: inc(-16), ...(k === '3d' && map.getZoom() < 14.6 ? { zoom: 15 } : {}), duration: quieto ? 0 : 900 }); }
+  function repintar() { map.setStyle(estilo(COLOR[mom], modo), { diff: true }); const l = () => { luz(); radio(); pintarEdificio(); lineaGuia(); }; map.isStyleLoaded() ? l() : map.once('styledata', l); }
+  function cambiarModo(k) { if (k === modo) return; modo = k; inclina.manual = false; cont.dataset.modo = k; try { localStorage.setItem('glow.mapaModo', k); } catch (e) {} cont.querySelectorAll('[data-modo]').forEach(b => b.setAttribute('aria-pressed', b.dataset.modo === k)); cont.querySelector('.mg-attr').textContent = k === 'satelite' ? CREDITO.satelite : CREDITO.calles; repintar();
+    if (g) return; map.easeTo({ pitch: inc(58), bearing: inc(-16), ...(k === '3d' && map.getZoom() < 14.6 ? { zoom: 15 } : {}), duration: quieto ? 0 : 900 }); }
   if (!estatico) { cont.addEventListener('click', e => { const md = e.target.closest('[data-modo]'); if (md && md !== cont) return cambiarModo(md.dataset.modo); const b = e.target.closest('[data-z]'); if (!b) return; const k = b.dataset.z; if (k === 'tour') return tour ? parar() : (b.textContent = '■ Detener', b.classList.add('on'), seguir(0)); parar();
     if (k === 'luz') return cambiarLuz();
     if (k === 'yo') return yo ? map.flyTo({ center: [yo[1], yo[0]], zoom: 15.5, pitch: inc(55), duration: 1400 }) : map.flyTo({ center: [centro[1], centro[0]], zoom: 14, pitch: inc(55), duration: 1400 });
-    map.easeTo({ zoom: map.getZoom() + +k, duration: 300 }); }); map.on('dragstart', parar); map.on('wheel', parar); }
+    if (g) { g.sin = performance.now() + 8000; g.vuelve = true; } const z2 = Math.max(5, Math.min(19, Math.round((map.getZoom() + +k) * 2) / 2)); map.easeTo({ zoom: z2, ...(modo === 'satelite' || g || inclina.manual ? {} : { pitch: modo === '3d' ? 58 : Math.max(0, Math.min(42, (z2 - 14.8) * 24)) }), duration: quieto ? 0 : 420, easing: t => 1 - (1 - t) ** 3 }); }); map.on('dragstart', parar); map.on('wheel', parar); }
   const ro = new ResizeObserver(() => map.resize()); ro.observe(cont);
-  return { map, volar: t => volar(t), quitar: () => { parar(); ro.disconnect(); marcas.forEach(m => m.remove()); try { map.remove(); } catch (e) {} } };
+  return { map, volar: t => { if (!g) volar(t); }, guiar, quitar: () => { parar(); terminar(); ro.disconnect(); marcas.forEach(m => m.remove()); try { map.remove(); } catch (e) {} } };
 }

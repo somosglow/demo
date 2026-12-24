@@ -1141,3 +1141,14 @@ button.switch{border:0;padding:0;cursor:pointer;flex:none}.switch.on{background:
 .mp-full .mv .mv-luz{bottom:360px}.mv:not([data-modo="3d"]) [data-z=luz]{display:none!important}@media(max-width:640px){.mv-modos{bottom:296px}.mp-full .mv .mv-luz{bottom:354px}}
 .mv .mg-attr{max-width:min(76vw,560px)}
 .mp-full .mv>.mg-ctrl{bottom:306px}@media(max-width:640px){.mp-full .mv .mg-attr{bottom:262px}}
+
+/* llévame: el mapa va contigo */
+.mp-top,.mp-top2,.mp-cards{transition:transform .5s cubic-bezier(.2,.9,.25,1),opacity .3s}.mp-full.guia .mp-top,.mp-full.guia .mp-top2{transform:translateY(-200px);opacity:0;pointer-events:none}.mp-full.guia .mp-cards{transform:translateY(120%);opacity:0;pointer-events:none}
+.guiando .mv-luz,.guiando .mg-brujula{display:none!important}.mp-full.guia .mv .mv-modos,.mp-full.guia .mv>.mg-ctrl{bottom:calc(92px + env(safe-area-inset-bottom))}.mp-full.guia .mv .mg-attr{bottom:4px;top:auto}
+.mp-map.mv>.mv-guia{height:auto}.mv-guia{position:absolute;inset:0;z-index:6;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 12px calc(22px + env(safe-area-inset-bottom));height:100%!important}.mv-guia>*{pointer-events:auto}
+.mv-gt{display:flex;align-items:center;gap:14px;padding:14px;border-radius:22px;background:#3A1512;color:#FBF4E8;box-shadow:0 16px 34px -14px rgba(0,0,0,.6);animation:mv-baja .5s cubic-bezier(.2,.9,.25,1.1) both}@keyframes mv-baja{from{transform:translateY(-120%)}}.mv-gt b{display:block;font-size:20px;line-height:1.15;color:#fff}.mv-gt small{font-size:13.5px;color:#EBD9C9}.mv-gt button{width:44px;height:44px;flex:none;border:0;border-radius:14px;background:rgba(251,244,232,.14);color:#fff;font-size:17px;cursor:pointer}.mv-gd{flex:none;width:50px;height:50px;border-radius:16px;display:grid;place-items:center;background:#FF7A59;color:#17120D}.mv-gd svg{display:block}.llego .mv-gt{background:#17603F}
+.mv-gb{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.mv-gb>*{min-height:46px;display:flex;align-items:center;padding:0 15px;border:0;border-radius:15px;background:#fff;color:#17140F;font:inherit;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 10px 24px -12px rgba(0,0,0,.5);cursor:pointer}.mv-gb>[hidden]{display:none}.mv-gb [data-gr]{background:#FF7A59}.mv-gv{gap:4px;font-size:12px!important}.mv-gv b{font-size:19px}.mv-gb a{margin-left:auto}
+.mv-flecha svg{display:block;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35))}
+.mv-m .mg-pin{animation:mv-cae .5s cubic-bezier(.34,1.6,.5,1) both}@keyframes mv-cae{from{translate:0 -26px;opacity:0;scale:.7}}.mv-m .mg-pin.sel{scale:1.14}
+@media(prefers-reduced-motion:reduce){.mv-m .mg-pin,.mv-gt{animation:none}}
+.guiando .mr-yo{display:none}
