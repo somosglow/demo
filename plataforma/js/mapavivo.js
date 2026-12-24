@@ -128,6 +128,8 @@ async function armar(cont, { negocios = [], centro = [8.983, -79.52], zoom = 12.
       for (const f of map.querySourceFeatures('openmaptiles', { sourceLayer: 'building' })) { const g = f.geometry, pol = (g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []).filter(c => dentro(c[0], p.ll)); if (pol.length) { fs = [{ type: 'Feature', properties: { color: p.t.color, alto: f.properties.render_height || 5 }, geometry: { type: 'MultiPolygon', coordinates: pol } }]; break; } } }
     src.setData({ type: 'FeatureCollection', features: fs });
   }
+  /* la foto de satélite gratis tiene 10 m de detalle: más cerca se ve borrosa, así que ahí termina el acercamiento */
+  const tope = () => map.setMaxZoom(modo === 'satelite' ? TOPE_SAT : 19); const TOPE_SAT = 13.8; tope();
   luz(); radio();
 
   /* ---------- pines: se agrupan según el zoom ---------- */
@@ -160,7 +162,7 @@ async function armar(cont, { negocios = [], centro = [8.983, -79.52], zoom = 12.
   const seguir = i => { if (i >= Math.min(ps.length, 12)) return parar(); const p = ps[i]; volar(p.t, { zoom: 16.6, duration: 2600, ...(modo === '3d' ? { bearing: map.getBearing() + 35 } : {}) }); onElegir && onElegir(p.t, p.d); tour = setTimeout(() => seguir(i + 1), 4600); };
 
   /* ---------- llévame (navegar.js) y tu ubicación, siempre visible ---------- */
-  let uP = null; const nav = estatico ? null : crearGuia({ map, M, cont, quieto, onGuia: on => { onGuia && onGuia(on); if (yoM) yoM.getElement().style.display = on ? 'none' : ''; }, elige: p => { parar(); sel = p.t; pines(true); }, vuelve: t => volar(t), ultima: () => uP });
+  let uP = null; const nav = estatico ? null : crearGuia({ map, M, cont, quieto, onGuia: on => { onGuia && onGuia(on); if (on && modo === 'satelite') cambiarModo('mapa'); /* para guiar hacen falta las calles de cerca */ if (yoM) yoM.getElement().style.display = on ? 'none' : ''; }, elige: p => { parar(); sel = p.t; pines(true); }, vuelve: t => volar(t), ultima: () => uP });
   const guiar = t => { const p = ps.find(x => x.t === t); return p ? nav.guiar(p) : false; };
   let yoW = null, avisado = false; if (!estatico && navigator.geolocation) yoW = navigator.geolocation.watchPosition(x => { uP = x; const c = x.coords; yo = [c.latitude, c.longitude]; ponYo(); if (!avisado) { avisado = true; radio(); onYo && onYo(yo); } }, () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
   /* al acercarte el mapa se inclina y al alejarte se endereza, sin que tengas que tocar nada */
@@ -177,7 +179,7 @@ async function armar(cont, { negocios = [], centro = [8.983, -79.52], zoom = 12.
   function cambiarLuz() { const lista = ['dia', 'atardecer', 'noche', 'amanecer'], k = lista[(lista.indexOf(mom) + 1) % 4]; elegido = k === 'dia' ? null : k; mom = k; try { elegido ? localStorage.setItem('glow.mapaLuz', k) : localStorage.removeItem('glow.mapaLuz'); } catch (e) {}
     repintar(); }
   function repintar() { map.setStyle(estilo(COLOR[mom], modo), { diff: true }); const l = () => { luz(); radio(); pintarEdificio(); nav?.linea(); }; map.isStyleLoaded() ? l() : map.once('styledata', l); }
-  function cambiarModo(k) { if (k === modo) return; modo = k; inclina.manual = false; cont.dataset.modo = k; try { localStorage.setItem('glow.mapaModo', k); } catch (e) {} cont.querySelectorAll('[data-modo]').forEach(b => b.setAttribute('aria-pressed', b.dataset.modo === k)); cont.querySelector('.mg-attr').textContent = k === 'satelite' ? CREDITO.satelite : CREDITO.calles; repintar();
+  function cambiarModo(k) { if (k === modo) return; modo = k; inclina.manual = false; cont.dataset.modo = k; try { localStorage.setItem('glow.mapaModo', k); } catch (e) {} cont.querySelectorAll('[data-modo]').forEach(b => b.setAttribute('aria-pressed', b.dataset.modo === k)); cont.querySelector('.mg-attr').textContent = k === 'satelite' ? CREDITO.satelite : CREDITO.calles; tope(); repintar();
     if (nav?.activa) return; map.easeTo({ pitch: inc(58), bearing: inc(-16), ...(k === '3d' && map.getZoom() < 14.6 ? { zoom: 15 } : {}), duration: quieto ? 0 : 900 }); }
   if (!estatico) { cont.addEventListener('click', e => { const md = e.target.closest('[data-modo]'); if (md && md !== cont) return cambiarModo(md.dataset.modo); const b = e.target.closest('[data-z]'); if (!b) return; const k = b.dataset.z; if (k === 'tour') return tour ? parar() : (b.textContent = '■ Detener', b.classList.add('on'), seguir(0)); parar();
     if (k === 'luz') return cambiarLuz();

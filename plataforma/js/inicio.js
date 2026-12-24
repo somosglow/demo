@@ -249,7 +249,7 @@ export function render(el) {
     /* si hay pocos negocios cerca, amplía el radio solo (y lo avisa); "Todo Panamá" muestra todos */
     const real = (a, b) => !!a.t.demo - !!b.t.demo || a.d - b.d, enCat = r => MK.visibles().filter(t => (st.cat === 'todos' || t.tipo === st.cat)).map(t => ({ t, d: S.km(yo, S.geoDe(t)) })).filter(x => x.d <= r).sort(real);
     let lista = enCat(st.radio), radioV = st.radio, aviso = ''; const n0 = lista.length;
-    if (radioV >= MK.TODO) modo = 'pais'; if (modo === 'cerca' && lista.length < 5) { for (const r of [25, 50, 120]) { const l2 = enCat(r); if (l2.length > lista.length) { lista = l2; radioV = r; } if (l2.length >= 5) break; } if (radioV !== st.radio) aviso = `Solo ${n0} a ${st.radio} km · te muestro hasta ${radioV} km`; }
+    if (radioV >= MK.TODO) modo = 'pais'; if (modo === 'cerca' && lista.length < 5) { for (const r of [25, 50, 120]) { const l2 = enCat(r); if (l2.length > lista.length) { lista = l2; radioV = r; } if (l2.length >= 5) break; } if (radioV !== st.radio) aviso = `${n0 ? `Solo ${n0}` : 'Nada'} a ${st.radio} km. Te muestro hasta ${radioV} km`; }
     if (modo === 'pais') { lista = enCat(1e9); radioV = 0; }
     lista.forEach(x => { x.dest = MK.destacado(x.t); x.ab = !!MK.abierto(x.t)?.si; const w = !x.t.demo && (x.t.whatsapp || x.t.tel); x.avisar = w ? wa(w, `Hola, voy en camino a ${x.t.nombre}.`) : ''; });
     const FM = { abierto: x => x.ab, promo: x => MK.promos(x.t).length, sellos: x => S.daSellos(x.t), fav: x => M.esFav(x.t.id) };
@@ -267,7 +267,9 @@ export function render(el) {
       const ok = new Set(l); cards.querySelectorAll('.mp-card[data-i]').forEach(c => c.hidden = !ok.has(lista[+c.dataset.i])); v.querySelector('.mp-nada').hidden = !!l.length;
       v.querySelector('#mp-n').textContent = `${l.length} negocio${l.length === 1 ? '' : 's'}`; if (l[0]) marcar(lista.indexOf(l[0])); if (mover) { quietoSc = performance.now() + 700; cards.scrollLeft = 0; m?.filtrar?.(l.map(x => x.t)); }
     }; let tq = null, quietoSc = 0, sucio = false; v.querySelector('#mp-q').oninput = e => { st.mq = e.target.value; clearTimeout(tq); tq = setTimeout(filtrar, 260); }; v.querySelector('#mp-q').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
-    const cerrar = () => { clearTimeout(tq); m && m.quitar(); svg && svg(); v.remove(); document.body.style.overflow = ''; v._pop && removeEventListener('popstate', v._pop); if (sucio && el.isConnected) { sucio = false; pinta(); } };
+    /* los controles del mapa siempre quedan justo encima de las tarjetas, midan lo que midan */
+    const alto = new ResizeObserver(() => v.style.setProperty('--hc', cards.offsetHeight + 'px')); alto.observe(cards);
+    const cerrar = () => { alto.disconnect(); clearTimeout(tq); m && m.quitar(); svg && svg(); v.remove(); document.body.style.overflow = ''; v._pop && removeEventListener('popstate', v._pop); if (sucio && el.isConnected) { sucio = false; pinta(); } };
     const marcar = i => { cards.querySelectorAll('.mp-card').forEach(c => c.classList.toggle('on', +c.dataset.i === i)); };
     const ir = i => { const c = cards.querySelector(`[data-i="${i}"]`); c && c.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); marcar(i); };
     const pais = modo === 'pais';

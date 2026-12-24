@@ -1164,3 +1164,9 @@ button.switch{border:0;padding:0;cursor:pointer;flex:none}.switch.on{background:
 
 /* la barra de arriba tapa también la zona de la hora del celular */
 .top::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:140px;background:var(--bg,var(--surf));pointer-events:none}
+
+/* mapa completo: controles justo encima de las tarjetas */
+.mp-top .mp-q{margin:0}.mp-cards{align-items:flex-end}
+.mp-full{--b:calc(var(--hc,240px) + 20px + env(safe-area-inset-bottom))}.mp-full .mv .mg-attr{top:auto;right:8px;bottom:var(--b);max-width:calc(100vw - 78px);font-size:8.5px;line-height:1.3}
+.mp-full .mv .mg-brujula{bottom:calc(var(--b) + 2px)}.mp-full .mv .mv-modos{bottom:calc(var(--b) + 52px)}.mp-full .mv .mv-luz{bottom:calc(var(--b) + 110px)}.mp-full .mv>.mg-ctrl{bottom:calc(var(--b) + 52px)}
+.mp-full.guia .mv .mg-attr{bottom:2px}.mp-full.guia .mv>.mg-ctrl{bottom:auto}
