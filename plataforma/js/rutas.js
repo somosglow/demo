@@ -33,17 +33,17 @@ const sale = s => { const l = linea(s); let i = 1; while (i < l.length - 1 && me
 const llega = s => { const l = linea(s), n = l.length - 1; let i = n - 1; while (i > 0 && metros(l[i], l[n]) < 12) i--; return rumbo(l[i], l[n]); };
 
 /* la calle más cercana a un punto (y otras casi igual de cerca) */
-function pega(p, m, rad = 900) {
+function pega(p, m, ancho = 12, rad = 900) {
   const kx = 111320 * Math.cos(p[1] * RAD), r = [], gx = rad / kx, gy = rad / KY;
   for (const e of G.E) { if (!e || !(e.fl & (m === 'pie' ? 2 : 1))) continue; let bd = rad, bt = null, ac = 0; const g = e.g; if (Math.abs(g[0][0] - p[0]) > gx + e.L / kx || Math.abs(g[0][1] - p[1]) > gy + e.L / KY) continue;
     for (let i = 0; i < g.length - 1; i++) { const ax = (g[i][0] - p[0]) * kx, ay = (g[i][1] - p[1]) * KY, dx = (g[i + 1][0] - g[i][0]) * kx, dy = (g[i + 1][1] - g[i][1]) * KY, L = Math.hypot(dx, dy) || .01, t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (L * L))), d = Math.hypot(ax + t * dx, ay + t * dy); if (d < bd) { bd = d; bt = { i, t, m: ac + t * L }; } ac += L; }
     if (bt) r.push({ e, d: bd, f: Math.min(1, bt.m / ac), i: bt.i, q: [g[bt.i][0] + (g[bt.i + 1][0] - g[bt.i][0]) * bt.t, g[bt.i][1] + (g[bt.i + 1][1] - g[bt.i][1]) * bt.t] }); }
-  r.sort((a, b) => a.d - b.d); return r.filter(x => x.d <= r[0].d + 12).slice(0, 4);
+  r.sort((a, b) => a.d - b.d); return r.filter(x => x.d <= r[0].d + ancho).slice(0, ancho > 12 ? 40 : 4);
 }
 function vetado(n, s0, s1) { const l = G.giros[n]; if (!l) return false; for (const [solo, f, ts] of l) if (f === s0 >> 1) { if (solo ? !ts.includes(s1 >> 1) : ts.includes(s1 >> 1)) return true; } return false; }
 
-function buscar(de, a, m, rb) {
-  const A = pega(de, m), B = pega(a, m); if (!A.length || !B.length) return null;
+function buscar(de, a, m, rb, ancho = 12) {
+  const A = pega(de, m, ancho), B = pega(a, m, ancho); if (!A.length || !B.length) return null;
   const N = G.E.length * 2, C = new Float32Array(N).fill(Infinity), P = new Int32Array(N).fill(-1), hecho = new Uint8Array(N), vm = (m === 'pie' ? PIE : 105) / 3.6, meta = new Map();
   const heu = s => { const l = T(s).g, q = s & 1 ? l[0] : l[l.length - 1]; return metros(q, a) / vm; };
   /* montículo */ const H = [], K = []; const pon = (s, k) => { let i = H.length; H.push(s); K.push(k); while (i) { const p = (i - 1) >> 1; if (K[p] <= k) break; H[i] = H[p]; K[i] = K[p]; i = p; } H[i] = s; K[i] = k; };
@@ -78,16 +78,17 @@ function pasos(S, corte, m) {
     if (ad > 165) { r.push({ d: corte[i], tipo: 'vuelta', lado: 'izquierda', nombre: nom(i + 1) }); continue; }
     if (ad < 32) { const cerca = otras.map(z => giro(llega(s), sale(z))).filter(x => Math.abs(x) < 42); if (m !== 'pie' && cerca.length && (e.c < 8 || link(f.c))) { const o = cerca.sort((a, b) => Math.abs(a) - Math.abs(b))[0]; if (link(f.c) && !link(e.c)) r.push({ d: corte[i], tipo: 'salida', lado: d >= o ? 'derecha' : 'izquierda', nombre: nom(i + 1) }); else if (f.nm !== e.nm || link(e.c)) r.push({ d: corte[i], tipo: 'mantente', lado: d >= o ? 'derecha' : 'izquierda', nombre: nom(i + 1) }); } continue; }
     if (ad < 48 && f.nm && f.nm === e.nm) continue; if (!otras.length) continue;
-    r.push({ d: corte[i], tipo: ad < 48 ? 'leve' : ad > 135 ? 'cerrado' : 'gira', lado: LADO(d), nombre: nom(i + 1) });
+    r.push({ d: corte[i], tipo: ad < 48 ? 'leve' : ad > 135 ? 'cerrado' : 'gira', lado: LADO(d), nombre: nom(i + 1), de: e.nm });
   }
   /* dos giros pegados en el mismo cruce (avenida de dos calzadas) se dicen una sola vez */
-  for (let i = 0; i < r.length - 1; i++) { const a = r[i], b = r[i + 1]; if (b.d - a.d < 28 && a.lado === b.lado && ['gira', 'leve', 'cerrado'].includes(a.tipo) && ['gira', 'leve', 'cerrado'].includes(b.tipo)) { const vu = a.tipo !== 'leve' && b.tipo !== 'leve'; r.splice(i, 2, { ...b, d: a.d, tipo: vu ? 'vuelta' : 'gira' }); } }
+  for (let i = 0; i < r.length - 1; i++) { const a = r[i], b = r[i + 1]; if (b.d - a.d < 28 && a.lado === b.lado && ['gira', 'leve', 'cerrado'].includes(a.tipo) && ['gira', 'leve', 'cerrado'].includes(b.tipo)) { if (a.tipo === 'leve' || b.tipo === 'leve') r.splice(i, 2, { ...b, d: a.d, tipo: 'gira' }); else if (a.de && a.de === b.nombre) r.splice(i, 2, { ...b, d: a.d, tipo: 'vuelta' }); } }
   return r;
 }
 
 /** de y a: [lng, lat]. modo: 'carro' | 'pie'. Devuelve la línea, los metros y segundos acumulados en cada punto, y las indicaciones. */
+export const porque = async (de, a, m = 'carro') => { await red(); await cuadros(de, a); return [pega(de, m), pega(a, m)].map(l => l.map(x => [Math.round(x.d), x.e.c, x.e.nm, x.e.fl].join(':'))); };
 export async function ruta(de, a, modo = 'carro', rb = null) {
-  await red(); await cuadros(de, a); const b = buscar(de, a, modo, rb); if (!b) return null; const { S, x0, x1 } = b, g = [], dm = [], ts = [], corte = []; let d = 0, t = 0;
+  await red(); await cuadros(de, a); const b = buscar(de, a, modo, rb) || buscar(de, a, modo, rb, 350); /* si la calle más cercana no tiene salida, prueba las de alrededor */ if (!b) return null; const { S, x0, x1 } = b, g = [], dm = [], ts = [], corte = []; let d = 0, t = 0;
   S.forEach((s, i) => {
     let l = linea(s); const rev = s & 1, n = l.length, j0 = i === 0 ? (rev ? n - 1 - x0.i : x0.i + 1) : 0, j1 = i === S.length - 1 ? (rev ? n - 2 - x1.i : x1.i) : n - 1; l = l.slice(j0, j1 + 1); if (i === 0) l.unshift(x0.q); if (i === S.length - 1) l.push(x1.q);
     const v = kmh(T(s), modo) / 3.6; for (const p of l) { if (g.length) { const q = metros(g[g.length - 1], p); if (q < .3) continue; d += q; t += q / v; } g.push(p); dm.push(d); ts.push(t); } if (i < S.length - 1 && T(s).sm) t += 14 * T(s).sm; corte.push(d);
