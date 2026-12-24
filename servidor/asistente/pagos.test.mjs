@@ -86,3 +86,11 @@ test('SDK: token con loginSdk (apiuser, password y key) y datos para Init', asyn
   assert.equal(d.monto, '1.00'); assert.equal(d.email, 'cita-x@clientes.somosglow.app'); assert.equal(d.tel, '50761234567'); assert.equal(d.nombre, 'Ana');
   assert.throws(() => datosSdk({ monto: 0.5, orden: 'o', retorno: 'r' }));
 });
+
+test('abono recibido: sale con la plantilla aprobada y sus cinco datos, en orden', async () => {
+  const { avisoAbono } = await import('./pagos.js'); const { planear, cuerpoWA } = await import('./envios.js');
+  const m = avisoAbono({ nombre: 'Salón Uno' }, { codigo: 'AB12', inicio: '2027-01-08T15:00' }, { id: 'c1', nombre: 'Ana Pérez', tel: '+507 6123-4567' }, 10, 'TP-9');
+  assert.deepEqual(m.wv, ['Ana', '$10.00', 'Salón Uno', 'viernes 8 de enero', '3:00 pm']); assert.match(m.texto, /AB12/); assert.match(m.texto, /TP-9/);
+  const [p] = planear([m], { aprobadas: new Set(['glow_abono_recibido']) }); assert.equal(p.accion, 'propia');
+  assert.equal(cuerpoWA('propia', '50761234567', m.texto, { flujo: m.flujo, valores: m.wv }).template.name, 'glow_abono_recibido');
+});

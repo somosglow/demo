@@ -79,7 +79,7 @@ test('número propio: si el dueño contesta desde su teléfono, el asistente se 
 test('número propio: crea sus plantillas que faltan y anota las aprobadas', async () => {
   const { plantillas } = await import('./whatsapp.js'); let creadas = 0, g; const db = { leer: async () => ({ whatsapp: { token: 't', waba: '1' } }), escribir: async (_, r, d) => { g = d; } };
   const n = await plantillas({}, 't1', { db, f: async (u, o) => { if (o.method === 'POST') { creadas++; return {}; } return { json: async () => ({ data: [{ name: 'glow_rec24', status: 'APPROVED' }, { name: 'glow_confirmacion', status: 'PENDING' }] }) }; } });
-  assert.equal(n, 1); assert.equal(creadas, 10); assert.deepEqual(g.whatsapp.aprobadas, ['glow_rec24']); assert.equal(g.whatsapp.token, 't');
+  assert.equal(n, 1); assert.equal(creadas, 11); assert.deepEqual(g.whatsapp.aprobadas, ['glow_rec24']); assert.equal(g.whatsapp.token, 't');
 });
 test('si piden una hora ocupada, dice que no hay disponibilidad y ofrece las más cercanas; agendar encima no se puede', async () => {
   const db = base(), h = (hora, f = 3) => usarCitas({}, N(db), YO, 'horas_libres', { fecha: dia(f), servicio_id: 'v1', hora }, { db });

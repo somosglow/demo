@@ -11,6 +11,14 @@ import * as TP from './tilopay.js';
 import * as CO from './correo.js';
 import * as YP from './yappy.js';
 import * as WL from './wallet.js';
+import { texto, fechaTxt, hora12 } from './recordatorios.js';
+import { rellenar, valoresWA } from '../../plataforma/js/flujos.js';
+
+/** El aviso de WhatsApp al cliente cuando su abono en línea entró (con los valores de la plantilla aprobada glow_abono_recibido). */
+export function avisoAbono(n, b, c, monto, comprobante) {
+  const v = { nombre: String(c.nombre || '').trim().split(/\s+/)[0] || 'cliente', negocio: n.nombre, monto: '$' + dinero(monto), fecha: b.inicio ? fechaTxt(b.inicio) : '', hora: b.inicio ? hora12(b.inicio.slice(11, 16)) : '', codigo: b.codigo, comprobante }, wv = valoresWA('abono_recibido', v);
+  return { cid: c.id, canal: 'WhatsApp', para: 'cliente', flujo: 'abono_recibido', tipo: 'Abono recibido', grupo: 'Citas', tel: c.tel, estado: 'pendiente', fecha: DB.ahoraPA(), texto: rellenar(texto(n, 'abono_recibido'), v), ...(wv ? { wv } : {}) };
+}
 export const { dinero, montoCuadra } = TP;
 
 /* ---------- Rutas del servidor ---------- */
@@ -174,8 +182,7 @@ export async function yappyIpn(req, env) {
   const pago = { ...(b.pago || {}), pagado: Number(b.pago?.pagado || 0) + monto, metodo: 'Yappy', idYappy: String(q.confirmationNumber || q.orderId).slice(0, 40), pagadoEn: DB.ahoraPA(), enLinea: true, estadoEnLinea: 'pagado', pendiente: false };
   await DB.escribir(env, `negocios/${tid}/bookings/${bid}`, { pago, ...(b.estado === 'pendiente' ? { estado: 'confirmada' } : {}) });
   const c = b.cid ? await DB.leer(env, `negocios/${tid}/clients/${b.cid}`) : null; const ref = q.orderId.slice(-12);
-  if (c?.tel) await DB.escribir(env, `negocios/${tid}/outbox/y${ref}`, { tid, cid: c.id, bid, canal: 'WhatsApp', para: 'cliente', tipo: 'Abono recibido', tel: c.tel, estado: 'pendiente', fecha: DB.ahoraPA(),
-    texto: `✅ ${n.nombre} recibió tu abono de $${dinero(monto)} por Yappy. Tu cita quedó apartada (código ${b.codigo}). Se descuenta del total.` });
+  if (c?.tel) await DB.escribir(env, `negocios/${tid}/outbox/y${ref}`, { tid, bid, ...avisoAbono(n, b, c, monto, pago.idYappy) });
   await DB.escribir(env, `negocios/${tid}/outbox/q${ref}`, { tid, bid, canal: 'Panel', para: 'dueno', tipo: 'Abono por Yappy', estado: 'entregado', fecha: DB.ahoraPA(), texto: `💙 ${c?.nombre || 'Un cliente'} abonó $${dinero(monto)} por Yappy para su cita ${b.codigo}. Ya está en tu Yappy Comercial.` });
   await Promise.all([c?.email ? CO.enviar(env, { para: c.email, ...CO.abonoCliente(n, b, monto, q.orderId) }) : null, n.email ? CO.enviar(env, { para: n.email, ...CO.abonoNegocio(n, b, monto, q.orderId, c?.nombre) }) : null].filter(Boolean)).catch(e => console.error('correo', e.message));
   return ok({ success: true, confirmation: q.orderId });
@@ -352,8 +359,7 @@ export async function retorno(req, env, { registrarGlow, esperadoGlow }) {
     const pago = { ...(b.pago || {}), pagado: Number(b.pago?.pagado || 0) + v.monto, metodo: 'Tilopay', idTilopay: v.id, pagadoEn: DB.ahoraPA(), enLinea: true, prueba: v.entorno === 'Test' };
     await DB.escribir(env, `negocios/${tid}/bookings/${bid}`, { pago, ...(b.estado === 'pendiente' ? { estado: 'confirmada' } : {}) });
     const c = b.cid ? await DB.leer(env, `negocios/${tid}/clients/${b.cid}`) : null; const ref = b.pago.orden.replace(/\W/g, '').slice(-12);
-    if (c?.tel) await DB.escribir(env, `negocios/${tid}/outbox/o${ref}`, { tid, cid: c.id, bid, canal: 'WhatsApp', para: 'cliente', tipo: 'Abono recibido', tel: c.tel, estado: 'pendiente', fecha: DB.ahoraPA(),
-      texto: `✅ ${n.nombre} recibió tu abono de $${dinero(v.monto)}. Tu cita quedó apartada (código ${b.codigo}). Se descuenta del total. Comprobante: ${v.id || b.pago.orden}.` });
+    if (c?.tel) await DB.escribir(env, `negocios/${tid}/outbox/o${ref}`, { tid, bid, ...avisoAbono(n, b, c, v.monto, v.id || b.pago.orden) });
     await DB.escribir(env, `negocios/${tid}/outbox/p${ref}`, { tid, bid, canal: 'Panel', para: 'dueno', tipo: 'Abono en línea', estado: 'entregado', fecha: DB.ahoraPA(), texto: `💳 ${c?.nombre || 'Un cliente'} abonó $${dinero(v.monto)} en línea para su cita ${b.codigo}.${v.entorno === 'Test' ? ' (pago de prueba)' : ''}` });
     const refPago = v.id || b.pago.orden;
     await Promise.all([ // comprobantes por correo (si hay correo y el servicio está activo)

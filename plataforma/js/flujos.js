@@ -10,6 +10,8 @@ export const PARA = { cliente: 'Cliente', equipo: 'Profesional', dueno: 'Dueño'
 export const FLUJOS = [
   { k: 'confirmacion', n: 'Confirmación de cita', g: 'Citas', para: 'cliente', cuando: 'Al reservar', fijo: true,
     t: 'Hola {nombre} ✨ Tu cita en {negocio} quedó confirmada: {fecha} a las {hora} con {profesional}. Código {codigo}.' },
+  { k: 'abono_recibido', n: 'Abono recibido', g: 'Citas', para: 'cliente', cuando: 'Al pagar el abono en línea', fijo: true,
+    t: 'Hola {nombre} ✅ {negocio} recibió tu abono de {monto}. Tu cita del {fecha} a las {hora} quedó apartada (código {codigo}). Se descuenta del total. Comprobante: {comprobante}.' },
   { k: 'rec24', n: 'Recordatorio 24 h', g: 'Citas', para: 'cliente', cuando: '24 horas antes',
     t: 'Hola {nombre} 👋 Te esperamos mañana a las {hora} en {negocio}. Confirma o cambia tu cita aquí 👉 {link_confirmar}' },
   { k: 'rec_antes', n: 'Recordatorio del día', g: 'Citas', para: 'cliente', cuando: 'Unas horas antes (lo eliges abajo)',
@@ -81,7 +83,7 @@ export const VARIABLES = {
   fecha: 'Fecha de la cita', hora: 'Hora de la cita', profesional: 'Quién atiende', servicio: 'Servicio',
   codigo: 'Código de la cita', link: 'Link para reservar', link_cita: 'Link a su pase de la cita', link_confirmar: 'Link para confirmar la cita', link_resena: 'Link para dejar su reseña', premio: 'Premio de la tarjeta',
   faltan: 'Sellos que le faltan', sellos: 'Sellos de regalo', meta: 'Sellos para completar', cupon: 'Código del cupón',
-  promo: 'Nombre de la promo', vence: 'Fecha en que vence',
+  monto: 'Monto del abono', comprobante: 'Número del comprobante de pago', promo: 'Nombre de la promo', vence: 'Fecha en que vence',
 };
 
 /** Rellena {variables}. Las que no existan quedan vacías. */
@@ -93,6 +95,7 @@ export const rellenar = (txt, v) => String(txt || '').replace(/\{(\w+)\}/g, (_, 
 const U = 'UTILITY', M = 'MARKETING';
 export const WA = {
   confirmacion: [U, 'Hola {nombre}, tu cita en {negocio} quedó confirmada para el {fecha} a las {hora} con {profesional}. Puedes verla o cambiarla aquí: {link_cita} . Te esperamos.'],
+  abono_recibido: [U, 'Hola {nombre}, recibimos tu abono de {monto} para tu cita en {negocio} el {fecha} a las {hora}. Tu hora ya quedó apartada. Gracias.'],
   rec24: [U, 'Hola {nombre}, te recordamos tu cita de mañana a las {hora} en {negocio}. Confírmala o cámbiala aquí: {link_confirmar} . Gracias.'],
   rec_antes: [U, 'Hola {nombre}, hoy tienes cita a las {hora} en {negocio} con {profesional}. Aquí está tu pase: {link_cita} . Nos vemos pronto.'],
   cambio_hora: [U, 'Hola {nombre}, tu cita en {negocio} se movió al {fecha} a las {hora}. Si no te queda bien, cámbiala aquí: {link_cita} . Gracias por entender.'],
@@ -105,7 +108,7 @@ export const WA = {
   extranamos: [M, 'Hola {nombre}, hace tiempo que no te vemos en {negocio}. Cuando quieras volver, reserva aquí: {link} . Será un gusto atenderte.'],
   cumple: [M, 'Hola {nombre}, feliz cumpleaños de parte de {negocio}. Si quieres celebrarlo con nosotros, aparta tu cita aquí: {link} . Que lo pases muy bien.'],
 };
-const EJ = { nombre: 'Ana', negocio: 'Salón Aurora', fecha: 'viernes 8 de enero', hora: '3:00 pm', profesional: 'Carla', premio: 'Corte gratis', cupon: 'PREMIO-A1B2', link: 'https://somosglowapp.com/salon-aurora', link_cita: 'https://somosglowapp.com/salon-aurora?cita=AB12', link_confirmar: 'https://somosglowapp.com/salon-aurora?confirmar=AB12', link_resena: 'https://somosglowapp.com/salon-aurora?resena=AB12' };
+const EJ = { nombre: 'Ana', monto: '$10.00', negocio: 'Salón Aurora', fecha: 'viernes 8 de enero', hora: '3:00 pm', profesional: 'Carla', premio: 'Corte gratis', cupon: 'PREMIO-A1B2', link: 'https://somosglowapp.com/salon-aurora', link_cita: 'https://somosglowapp.com/salon-aurora?cita=AB12', link_confirmar: 'https://somosglowapp.com/salon-aurora?confirmar=AB12', link_resena: 'https://somosglowapp.com/salon-aurora?resena=AB12' };
 /* Si hay que cambiar el texto de una plantilla ya aprobada, va con otro nombre. La primera de cancelación invitaba a reservar y Meta la pasó a promoción (cuesta 6 veces más). */
 const OTRO_NOMBRE = { cancelacion: 'glow_cancelacion_2' };
 export const nombreWA = k => OTRO_NOMBRE[k] || 'glow_' + k;
