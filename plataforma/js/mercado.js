@@ -7,7 +7,13 @@ import { h12 } from './ui.js';
 export const MINIMO = 6; // con esta cantidad de negocios reales, los ejemplos desaparecen
 const prueba = t => t.prueba === true || /^prueba\b/i.test(t.nombre || '');
 export const reales = () => S.tenants().filter(t => t.estado === 'activo' && !t.demo && !prueba(t) && t.mercado !== false && t.publico !== false);
-export function visibles() { const r = reales(); return r.length >= MINIMO ? r : r.concat(S.tenants().filter(t => t.demo && t.estado === 'activo')); }
+/* Lanzamiento oficial (pedido de Wander, 24 dic): desde el 1 de enero de 2027, hora de Panamá, solo salen negocios de verdad. Los ejemplos siguen abriendo por su link, para mostrarlos en una demo. */
+export const LANZAMIENTO = Date.parse('2027-01-01T00:00:00-05:00');
+export const lanzado = () => Date.now() >= LANZAMIENTO;
+export const TODO = 5000; // radio «Todo Panamá»
+/** Mientras hay pocos negocios reales se enseñan todos, del más cercano al más lejano: nadie ve una lista vacía. */
+export const radioInicial = () => lanzado() && reales().length < 30 ? TODO : 10;
+export function visibles() { const r = reales(); return lanzado() || r.length >= MINIMO ? r : r.concat(S.tenants().filter(t => t.demo && t.estado === 'activo')); }
 /* En la portada solo llega la ficha pública del negocio; el resumen `mk` (lo escribe el servidor) trae servicios, estrellas y promos. */
 export const servicios = t => { const l = S.services(t.id).filter(s => !s.oculto); return l.length ? l : (t.mk?.s || []); };
 export const cuantosServicios = t => S.services(t.id).filter(s => !s.oculto).length || t.mk?.n || 0;

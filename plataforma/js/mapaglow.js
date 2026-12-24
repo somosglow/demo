@@ -52,10 +52,10 @@ function prepCalles(d) { return { calles: d.calles.map(([t, c, n]) => ({ t, n, .
 
 /* ===== temas: día (tipo Waze) y noche (neón futurista) ===== */
 const TEMAS = {
-  dia: { mar: '#9DD3F2', mar2: '#C7E8FA', costa: '#7FC0E8', tierra: '#F3F1EC', borde: '#C9BEB0', prov: 'rgba(150,130,110,.28)', urbano: '#EEEAE2', parque: '#CFE9C1', rio: '#8FCBEE', v1: '#FFA733', v1b: '#E08A12', v2: '#FFD36B', v2b: '#E6B649', v3: '#FFFFFF', v3b: '#DCD6CB', txt: '#2B2F38', halo: 'rgba(255,255,255,.95)', barrio: 'rgba(80,72,64,.55)', edif: '#F1ECE3', cielo: ['#B9DFF6', '#EAF5FC'], niebla: 'rgba(236,246,252,', glow: 0, trafico: ['#FF7A59', '#3BA4FF'] },
+  dia: { mar: '#8FD0F0', mar2: '#A9DBF4', costa: '#7FC0E8', tierra: '#F3F2ED', borde: '#C9BEB0', prov: 'rgba(150,130,110,.28)', urbano: '#ECEBE6', parque: '#BCE4B0', rio: '#8FCBEE', v1: '#FFA733', v1b: '#E08A12', v2: '#FFD36B', v2b: '#E6B649', v3: '#FFFFFF', v3b: '#DCD6CB', txt: '#2B2F38', halo: 'rgba(255,255,255,.95)', barrio: 'rgba(80,72,64,.55)', edif: '#F1ECE3', cielo: ['#B9DFF6', '#EAF5FC'], niebla: 'rgba(236,246,252,', glow: 0, trafico: ['#FF7A59', '#3BA4FF'] },
   noche: { mar: '#050A1A', mar2: '#0A1638', costa: '#1E4FA8', tierra: '#0C1326', borde: '#2E3F78', prov: 'rgba(120,140,220,.18)', urbano: '#111B36', parque: '#0C2A2A', rio: '#1B4C9A', v1: '#FF7A59', v1b: 'rgba(255,122,89,.25)', v2: '#4FD8FF', v2b: 'rgba(79,216,255,.18)', v3: '#2A3A6A', v3b: 'rgba(0,0,0,0)', txt: '#E8ECFF', halo: 'rgba(5,10,26,.9)', barrio: 'rgba(160,180,255,.55)', edif: '#16224A', cielo: ['#03060F', '#121A3E'], niebla: 'rgba(6,10,26,', glow: 1, trafico: ['#FFD08A', '#7CE7FF'] },
 };
-const temaAuto = () => { const h = new Date().getHours(); return h >= 18 || h < 6 ? 'noche' : 'dia'; };
+const temaAuto = () => 'dia'; // como un mapa de calles normal; de noche solo si la persona lo pide
 
 export async function mapaGlow(cont, { negocios = [], centro = [8.98, -79.52], zoom = 12, yo = null, radioKm = 0, onElegir = null, estatico = false, vista = null } = {}) {
   cont.innerHTML = `<div class="mg-cargando"><span class="mg-spin"></span>Dibujando el mapa…</div>`; cont.classList.add('mg');
@@ -67,7 +67,7 @@ export async function mapaGlow(cont, { negocios = [], centro = [8.98, -79.52], z
   cont.dataset.tema = tema;
   const cv = cont.querySelector('.mg-c'), fx = cont.querySelector('.mg-fx'), ctx = cv.getContext('2d'), fctx = fx.getContext('2d'), capa = cont.querySelector('.mg-pins');
   let W = 0, H = 0; const dpr = Math.min(2, devicePixelRatio || 1);
-  const cam = { x: MX(centro[1]), y: MY(centro[0]), z: zoom, tilt: estatico ? 38 : 0 };
+  const cam = { x: MX(centro[1]), y: MY(centro[0]), z: zoom, tilt: 0 };
   const tam = () => { const r = cont.getBoundingClientRect(); W = r.width; H = r.height; for (const c of [cv, fx]) { c.width = W * dpr; c.height = H * dpr; c.style.width = W + 'px'; c.style.height = H + 'px'; } };
   tam();
   const T = () => TEMAS[tema];

@@ -1132,3 +1132,12 @@ button.switch{border:0;padding:0;cursor:pointer;flex:none}.switch.on{background:
 @media(max-width:640px){.ng-arco span:first-child,.ng-arco span:last-child{display:none}.top .btn{white-space:nowrap}}
 
 .calm{border:1px solid var(--line);border-radius:18px;padding:10px 12px;background:var(--surf)}.calm-g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px;text-align:center}.calm-g i{font-style:normal;font-size:11px;color:var(--mut);padding:4px 0}.calm-g button{min-height:40px;border:0;border-radius:12px;background:transparent;color:var(--txt);font:inherit;font-weight:600;cursor:pointer}.calm-g button:hover:not(:disabled){background:var(--line)}.calm-g button.on{background:var(--brand);color:#fff}.calm-g button:disabled{opacity:.28;cursor:default;text-decoration:line-through}.calm .ico:disabled{opacity:.3}
+
+.gsw{display:inline-flex;gap:4px;padding:4px;border-radius:14px;background:rgba(251,244,232,.1);margin:0 0 14px}.gsw a{display:flex;align-items:center;min-height:42px;padding:0 16px;border-radius:11px;color:#E9E0D2;text-decoration:none;font-weight:600;font-size:14.5px;transition:background .25s,color .25s}.gsw a[aria-current]{background:#FBF4E8;color:#17120D}
+
+/* mapa: vista previa sin nada encima y botones Mapa · Satélite · 3D */
+.ex-mapa-prev{background:var(--surf);box-shadow:none;border:1px solid var(--line)}.mp-cap{position:static;background:none;color:var(--txt);align-items:center;padding:16px 18px 18px}.mp-cap h2{color:var(--txt);margin:0 0 4px}.mp-cap p{color:var(--mut)}.ex-mapa-prev:hover .mp-svg{transform:none}.mp-svg{transform:none}
+.mv-modos{position:absolute;left:12px;bottom:302px;z-index:4;display:flex;gap:3px;padding:4px;border-radius:14px;background:#fff;box-shadow:0 8px 20px -10px rgba(0,0,0,.45);height:auto!important}.mv-modos button{border:0;background:none;min-height:40px;padding:0 13px;border-radius:10px;font:inherit;font-size:13px;font-weight:600;color:#17140F;cursor:pointer}.mv-modos button[aria-pressed=true]{background:#17140F;color:#fff}
+.mp-full .mv .mv-luz{bottom:360px}.mv:not([data-modo="3d"]) [data-z=luz]{display:none!important}@media(max-width:640px){.mv-modos{bottom:296px}.mp-full .mv .mv-luz{bottom:354px}}
+.mv .mg-attr{max-width:min(76vw,560px)}
+.mp-full .mv>.mg-ctrl{bottom:306px}@media(max-width:640px){.mp-full .mv .mg-attr{bottom:262px}}

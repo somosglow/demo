@@ -14,7 +14,8 @@ const rutas = [
   [/^#\/glow(?:\/(\w+))?\/?$/, () => import('./glow.js')],
   [/^#\/(crear)\/?$/, () => import('./glow.js')],
   [/^#\/mio\/?$/, () => import('./miglow.js')],
-  [/^#\/negocios\/?$/, () => import('./negocios.js')],
+  /* Glow para negocios es la página principal: ya no hay dos. */
+  [/^#\/negocios\/?$/, async () => ({ render: () => { location.replace(new URL('../', location.href.split('#')[0].split('?')[0])); } })],
   [/^#\/s\/([^/]+)\/tv\/?$/, () => import('./tv.js')],
   [/^#\/s\/([^/]+)\/recepcion\/?$/, () => import('./recepcion.js')],
   [/^#\/s\/([^/]+)\/accesos\/?$/, () => import('./accesos.js')],
