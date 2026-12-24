@@ -265,6 +265,9 @@ export function procesarAuto(tid, forzar = false) {
   enLote(() => revisar(tid, ahora));
 }
 function revisar(tid, ahora) {
+  { const t = tenant(tid), hoy = ymd(ahora), pronto = ymd(addDays(ahora, 3)); // membresías: al dueño le llega un aviso 3 días antes y otro al vencer, para cobrar el mes
+    if (t && !t.demo && clubOn(t)) clients(tid).filter(c => c.membresia && c.membresiaVence && c.membresiaVence <= pronto).forEach(c => { const k = c.membresiaVence + (c.membresiaVence < hoy ? 'v' : 'p'); if (c.membresiaAviso === k) return;
+      put('clients', { id: c.id, membresiaAviso: k }); msg(tid, { cid: c.id, canal: 'Panel', estado: 'entregado', para: 'dueno', tipo: 'Membresía por cobrar', texto: `⭐ La membresía ${c.membresia} de ${c.nombre} ${c.membresiaVence < hoy ? 'venció' : 'vence'} el ${fechaTxt(c.membresiaVence)}. Cóbrale el mes y renuévala en su ficha.` }); }); }
   { const t = tenant(tid); const mesAnt = ymd(new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1)).slice(0, 7);
     if (t && !t.demo && t.estado === 'activo' && t.reporteValor !== mesAnt && bookings(tid).some(b => b.creado?.startsWith(mesAnt))) {
       const v = valorMes(tid, mesAnt); put('tenants', { id: tid, reporteValor: mesAnt });
@@ -629,10 +632,11 @@ export function referidosInfo(tid, dias = 7) {
   return { nuevos, top, raices, total: inv.length, ventas: +ventas.toFixed(2) };
 }
 /** Cobro en caja: cita (opcional) + productos, con descuento, propina, tarjeta de regalo y paquete. */
-export function cobrar(bid, { metodo, propina = 0, descuento = 0, productos = [], gift = '', paquete = '' , tid = null, cid = null, staffId = null }) {
+export function cobrar(bid, { metodo, propina = 0, descuento = 0, productos = [], gift = '', paquete = '', membresia = false, tid = null, cid = null, staffId = null }) {
   const b = bid ? booking(bid) : null; tid = b?.tid || tid;
   let servicios = b ? b.total : 0; let usoPaquete = null;
   if (b && paquete) { const cp = cpackages(tid).find(x => x.id === paquete && x.restantes > 0); if (cp) { usoPaquete = cp; servicios = 0; } }
+  const club = b && membresia && !usoPaquete ? conMembresia(b) : null; if (club) servicios = +Math.max(0, servicios - club.cubre - club.desc).toFixed(2);
   const prods = productos.map(x => ({ ...x, p: product(x.pid) })).filter(x => x.p);
   const vProd = prods.reduce((a, x) => a + x.p.precio * x.qty, 0);
   const sub = +Math.max(0, servicios + vProd - descuento).toFixed(2); const itbms = +(sub * ITBMS).toFixed(2);
@@ -642,7 +646,8 @@ export function cobrar(bid, { metodo, propina = 0, descuento = 0, productos = []
   if (gift) { const g = giftcards(tid).find(x => x.codigo.toUpperCase() === gift.toUpperCase()); if (g && g.saldo > 0) { pagoGift = Math.min(g.saldo, pendiente); put('giftcards', { id: g.id, saldo: +(g.saldo - pagoGift).toFixed(2) }); pendiente = +(pendiente - pagoGift).toFixed(2); } }
   prods.forEach(x => put('products', { id: x.p.id, stock: Math.max(0, (x.p.stock || 0) - x.qty), vendidos: (x.p.vendidos || 0) + x.qty }));
   if (usoPaquete) put('cpackages', { id: usoPaquete.id, restantes: usoPaquete.restantes - 1 });
-  put('sales', { id: uid('v'), tid, bid: bid || null, cid: b?.cid || cid, staffId: b?.staffId || staffId, fecha: iso(new Date()), sub, servicios, productos: prods.map(x => ({ pid: x.pid, nombre: x.p.nombre, qty: x.qty, precio: x.p.precio })), itbms, propina: Number(propina || 0), total, cobrado: pendiente, gift: pagoGift, paquete: !!usoPaquete, metodo });
+  if (club?.cubre) put('clients', { id: b.cid, membresiaUsos: (client(b.cid).membresiaUsos || 0) + 1 });
+  put('sales', { id: uid('v'), tid, ...(club ? { cubierto: club.cubre, membresia: club.m.nombre } : {}), bid: bid || null, cid: b?.cid || cid, staffId: b?.staffId || staffId, fecha: iso(new Date()), sub, servicios, productos: prods.map(x => ({ pid: x.pid, nombre: x.p.nombre, qty: x.qty, precio: x.p.precio })), itbms, propina: Number(propina || 0), total, cobrado: pendiente, gift: pagoGift, paquete: !!usoPaquete, metodo });
   if (b) { estado(bid, 'completada', { pago: { ...b.pago, pagado: total, metodo } });
     disparar(tid, 'gracias', { b: booking(bid) }); }
   prods.forEach(x => { const p = product(x.pid); if (p && p.stock > 3 && (p.auto || {}).stock) put('products', { id: p.id, auto: { ...(p.auto || {}), stock: 0 } }); if (p && p.stock <= 3 && !(p.auto || {}).stock) { disparar(tid, 'stock_bajo', { v: { producto: p.nombre, stock: p.stock } }); put('products', { id: p.id, auto: { ...(p.auto || {}), stock: 1 } }); } });
@@ -663,6 +668,34 @@ export function venderRegalo(tid, { monto, de, para, tel, metodo, pendiente = fa
   put('sales', { id: uid('v'), tid, bid: null, fecha: iso(new Date()), sub: +monto, servicios: 0, productos: [], itbms: 0, propina: 0, total: +monto, cobrado: +monto, metodo, concepto: 'Tarjeta de regalo ' + g.codigo });
   return g;
 }
+/* ===== Membresías del negocio (las diseña cada dueño; apagadas hasta que él las encienda en su panel) =====
+   { id, nombre, precio, incluye, activa, usos: visitas incluidas al mes (0 = sin límite), servicios: [ids] ([] = todos), desc: % en lo demás }
+   En el cliente: membresia (nombre), membresiaId, membresiaDesde, membresiaVence, membresiaUsos. */
+export const clubOn = t => !!t && tiene(t, 'paquetes') && (t.club ?? (t.membresias || []).some(m => m.activa)) === true;
+export const unMes = f => { const d = parse(f + 'T00:00'), x = new Date(d.getFullYear(), d.getMonth() + 1, 1); x.setDate(Math.min(d.getDate(), new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); return ymd(x); };
+/** La membresía vigente de un cliente: { m, vence, quedan } o null si no tiene o ya venció. quedan = null cuando no hay límite. */
+export function socio(c) {
+  if (!c?.membresia) return null; const m = (tenant(c.tid)?.membresias || []).find(x => x.id === c.membresiaId) || (tenant(c.tid)?.membresias || []).find(x => x.nombre === c.membresia); if (!m) return null;
+  if (c.membresiaVence && c.membresiaVence < ymd(new Date())) return null;
+  return { m, vence: c.membresiaVence || '', quedan: m.usos ? Math.max(0, m.usos - (c.membresiaUsos || 0)) : null };
+}
+/** El negocio cobró un mes: activa o renueva la membresía y registra la venta. Renovar antes de que venza suma el mes al final. */
+export function activarMembresia(tid, { cid, mid, metodo = 'Efectivo' }) {
+  const c = client(cid), m = (tenant(tid).membresias || []).find(x => x.id === mid); if (!c || !m) return null; const hoy = ymd(new Date()), ya = socio(c), sigue = ya && ya.m.id === m.id && ya.vence;
+  put('clients', { id: cid, membresia: m.nombre, membresiaId: m.id, membresiaDesde: sigue ? c.membresiaDesde : hoy, membresiaVence: unMes(sigue ? ya.vence : hoy), membresiaUsos: 0, membresiaAviso: '' });
+  const itbms = +(m.precio * ITBMS).toFixed(2), total = +(m.precio + itbms).toFixed(2);
+  put('sales', { id: uid('v'), tid, bid: null, cid, fecha: iso(new Date()), sub: m.precio, servicios: m.precio, productos: [], itbms, propina: 0, total, cobrado: total, metodo, concepto: 'Membresía ' + m.nombre });
+  return client(cid);
+}
+export const quitarMembresia = cid => put('clients', { id: cid, membresia: '', membresiaId: '', membresiaVence: '', membresiaUsos: 0, membresiaAviso: '' });
+/** Cuánto de esta cita cubre la membresía del cliente. { cubre: $, desc: $, m, quedan } o null si no aplica. */
+export function conMembresia(b) {
+  const s = b && socio(client(b.cid)); if (!s) return null; const entra = i => !(s.m.servicios || []).length || s.m.servicios.includes(i);
+  const cubre = s.quedan === 0 ? 0 : Math.min(b.total, (b.items || []).filter(entra).reduce((a, i) => a + precio(i, b.staffId), 0)), desc = +((b.total - cubre) * (+s.m.desc || 0) / 100).toFixed(2);
+  return cubre || desc ? { cubre: +cubre.toFixed(2), desc, m: s.m, quedan: s.quedan } : null;
+}
+/** Sobre qué monto gana comisión el profesional: lo cubierto por una membresía también es trabajo hecho. */
+export const baseCom = v => (v.sub || 0) + (v.cubierto || 0);
 export function venderPaquete(tid, { pkgId, cid, metodo }) {
   const k = packages(tid).find(x => x.id === pkgId); const cp = put('cpackages', { id: uid('k'), tid, cid, pkgId, nombre: k.nombre, servicio: k.servicio, restantes: k.sesiones, total: k.sesiones, vence: ymd(addDays(new Date(), k.dias || 90)), creado: iso(new Date()) });
   put('sales', { id: uid('v'), tid, bid: null, cid, fecha: iso(new Date()), sub: k.precio, servicios: k.precio, productos: [], itbms: +(k.precio * ITBMS).toFixed(2), propina: 0, total: +(k.precio * (1 + ITBMS)).toFixed(2), cobrado: +(k.precio * (1 + ITBMS)).toFixed(2), metodo, concepto: 'Paquete ' + k.nombre });

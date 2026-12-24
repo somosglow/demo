@@ -1,0 +1,8 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { generateKeyPairSync } from 'node:crypto';
+test('la IA respeta los bloqueos del equipo (almuerzo, cierre temprano)', async () => {
+  const k = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } }), S = v => Array.isArray(v) ? { arrayValue: { values: v.map(S) } } : typeof v === 'number' ? { integerValue: String(v) } : typeof v === 'object' ? { mapValue: { fields: F(v) } } : { stringValue: v }, F = o => Object.fromEntries(Object.entries(o).map(([a, b]) => [a, S(b)]));
+  const d = '2030-01-07', real = globalThis.fetch; // un lunes
+  globalThis.fetch = async u => { const j = /oauth2/.test(u) ? { access_token: 't' } : /runQuery/.test(u) ? [] : /\/services\?/.test(u) ? { documents: [] } : /\/services\//.test(u) ? { name: 'x/s1', fields: F({ id: 's1', dur: 60 }) }
+    : /\/staff/.test(u) ? { documents: [{ name: 'x/m1', fields: F({ id: 'm1', nombre: 'Ana', bloqueos: [{ fecha: d, desde: '16:00', hasta: '22:00' }] }) }] } : { name: 'x/t1', fields: { ...F({ id: 't1' }), horario: { mapValue: { fields: { 1: S({ _na: JSON.stringify([['14:00', '20:00']]) }) } } } } }; return { ok: true, status: 200, json: async () => j }; };
+  try { const { horasLibres } = await import('./db.js?bloq'); const h = (await horasLibres({ FIREBASE_SERVICE_ACCOUNT: JSON.stringify({ client_email: 'a', private_key: k.privateKey }) }, 't1', 's1', d)).map(x => x.hora); assert.equal(h[0], '14:00'); assert.equal(h.at(-1), '15:00'); } finally { globalThis.fetch = real; }
+});

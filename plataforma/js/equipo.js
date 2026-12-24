@@ -1,4 +1,5 @@
 import * as S from './store.js';
+import * as AV from './avisos.js';
 import { canjear as canjearCupon } from './canje.js';
 import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, toast, sheet, closeSheet, tilt, setBrand, vibrar, contar, wa, avatar, estrellas, leerImagen , premioBanner, confetti, candado , disenoHtml } from './ui.js';
 
@@ -15,7 +16,7 @@ export function render(el, [slug]) {
       ${sel ? `<div class="c in2" style="margin-top:20px"><div class="av lg r" style="margin:0 auto;--c:${S.member(sel).color}">${esc(ini(S.member(sel).nombre))}</div><h3 style="margin:10px 0">${esc(S.member(sel).nombre)}</h3>
         <div class="row" id="pins" style="justify-content:center;gap:14px;margin:18px 0">${[0, 1, 2, 3].map(() => '<i style="width:14px;height:14px;border-radius:50%;border:1.5px solid var(--line2);display:block"></i>').join('')}</div>
         <div class="grid teclado" style="max-width:280px;margin:0 auto">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(k => k === '' ? '<span></span>' : `<button class="btn ghost" style="min-height:64px;font-size:22px" data-k="${k}">${k}</button>`).join('')}</div>
-        <p class="xs dim" style="margin-top:16px">Demo: el PIN de ${esc(S.member(sel).nombre)} es ${S.member(sel).pin}</p><button class="btn ghost sm" data-back>Cambiar de persona</button></div>`
+        ${t.demo ? `<p class="xs dim" style="margin-top:16px">Demo: el PIN de ${esc(S.member(sel).nombre)} es ${S.member(sel).pin}</p>` : ''}<button class="btn ghost sm" data-back>Cambiar de persona</button></div>`
       : `<div class="grid g2 stagger" style="margin-top:24px">${ms.map(m => `<button class="card tilt c" style="cursor:pointer" data-m="${m.id}">${avatar(m, 'lg r pop', 'margin:0 auto')}<div class="b" style="margin-top:10px">${esc(m.nombre)}</div><div class="xs mut">${esc(m.rol)}</div></button>`).join('')}</div>`}
       <p class="c" style="margin-top:24px"><a class="mut sm" href="#/s/${t.slug}/recepcion">Recepción</a> · <a class="mut sm" href="#/s/${t.slug}/panel">Soy el dueño → panel</a></p></main>`;
     tilt(el);
@@ -36,7 +37,7 @@ export function render(el, [slug]) {
     const ahora = S.iso(new Date());
     const sig = mias.find(b => ['confirmada', 'llegó', 'en curso'].includes(b.estado) && (b.inicio.slice(0, 16) >= ahora.slice(0, 16) || b.estado !== 'confirmada'));
     const mes = S.ymd(new Date()).slice(0, 7);
-    const vs = S.sales(t.id).filter(v => v.staffId === m.id && v.fecha.startsWith(mes)); const prod = vs.reduce((a, v) => a + v.sub, 0), prop = vs.reduce((a, v) => a + (v.propina || 0), 0);
+    const vs = S.sales(t.id).filter(v => v.staffId === m.id && v.fecha.startsWith(mes)); const prod = vs.reduce((a, v) => a + S.baseCom(v), 0), prop = vs.reduce((a, v) => a + (v.propina || 0), 0);
     const tab = (k, i, l) => `<button class="${vista === k ? 'on' : ''}" data-v="${k}">${ic(i)}${l}</button>`;
     let body = '';
     if (vista === 'hoy') {
@@ -44,11 +45,12 @@ export function render(el, [slug]) {
       body = `<div class="row sp in" style="margin:18px 0 6px"><div><div class="mut sm">Hola, ${esc(m.nombre)}</div><h2>${dia === 0 ? 'Tu día de hoy' : fechaL(f)}</h2></div>
         <div class="row"><button class="ico" data-d="-1">${ic('back')}</button><button class="ico" data-d="1">${ic('next')}</button></div></div>
         ${dia === 0 ? (() => { const av = S.outbox(t.id).filter(x => x.canal === 'Equipo' && x.staffId === m.id && !x.visto).slice(-4).reverse(); return av.length ? `<div class="avisos in2" style="margin-top:10px"><div class="row sp" style="margin-bottom:6px"><b>Avisos para ti</b><button class="btn ghost sm" data-a="visto">Entendido</button></div>${av.map(x => `<div class="sm" style="margin:6px 0">${esc(x.texto)}</div>`).join('')}</div>` : ''; })() : ''}
+        ${dia === 0 ? AV.tarjeta(t, m.id) : ''}
         ${sig && dia === 0 ? `<div class="card glass tilt in2" style="margin-top:10px"><div class="pop"><div class="row sp"><span class="pill br">${sig.estado === 'en curso' ? 'En curso' : mins > 0 ? `En ${mins >= 60 ? Math.floor(mins / 60) + ' h ' : ''}${mins % 60} min` : 'Ahora'}</span><span class="b">${h12(sig.inicio.slice(11))}</span></div>
           <h2 style="margin:12px 0 2px">${esc(S.client(sig.cid)?.nombre)}</h2><div class="mut sm">${sig.items.map(i => esc(S.service(i)?.nombre)).join(' + ')} · ${durL(sig.dur)}</div>
           ${resumenCli(sig.cid, m)}
           <div class="row" style="margin-top:14px">${acciones(sig)}<button class="btn ghost sm" data-fc="${sig.cid}">Ficha</button></div></div></div>` : ''}
-        ${dia === 0 ? (() => { const hechos = mias.filter(b => b.estado === 'completada'); const hoyV = S.sales(t.id).filter(v => v.staffId === m.id && v.fecha.startsWith(d)); const gan = hoyV.reduce((a, v) => a + v.sub, 0) * m.comision / 100 + hoyV.reduce((a, v) => a + (v.propina || 0), 0); const faltan = mias.filter(b => ['confirmada', 'llegó', 'en curso'].includes(b.estado)).length;
+        ${dia === 0 ? (() => { const hechos = mias.filter(b => b.estado === 'completada'); const hoyV = S.sales(t.id).filter(v => v.staffId === m.id && v.fecha.startsWith(d)); const gan = hoyV.reduce((a, v) => a + S.baseCom(v), 0) * m.comision / 100 + hoyV.reduce((a, v) => a + (v.propina || 0), 0); const faltan = mias.filter(b => ['confirmada', 'llegó', 'en curso'].includes(b.estado)).length;
           return `<div class="grid g3 eq-kpi in3" style="margin-top:14px"><div class="kpi"><div class="l">Atendidos</div><div class="v">${hechos.length}</div></div><div class="kpi"><div class="l">Te faltan</div><div class="v">${faltan}</div></div><div class="kpi"><div class="l">Ganaste hoy</div><div class="v grad-t">${S.money(gan)}</div></div></div>`; })() : ''}
         <div class="row sp" style="margin:22px 0 8px"><h3>${mias.length} cita${mias.length === 1 ? '' : 's'}</h3><button class="btn ghost sm" data-a="bloq">${ic('lock', 15)} Bloquear tiempo</button></div>
         <div class="col stagger">${mias.length ? mias.map(b => `<div class="card flat" style="padding:14px;border-left:3px solid ${b.estado === 'completada' ? 'var(--ok)' : b.estado === 'no-show' ? 'var(--bad)' : 'var(--brand)'}">
@@ -103,7 +105,8 @@ export function render(el, [slug]) {
     : b.estado === 'llegó' ? `<button class="btn sm g" data-e="en curso|${b.id}">${ic('play', 14)} Empezar</button>` : b.estado === 'en curso' ? `<button class="btn sm g" data-e="terminar|${b.id}">${ic('check', 15)} Terminar y cobrar</button>` : '';
   function top(m) { const n = {}; S.bookings(t.id).filter(b => b.staffId === m.id && b.estado === 'completada').forEach(b => n[b.cid] = (n[b.cid] || 0) + 1); return Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([c, k]) => [S.client(c), k]).filter(x => x[0]); }
   function onClick(e) {
-    const x = e.target.closest('[data-e],[data-fc],[data-v],[data-d],[data-a],[data-unb],[data-libre]'); if (!x) return; vibrar(8);
+    const x = e.target.closest('[data-avisos],[data-e],[data-fc],[data-v],[data-d],[data-a],[data-unb],[data-libre]'); if (!x) return; vibrar(8);
+    if (x.dataset.avisos != null) { AV.activar(t, yo).then(app); return; }
     if (x.dataset.a === 'visto') { S.outbox(t.id).filter(o => o.canal === 'Equipo' && o.staffId === yo && !o.visto).forEach(o => S.guardar('outbox', { id: o.id, visto: true })); return app(); }
     if (x.dataset.fc && !e.target.closest('[data-e]')) return ficha(x.dataset.fc);
     if (x.dataset.libre) { const m = S.member(yo); S.saveStaff({ id: m.id, libres: [...(m.libres || []), x.dataset.libre] }); S.msg(S.tenant(slug).id, { tipo: 'Día libre', canal: 'Panel', texto: `${m.nombre} tomó libre el ${x.dataset.libre}.` }); toast('Día libre marcado: ya no se puede reservar contigo ese día'); return; }
@@ -123,17 +126,18 @@ export function render(el, [slug]) {
       vista = 'hoy'; dia = 0; toast('Servicio iniciado'); app(); }
   }
   function cobrarSheet(id) {
-    const b = S.booking(id); let met = 'Yappy';
-    const pintar = () => { const prop = +($('#c-p')?.value || 0); const sub = b.total, it = sub * S.ITBMS, tot = sub + it + prop - (b.pago?.pagado || 0);
+    const b = S.booking(id); let met = 'Yappy'; const club = S.conMembresia(b);
+    const pintar = () => { const prop = +($('#c-p')?.value || 0); const sub = b.total - ($('#c-mb')?.checked ? club.cubre + club.desc : 0), it = sub * S.ITBMS, tot = sub + it + prop - (b.pago?.pagado || 0);
       $('#c-tot').textContent = S.money(tot); $('#c-it').textContent = S.money(it); };
     sheet(`<h2>Cobrar</h2><div class="mut sm">${esc(S.client(b.cid)?.nombre)} · ${b.items.map(i => esc(S.service(i)?.nombre)).join(' + ')}</div>
       <div class="card flat" style="margin-top:14px"><div class="row sp sm"><span>Servicios</span><span>${S.money(b.total)}</span></div><div class="row sp sm"><span>${S.impTxt()}</span><span id="c-it"></span></div>${b.pago?.pagado ? `<div class="row sp sm"><span>Depósito pagado</span><span>-${S.money(b.pago.pagado)}</span></div>` : ''}
+      ${club ? `<label class="row" style="margin-top:8px;color:var(--txt)"><input type="checkbox" id="c-mb" checked style="width:auto"> Usar membresía ${esc(club.m.nombre)}</label>` : ''}
       <div class="field" style="margin-top:10px"><label>Propina</label><input id="c-p" type="number" inputmode="decimal" value="0"></div><div class="row sp"><span class="b">A cobrar</span><span class="b" style="font-size:24px" id="c-tot"></span></div></div>
       <div class="row" style="margin:14px 0">${['Yappy', 'Tarjeta', 'Efectivo'].map(k => `<button class="chip ${k === met ? 'on' : ''} g" style="justify-content:center" data-met="${k}">${k}</button>`).join('')}</div>
       <button class="btn w" id="c-ok">${ic('check', 18)} Cobrado</button>`);
-    pintar(); $('#c-p').oninput = pintar;
+    pintar(); $('#c-p').oninput = pintar; $('#c-mb') && ($('#c-mb').onchange = pintar);
     $$('[data-met]').forEach(x => x.onclick = () => { met = x.dataset.met; $$('[data-met]').forEach(y => y.classList.toggle('on', y === x)); });
-    $('#c-ok').onclick = () => { S.cobrar(id, { metodo: met, propina: +$('#c-p').value || 0 }); closeSheet(); toast('¡Cobrado! Sello sumado'); };
+    $('#c-ok').onclick = () => { S.cobrar(id, { metodo: met, propina: +$('#c-p').value || 0, membresia: !!$('#c-mb')?.checked }); closeSheet(); toast('¡Cobrado! Sello sumado'); };
   }
   let pend = false; /* repintar al cerrar la hoja si algo cambió mientras estaba abierta (p. ej. al cobrar) */
   const alCambiar = () => { if (!yo) return; if (document.querySelector('.sheet') || document.activeElement?.tagName === 'INPUT') { pend = true; return; } app(); };

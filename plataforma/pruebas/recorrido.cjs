@@ -59,7 +59,7 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
     console.log('2. Cliente reserva');
     { const p = await nueva(br); await p.goto(B + '#/s/barberia-ejemplo'); await esperar(p, 1200);
       await tocar(p, '[data-go]'); await tocar(p, '[data-pro]:not([data-pro=""])'); await tocar(p, '[data-a=sig]');
-      await tocar(p, '[data-dia]', 1); await tocar(p, '[data-hora]'); await tocar(p, '[data-a=sig]');
+      await tocar(p, '[data-dia]:not(.off)', 1); await tocar(p, '[data-hora]'); await tocar(p, '[data-a=sig]');
       await p.fill('#f-nom', 'Prueba Recorrido (ejemplo)'); await p.fill('#f-tel', '61230000');
       await tocar(p, '[data-a=reservar]'); await esperar(p, 1000);
       const t = await texto(p);
@@ -336,6 +336,24 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
       await tocar(p, '#ps-cam'); await tocar(p, '[data-dia]:not(.off)', 5); await tocar(p, '[data-hora]'); await tocar(p, '[data-a=sig]'); await tocar(p, '#mv-ok'); await esperar(p, 900);
       prueba('cambia la hora sin volver a escribir los datos', pedidos.includes('mover') && !cita.inicio.startsWith(F) && /NA-LK01/.test(await p.locator('.sheet').innerText().catch(() => '')), JSON.stringify(cita));
       await p.locator('#ps-can').click(); await esperar(p, 500); await p.locator('#ps-can').click(); await esperar(p, 800); prueba('cancela con dos toques', pedidos.includes('cancelar') && cita.estado === 'cancelada', pedidos.join());
+      prueba('sin errores', !p.errs.length, p.errs.join(' · ')); }
+    console.log('17. Membresías del negocio (24 dic)');
+    { const p = await nueva(br, true); await p.goto(B + '#/s/barberia-ejemplo'); await esperar(p, 900);
+      const d = await S(p, S => { const t = S.tenant('barberia-ejemplo'); S.saveTenant({ id: t.id, plan: 'Pro', club: false }); const s = S.services(t.id)[0], s2 = S.services(t.id)[1], m = S.staff(t.id)[0]; const mb = { ...t.membresias[0], activa: true, precio: 30, usos: 2, desc: 10, servicios: [s.id] };
+        S.saveTenant({ id: t.id, membresias: [mb, ...t.membresias.slice(1)] }); const c = S.guardar('clients', { tid: t.id, nombre: 'Socio Prueba', tel: '+507 6999-0000', sellos: 0, premios: 0, creado: S.iso(new Date()) });
+        const cita = items => S.saveBooking({ id: S.uid('b'), tid: t.id, cid: c.id, items, staffId: m.id, inicio: S.iso(new Date()), dur: 30, total: items.reduce((a, i) => a + S.precio(i, m.id), 0), estado: 'en curso', origen: 'panel', codigo: 'X1', pago: { pagado: 0 }, creado: S.iso(new Date()) });
+        const r = { tid: t.id, cid: c.id, p1: S.precio(s.id, m.id), p2: S.precio(s2.id, m.id), pin: S.staff(t.id)[0].pin, antes: S.conMembresia(cita([s.id])) }; S.activarMembresia(t.id, { cid: c.id, mid: mb.id, metodo: 'Yappy' });
+        r.vence = S.client(c.id).membresiaVence; r.esp = S.unMes(S.ymd(new Date())); r.venta = S.sales(t.id).slice(-1)[0].concepto; const b = cita([s.id, s2.id]); r.b = b.id; r.x = S.conMembresia(b); r.mes31 = [S.unMes('2027-01-31'), S.unMes('2026-12-15')]; return r; });
+      prueba('sin membresía no hay beneficio', !d.antes); prueba('activar deja un mes pagado y la venta en caja', d.vence === d.esp && /Membres/.test(d.venta), JSON.stringify(d)); prueba('vence bien en meses cortos', d.mes31.join() === '2027-02-28,2027-01-15', d.mes31.join());
+      prueba('cubre el servicio incluido y descuenta en el resto', d.x.cubre === d.p1 && d.x.desc === +(d.p2 * .1).toFixed(2), JSON.stringify(d.x));
+      const v = await S(p, (S, d) => { S.cobrar(d.b, { metodo: 'Efectivo', membresia: true }); const v = S.sales(d.tid).find(x => x.bid === d.b); return { sub: v.sub, cub: v.cubierto, base: S.baseCom(v), quedan: S.socio(S.client(d.cid)).quedan }; }, d);
+      prueba('al cobrar gasta una visita y el profesional no pierde comisión', v.cub === d.p1 && Math.abs(v.sub - d.p2 * .9) < .02 && Math.abs(v.base - (d.p1 + d.p2 * .9)) < .02 && v.quedan === 1, JSON.stringify(v));
+      await p.goto('about:blank'); await p.goto(B + '#/s/barberia-ejemplo'); await esperar(p, 1200); prueba('apagadas: el cliente no las ve', !(await p.locator('[data-mem]').count()));
+      await p.goto('about:blank'); await panel(p, 'catalogo'); await esperar(p, 600); await tocar(p, '[data-tab=paquetes]'); await tocar(p, '[data-a=clubonoff]'); await esperar(p, 500);
+      prueba('el dueño las enciende en su panel', await S(p, S => S.clubOn(S.tenant('barberia-ejemplo')))); await tocar(p, '[data-mb]'); prueba('se personaliza: visitas, descuento y servicios', await p.locator('#mb-u').count() && await p.locator('#mb-d').count() && await p.locator('.sheet [data-ms]').count() > 2);
+      if (process.env.FOTO) await p.screenshot({ path: '/tmp/mb-form.png' });
+      await p.goto('about:blank'); await p.goto(B + '#/s/barberia-ejemplo'); await esperar(p, 1200); prueba('encendidas: el cliente las ve', await p.locator('[data-mem]').count());
+      await S(p, S => { const t = S.tenant('barberia-ejemplo'); S._remoto('tenants', [{ ...t, demo: false }]); }); await p.goto(B + '#/s/barberia-ejemplo/equipo'); await esperar(p, 800); await tocar(p, '[data-m]'); prueba('en un negocio real el PIN no se muestra', !/Demo: el PIN/.test(await texto(p)));
       prueba('sin errores', !p.errs.length, p.errs.join(' · ')); }
   } finally { await br.close(); srv.kill(); }
   console.log(`\n${ok} bien · ${mal} mal`); process.exit(mal ? 1 : 0);

@@ -23,19 +23,19 @@ const dig = t => String(t || '').replace(/\D/g, '').slice(-8);
 const uid = p => p + Math.random().toString(36).slice(2, 10);
 
 /* ---------- acceso con la cuenta de servicio ---------- */
-let tok = null, tokHasta = 0;
-async function token(env) {
-  if (tok && Date.now() < tokHasta) return tok;
+const toks = new Map(); // una llave temporal por cada permiso (base de datos, avisos)
+export async function token(env, scope = 'https://www.googleapis.com/auth/datastore') {
+  const ya = toks.get(scope); if (ya && Date.now() < ya.hasta) return ya.t;
   const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT); const now = Math.floor(Date.now() / 1000);
   const b64 = o => btoa(typeof o === 'string' ? o : JSON.stringify(o)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
-  const cuerpo = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/datastore', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 });
+  const cuerpo = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({ iss: sa.client_email, scope, aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 });
   const pem = sa.private_key.replace(/-----[^-]+-----/g, '').replace(/\s/g, ''); const der = Uint8Array.from(atob(pem), c => c.charCodeAt(0));
   const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
   const firma = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(cuerpo)));
   const jwt = cuerpo + '.' + btoa(String.fromCharCode(...firma)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
   const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=' + jwt });
   const j = await r.json(); if (!j.access_token) throw new Error('token: ' + JSON.stringify(j));
-  tok = j.access_token; tokHasta = Date.now() + 50 * 60 * 1000; return tok;
+  toks.set(scope, { t: j.access_token, hasta: Date.now() + 50 * 60 * 1000 }); return j.access_token;
 }
 
 /* ---------- valores de Firestore ⇄ JS (con el mismo empaque de listas anidadas que usa la app) ---------- */
@@ -105,6 +105,7 @@ export async function horasLibres(env, tid, sid, fecha, staffId, { dur = 0, excl
     const tramos = (m.horario || n.horario || {})[dia] || [];
     const ocupado = deDia.filter(o => o.staffId === m.id).map(o => [toMin(o.inicio.slice(11, 16)), toMin(o.inicio.slice(11, 16)) + (o.dur || 30)])
       .concat(svcs.filter(x => x.clase?.cupo && !x.borrado).flatMap(x => (x.clase.horarios || []).filter(h => +h[0] === dia && h[2] === m.id).map(h => [toMin(h[1]), toMin(h[1]) + (x.dur || 60)])));
+    ocupado.push(...(m.bloqueos || []).filter(x => x.fecha === fecha).map(x => [toMin(x.desde), toMin(x.hasta)])); // almuerzo, permiso o cierre temprano que puso el equipo
     for (const [a, b] of tramos) for (let t = toMin(a); t + D <= toMin(b); t += 15) {
       if (esHoy && t < minAhora) continue; if (ocupado.some(([x, y]) => t < y && t + D > x) || !recursoOk(t)) continue;
       out.push({ hora: hhmm(t), profesional_id: m.id, profesional: String(m.nombre).split(' ')[0] });

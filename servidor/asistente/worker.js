@@ -1,6 +1,7 @@
 /* Glow · Asistente IA (plan Pro) — webhook único para WhatsApp Cloud API, Instagram y Facebook Messenger.
    Flujo: Meta manda el mensaje → buscamos el negocio dueño de ese número/página → si es Pro y el asistente está
    encendido, Claude responde usando herramientas que leen y escriben la agenda real → contestamos por el mismo canal. */
+import * as AVI from './avisos.js';
 import * as DB from './db.js';
 import { enviarPendientes, permitido, estados } from './envios.js';
 import * as COB from './cobros.js';
@@ -90,7 +91,9 @@ export default {
       if (url.pathname === '/pagos/sdk' && req.method === 'POST') return PAG.sdk(req, env, { montoMensual: COB.montoMensual, cuotaInstalacion: COB.cuotaInstalacion }).catch(falla);
       if (url.pathname === '/pagos/probar' && req.method === 'POST') return PAG.probar(req).catch(falla);
       if (url.pathname === '/pagos/calentar') return PAG.calentar(req, env).catch(falla);
-      if (url.pathname === '/citas/mia' && req.method === 'POST') { const { o, st } = await CIT.mia(req, env); return new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...PAG.cors() } }); }
+      if (url.pathname === '/avisos/ya' && req.method === 'POST') { const b = await req.json().catch(() => ({})); ctx.waitUntil(AVI.avisar(env, b.tid).catch(e => console.error('avisos', e.message))); return new Response('{"ok":true}', { headers: { 'content-type': 'application/json', ...PAG.cors() } }); }
+      if (url.pathname === '/avisos/prueba' && req.method === 'POST') { const b = await req.json().catch(() => ({})); return new Response(JSON.stringify({ r: await AVI.prueba(env, b).catch(e => (console.error('avisos', e.message), 'error')) }), { headers: { 'content-type': 'application/json', ...PAG.cors() } }); }
+      if (url.pathname === '/citas/mia' && req.method === 'POST') { const { o, st, tid } = await CIT.mia(req, env); if (tid) ctx.waitUntil(AVI.avisar(env, tid).catch(e => console.error('avisos', e.message))); return new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...PAG.cors() } }); }
       if (url.pathname === '/citas/guardar' && req.method === 'POST') return PAG.guardarCita(req, env).catch(falla);
       if (url.pathname === '/citas/apartar' && req.method === 'POST') return PAG.apartarCita(req, env).catch(falla);
       if (url.pathname === '/diag' && req.method === 'POST') return PAG.diag(req).catch(falla);
@@ -118,6 +121,7 @@ export default {
     // primero se generan los recordatorios que tocan (24 h y un rato antes) y luego se envía toda la cola
     ctx.waitUntil(SAL.latido(env, 'cron').then(() => generarRecordatorios(env)).then(() => SAL.latido(env, 'okRecordatorios')).catch(e => SAL.falla(env, 'recordatorios', e)).then(() => enviarPendientes(env)).then(() => SAL.latido(env, 'okEnvios')).catch(e => SAL.falla(env, 'envios', e)).then(() => campanas(env)).then(() => SAL.latido(env, 'okCampanas')).catch(e => SAL.falla(env, 'campanas', e)));
     // Cobro automático de mensualidades: una vez al día, 8:00 a. m. de Panamá (13:00 UTC).
+    ctx.waitUntil(AVI.repasar(env).catch(e => console.error('avisos', e.message)));
     ctx.waitUntil(PAG.liberarSinPagar(env).catch(e => console.error('liberar', e.message)));
     ctx.waitUntil(GLOW.repasar(env).catch(e => console.error('repaso', e.message)));
     ctx.waitUntil(GLOW.suscribir(env).catch(e => console.error('glow suscribir', e)));

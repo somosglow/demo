@@ -63,7 +63,7 @@ export async function mover(env, n, b, { inicio, staffId }, via, db = DB) {
 
 /** POST /citas/mia { tid, bid, codigo, accion: ver|confirmar|cancelar|mover|llegue, inicio, staffId }: abre la cita del link en cualquier celular. Nunca devuelve el teléfono ni el apellido. */
 export async function mia(req, env, db = DB) {
-  const r = (o, st = 200) => ({ o, st }); const d = await req.json().catch(() => ({})), ID = /^[\w-]{2,60}$/;
+  const r = (o, st = 200) => ({ o, st, tid: o.ok ? d.tid : '' }); const d = await req.json().catch(() => ({})), ID = /^[\w-]{2,60}$/;
   if (!ID.test(d.tid || '') || !ID.test(d.bid || '') || !/^[\w-]{4,20}$/.test(d.codigo || '')) return r({ error: 'faltan datos' }, 400);
   const [n, b] = await Promise.all([db.leer(env, `negocios/${d.tid}`), db.leer(env, `negocios/${d.tid}/bookings/${d.bid}`)]);
   if (!n || !b || String(b.codigo || '').toUpperCase() !== d.codigo.toUpperCase()) return r({ error: 'No encontramos esa cita.' }, 404);

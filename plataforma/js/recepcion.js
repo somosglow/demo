@@ -1,4 +1,5 @@
 import * as S from './store.js';
+import * as AV from './avisos.js';
 import { canjear as canjearCupon } from './canje.js';
 import { $, $$, esc, ic, ini, h12, fechaL, durL, toast, sheet, closeSheet, setBrand, vibrar, confetti, wa, avatar, contar, candado } from './ui.js';
 
@@ -62,7 +63,7 @@ export function render(el, [slug]) {
     el.innerHTML = `<div class="rec">
       <header class="rec-top"><div class="row" style="gap:12px">${t.logo ? `<div class="av" style="background:#fff url(${t.logo}) center/contain no-repeat;border:1px solid var(--line)"></div>` : `<div class="av">${esc(ini(t.nombre))}</div>`}<div><div class="b">${esc(t.nombre)}</div><div class="xs mut">Recepción · ${fechaL(ahora)}</div></div></div>
         <div class="rec-reloj disp">${reloj}</div>
-        <div class="row wrapx rec-acc"><button class="btn sm" data-a="nueva">${ic('plus', 16)} Cita</button><button class="btn ghost sm" data-a="walk">${ic('users', 16)} Sin cita</button><button class="btn ghost sm" data-a="canjear">${ic('qr', 16)} Cupón</button><button class="btn ghost sm" data-a="venta">${ic('cash', 16)} Venta</button><a class="ico" href="#/s/${t.slug}/tv" target="_blank" title="Pantalla TV">${ic('play', 17)}</a><button class="ico" data-a="salir" title="Salir">${ic('logout', 17)}</button></div></header>
+        <div class="row wrapx rec-acc"><button class="btn sm" data-a="nueva">${ic('plus', 16)} Cita</button><button class="btn ghost sm" data-a="walk">${ic('users', 16)} Sin cita</button><button class="btn ghost sm" data-a="canjear">${ic('qr', 16)} Cupón</button><button class="btn ghost sm" data-a="venta">${ic('cash', 16)} Venta</button><a class="ico" href="#/s/${t.slug}/tv" target="_blank" title="Pantalla TV">${ic('play', 17)}</a><button class="ico" data-a="salir" title="Salir">${ic('logout', 17)}</button></div></header>${AV.tarjeta(t, 'recepcion')}
       <div class="grid g4 rec-kpi stagger"><div class="kpi"><div class="l">Citas hoy</div><div class="v">${hoyB.length}</div></div><div class="kpi"><div class="l">Ya llegaron</div><div class="v">${llegaron}</div></div><div class="kpi"><div class="l">En fila</div><div class="v">${fila.length}</div></div><div class="kpi"><div class="l">Cobrado hoy</div><div class="v grad-t">${S.money(cobrado)}</div></div></div>
       ${(() => { const ps = S.premiosPendientes(tid).filter(v => hoyB.some(b => b.cid === v.cid && b.estado !== 'no-show')); return ps.length ? `<div class="avisos in2"><div class="row sp" style="margin-bottom:6px"><b>Avisos</b><span class="xs mut">clientes que vienen hoy</span></div>${ps.map(v => { const b = hoyB.find(x => x.cid === v.cid); return `<div class="prem-ban" style="margin-top:6px"><span class="pb-ic">${ic('gift', 22)}</span><div class="g"><div class="b sm">${esc(S.client(v.cid)?.nombre || '')} completó su tarjeta</div><div class="xs">Viene a las ${h12(b.inicio.slice(11))}. Puede reclamar: ${esc(v.titulo)} · ${v.codigo}</div></div><button class="btn sm" data-canje="${v.codigo}">Entregar</button></div>`; }).join('')}</div>` : ''; })()}
       <div class="rec-grid">
@@ -110,24 +111,26 @@ export function render(el, [slug]) {
   }
 
   function cobrar(bid) {
-    const b = S.booking(bid); const c = cli(b); const sub = b.total; const dep = b.pago?.pagado || 0; let met = 'Yappy', prop = 0;
-    const pinta2 = () => { const itb = +(sub * S.ITBMS).toFixed(2), tot = +(sub + itb + prop).toFixed(2); $('#cb-tot').innerHTML = `${S.money(Math.max(0, tot - dep))}`; $('#cb-det').innerHTML = `Servicio ${S.money(sub)} · ITBMS ${S.money(itb)}${prop ? ' · propina ' + S.money(prop) : ''}${dep ? ' · menos depósito ' + S.money(dep) : ''}`; };
+    const b = S.booking(bid); const c = cli(b); const club = S.conMembresia(b); let usa = !!club; const dep = b.pago?.pagado || 0; let met = 'Yappy', prop = 0;
+    const pinta2 = () => { const sub = usa ? +(b.total - club.cubre - club.desc).toFixed(2) : b.total; const itb = +(sub * S.ITBMS).toFixed(2), tot = +(sub + itb + prop).toFixed(2); $('#cb-tot').innerHTML = `${S.money(Math.max(0, tot - dep))}`; $('#cb-det').innerHTML = `Servicio ${S.money(sub)} · ITBMS ${S.money(itb)}${prop ? ' · propina ' + S.money(prop) : ''}${dep ? ' · menos depósito ' + S.money(dep) : ''}`; };
     sheet(`<div class="row"><div class="g"><div class="xs mut">Cobrar a</div><h2>${esc(c.nombre || '')}</h2><div class="sm mut">${esc(svcs(b))} · con ${esc(S.member(b.staffId)?.nombre || '')}</div></div></div>
       <div class="card glass c" style="margin:14px 0"><div class="xs mut">Total a cobrar</div><div class="disp" style="font-size:44px;font-weight:800" id="cb-tot"></div><div class="xs mut" id="cb-det"></div></div>
+      ${club ? `<label class="row" style="margin:0 0 12px;color:var(--txt)"><input type="checkbox" id="cb-mb" checked style="width:auto"> Usar membresía ${esc(club.m.nombre)}${club.quedan === null ? '' : ` (${club.quedan} restante${club.quedan === 1 ? '' : 's'})`}</label>` : ''}
       <label>Método</label><div class="grid g4" style="margin-bottom:12px">${METODOS.map(k => `<button class="chip ${k === met ? 'on' : ''}" data-met="${k}" style="justify-content:center">${k}</button>`).join('')}</div>
       <label>Propina</label><div class="grid g4" style="margin-bottom:14px">${[0, 2, 3, 5].map(p => `<button class="chip ${p === prop ? 'on' : ''}" data-pr="${p}" style="justify-content:center">${p ? S.money(p) : 'Sin'}</button>`).join('')}</div>
       <button class="btn w" id="cb-ok">${ic('check', 18)} Cobrar</button>`);
-    pinta2();
+    pinta2(); $('#cb-mb') && ($('#cb-mb').onchange = e => { usa = e.target.checked; pinta2(); });
     $$('.sheet [data-met]').forEach(x => x.onclick = () => { met = x.dataset.met; $$('.sheet [data-met]').forEach(y => y.classList.toggle('on', y === x)); });
     $$('.sheet [data-pr]').forEach(x => x.onclick = () => { prop = +x.dataset.pr; $$('.sheet [data-pr]').forEach(y => y.classList.toggle('on', y === x)); pinta2(); });
-    $('#cb-ok').onclick = () => { const r = S.cobrar(bid, { metodo: met, propina: prop }); closeSheet(); confetti([T().color, T().color2, '#fff']); toast(`Cobrado ${S.money(r.pendiente)}`, 'cash'); };
+    $('#cb-ok').onclick = () => { const r = S.cobrar(bid, { metodo: met, propina: prop, membresia: usa }); closeSheet(); confetti([T().color, T().color2, '#fff']); toast(`Cobrado ${S.money(r.pendiente)}`, 'cash'); };
   }
 
   const canjear = (cod = '') => canjearCupon(tid, cod);
 
 
   function click(e) {
-    const x = e.target.closest('[data-canje],[data-a],[data-f],[data-ck],[data-ns],[data-silla],[data-cob],[data-hueco],[data-qok]'); if (!x) return; vibrar(8); const d = x.dataset;
+    const x = e.target.closest('[data-avisos],[data-canje],[data-a],[data-f],[data-ck],[data-ns],[data-silla],[data-cob],[data-hueco],[data-qok]'); if (!x) return; vibrar(8); const d = x.dataset;
+    if (d.avisos != null) { AV.activar(T(), 'recepcion').then(pinta); return; }
     if (d.canje) return canjear(d.canje);
     if (d.f) { filtro = d.f; return pinta(); }
     if (d.ck) { S.estado(d.ck, 'llegó'); const b = S.booking(d.ck); S.msg(tid, { cid: b.cid, bid: b.id, tipo: 'Llegada', canal: 'Panel', texto: `${cli(b).nombre} llegó. Avisado a ${S.member(b.staffId)?.nombre}.` }); return toast(`Avisado a ${S.member(b.staffId)?.nombre}: llegó ${(cli(b).nombre || '').split(' ')[0]}`, 'bell'); }

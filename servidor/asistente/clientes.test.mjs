@@ -90,3 +90,8 @@ test('encender los avisos de citas no enciende las promociones', async () => {
   const { conPromos, PROMOS } = await import('./envios.js'), { tocaHoy } = await import('./campanas.js'), n = { id: 'k', slug: 'king-via', plan: 'Business', estado: 'activo' }, env = { ENVIO_REAL: '1', ENVIO_NEGOCIOS: 'king-via', CAMPANAS_NEGOCIOS: 'prueba-glow' };
   assert.equal(conPromos(env, n), false); assert.equal(tocaHoy(n, {}, env, '2026-12-28T11:00'), false); assert.equal(tocaHoy(n, {}, { ...env, CAMPANAS_NEGOCIOS: 'king-via' }, '2026-12-28T11:00'), true); assert.ok(!PROMOS.includes('rec24') && !PROMOS.includes('confirmacion'));
 });
+test('sin promociones: el gracias + reseña no sale, y los avisos de la cita sí', async () => {
+  const { esPromo } = await import('./envios.js');
+  for (const k of ['gracias', 'premio', 'tetoca', 'extranamos', 'cumple']) assert.equal(esPromo(k), true, k);
+  for (const k of ['confirmacion', 'rec24', 'rec_antes', 'cambio_hora', 'cancelacion', 'no_show', 'espera_libre', 'abono_recibido']) assert.equal(esPromo(k), false, k);
+});

@@ -73,6 +73,8 @@ export async function estados(env, data, { db = DB, espera = 5000 } = {}) {
 
 /** Promociones: se encienden aparte de los avisos de citas (CAMPANAS_NEGOCIOS), porque van a gente que no acaba de reservar. */
 export const PROMOS = ['resena_2', 'tetoca', 'extranamos', 'cumple', 'cupon_vence', 'premio_vence'];
+/** También cuenta como promoción lo que Meta cobra como tal (gracias + reseña, premio): sale solo donde el negocio dio su sí. */
+export const esPromo = k => PROMOS.includes(k) || WA[k]?.[0] === 'MARKETING';
 export const conPromos = (env, n) => permitido({ ENVIO_NEGOCIOS: env.CAMPANAS_NEGOCIOS }, n);
 
 /** Si el aviso salió del número de Glow, anota de qué negocio era: así, cuando el cliente conteste, la IA sabe que es cliente de ese negocio y no le vende Glow (glow.js, clienteDe). */
@@ -96,7 +98,7 @@ export async function enviarPendientes(env) {
       const limite = new Date(Date.parse(DB.ahoraEn(DB.tzDe(n)) + ':00Z') - 12 * 3600e3).toISOString().slice(0, 16); const viejo = m => m.fecha && String(m.fecha).slice(0, 16) < limite;
       if (real) pend.filter(viejo).forEach(m => cambios.push([`negocios/${n.id}/outbox/${m.id}`, { estado: 'vencido' }]));
       pend = pend.filter(m => !viejo(m)); if (!pend.length) continue;
-      if (real && permitido(env, n) && !conPromos(env, n)) { pend.filter(m => PROMOS.includes(m.flujo)).forEach(m => cambios.push([`negocios/${n.id}/outbox/${m.id}`, { estado: 'promo_apagada' }])); pend = pend.filter(m => !PROMOS.includes(m.flujo)); if (!pend.length) continue; }
+      if (real && permitido(env, n) && !conPromos(env, n)) { pend.filter(m => esPromo(m.flujo)).forEach(m => cambios.push([`negocios/${n.id}/outbox/${m.id}`, { estado: 'promo_apagada' }])); pend = pend.filter(m => !esPromo(m.flujo)); if (!pend.length) continue; }
       if (real && permitido(env, n)) activos.push({ n, pend, hoy: DB.hoyEn(DB.tzDe(n)) }); else resumen.push({ negocio: n.id, total: pend.length, real: false, por: {} }); // ensayo: no se toca nada
     } catch (e) { console.error('envios', n.id, e.message); fallos.push(`${n.id}: ${e.message}`); }
   }

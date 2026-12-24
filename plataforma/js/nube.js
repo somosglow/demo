@@ -209,7 +209,7 @@ export async function vaciar() {
   for (let i = 0; i < items.length; i += 150) {
     const b = fb.writeBatch(fs);
     items.slice(i, i + 150).forEach(([col, o]) => escribir(b, col, o));
-    try { await b.commit(); items.slice(i, i + 150).forEach(([c, o]) => { if (['services', 'promos', 'reviews'].includes(c)) avisarMercado(o.tid); }); } catch (e) { console.warn('nube: no se pudo guardar', e.code || e.message); import('./pagos.js').then(P => P.reportar('nube-guardar', e)).catch(() => {}); if (e.code === 'permission-denied') items.slice(i, i + 150).forEach(([c, o]) => reintentoSolo(c, o)); }
+    try { await b.commit(); items.slice(i, i + 150).forEach(([c, o]) => { if (['services', 'promos', 'reviews'].includes(c)) avisarMercado(o.tid); if (c === 'outbox' && !o.visto && ['Equipo', 'Panel'].includes(o.canal) && !/^(glow$|aliado:)/.test(o.tid)) import('./avisos.js').then(A => A.empujar(o.tid)).catch(() => {}); }); } catch (e) { console.warn('nube: no se pudo guardar', e.code || e.message); import('./pagos.js').then(P => P.reportar('nube-guardar', e)).catch(() => {}); if (e.code === 'permission-denied') items.slice(i, i + 150).forEach(([c, o]) => reintentoSolo(c, o)); }
   }
 }
 /* El servidor rehace el resumen público del negocio (servicios, promos y estrellas) unos segundos después del último cambio. */
