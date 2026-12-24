@@ -418,6 +418,10 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
       await p.clock.setFixedTime(new Date('2027-01-01T09:00:00-05:00')); await p.evaluate(() => { sessionStorage.removeItem('glow.radio'); location.hash = '#/guia'; }); await esperar(p, 500); await p.evaluate(() => { location.hash = '#/'; }); await esperar(p, 1200);
       const t = await texto(p); prueba('desde el 1 de enero solo salen los reales, también los que quedan lejos', /Barbería Real Uno/.test(t) && /Salón Real Dos/.test(t) && !/Negocio de ejemplo|Bella Donna|Oasis Spa|Glam/i.test(t) && /2 negocios en Panamá/.test(t), t.slice(0, 500)); prueba('un solo Glow: reservar o tengo un negocio', (await p.locator('.gsw a').count()) === 2); if (process.env.FOTO) { await p.screenshot({ path: '/tmp/l1.png' }); await p.locator('#ex-mapa-sec').scrollIntoViewIfNeeded(); await p.waitForTimeout(500); await p.screenshot({ path: '/tmp/l2.png' }); }
       await p.goto(B + '#/s/barberia-ejemplo'); await esperar(p, 800); prueba('la demo sigue abriendo por su link', /Barbería Ejemplo/.test(await texto(p))); prueba('sin errores', !p.errs.length, p.errs.join(' · ')); }
+    console.log('22. Mapa: buscador y filtros');
+    { const p = await nueva(br, true); await p.goto(B + '#/'); await esperar(p, 900); await p.evaluate(() => document.querySelector('[data-a=mapa],#ex-mapa-prev').click()); await esperar(p, 1500); const n = () => p.locator('.mp-card[data-i]:not([hidden])').count(), todos = await n();
+      await p.fill('#mp-q', 'uñas'); await esperar(p, 600); const u = await n(); prueba('el buscador del mapa deja solo lo que calza', u > 0 && u < todos, u + ' de ' + todos);
+      await p.fill('#mp-q', 'zzzz'); await esperar(p, 600); prueba('sin resultados ofrece salida', await p.locator('[data-mplimpia]').isVisible()); await p.locator('[data-mplimpia]').click(); await esperar(p, 500); prueba('quitar filtros los devuelve todos', (await n()) === todos); prueba('mapa sin errores', !p.errs.length, p.errs.join(' · ')); }
   } finally { await br.close(); srv.kill(); }
   console.log(`\n${ok} bien · ${mal} mal`); process.exit(mal ? 1 : 0);
 })();

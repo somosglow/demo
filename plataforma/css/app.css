@@ -1152,3 +1152,8 @@ button.switch{border:0;padding:0;cursor:pointer;flex:none}.switch.on{background:
 .mv-m .mg-pin{animation:mv-cae .5s cubic-bezier(.34,1.6,.5,1) both}@keyframes mv-cae{from{translate:0 -26px;opacity:0;scale:.7}}.mv-m .mg-pin.sel{scale:1.14}
 @media(prefers-reduced-motion:reduce){.mv-m .mg-pin,.mv-gt{animation:none}}
 .guiando .mr-yo{display:none}
+
+/* mapa: buscador, filtros y negocios abiertos */
+.mp-q{flex:1;min-width:0;display:flex;align-items:center;gap:9px;height:46px;padding:0 14px;border-radius:16px;background:#fff;color:#0F1420;box-shadow:0 10px 24px -10px rgba(0,0,0,.4)}.mp-q:focus-within{box-shadow:0 0 0 3px #FF7A59}.mp-q input{flex:1;min-width:0;border:0;outline:0;background:none;padding:0;font:inherit;font-size:16px;color:inherit;box-shadow:none}.mp-q input::placeholder{color:#6B6660}
+.mp-fil{align-items:center}.mp-fil .mp-modo{flex:none;padding:3px;border-radius:999px}.mp-fil .mp-modo button{padding:7px 12px;border-radius:999px;background:none;box-shadow:none}.mp-fil .mp-modo button.on{background:#0F1420}.mp-fil [data-mpf].on{background:#FF7A59;color:#17120D}.mp-card[hidden]{display:none}
+.mv-ab{position:absolute;top:-5px;right:-5px;width:15px;height:15px;border-radius:50%;background:#1FA463;border:3px solid #fff;z-index:2}
