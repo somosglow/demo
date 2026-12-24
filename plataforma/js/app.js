@@ -78,7 +78,9 @@ function adornar(hq = (location.hash || '#/').split('?')[0]) {
   G.poner(m[2] === 'panel' ? { tipo: 'panel' } : { tipo: t.estilo === 'elegante' ? 'cliente' : 'claro', color: t.color, color2: t.color2 });
 }
 addEventListener('glow:adornos', () => adornar());
+let turno = 0;
 async function ir() {
+  const n = ++turno; // si la persona cambia de pantalla mientras esta carga, la vieja ya no se dibuja
   let h = location.hash || '#/';
   const q = new URLSearchParams(location.search); if (q.get('s') && h === '#/') { h = '#/s/' + q.get('s'); history.replaceState(null, '', location.pathname + h); }
   /* un link viejo puede llegar como #/s/negocio&fbclid=…: lo que sigue al primer & son parámetros, no el nombre */
@@ -93,8 +95,8 @@ async function ir() {
     const mc = hq.match(/^#\/s\/([^/]+)\/?$/), tl = mc && S.tenant(decodeURIComponent(mc[1])), listoYa = tl && !tl.demo && S.services(tl.id).length;
     if (!(await (listoYa ? Promise.race([g, new Promise(r => setTimeout(r, 2500, true))]) : g))) return; if ((location.hash || '#/').split('?')[0] !== hq && listoYa) return;
     fijarPais(hq);
-    const M = await mod();
-    const pinta = () => { limpiar = M.render(app, m.slice(1)) || null; tilt(app); contar(app); adornar(hq); };
+    const M = await mod(); if (n !== turno) return;
+    const pinta = () => { if (n !== turno) return; limpiar = M.render(app, m.slice(1)) || null; tilt(app); contar(app); adornar(hq); };
     /* cambio de pantalla como en una app nativa: la que sale se aleja y la que entra se acerca */
     if (document.startViewTransition && yaPinto && !document.hidden && !matchMedia('(prefers-reduced-motion:reduce)').matches) { const v = document.startViewTransition(pinta), q = () => {}; v.ready.catch(q); v.finished.catch(q); } else { app.classList.remove('vt'); void app.offsetWidth; app.classList.add('vt'); pinta(); }
     yaPinto = true; fotoMia();
