@@ -54,6 +54,7 @@ async function citaDesdeApp(env, n, bid, c, { conAbono = true, cliente = null, s
   const b = { id: bid, tid: n.id, cid: String(c.cid || ''), items: c.items.map(String), extras: [], staffId: String(c.staffId || ''), inicio: c.inicio, dur: Number(c.dur) || 30, total: Number(c.total) || total,
     estado: c.estado === 'pendiente' ? 'pendiente' : 'confirmada', origen: 'app', nota: String(c.nota || '').slice(0, 300), sucursal: String(c.sucursal || ''), codigo: String(c.codigo || '').slice(0, 12),
     creado: String(c.creado || DB.ahoraPA()), avisos: {}, origenServidor: true, pago: dep >= 1 ? { deposito: dep, pagado: 0, metodo: 'Tarjeta', pendiente: !!c.pago?.pendiente || conAbono, ...(orden ? { orden, ordenEn: DB.ahoraPA() } : {}) } : { deposito: 0, pagado: 0, metodo: String(c.pago?.metodo || '') } };
+  if (/^[\w-]{3,40}$/.test(c.grupo || '')) Object.assign(b, { grupo: c.grupo, grupoN: Math.max(0, Math.min(9, +c.grupoN || 0)), grupoDe: Math.max(1, Math.min(10, +c.grupoDe || 1)) }); if (c.para) b.para = String(c.para).slice(0, 60); // visita de varias personas
   const cli = cliente && /^[\w-]{3,40}$/.test(cliente.id || '') && cliente.id === b.cid
     ? DB.escribir(env, `negocios/${n.id}/clients/${cliente.id}`, { id: cliente.id, tid: n.id, nombre: String(cliente.nombre || '').slice(0, 80), tel: String(cliente.tel || '').slice(0, 30), email: '', creado: DB.ahoraPA(), sellos: 0, premios: 0 }, { soloSiNuevo: true }).catch(() => {}) : null;
   const [ok] = await Promise.all([ // todo a la vez: cita, hora ocupada y cliente

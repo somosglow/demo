@@ -1,6 +1,7 @@
 import * as S from './store.js';
 import * as AV from './avisos.js';
 import * as AG from './agendar.js';
+import * as CB from './cobro.js';
 import { canjear as canjearCupon } from './canje.js';
 import { $, $$, esc, ic, ini, h12, fechaL, durL, toast, sheet, closeSheet, setBrand, vibrar, confetti, wa, avatar, contar, candado } from './ui.js';
 
@@ -93,7 +94,7 @@ export function render(el, [slug]) {
   const nueva = (pre = {}) => AG.nuevaCita(tid, pre);
 
   function walk() {
-    sheet(`<h2>Cliente sin cita</h2><p class="mut sm">Le damos su número y lo ves en la pantalla TV.</p><div class="field"><label>Nombre</label><input id="w-n" autofocus></div><div class="field"><label>WhatsApp (opcional)</label><input id="w-t" type="tel" placeholder="Le avisamos cuando le toque"></div><div class="field"><label>Servicio</label><select id="w-s">${S.services(tid).map(s => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('')}</select></div><button class="btn w" id="w-ok">Darle turno</button>`);
+    sheet(`<h2>Cliente sin cita</h2><p class="mut sm">Le damos su número y lo ves en la pantalla TV.</p><div class="field"><label>Nombre</label><input id="w-n" autofocus></div><div class="field"><label>WhatsApp (opcional)</label><input id="w-t" type="tel" placeholder="Le avisamos cuando le toque"></div><div class="field"><label>Servicio</label><select id="w-s">${S.agendables(tid).map(s => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('')}</select></div><button class="btn w" id="w-ok">Darle turno</button>`);
     $('#w-ok').onclick = () => { const n = $('#w-n').value.trim(); if (!n) return toast('Falta el nombre', 'user'); const q = S.unirseFila(tid, { nombre: n, tel: $('#w-t').value, servicio: $('#w-s').value }); closeSheet(); sheet(`<div class="c"><div class="xs mut">Turno de ${esc(n)}</div><div class="grad-t disp" style="font-size:90px;font-weight:800;line-height:1.1">#${q.numero}</div><p class="mut">Espera aprox. ${S.esperaFila(tid).find(x => x.id === q.id)?.min || 15} min</p><button class="btn w" data-x="1">Listo</button></div>`); $('.sheet [data-x]').onclick = closeSheet; };
   }
 
@@ -104,12 +105,12 @@ export function render(el, [slug]) {
       <div class="card glass c" style="margin:14px 0"><div class="xs mut">Total a cobrar</div><div class="disp" style="font-size:44px;font-weight:800" id="cb-tot"></div><div class="xs mut" id="cb-det"></div></div>
       ${club ? `<label class="row" style="margin:0 0 12px;color:var(--txt)"><input type="checkbox" id="cb-mb" checked style="width:auto"> Usar membresía ${esc(club.m.nombre)}${club.quedan === null ? '' : ` (${club.quedan} restante${club.quedan === 1 ? '' : 's'})`}</label>` : ''}
       <label>Método</label><div class="grid g4" style="margin-bottom:12px">${METODOS.map(k => `<button class="chip ${k === met ? 'on' : ''}" data-met="${k}" style="justify-content:center">${k}</button>`).join('')}</div>
-      <label>Propina</label><div class="grid g4" style="margin-bottom:14px">${[0, 2, 3, 5].map(p => `<button class="chip ${p === prop ? 'on' : ''}" data-pr="${p}" style="justify-content:center">${p ? S.money(p) : 'Sin'}</button>`).join('')}</div>
+      ${CB.doble(METODOS)}<label>Propina</label><div class="grid g4" style="margin-bottom:14px">${[0, 2, 3, 5].map(p => `<button class="chip ${p === prop ? 'on' : ''}" data-pr="${p}" style="justify-content:center">${p ? S.money(p) : 'Sin'}</button>`).join('')}</div>
       <button class="btn w" id="cb-ok">${ic('check', 18)} Cobrar</button>`);
-    pinta2(); $('#cb-mb') && ($('#cb-mb').onchange = e => { usa = e.target.checked; pinta2(); });
+    pinta2(); CB.monta(); $('#cb-mb') && ($('#cb-mb').onchange = e => { usa = e.target.checked; pinta2(); });
     $$('.sheet [data-met]').forEach(x => x.onclick = () => { met = x.dataset.met; $$('.sheet [data-met]').forEach(y => y.classList.toggle('on', y === x)); });
     $$('.sheet [data-pr]').forEach(x => x.onclick = () => { prop = +x.dataset.pr; $$('.sheet [data-pr]').forEach(y => y.classList.toggle('on', y === x)); pinta2(); });
-    $('#cb-ok').onclick = () => { const r = S.cobrar(bid, { metodo: met, propina: prop, membresia: usa }); closeSheet(); confetti([T().color, T().color2, '#fff']); const otra = S.delGrupo(b).find(x => !['completada', 'no-show'].includes(x.estado)); toast(`Cobrado ${S.money(r.pendiente)}${otra ? '. Falta cobrar su otro servicio' : ''}`, 'cash'); if (otra) setTimeout(() => cobrar(otra.id), 900); };
+    $('#cb-ok').onclick = () => { const dividido = CB.leer(); if (dividido === false) return; const r = S.cobrar(bid, { metodo: met, dividido, propina: prop, membresia: usa }); closeSheet(); confetti([T().color, T().color2, '#fff']); const otra = S.delGrupo(b).find(x => !['completada', 'no-show'].includes(x.estado)); toast(`Cobrado ${S.money(r.pendiente)}${otra ? '. Falta cobrar su otro servicio' : ''}`, 'cash'); if (otra) setTimeout(() => cobrar(otra.id), 900); };
   }
 
   const canjear = (cod = '') => canjearCupon(tid, cod);

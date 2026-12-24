@@ -28,10 +28,10 @@ export function periodo(q, ahora = new Date()) {
 export function responder(tid, texto, ahora = new Date()) {
   const q = norm(texto); if (q.length < 4 || /^(nuev[ao]|agendar|crear|anotar|cobrar) /.test(q + ' ') && !/clientes? nuevos/.test(q)) return null; const [a, b, dicho] = periodo(q, ahora); const en = x => x >= a && x < b; const D = dicho[0].toUpperCase() + dicho.slice(1);
   const vs = () => S.sales(tid).filter(v => en(v.fecha)); const nom = id => S.client(id)?.nombre || 'Cliente';
-  const svc = S.services(tid).filter(s => !s.clase).map(s => [s, norm(s.nombre)]).sort((x, y) => y[1].length - x[1].length).find(([, n]) => q.includes(n) || n.split(' ').some(p => p.length > 4 && q.includes(p)))?.[0];
+  const svc = S.agendables(tid).filter(s => !s.clase).map(s => [s, norm(s.nombre)]).sort((x, y) => y[1].length - x[1].length).find(([, n]) => q.includes(n) || n.split(' ').some(p => p.length > 4 && q.includes(p)))?.[0];
   const pro = S.staff(tid).find(m => new RegExp('\\b' + norm(m.nombre).split(' ')[0] + '\\b').test(q));
   if (/\b(hueco|espacio|libre|disponible|disponibilidad|cabe|cupo)/.test(q)) {
-    const s = svc || S.services(tid).find(x => !x.clase); if (!s) return null; const fijo = /hoy|manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo/.test(q);
+    const s = svc || S.agendables(tid).find(x => !x.clase); if (!s) return null; const fijo = /hoy|manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo/.test(q);
     for (let i = 0; i < (fijo ? 1 : 14); i++) { const f = S.addDays(S.parse(a + 'T00:00'), i); const h = S.slots(tid, [s.id], pro?.id || null, f)[0];
       if (h) { const n = new Set(S.slots(tid, [s.id], pro?.id || null, f).map(x => x.hora)).size; return { t: `${h12(h.hora)} · ${i || !fijo ? fechaL(f) : D}`, s: `Primer espacio para ${s.nombre} con ${S.member(h.staffId)?.nombre || ''}. ${n === 1 ? 'Es el último horario' : `Hay ${n} horarios`} ese día.`, nueva: { d: S.ymd(f), h: h.hora, m: h.staffId, s: s.id } }; } }
     return { t: `Sin espacio ${fijo ? dicho : 'en los próximos 14 días'}`, s: `${s.nombre}${pro ? ' con ' + pro.nombre : ''}: agenda llena o día cerrado.`, ir: 'agenda' };

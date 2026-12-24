@@ -26,7 +26,7 @@ export let IMP = PAIS.impuesto;
 export function usarPais(t) { PAIS = confPais(t); ITBMS = PAIS.tasa; IMP = PAIS.impuesto; }
 export const pais = () => PAIS;
 export const impTxt = () => PAIS.tasa ? `${PAIS.impuesto} ${+(PAIS.tasa * 100).toFixed(2)}%` : PAIS.impuesto;
-export const money = n => formatear(n, PAIS);
+export const money = n => +n < 0 ? "-" + formatear(-n, PAIS) : formatear(n, PAIS); // devoluciones: -$3, no $-3
 
 let db = null;
 export const _nube = { hook: null, silencio: false };
@@ -70,8 +70,14 @@ const porId = (col, id) => { const m = cache('id|' + col, col, a => new Map(a.ma
 /** Citas activas (no canceladas) de un día, ya agrupadas. */
 const delDia = (tid, d) => cache('dia|' + tid, 'bookings', () => { const m = new Map(); lista('bookings', tid).forEach(b => { if (b.estado === 'cancelada' || !b.inicio) return; const k = b.inicio.slice(0, 10); m.has(k) ? m.get(k).push(b) : m.set(k, [b]); }); return m; }).get(d) || [];
 /* En el orden en que el dueño los puso (la nube los devuelve revueltos). */
-export const services = tid => cache('sv|' + tid, 'services', () => { const l = lista('services', tid).filter(s => !s.borrado); return l.some(s => s.orden != null) ? l.sort((a, b) => (a.orden ?? 9999) - (b.orden ?? 9999)) : l; }).slice();
+export const services = tid => cache('sv|' + tid, 'services', () => { const l = lista('services', tid).filter(s => !s.borrado && !s.de); return l.some(s => s.orden != null) ? l.sort((a, b) => (a.orden ?? 9999) - (b.orden ?? 9999)) : l; }).slice();
 export const service = id => porId('services', id);
+/* Un servicio con varios precios (cabello corto, medio, largo…): el principal lleva `opciones: true` y cada precio es un servicio propio con `de: id del principal`.
+   Así la agenda, la caja, los recordatorios y el asistente los tratan como cualquier servicio. */
+export const opcionesDe = sid => { const s = service(sid); return s?.opciones ? lista('services', s.tid).filter(o => o.de === sid && !o.borrado).sort((a, b) => (a.precio || 0) - (b.precio || 0)) : []; };
+/** Lo que de verdad se agenda: servicios normales y, en los de varios precios, cada precio. */
+export const agendables = tid => services(tid).flatMap(s => { const o = opcionesDe(s.id); return o.length ? o : [s]; });
+const enLista = (l, sid) => l.includes(sid) || (!!service(sid)?.de && l.includes(service(sid).de));
 export const staff = tid => of('staff', tid).filter(s => !s.borrado);
 export const member = id => porId('staff', id);
 export const clients = tid => of('clients', tid).filter(c => !c.unidoA);
@@ -89,7 +95,13 @@ export const products = tid => of('products', tid).filter(x => !x.borrado);
 export const product = id => db.products.find(x => x.id === id);
 export const packages = tid => of('packages', tid).filter(x => !x.borrado);
 export const cpackages = tid => of('cpackages', tid);
-export const expenses = tid => of('expenses', tid);
+export const expenses = tid => of('expenses', tid).filter(g => !g.caja);
+/* ===== Caja del día: con cuánto abrió, cuánto contaron. Vive con los gastos (solo la ve el negocio) y no suma como gasto. ===== */
+export const cajaDe = (tid, dia) => of('expenses', tid).find(g => g.caja && g.fecha === dia)?.caja || null;
+/** Cuánto de una venta entró por un método. */
+export const porMetodo = (v, k) => v.pagos ? +v.pagos[k] || 0 : v.metodo === k ? v.cobrado || 0 : 0;
+export function efectivoDe(tid, dia) { return { entra: +sales(tid).filter(v => String(v.fecha).startsWith(dia)).reduce((a, v) => a + porMetodo(v, 'Efectivo'), 0).toFixed(2), sale: +expenses(tid).filter(g => g.fecha === dia && g.efectivo).reduce((a, g) => a + (+g.monto || 0), 0).toFixed(2) }; }
+export function guardarCaja(tid, dia, datos) { const antes = cajaDe(tid, dia) || {}, cierra = datos.contado != null; return put('expenses', { id: 'cj_' + tid + '_' + dia, tid, fecha: dia, concepto: 'Caja del día', cat: 'Caja', monto: 0, caja: { ...antes, ...datos, ...(cierra ? { dif: +(datos.contado - datos.debe).toFixed(2), cerrada: iso(new Date()), cambios: antes.cerrada ? (antes.cambios || 0) + 1 : 0 } : {}) } }); }
 export const queue = tid => of('queue', tid);
 export const outbox = tid => of('outbox', tid);
 export const promos = tid => of('promos', tid).filter(x => !x.borrado);
@@ -152,7 +164,7 @@ export const extrasDe = tid => (tenant(tid)?.extras || []);
    y que no haya vencido ese día. En el plan Personal no hay promociones: no se muestran ni se aplican (Max, 11 dic). */
 export const ofertaActiva = (tid, sid, fecha = '') => {
   if (!tiene(tenant(tid), 'promos')) return null; const f = String(fecha || ymd(new Date())).slice(0, 10); const dow = fecha ? parse(f + 'T00:00').getDay() : null;
-  return offers(tid).find(o => o.activa && (!o.vence || o.vence >= f) && (!o.servicios?.length || o.servicios.includes(sid)) && (dow === null || !o.dias?.length || o.dias.includes(dow)));
+  return offers(tid).find(o => o.activa && (!o.vence || o.vence >= f) && (!o.servicios?.length || enLista(o.servicios, sid)) && (dow === null || !o.dias?.length || o.dias.includes(dow)));
 };
 export const DIAS_CORTO = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 export const diasOferta = o => o?.dias?.length && o.dias.length < 7 ? 'Solo ' + [...o.dias].sort().map(d => DIAS_CORTO[d]).join(', ') : '';
@@ -614,7 +626,7 @@ export function estado(bid, estado, extra = {}, opts = {}) {
   }
   if (estado === 'no-show' && antes !== 'no-show' && !opts.silencio) disparar(b.tid, 'no_show', { b: bb });
   if (estado === 'llegó' && antes !== 'llegó') disparar(b.tid, 'llegada_equipo', { b: bb });
-  if (estado === 'completada' && antes !== 'completada') {
+  if (estado === 'completada' && antes !== 'completada' && !bb.selloDado) { // selloDado: se anuló un cobro equivocado y se cobra otra vez; el sello ya lo tiene
     const c = client(b.cid);
     if (c && daSellos(t)) { const meta = t.fidelidad?.meta || 12; const nuevos = (c.sellos || 0) + 1; const lleno = nuevos >= meta; /* >= : si el dueño baja la meta, quien ya la pasó también gana */
       put('clients', { id: c.id, sellos: lleno ? 0 : nuevos, premios: lleno ? (c.premios || 0) + 1 : (c.premios || 0) });
@@ -681,7 +693,7 @@ export function referidosInfo(tid, dias = 7) {
   return { nuevos, top, raices, total: inv.length, ventas: +ventas.toFixed(2) };
 }
 /** Cobro en caja: cita (opcional) + productos, con descuento, propina, tarjeta de regalo y paquete. */
-export function cobrar(bid, { metodo, propina = 0, descuento = 0, productos = [], gift = '', paquete = '', membresia = false, tid = null, cid = null, staffId = null }) {
+export function cobrar(bid, { metodo, propina = 0, descuento = 0, productos = [], gift = '', paquete = '', membresia = false, dividido = null, tid = null, cid = null, staffId = null }) {
   const b = bid ? booking(bid) : null; tid = b?.tid || tid;
   let servicios = b ? b.total : 0; let usoPaquete = null;
   if (b && paquete) { const cp = cpackages(tid).find(x => x.id === paquete && x.restantes > 0); if (cp) { usoPaquete = cp; servicios = 0; } }
@@ -693,12 +705,14 @@ export function cobrar(bid, { metodo, propina = 0, descuento = 0, productos = []
   const previo = b?.pago?.pagado || 0; let pendiente = +(total - previo).toFixed(2);
   let pagoGift = 0;
   if (gift) { const g = giftcards(tid).find(x => x.codigo.toUpperCase() === gift.toUpperCase()); if (g && g.saldo > 0) { pagoGift = Math.min(g.saldo, pendiente); put('giftcards', { id: g.id, saldo: +(g.saldo - pagoGift).toFixed(2) }); pendiente = +(pendiente - pagoGift).toFixed(2); } }
+  /* dos métodos: lo que pagó con el primero y el resto con el segundo */
+  let pagos = null; if (dividido) { const a = +(+dividido.monto).toFixed(2); if (a > 0 && a < pendiente && dividido.m1 !== dividido.m2) { pagos = { [dividido.m1]: a, [dividido.m2]: +(pendiente - a).toFixed(2) }; metodo = `${dividido.m1} + ${dividido.m2}`; } else metodo = dividido.m1; }
   prods.forEach(x => put('products', { id: x.p.id, stock: Math.max(0, (x.p.stock || 0) - x.qty), vendidos: (x.p.vendidos || 0) + x.qty }));
   if (usoPaquete) put('cpackages', { id: usoPaquete.id, restantes: usoPaquete.restantes - 1 });
   if (club?.cubre) put('clients', { id: b.cid, membresiaUsos: (client(b.cid).membresiaUsos || 0) + 1 });
-  put('sales', { id: uid('v'), tid, ...(club ? { cubierto: club.cubre, membresia: club.m.nombre } : {}), bid: bid || null, cid: b?.cid || cid, staffId: b?.staffId || staffId, fecha: iso(new Date()), sub, servicios, productos: prods.map(x => ({ pid: x.pid, nombre: x.p.nombre, qty: x.qty, precio: x.p.precio })), itbms, propina: Number(propina || 0), total, cobrado: pendiente, gift: pagoGift, paquete: !!usoPaquete, metodo });
+  put('sales', { id: uid('v'), tid, ...(club ? { cubierto: club.cubre, membresia: club.m.nombre } : {}), bid: bid || null, cid: b?.cid || cid, staffId: b?.staffId || staffId, fecha: iso(new Date()), sub, servicios, productos: prods.map(x => ({ pid: x.pid, nombre: x.p.nombre, qty: x.qty, precio: x.p.precio })), itbms, propina: Number(propina || 0), total, cobrado: pendiente, gift: pagoGift, ...(pagoGift ? { giftCod: gift.toUpperCase() } : {}), paquete: !!usoPaquete, ...(usoPaquete ? { paqueteId: usoPaquete.id } : {}), metodo, ...(pagos ? { pagos } : {}) });
   if (b) { estado(bid, 'completada', { pago: { ...b.pago, pagado: total, metodo } });
-    disparar(tid, 'gracias', { b: booking(bid) }); }
+    if (!b.selloDado) disparar(tid, 'gracias', { b: booking(bid) }); }
   prods.forEach(x => { const p = product(x.pid); if (p && p.stock > 3 && (p.auto || {}).stock) put('products', { id: p.id, auto: { ...(p.auto || {}), stock: 0 } }); if (p && p.stock <= 3 && !(p.auto || {}).stock) { disparar(tid, 'stock_bajo', { v: { producto: p.nombre, stock: p.stock } }); put('products', { id: p.id, auto: { ...(p.auto || {}), stock: 1 } }); } });
   return { sub, itbms, total, pendiente, pagoGift };
 }
@@ -739,9 +753,26 @@ export function activarMembresia(tid, { cid, mid, metodo = 'Efectivo' }) {
 export const quitarMembresia = cid => put('clients', { id: cid, membresia: '', membresiaId: '', membresiaVence: '', membresiaUsos: 0, membresiaAviso: '' });
 /** Cuánto de esta cita cubre la membresía del cliente. { cubre: $, desc: $, m, quedan } o null si no aplica. */
 export function conMembresia(b) {
-  const s = b && socio(client(b.cid)); if (!s) return null; const entra = i => !(s.m.servicios || []).length || s.m.servicios.includes(i);
+  const s = b && socio(client(b.cid)); if (!s) return null; const entra = i => !(s.m.servicios || []).length || enLista(s.m.servicios, i);
   const cubre = s.quedan === 0 ? 0 : Math.min(b.total, (b.items || []).filter(entra).reduce((a, i) => a + precio(i, b.staffId), 0)), desc = +((b.total - cubre) * (+s.m.desc || 0) / 100).toFixed(2);
   return cubre || desc ? { cubre: +cubre.toFixed(2), desc, m: s.m, quedan: s.quedan } : null;
+}
+/** Cuánto se puede devolver todavía de una venta. */
+export const porDevolver = v => v?.anula ? 0 : +Math.max(0, (v?.cobrado || 0) - (v?.devuelto || 0)).toFixed(2);
+/** Devuelve una venta (toda o una parte) o la anula para cobrarla bien. No borra nada: agrega una línea en negativo, así caja, reportes, impuesto y comisión quedan correctos y se ve qué pasó. */
+export function devolver(vid, { motivo = '', monto = null, reabrir = false } = {}) {
+  const v = db.sales.find(x => x.id === vid), queda = porDevolver(v); if (!v || v.anula || (queda <= 0 && !(reabrir && !v.devuelto))) return null; if (reabrir && v.devuelto) return null;
+  const n = reabrir || monto == null ? queda : Math.min(queda, +(+monto).toFixed(2)), f = v.cobrado ? n / v.cobrado : 1, todo = reabrir || n === v.cobrado, neg = x => +(-(x || 0) * f).toFixed(2);
+  const pagos = v.pagos ? (() => { const ks = Object.keys(v.pagos), a = neg(v.pagos[ks[0]]); return { [ks[0]]: a, [ks[1]]: +(-n - a).toFixed(2) }; })() : null;
+  const r = put('sales', { id: uid('v'), tid: v.tid, anula: v.id, motivo, bid: v.bid || null, cid: v.cid || null, staffId: v.staffId || null, fecha: iso(new Date()), concepto: (reabrir ? 'Cobro anulado' : 'Devolución') + (client(v.cid) ? ' · ' + client(v.cid).nombre : ''), sub: neg(v.sub), servicios: neg(v.servicios), productos: todo ? (v.productos || []).map(p => ({ ...p, qty: -p.qty })) : [], itbms: neg(v.itbms), propina: neg(v.propina), total: neg(v.total), cobrado: -n, gift: todo ? -(v.gift || 0) : 0, ...(v.cubierto ? { cubierto: neg(v.cubierto) } : {}), metodo: v.metodo, ...(pagos ? { pagos } : {}) });
+  put('sales', { id: v.id, devuelto: +((v.devuelto || 0) + n).toFixed(2), ...(todo ? { anulada: true } : {}) });
+  if (todo) { (v.productos || []).forEach(p => { const x = product(p.pid); if (x) put('products', { id: x.id, stock: (x.stock || 0) + p.qty, vendidos: Math.max(0, (x.vendidos || 0) - p.qty) }); });
+    if (v.gift && v.giftCod) { const g = giftcards(v.tid).find(x => x.codigo.toUpperCase() === v.giftCod); if (g) put('giftcards', { id: g.id, saldo: +(g.saldo + v.gift).toFixed(2) }); }
+    if (v.paqueteId) { const k = cpackages(v.tid).find(x => x.id === v.paqueteId); if (k) put('cpackages', { id: k.id, restantes: k.restantes + 1 }); }
+    if (v.cubierto && client(v.cid)?.membresiaUsos) put('clients', { id: client(v.cid).id, membresiaUsos: client(v.cid).membresiaUsos - 1 }); }
+  const b = v.bid && booking(v.bid); if (b) { const previo = +Math.max(0, v.total - v.cobrado - (v.gift || 0)).toFixed(2);
+    if (reabrir) put('bookings', { id: b.id, estado: 'en curso', selloDado: true, pago: { ...b.pago, pagado: previo } }); else put('bookings', { id: b.id, pago: { ...b.pago, pagado: +Math.max(0, (b.pago?.pagado || 0) - n).toFixed(2) }, devuelto: +((b.devuelto || 0) + n).toFixed(2) }); }
+  return r;
 }
 /** Sobre qué monto gana comisión el profesional: lo cubierto por una membresía también es trabajo hecho. */
 export const baseCom = v => (v.sub || 0) + (v.cubierto || 0);
@@ -791,7 +822,7 @@ export function recursosLibres(tid, items, inicio, dur, excl = null) {
 }
 
 /* ===== Fichas y consentimientos firmados: t.fichas = [{ id, nombre, servicios: [ids] (vacío = todos), preguntas: [{ texto, tipo: 'texto'|'sino' }], consentimiento, primeraVez }] ===== */
-export const fichasPara = (t, items) => (t?.fichas || []).filter(f => f.activa !== false && (!(f.servicios || []).length || items.some(i => f.servicios.includes(i))));
+export const fichasPara = (t, items) => (t?.fichas || []).filter(f => f.activa !== false && (!(f.servicios || []).length || items.some(i => enLista(f.servicios, i))));
 /** Ficha propia del oficio, lista para firmarse antes de la primera cita. */
 export const fichaDeOficio = tipo => { const p = PLANTILLAS_FICHA[oficio(tipo).f]; return p && { id: uid('f'), nombre: p.nombre, preguntas: p.preguntas.map(([texto, k]) => ({ texto, tipo: k })), consentimiento: p.consentimiento, servicios: [], primeraVez: true, activa: true }; };
 export const PLANTILLAS_FICHA = { ...FICHAS,
@@ -819,7 +850,7 @@ export function sesiones(tid, sid, fecha, staffId = null) {
     .filter(x => x.cupos > 0 && recursosLibres(tid, [sid], `${d}T${x.hora}`, s.dur || 60) || (x.cupos > 0 && inscritos(tid, sid, `${d}T${x.hora}`) > 0))
     .sort((a, b) => toMin(a.hora) - toMin(b.hora));
 }
-export function puede(m, items) { return items.every(i => !m.servicios || m.servicios.includes(i)); }
+export function puede(m, items) { return items.every(i => !m.servicios || enLista(m.servicios, i)); }
 /** Horas libres de un día. staffId null = cualquiera (devuelve también quién atiende). */
 export function slots(tid, items, staffId, fecha, paso = 15, extraDur = 0) {
   const dur = items.reduce((a, i) => a + (service(i)?.dur || 0), 0) + extraDur; if (!items.length) return [];

@@ -1,6 +1,7 @@
 import * as S from './store.js';
 import * as AV from './avisos.js';
 import * as AG from './agendar.js';
+import * as CB from './cobro.js';
 import { canjear as canjearCupon } from './canje.js';
 import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, toast, sheet, closeSheet, tilt, setBrand, vibrar, contar, wa, avatar, estrellas, leerImagen , premioBanner, confetti, candado , disenoHtml } from './ui.js';
 
@@ -71,7 +72,7 @@ export function render(el, [slug]) {
         return `<div class="card flat" style="margin-bottom:8px;padding:12px 14px"><div class="row sp"><div class="b">${fechaL(dd)}</div>${libre ? '<span class="pill">Libre</span>' : `<span class="pill ${bs.length ? 'br' : ''}">${bs.length} citas</span>`}</div>${bs.length ? `<div class="xs mut" style="margin-top:4px">${bs.sort((a, b) => a.inicio.localeCompare(b.inicio)).map(b => h12(b.inicio.slice(11)) + ' ' + esc(S.client(b.cid)?.nombre.split(' ')[0])).join(' · ')}</div>` : ''}${!libre && S.permite(m, 'bloquear') ? `<button class="btn ghost sm" style="margin-top:8px" data-libre="${k}">Pedir día libre</button>` : ''}</div>`; }).join('')}`;
     } else if (vista === 'nueva') {
       body = `<h2 class="in" style="margin:18px 0 14px">Cliente sin cita</h2><p class="mut sm">Registra a quien llegó sin reservar, para que cuente en caja y en sus sellos.</p>
-        <div class="field"><label>Servicio</label><select id="n-s">${S.services(t.id).map(s => `<option value="${s.id}">${esc(s.nombre)} · ${S.money(s.precio)}</option>`).join('')}</select></div>
+        <div class="field"><label>Servicio</label><select id="n-s">${S.agendables(t.id).map(s => `<option value="${s.id}">${esc(s.nombre)} · ${S.money(s.precio)}</option>`).join('')}</select></div>
         <div class="field"><label>Nombre</label><input id="n-n" placeholder="Nombre del cliente"></div><div class="field"><label>WhatsApp (opcional)</label><input id="n-t" type="tel" placeholder="6000-0000"></div>
         <button class="btn w" data-a="walkin">${ic('plus', 18)} Empezar ahora</button>`;
     }
@@ -134,11 +135,11 @@ export function render(el, [slug]) {
       <div class="card flat" style="margin-top:14px"><div class="row sp sm"><span>Servicios</span><span>${S.money(b.total)}</span></div><div class="row sp sm"><span>${S.impTxt()}</span><span id="c-it"></span></div>${b.pago?.pagado ? `<div class="row sp sm"><span>Depósito pagado</span><span>-${S.money(b.pago.pagado)}</span></div>` : ''}
       ${club ? `<label class="row" style="margin-top:8px;color:var(--txt)"><input type="checkbox" id="c-mb" checked style="width:auto"> Usar membresía ${esc(club.m.nombre)}</label>` : ''}
       <div class="field" style="margin-top:10px"><label>Propina</label><input id="c-p" type="number" inputmode="decimal" value="0"></div><div class="row sp"><span class="b">A cobrar</span><span class="b" style="font-size:24px" id="c-tot"></span></div></div>
-      <div class="row" style="margin:14px 0">${['Yappy', 'Tarjeta', 'Efectivo'].map(k => `<button class="chip ${k === met ? 'on' : ''} g" style="justify-content:center" data-met="${k}">${k}</button>`).join('')}</div>
+      <div class="row" style="margin:14px 0">${['Yappy', 'Tarjeta', 'Efectivo'].map(k => `<button class="chip ${k === met ? 'on' : ''} g" style="justify-content:center" data-met="${k}">${k}</button>`).join('')}</div>${CB.doble()}
       <button class="btn w" id="c-ok">${ic('check', 18)} Cobrado</button>`);
-    pintar(); $('#c-p').oninput = pintar; $('#c-mb') && ($('#c-mb').onchange = pintar);
+    pintar(); CB.monta(); $('#c-p').oninput = pintar; $('#c-mb') && ($('#c-mb').onchange = pintar);
     $$('[data-met]').forEach(x => x.onclick = () => { met = x.dataset.met; $$('[data-met]').forEach(y => y.classList.toggle('on', y === x)); });
-    $('#c-ok').onclick = () => { S.cobrar(id, { metodo: met, propina: +$('#c-p').value || 0, membresia: !!$('#c-mb')?.checked }); closeSheet(); toast('¡Cobrado! Sello sumado'); };
+    $('#c-ok').onclick = () => { const dividido = CB.leer(); if (dividido === false) return; S.cobrar(id, { metodo: met, dividido, propina: +$('#c-p').value || 0, membresia: !!$('#c-mb')?.checked }); closeSheet(); toast('¡Cobrado! Sello sumado'); };
   }
   let pend = false; /* repintar al cerrar la hoja si algo cambió mientras estaba abierta (p. ej. al cobrar) */
   const alCambiar = () => { if (!yo) return; if (document.querySelector('.sheet') || document.activeElement?.tagName === 'INPUT') { pend = true; return; } app(); };

@@ -91,12 +91,12 @@ export function render(el, [slug]) {
   /* ================= RESERVA EXPRÉS =================
      Un toque y vas directo a confirmar: "lo de siempre" si ya eres cliente, o el servicio más pedido, con las 3 horas más próximas de verdad. */
   /* sin historial, se ofrece el servicio típico del oficio y no el primero de la lista */
-  const principal = vivos => { const l = S.services(tid).filter(s => vivos.has(s.id)), re = { barberia: /corte/i, salon: /corte|blower/i, unas: /manicur|semi/i, spa: /masaj|relaj/i, estetica: /facial|limpieza/i }[T().tipo]; return (re && l.find(s => re.test(s.nombre) && !/ni[ñn]|vip|barba/i.test(s.nombre)) || l[0])?.id; };
+  const principal = vivos => { const l = S.agendables(tid).filter(s => vivos.has(s.id)), re = { barberia: /corte/i, salon: /corte|blower/i, unas: /manicur|semi/i, spa: /masaj|relaj/i, estetica: /facial|limpieza/i }[T().tipo]; return (re && l.find(s => re.test(s.nombre) && !/ni[ñn]|vip|barba/i.test(s.nombre)) || l[0])?.id; };
   function expres(masPedido) {
     const t = T(); if (S.faltaTarjeta(t) || t.estado === 'pausado' || st.items.length || st.reag) return '';
-    const c = miCliente(); const vivos = new Set(S.services(tid).filter(s => !s.oculto && !S.esClase(s.id)).map(s => s.id)); const pros = new Set(prosSuc().map(m => m.id));
+    const c = miCliente(); const vivos = new Set(S.agendables(tid).filter(s => !s.oculto && !S.esClase(s.id)).map(s => s.id)); const pros = new Set(prosSuc().map(m => m.id));
     const ult = c && S.bookings(tid).filter(b => b.cid === c.id && !['cancelada', 'no-show'].includes(b.estado) && b.items?.length && b.items.every(i => vivos.has(i))).sort((a, b) => b.inicio.localeCompare(a.inicio))[0];
-    const items = ult ? ult.items : [masPedido && vivos.has(masPedido) ? masPedido : S.services(tid).filter(s => vivos.has(s.id) && s.pop).sort((a, b) => b.pop - a.pop)[0]?.id || principal(vivos)].filter(Boolean); if (!items.length) return '';
+    const items = ult ? ult.items : [masPedido && vivos.has(masPedido) ? masPedido : S.agendables(tid).filter(s => vivos.has(s.id) && s.pop).sort((a, b) => b.pop - a.pop)[0]?.id || principal(vivos)].filter(Boolean); if (!items.length) return '';
     const pro = ult && pros.has(ult.staffId) && S.puede(S.member(ult.staffId), items) ? ult.staffId : null;
     const hs = []; for (let i = 0; i < 14 && hs.length < 3; i++) { const d = S.addDays(new Date(), i); let antes = -999, k = 0;
       for (const x of S.slots(tid, items, pro, d, 15, 0)) { const m = S.toMin(x.hora); if (!pros.has(x.staffId) || m - antes < 60) continue; hs.push([d, x, i]); antes = m; if (++k === 2 || hs.length === 3) break; } }
@@ -111,7 +111,7 @@ export function render(el, [slug]) {
   function inicio() {
     st.paso = 0; const t = T();
     const svs = S.services(tid); const cats = [...new Set(svs.map(s => s.cat))];
-    const lista = svs.filter(s => !s.oculto && (!st.cat || s.cat === st.cat) && (!st.q || s.nombre.toLowerCase().includes(st.q.toLowerCase())));
+    const eleg = s => st.items.includes(s.id) || S.opcionesDe(s.id).some(o => st.items.includes(o.id)); const lista = svs.filter(s => !s.oculto && (!st.cat || s.cat === st.cat) && (!st.q || s.nombre.toLowerCase().includes(st.q.toLowerCase())));
     const c = miCliente(); const ahora = S.iso(new Date());
     const prox = c ? S.activas(tid).filter(b => b.cid === c.id && ['confirmada', 'llegó'].includes(b.estado) && b.inicio.slice(0, 10) >= ahora.slice(0, 10)).sort((a, b) => a.inicio.localeCompare(b.inicio))[0] : null;
     const ofs = S.tiene(t, 'promos') ? S.offers(tid).filter(o => o.activa && (!o.vence || o.vence >= S.ymd(new Date()))) : [];
@@ -143,9 +143,9 @@ export function render(el, [slug]) {
         <div style="position:relative;margin-top:12px"><input id="buscar" placeholder="Buscar servicio" value="${esc(st.q || '')}" style="padding-left:42px"><span style="position:absolute;left:14px;top:13px;color:var(--mut)">${ic('search', 18)}</span></div>
         <div class="scroll-x" style="margin:12px -18px 14px"><button class="chip ${!st.cat ? 'on' : ''}" data-cat="">${L('Todos')}</button>${cats.map(k => `<button class="chip ${st.cat === k ? 'on' : ''}" data-cat="${esc(k)}">${esc(k)}</button>`).join('')}</div>
         <div class="col stagger">${lista.map(s => { const of = S.ofertaActiva(tid, s.id); return `
-          <div class="svc ${st.items.includes(s.id) ? 'on' : ''}" data-svc="${s.id}">
-            <div class="g"><div class="b">${esc(s.nombre)}${pop.has(s.id) ? ' <span class="pill br" style="font-size:10px;padding:1px 7px">Popular</span>' : ''}</div><div class="xs mut">${durL(s.dur)}${of ? ` · <span style="color:var(--brand);font-weight:600">${of.tipo === 'pct' ? '-' + of.valor + '%' : '-' + S.money(of.valor)}</span>` : ''}</div>${s.desc ? `<div class="xs dim">${esc(s.desc)}</div>` : ''}</div>
-            <div class="b" style="text-align:right;white-space:nowrap">${precioTxt(s)}</div><div class="chk">${st.items.includes(s.id) ? ic('check', 15) : ''}</div>
+          <div class="svc ${eleg(s) ? 'on' : ''}" data-svc="${s.id}">
+            <div class="g"><div class="b">${esc(s.nombre)}${pop.has(s.id) ? ' <span class="pill br" style="font-size:10px;padding:1px 7px">Popular</span>' : ''}</div><div class="xs mut">${S.opcionesDe(s.id).length ? esc(S.opcionesDe(s.id).find(o => st.items.includes(o.id))?.op || S.opcionesDe(s.id).map(o => o.op).join(', ')) : durL(s.dur)}${of ? ` · <span style="color:var(--brand);font-weight:600">${of.tipo === 'pct' ? '-' + of.valor + '%' : '-' + S.money(of.valor)}</span>` : ''}</div>${s.desc ? `<div class="xs dim">${esc(s.desc)}</div>` : ''}</div>
+            <div class="b" style="text-align:right;white-space:nowrap">${precioTxt(s)}</div><div class="chk">${eleg(s) ? ic('check', 15) : ''}</div>
           </div>`; }).join('')}</div>
       </div>
       ${S.unasActivo(T()) && S.disenos(tid).length ? `<div class="in3" style="margin-top:26px" id="disenos"><div class="row sp"><h2>Diseños de uñas</h2><span class="xs mut">toca uno para reservarlo</span></div>
@@ -276,6 +276,7 @@ export function render(el, [slug]) {
       ${S.tiene(t, 'promos') || /^AMIGO-/.test(st.cupon || '') ? `<div class="row in3" style="margin-top:12px"><input id="f-cup" placeholder="¿Tienes un cupón?" value="${esc(st.cupon)}" style="text-transform:uppercase"><button class="btn ghost" data-a="cupon">Aplicar</button></div>` : ''}
       ${domCard()}
       ${fichaCard()}
+      ${acompCard()}
       ${S.pideDiseno(t, st.items) ? unasCard() : ''}
       <div class="in3" style="margin-top:14px">
         <div id="f-cuenta"></div>
@@ -292,6 +293,19 @@ export function render(el, [slug]) {
     cuentaPaso3(); activarFirma();
     const fr = $('#f-ref'); if (fr) fr.onchange = async e => { const f = e.target.files[0]; if (!f) return; try { $('#ref-txt').textContent = 'Subiendo…'; let ft = await leerImagen(f, 800, .7); if (ft.length > 290000) ft = await leerImagen(f, 560, .55); st.ref.foto = ft; const im = $('#ref-img'); im.src = st.ref.foto; im.style.display = ''; $('#ref-txt').textContent = 'Cambiar foto'; toast('Foto lista: tu manicurista la verá antes de tu cita', 'check'); } catch (er) { $('#ref-txt').textContent = 'Subir foto de referencia'; toast('No pudimos leer esa foto. Prueba con otra.', 'x'); } };
   }
+  /* Viene alguien más: otra persona del grupo, a la misma hora con otro profesional o justo después. */
+  const acomp = () => (st.acomp || []).filter(x => x.dia === st.fecha && x.h === st.hora && x.de === st.asignado);
+  function acompCard() { if (st.reag || S.esClase(st.items[0]) || domSel() || S.staff(tid).length < 1) return ''; const l = acomp();
+    return `<div class="card flat in3" style="margin-top:12px" id="acomp"><div class="row sp"><div><div class="b">¿Vienes con alguien?</div><div class="xs mut">Reserva también para tu hija, tu pareja o un amigo.</div></div>${l.length < 3 ? `<button class="btn ghost sm" data-a="acomp">${ic('plus', 15)} Agregar</button>` : ''}</div>${l.map((x, i) => `<div class="row sp sm" style="margin-top:10px"><span><b>${esc(x.para)}</b> · ${esc(S.service(x.s).nombre)}<br><span class="xs mut">${h12(x.inicio)} con ${esc(S.member(x.m).nombre)} · ${S.money(S.precio(x.s, x.m))}</span></span><button class="ico" data-a="quitaacomp" data-i="${i}" aria-label="Quitar a ${esc(x.para)}">${ic('x', 15)}</button></div>`).join('')}</div>`; }
+  function agregarAcomp() { const sv = S.agendables(tid).filter(s => !s.oculto && !s.clase?.cupo), dur = q().dur, pros = new Set(prosSuc().map(m => m.id)), a0 = S.toMin(st.hora), f = S.parse(st.fecha + 'T00:00');
+    sheet(`<h2>¿Quién más viene?</h2><div class="field"><label>Nombre</label><input id="ac-n" maxlength="60" autocomplete="off"></div><div class="field"><label>Servicio</label><select id="ac-s">${sv.map(s => `<option value="${s.id}">${esc(s.nombre)} · ${precioTxt(s)}</option>`).join('')}</select></div><label>Hora</label><div id="ac-h" class="col" style="gap:8px"></div>`);
+    const pinta = () => { const s = $('#ac-s').value, d = S.service(s).dur, mios = [[st.asignado, a0, a0 + dur + S.pausaDe(st.items)], ...acomp().map(x => [x.m, S.toMin(x.inicio), S.toMin(x.inicio) + S.service(x.s).dur + S.pausaDe([x.s])])];
+      const ops = S.staff(tid).filter(m => pros.has(m.id) && S.puede(m, [s])).flatMap(m => S.slots(tid, [s], m.id, f).map(x => ({ h: x.hora, a: S.toMin(x.hora), m }))).filter(o => o.a >= a0 && o.a <= a0 + dur + 60 && !mios.some(([m, x, y]) => m === o.m.id && o.a < y && o.a + d + S.pausaDe([s]) > x)).sort((x, y) => x.a - y.a).filter((o, i, l) => l.findIndex(z => z.a === o.a) === i).slice(0, 5);
+      $('#ac-h').innerHTML = ops.map(o => `<button class="chip" data-ac="${o.h}|${o.m.id}" style="justify-content:flex-start">${h12(o.h)} con ${esc(o.m.nombre)}${o.a === a0 ? ' · a la misma hora' : ''}</button>`).join('') || '<p class="mut sm">No hay espacio cerca de tu hora para ese servicio. Prueba otro servicio o cambia tu hora.</p>';
+      $$('#ac-h [data-ac]').forEach(b => b.onclick = () => { const n = $('#ac-n').value.trim(); if (n.length < 2) return toast('Escribe su nombre', 'user'); const [h, m] = b.dataset.ac.split('|'); leerRef(); leerDom(); leerFicha(); st.acomp = [...acomp(), { para: n, s, m, inicio: h, dia: st.fecha, h: st.hora, de: st.asignado }]; const g = ['#f-nom', '#f-tel', '#f-nota'].map(k => $(k)?.value), y = scrollY; closeSheet(); confirmar(); ['#f-nom', '#f-tel', '#f-nota'].forEach((k, i) => { if ($(k) && g[i]) $(k).value = g[i]; }); scrollTo(0, y); }); };
+    $('#ac-s').onchange = pinta; pinta(); }
+  /** Crea las citas de los acompañantes, unidas a la principal. Si una hora se ocupó mientras tanto, se avisa y la principal queda. */
+  function crearAcomp(b, l, cliente) { l.forEach((x, i) => { try { const c = S.crearCita(tid, { items: [x.s], staffId: x.m, inicio: `${x.dia}T${x.inicio}`, cliente, origen: 'app', sucursal: st.suc, para: x.para, grupo: b.grupo, grupoN: i + 1, grupoDe: l.length + 1 }); PG.respaldarCita(T(), c, S.client(c.cid)); } catch (e) { toast(`La hora de ${x.para} se acaba de ocupar. Reserva para ${x.para} otra vez.`, 'x'); } }); st.acomp = []; }
   /* Tu diseño de uñas: el del catálogo y/o una foto de referencia, con forma y largo. Lo ve tu manicurista antes de la cita. */
   function unasCard() {
     const dz = st.diseno && S.disenos(tid).find(d => d.id === st.diseno); const r = st.ref;
@@ -372,17 +386,19 @@ export function render(el, [slug]) {
       if (esMia === 'vetado') return toast(S.AVISO_VETO, 'wa');
       if (!esMia) { toast('Esa hora se acaba de ocupar. Elige otra, por favor.', 'x'); st.hora = null; hora(); return; }
     }
+    const van = st.reag ? [] : acomp(), grupoDe = van.length ? { grupo: S.uid('g'), grupoN: 0, grupoDe: van.length + 1 } : {};
     const hacer = (metodo) => {
       try {
-        const b = S.crearCita(tid, { items: st.items, extras: st.extras, staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, cliente: { nombre, tel, promos, consentimiento: S.iso(new Date()) }, nota, deposito: dep, metodo, origen: 'app', cupon: st.cupon, sucursal: st.suc, diseno: S.pideDiseno(T(), st.items) ? st.diseno : '', referencia: S.pideDiseno(T(), st.items) ? st.ref : null, domicilio: dom, ficha, reemplaza: st.reag });
-        PG.respaldarCita(t, b, S.client(b.cid)); st.reag = null; st.diseno = ''; st.ref = {}; st.abonar = false; if (b.ficha) { try { localStorage.setItem(`glow.ficha.${tid}.${b.ficha.id}`, b.ficha.acepto); } catch (e) {} st.ficha = null; } listo(b);
+        const b = S.crearCita(tid, { items: st.items, extras: st.extras, staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, cliente: { nombre, tel, promos, consentimiento: S.iso(new Date()) }, nota, deposito: dep, metodo, origen: 'app', cupon: st.cupon, sucursal: st.suc, diseno: S.pideDiseno(T(), st.items) ? st.diseno : '', referencia: S.pideDiseno(T(), st.items) ? st.ref : null, domicilio: dom, ficha, reemplaza: st.reag, ...grupoDe });
+        PG.respaldarCita(t, b, S.client(b.cid)); crearAcomp(b, van, { nombre, tel }); st.reag = null; st.diseno = ''; st.ref = {}; st.abonar = false; if (b.ficha) { try { localStorage.setItem(`glow.ficha.${tid}.${b.ficha.id}`, b.ficha.acepto); } catch (e) {} st.ficha = null; } listo(b);
       } catch (e) { toast(e.message, 'x'); st.hora = null; hora(); }
     };
     if (!dep) return hacer('');
     /* Negocio que cobra en línea (Yappy directo o tarjeta): la cita se crea sin pagar y el cliente paga aquí mismo */
     if (PG.abonoReal(t)) {
       let b; try {
-        b = S.crearCita(tid, { items: st.items, extras: st.extras, staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, cliente: { nombre, tel, promos, consentimiento: S.iso(new Date()) }, nota, deposito: dep, metodo: PG.yappyEnLinea(t) ? 'Yappy' : 'Tarjeta', origen: 'app', cupon: st.cupon, sucursal: st.suc, diseno: S.pideDiseno(T(), st.items) ? st.diseno : '', referencia: S.pideDiseno(T(), st.items) ? st.ref : null, domicilio: dom, ficha, pagoEnLinea: { obligatorio: !!ab?.obligatorio }, reemplaza: st.reag });
+        b = S.crearCita(tid, { items: st.items, extras: st.extras, staffId: st.asignado, inicio: `${st.fecha}T${st.hora}`, cliente: { nombre, tel, promos, consentimiento: S.iso(new Date()) }, nota, deposito: dep, metodo: PG.yappyEnLinea(t) ? 'Yappy' : 'Tarjeta', origen: 'app', cupon: st.cupon, sucursal: st.suc, diseno: S.pideDiseno(T(), st.items) ? st.diseno : '', referencia: S.pideDiseno(T(), st.items) ? st.ref : null, domicilio: dom, ficha, pagoEnLinea: { obligatorio: !!ab?.obligatorio }, reemplaza: st.reag, ...grupoDe });
+        crearAcomp(b, van, { nombre, tel });
         st.reag = null; st.diseno = ''; st.ref = {}; st.abonar = false; if (b.ficha) { try { localStorage.setItem(`glow.ficha.${tid}.${b.ficha.id}`, b.ficha.acepto); } catch (e) {} st.ficha = null; }
       } catch (e) { toast(e.message, 'x'); st.hora = null; hora(); return; }
       PG.respaldarCita(t, b, S.client(b.cid));
@@ -407,6 +423,7 @@ export function render(el, [slug]) {
       ${b.pago?.pagado ? `<div class="pill ok in2" style="margin-top:10px">${ic('lock', 14)} Abonaste ${S.money(b.pago.pagado)} con ${esc(b.pago.metodo)} · se descuenta de tu total</div>` : ''}
       ${b.bienvenida ? `<div class="in3" style="margin-top:16px"><div class="reg-banner" style="margin-bottom:10px"><span class="ic-g">${ic('gift', 30)}</span><div><div class="b">¡Bienvenido! Te regalamos ${b.bienvenida} sellos</div><div class="xs mut">Por ser tu primera reserva en ${esc(t.nombre)} con Glow.</div></div></div></div>` : ''}
       ${pase(b)}
+      ${S.delGrupo(b).map(x => `<div class="card flat in3 row sp" style="margin-top:10px;text-align:left"><div><div class="b sm">${esc(x.para || S.service(x.items[0])?.nombre || '')}</div><div class="xs mut">${x.items.map(i => esc(S.service(i)?.nombre)).join(' + ')} con ${esc(S.member(x.staffId)?.nombre || '')}</div></div><b>${h12(x.inicio.slice(11))}</b></div>`).join('')}
       <div id="ls-wallet"></div>
       <div class="grid in4" style="grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px">
         ${accion('ics', 'cal', 'Calendario', `data-b="${b.id}"`)}
@@ -506,7 +523,7 @@ export function render(el, [slug]) {
   /* En un negocio real, todo lo que el cliente hace con su cita pasa por el servidor: así siempre llega al negocio, aunque la cita la haya anotado el salón o se abra en otro celular. */
   const porServidor = b => !T().demo && !!b?.codigo;
   const guardaExt = j => { const ya = S.booking(j.cita.id); S._remoto('bookings', [ya?.codigo && !ya._ext ? { id: j.cita.id, inicio: j.cita.inicio, staffId: j.cita.staffId, estado: j.cita.estado, confirmo: j.cita.confirmo } : { ...j.cita, _ext: true }]); return j.cita.id; };
-  async function cancelarMia(bid) { const b = S.booking(bid); try { if (porServidor(b)) guardaExt(await PG.miCita(tid, b, 'cancelar')); else S.estado(bid, 'cancelada', { nota: 'Cancelada por el cliente' }); toast('Cita cancelada'); return true; } catch (e) { toast(e.message, 'x'); return false; } }
+  async function cancelarMia(bid) { const b = S.booking(bid); try { if (porServidor(b)) guardaExt(await PG.miCita(tid, b, 'cancelar')); else { S.delGrupo(b).filter(x => ['confirmada', 'pendiente'].includes(x.estado)).forEach(x => S.estado(x.id, 'cancelada', { nota: 'Cancelada por el cliente' }, { silencio: true })); S.estado(bid, 'cancelada', { nota: 'Cancelada por el cliente' }); } toast('Cita cancelada'); return true; } catch (e) { toast(e.message, 'x'); return false; } }
   /** Abre la cita de un link (?cita= o ?confirmar=): primero la busca en este celular y, si no está, se la pide al servidor. */
   async function abrirCita(codigo, bid, confirma) {
     const mia = () => S.bookings(tid).find(x => x.codigo === codigo && !x._ext), fin = (id, ok) => { if (!el.isConnected) return; verPase(id); if (ok) toast('¡Gracias! Tu cita quedó confirmada'); };
@@ -519,7 +536,7 @@ export function render(el, [slug]) {
     if (el.isConnected) toast('No encontramos esa cita en este celular. Búscala en Mis citas.', 'x');
   }
   async function llegue(bid) { const b = S.booking(bid); if (porServidor(b)) { try { guardaExt(await PG.miCita(tid, b, 'llegue')); } catch (e) { return toast(e.message, 'x'); } closeSheet(); confetti(); toast('¡Bienvenido! Ya le avisamos a tu profesional'); return inicio(); } S.estado(bid, 'llegó'); S.msg(tid, { cid: b.cid, bid, tipo: 'Llegada', canal: 'Panel', texto: `${S.client(b.cid)?.nombre} llegó a su cita (${b.inicio.slice(11)}).` }); closeSheet(); confetti(); toast('¡Bienvenido! Ya le avisamos a tu profesional'); inicio(); }
-  function cambiarHora(bid) { const b = S.booking(bid); const dz = b.diseno?.id && S.disenos(tid).some(d => d.id === b.diseno.id) ? b.diseno.id : '';
+  function cambiarHora(bid) { if (S.delGrupo(S.booking(arguments[0])).length) return toast('Vienen varias personas: para cambiar la hora escríbele al negocio', 'wa'); const b = S.booking(bid); const dz = b.diseno?.id && S.disenos(tid).some(d => d.id === b.diseno.id) ? b.diseno.id : '';
       Object.assign(st, { items: b.items, extras: (b.extras || []).filter(e => typeof e === 'string'), staffId: b.staffId, fecha: null, hora: null, reag: b.id, diseno: dz, ref: { ...(b.referencia || {}) }, dom: b.domicilio ? { modo: 'casa', zona: b.domicilio.zona, direccion: b.domicilio.direccion || '', referencia: b.domicilio.referencia || '' } : null, ficha: null });
       closeSheet(); hora(); toast('Elige la nueva hora', 'cal'); }
   function dosToques(btn, txt) { if (btn.dataset.ok) return Date.now() - btn.dataset.ok > 350; /* un doble toque sin querer no cuenta */ const antes = btn.innerHTML; btn.dataset.ok = Date.now(); btn.textContent = txt; setTimeout(() => { if (!btn.dataset.ok) return; delete btn.dataset.ok; btn.innerHTML = antes; }, 6000); return false; }
@@ -542,7 +559,7 @@ export function render(el, [slug]) {
       $('#f-salir').onclick = () => { S.guardar('queue', { id: mia, estado: 'cancelado' }); sessionStorage.removeItem('glow.fila.' + tid); closeSheet(); toast('Saliste de la fila'); inicio(); }; return; }
     const y = yo();
     sheet(`<h2>Fila sin cita</h2><p class="mut sm">${w.length ? `${w.length} persona${w.length > 1 ? 's' : ''} esperando · aprox. ${(w[w.length - 1]?.min || 0) + 15} min` : '¡No hay fila! Pasa ahora.'}</p>
-      <div class="field"><label>Servicio</label><select id="q-s">${S.services(tid).map(s => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('')}</select></div>
+      <div class="field"><label>Servicio</label><select id="q-s">${S.agendables(tid).map(s => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('')}</select></div>
       <div class="field"><label>Nombre</label><input id="q-n" value="${esc(y.nombre || '')}"></div><div class="field"><label>WhatsApp</label><input id="q-t" type="tel" value="${esc(y.telLocal || '')}"></div>
       <button class="btn w" id="q-ok">${ic('users', 17)} Tomar mi turno</button>`);
     $('#q-ok').onclick = () => { const n = $('#q-n').value.trim(); if (!n) return toast('Escribe tu nombre', 'user'); const qq = S.unirseFila(tid, { nombre: n, tel: $('#q-t').value, servicio: $('#q-s').value }); sessionStorage.setItem('glow.fila.' + tid, qq.id); confetti(); fila(qq.id); };
@@ -655,6 +672,9 @@ export function render(el, [slug]) {
     if (a.dataset.ir) return document.getElementById(a.dataset.ir)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     if (a.dataset.xp) { const [its, pro, dia, h, quien] = a.dataset.xp.split('|'); Object.assign(st, { items: its.split(','), extras: [], staffId: pro || null, fecha: dia, hora: h, asignado: quien }); confirmar(); return scrollTo(0, 0); }
     if (a.dataset.cual) { st.staffId = null; if (st.items.length) return hora(); $('#svcs')?.scrollIntoView({ behavior: 'smooth' }); return toast('Elige tu servicio', 'scissors'); }
+    if (a.dataset.svc && S.opcionesDe(a.dataset.svc).length) { const s = S.service(a.dataset.svc), os = S.opcionesDe(s.id).filter(o => !o.oculto), ya = os.find(o => st.items.includes(o.id)), y = scrollY; // varios precios: escoge cuál
+      sheet(`<h2>${esc(s.nombre)}</h2><p class="mut sm" style="margin-bottom:12px">${lang === 'en' ? 'Choose one' : '¿Cuál es el tuyo?'}</p>${os.map(o => `<button class="svc ${ya === o ? 'on' : ''}" data-opc="${o.id}" style="width:100%;text-align:left;margin-bottom:8px"><div class="g"><div class="b">${esc(o.op)}</div><div class="xs mut">${durL(o.dur)}</div></div><div class="b">${precioTxt(o)}</div></button>`).join('')}${ya ? `<button class="btn ghost w" data-opc="">Quitar este servicio</button>` : ''}`);
+      $$('.sheet [data-opc]').forEach(b => b.onclick = () => { st.items = st.items.filter(i => !os.some(o => o.id === i) && !S.esClase(i)); if (b.dataset.opc) st.items.push(b.dataset.opc); st.hora = null; st.fecha = null; closeSheet(); if (a.dataset.go && b.dataset.opc) return profesional(); inicio(); scrollTo(0, y); }); return; }
     if (a.dataset.go && a.dataset.svc) { if (!st.items.includes(a.dataset.svc)) st.items.push(a.dataset.svc); return profesional(); }
     if (a.dataset.gal) return sheet(`<div class="col">${T().galeria.map(g => `<img src="${g}" style="width:100%;border-radius:18px">`).join('')}</div>`);
     const keep = f => { const y = scrollY; f(); scrollTo(0, y); };
@@ -662,7 +682,7 @@ export function render(el, [slug]) {
       if (i >= 0) st.items.splice(i, 1); else if (S.esClase(a.dataset.svc) || S.esClase(st.items[0])) { if (st.items.length) toast(S.esClase(a.dataset.svc) ? 'Las clases se reservan solas' : 'Cambiamos la clase por este servicio', 'cal'); st.items = [a.dataset.svc]; } else st.items.push(a.dataset.svc); st.hora = null; st.fecha = null; return keep(inicio); }
     if (a.dataset.cat !== undefined) { st.cat = a.dataset.cat || null; return keep(inicio); }
     if (a.dataset.suc) { st.suc = a.dataset.suc; st.staffId = null; return keep(inicio); }
-    if (a.dataset.of) { const o = S.offers(tid).find(x => x.id === a.dataset.of); (o.servicios || []).forEach(s => !st.items.includes(s) && st.items.push(s)); toast('Oferta agregada', 'gift'); return keep(inicio); }
+    if (a.dataset.of) { const o = S.offers(tid).find(x => x.id === a.dataset.of); (o.servicios || []).filter(s => !S.opcionesDe(s).length).forEach(s => !st.items.includes(s) && st.items.push(s)); toast('Oferta agregada', 'gift'); return keep(inicio); }
     if (a.dataset.verpro) return verPro(a.dataset.verpro);
     if (a.dataset.mem) return membresia(a.dataset.mem);
     if (a.dataset.promo) return comprar(a.dataset.promo);
@@ -690,6 +710,7 @@ export function render(el, [slug]) {
     if (k === 'llamar') { if (!T().tel || T().demo) { e.preventDefault(); toast(T().demo ? 'Demo: aquí se abre la llamada al negocio' : 'Este negocio no tiene teléfono', 'bell'); } }
     if (k === 'calificar') { const c = miCliente(); const b = c && S.bookings(tid).filter(x => x.cid === c.id && x.estado === 'completada' && !S.reviews(tid).some(r => r.bid === x.id)).sort((a, b) => b.inicio.localeCompare(a.inicio))[0]; if (b) resena(b.id, c); else sheet(`<div class="c"><div style="font-size:44px;color:#F5A623">★★★★★</div><h2>Reseñas verificadas</h2><p class="mut">Para que las estrellas sean reales, solo pueden calificar los clientes que ya vinieron. ${pw('Después de tu cita te llega el enlace por WhatsApp, o lo encuentras en', 'Después de tu cita, califícalo en')} <b>Mis citas</b>.</p><button class="btn w" data-x="1">Entendido</button></div>`), $('.sheet [data-x]') && ($('.sheet [data-x]').onclick = closeSheet); }
     if (k === 'fila') fila(); if (k === 'regalo') regalo(); if (k === 'invita') invita(); if (k === 'chat') chat();
+    if (k === 'acomp') return agregarAcomp(); if (k === 'quitaacomp') { const l = acomp(); l.splice(+a.dataset.i, 1); st.acomp = l; const g = ['#f-nom', '#f-tel', '#f-nota'].map(z => $(z)?.value); keep(confirmar); ['#f-nom', '#f-tel', '#f-nota'].forEach((z, i) => { if ($(z) && g[i]) $(z).value = g[i]; }); return; }
     if (k === 'meses') { let mes = (st.fecha || S.ymd(new Date())).slice(0, 7); const ver = () => { sheet(`<h2>${L('¿Cuándo?')}</h2>${calendario({ mes, dia: st.fecha, max: S.ymd(S.addDays(new Date(), 91)), cerrado: cerradoEn(T()) })}`); $$('.sheet [data-cm]').forEach(x => x.onclick = () => { mes = x.dataset.cm; ver(); }); $$('.sheet [data-cd]').forEach(x => x.onclick = () => { st.fecha = x.dataset.cd; st.hora = ''; closeSheet(); hora(); }); }; return ver(); }
     if (k === 'espera') { const y = yo(); sheet(`<h2>Lista de espera</h2><p class="mut sm">${pw('Te avisamos por WhatsApp', 'El negocio te escribe')} si se libera un espacio el ${fechaL(S.parse(st.fecha + 'T00:00'))}.</p><div class="field"><label>Nombre</label><input id="w-n" value="${esc(y.nombre || '')}"></div><div class="field"><label>WhatsApp</label><input id="w-t" type="tel" value="${esc(y.telLocal || '')}"></div><button class="btn w" id="w-ok">Avisarme</button>`);
       $('#w-ok').onclick = () => { S.addWait({ tid, fecha: st.fecha, items: st.items, nombre: $('#w-n').value, tel: $('#w-t').value }); closeSheet(); toast(pw('Listo, te avisamos', 'Listo, quedaste en la lista')); }; }

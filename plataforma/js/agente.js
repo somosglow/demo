@@ -15,7 +15,7 @@ export const config = t => ({ activo: true, nombre: 'Glow', tono: 'cercano', ins
 
 /* ---------- acciones (las mismas "herramientas" que usa la IA del servidor) ---------- */
 export const acciones = {
-  servicios: tid => S.services(tid).filter(s => s.activo !== false),
+  servicios: tid => S.agendables(tid).filter(s => s.activo !== false),
   profesionales: tid => S.staff(tid),
   horasLibres: (tid, items, fecha, staffId = null) => S.slots(tid, items, staffId, fecha, 15),
   crearCita: (tid, d) => S.crearCita(tid, d),

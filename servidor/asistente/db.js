@@ -83,7 +83,7 @@ export async function guardarMensaje(env, ch, de, t) {
 }
 export const ultimosMensajes = async (env, ch, n) => ((await leer(env, `negocios/${ch.tid}/chats/${ch.id}`))?.msgs || []).slice(-n);
 
-export const servicios = async (env, tid, n = null) => (await lista(env, `negocios/${tid}/services`)).filter(s => s.activo !== false && !s.borrado && !s.clase?.cupo).map(s => ({ id: s.id, nombre: s.nombre, precio: formatear(s.precio, confPais(n)), minutos: s.dur }));
+export const servicios = async (env, tid, n = null) => (await lista(env, `negocios/${tid}/services`)).filter(s => s.activo !== false && !s.borrado && !s.clase?.cupo && !s.opciones).map(s => ({ id: s.id, nombre: s.nombre, precio: formatear(s.precio, confPais(n)), minutos: s.dur }));
 
 /* Horas libres: horario del negocio (o del profesional) menos las citas ocupadas, cada 15 minutos, hora de Panamá. */
 export async function horasLibres(env, tid, sid, fecha, staffId, { dur = 0, excl = '' } = {}) {
@@ -101,7 +101,7 @@ export async function horasLibres(env, tid, sid, fecha, staffId, { dur = 0, excl
   const ahoraN = ahoraEn(tzDe(n)); const pa = new Date(ahoraN + ':00');
   const esHoy = `${pa.getFullYear()}-${String(pa.getMonth() + 1).padStart(2, '0')}-${String(pa.getDate()).padStart(2, '0')}` === fecha; const minAhora = pa.getHours() * 60 + pa.getMinutes() + 30;
   const out = [];
-  for (const m of equipo.filter(m => m.activo !== false && (!staffId || m.id === staffId) && (!m.servicios || !m.servicios.length || m.servicios.includes(sid)))) {
+  for (const m of equipo.filter(m => m.activo !== false && (!staffId || m.id === staffId) && (!m.servicios || !m.servicios.length || m.servicios.includes(sid) || (s.de && m.servicios.includes(s.de))))) {
     if ((m.libres || []).includes(fecha)) continue;
     const tramos = (m.horario || n.horario || {})[dia] || [];
     const ocupado = deDia.filter(o => o.staffId === m.id).map(o => [toMin(o.inicio.slice(11, 16)), toMin(o.inicio.slice(11, 16)) + (o.dur || 30) + pausa(o.items)])
