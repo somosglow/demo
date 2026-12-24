@@ -44,6 +44,7 @@ export async function confirmar(env, n, b, via, db = DB) {
 export async function cancelar(env, n, b, via, db = DB) {
   if (b.estado === 'cancelada') return { ok: true, ya: true }; const no = cerrada(n, b); if (no) return { error: no }; if (DB.dentroDeVentana(n, b.inicio, ahoraN(n))) return { error: tarde(n), tarde: true };
   const x = await contexto(env, n, b, db);
+  if (b.grupo) for (const o of (await db.consulta(env, P(n), 'bookings', 'grupo', b.grupo)).filter(o => o.id !== b.id && VIVAS.includes(o.estado))) await db.escribirLote(env, [[`${P(n)}/bookings/${o.id}`, { estado: 'cancelada', nota: 'Cancelada por el cliente', t_cancelada: ahoraN(n) }], [`${P(n)}/ocupado/${o.id}`, { estado: 'cancelada' }], ...equipo(n, o, await contexto(env, n, o, db), 'cancelacion_equipo')]); // la visita completa
   await db.escribirLote(env, [[`${P(n)}/bookings/${b.id}`, { estado: 'cancelada', nota: 'Cancelada por el cliente', t_cancelada: ahoraN(n) }], [`${P(n)}/ocupado/${b.id}`, { estado: 'cancelada' }],
     panel(n, b, 'Canceló', `❌ ${x.cliente?.nombre || 'Un cliente'} canceló su cita del ${cuandoTxt(b.inicio)} (${via}).`), ...equipo(n, b, x, 'cancelacion_equipo'), ...(await espera(env, n, b.inicio.slice(0, 10), db))]);
   return { ok: true, cancelada: cuandoTxt(b.inicio) };
@@ -51,6 +52,7 @@ export async function cancelar(env, n, b, via, db = DB) {
 /** Cambia la hora conservando todo lo demás (servicios, abono, notas). Los recordatorios se vuelven a programar para la hora nueva. */
 export async function mover(env, n, b, { inicio, staffId }, via, db = DB) {
   const no = cerrada(n, b); if (no) return { error: no }; if (DB.dentroDeVentana(n, b.inicio, ahoraN(n))) return { error: tarde(n), tarde: true };
+  if (b.grupo) return { error: 'Esa visita tiene varios servicios con distintas personas. Para cambiar la hora hay que hablar con el negocio.' };
   inicio = String(inicio || '').slice(0, 16); if (!/^20\d\d-\d\d-\d\dT\d\d:\d\d$/.test(inicio)) return { error: 'Falta el día o la hora.' };
   const libres = (await db.horasLibres(env, n.id, b.items?.[0], inicio.slice(0, 10), staffId || undefined, { dur: b.dur, excl: b.id })).filter(h => h.hora === inicio.slice(11));
   const h = libres.find(h => h.profesional_id === (staffId || b.staffId)) || (staffId ? null : libres[0]); if (!h) return { error: 'Esa hora ya no está libre. Ofrece otras.' };

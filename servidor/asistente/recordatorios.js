@@ -23,7 +23,7 @@ export const texto = (t, k) => (t.auto || {})[k]?.texto || flujo(k)?.t || '';
 export function porEnviar(t, citas, ahora) {
   const antes = Math.max(30, +(t.avisos?.antes || 120)); const out = [];
   for (const b of citas) {
-    if (b.estado !== 'confirmada' || !b.inicio || !b.tel && !b.cid) continue;
+    if (b.estado !== 'confirmada' || !b.inicio || !b.tel && !b.cid || b.grupoN && citas.some(o => o.grupo === b.grupo && o.estado === 'confirmada' && (o.grupoN || 0) < b.grupoN)) continue; // varios servicios en una visita: un solo recordatorio, el del primero que siga en pie
     const falta = minutos(b.inicio) - minutos(ahora); if (falta <= 0) continue;
     const au = b.auto || {}; const av = b.avisos || {};
     const nueva = b.creado && minutos(String(b.creado).slice(0, 16)) > minutos(ahora) - 60; // reservada hace menos de 1 h: ya le llegó la confirmación

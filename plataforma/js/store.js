@@ -179,6 +179,25 @@ export const saveService = s => put('services', s);
 export const saveStaff = s => put('staff', s);
 export const saveClient = c => put('clients', c);
 export const saveBooking = b => put('bookings', b);
+/** Horas en que caben varios servicios, cada uno con su profesional. lineas: [{ s, m | '' }]. modo: 'seguido' (uno tras otro) o 'junto' (a la misma hora, con personas distintas).
+    Devuelve [{ hora, asign: [{ s, m, inicio, dur }] }]. */
+export function combos(tid, lineas, fecha, modo = 'seguido', paso = 15) {
+  const ls = lineas.map(l => ({ s: l.s, dur: service(l.s)?.dur || 30, pros: l.m ? [member(l.m)].filter(Boolean) : staff(tid).filter(m => puede(m, [l.s])) })); if (!ls.length || ls.some(l => !l.pros.length)) return [];
+  const oc = {}, hr = {}; ls.forEach(l => l.pros.forEach(m => { oc[m.id] ||= ocupado(tid, m.id, fecha); hr[m.id] ||= horarioDe(tid, m.id, fecha); }));
+  const cabe = (m, a, d) => hr[m].some(([x, y]) => a >= x && a + d <= y) && !oc[m].some(([p, q]) => a < q && a + d > p), dia = ymd(fecha), ahora = new Date(), min = ymd(ahora) === dia ? ahora.getHours() * 60 + ahora.getMinutes() : 0; if (dia < ymd(ahora)) return [];
+  const arma = (i, a, usados, previo) => { if (i === ls.length) return []; const l = ls[i], orden = modo === 'seguido' && previo ? [...l.pros].sort((x, y) => (y.id === previo) - (x.id === previo)) : l.pros; // si puede seguir la misma persona, mejor
+    for (const m of orden) { if ((modo === 'junto' && usados.has(m.id)) || !cabe(m.id, a, l.dur) || !recursosLibres(tid, [l.s], `${dia}T${fromMin(a)}`, l.dur)) continue; const r = arma(i + 1, modo === 'junto' ? a : a + l.dur, new Set([...usados, m.id]), m.id); if (r) return [{ s: l.s, m: m.id, inicio: fromMin(a), dur: l.dur }, ...r]; } return null; };
+  const out = [], as = Object.values(hr).flat(), lo = Math.min(...as.map(x => x[0])), hi = Math.max(...as.map(x => x[1])); if (!as.length) return [];
+  for (let a = Math.ceil(Math.max(lo, min) / paso) * paso; a < hi; a += paso) { const r = arma(0, a, new Set(), ''); if (r) out.push({ hora: fromMin(a), asign: r }); } return out;
+}
+/** Crea la cita con todos sus servicios. Los seguidos con la misma persona quedan en un solo bloque; el resto son citas unidas por `grupo` (una sola confirmación y un solo recordatorio al cliente). */
+export function crearGrupo(tid, { asign, dia, cliente, origen = 'recepción', nota = '' }) {
+  const bl = []; asign.forEach(a => { const u = bl.at(-1); if (u && u.m === a.m && u.fin === toMin(a.inicio)) { u.items.push(a.s); u.fin += a.dur; } else bl.push({ m: a.m, items: [a.s], inicio: a.inicio, fin: toMin(a.inicio) + a.dur }); });
+  const g = bl.length > 1 ? uid('g') : '', hechas = []; try { bl.forEach((x, i) => hechas.push(crearCita(tid, { items: x.items, staffId: x.m, inicio: `${dia}T${x.inicio}`, cliente, origen, nota, ...(g ? { grupo: g, grupoN: i, grupoDe: bl.length } : {}) }))); }
+  catch (e) { hechas.forEach(b => estado(b.id, 'cancelada', { nota: 'No se completó la cita' }, { silencio: true })); throw e; } return hechas;
+}
+/** Las otras citas del mismo grupo que siguen en pie. */
+export const delGrupo = b => b?.grupo ? bookings(b.tid).filter(x => x.grupo === b.grupo && x.id !== b.id && x.estado !== 'cancelada').sort((a, c) => a.inicio.localeCompare(c.inicio)) : [];
 export const addWait = w => put('waitlist', { id: uid('w'), creado: iso(new Date()), ...w });
 export const guardar = (col, obj) => put(col, obj.id ? obj : { id: uid(col[0]), ...obj });
 /* En un negocio real, el WhatsApp queda "pendiente" hasta que el servidor lo envía (servidor/asistente/envios.js); en la demo se marca enviado al instante. */
@@ -517,7 +536,7 @@ export function cotizar(tid, { items, extras = [], staffId, cupon = '', diseno =
 export function cuponValido(tid, code) { if (!tiene(tenant(tid), 'promos') && !/^AMIGO-/i.test(String(code).trim())) return null; /* Personal: solo el cupón de referidos */ const c = coupons(tid).find(x => x.codigo.toUpperCase() === String(code).trim().toUpperCase()); if (!c || !c.activo) return null; if (c.vence && c.vence < ymd(new Date())) return null; if (c.max && (c.usos || 0) >= c.max) return null; return c; }
 /* reemplaza = id de la cita que se está cambiando de hora: la nueva se crea primero (si el horario ya no está libre, la vieja queda intacta),
    hereda el abono ya pagado y solo entonces la vieja pasa a "cancelada" sin avisar al cliente (Max, 9 dic). */
-export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, nota = '', origen = 'app', deposito = 0, metodo = '', cupon = '', sucursal = '', diseno = '', referencia = null, pagoEnLinea = null, domicilio = null, ficha = null, reemplaza = null }) {
+export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, nota = '', origen = 'app', deposito = 0, metodo = '', cupon = '', sucursal = '', diseno = '', referencia = null, pagoEnLinea = null, domicilio = null, ficha = null, reemplaza = null, grupo = '', grupoN = 0, grupoDe = 0 }) {
   const vieja = reemplaza ? booking(reemplaza) : null; const excl = vieja && vieja.tid === tid && ['confirmada', 'llegó', 'pendiente'].includes(vieja.estado) ? vieja.id : null;
   const q = cotizar(tid, { items, extras, staffId, cupon, diseno, domicilio, fecha: inicio });
   const zd = q.extras.find(e => e.domicilio);
@@ -528,7 +547,7 @@ export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, n
   if (esClase(items[0]) && activas(tid).some(b => b.id !== excl && b.inicio === inicio && b.items?.[0] === items[0] && b.cid === c.id)) throw new Error('Ya estás inscrito en esa clase.');
   const t = tenant(tid); const ya = excl ? (vieja.pago?.pagado || 0) : 0;
   const b = { id: uid('b'), tid, cid: c.id, items, extras, staffId, inicio, dur: q.dur, total: q.total, bruto: q.sub, descuento: q.descuento, cupon: q.cupon?.codigo || '', estado: 'confirmada', origen, ...(origen === 'app' && viaDe(t.slug) ? { via: viaDe(t.slug) } : {}), nota, sucursal,
-    pago: { deposito: ya + deposito, pagado: ya + (deposito > 0 ? deposito : 0), metodo: metodo || (ya ? vieja.pago.metodo : '') }, creado: iso(new Date()), codigo: codigo(t), avisos: {}, ...(excl ? { reagendada: excl } : {}) };
+    pago: { deposito: ya + deposito, pagado: ya + (deposito > 0 ? deposito : 0), metodo: metodo || (ya ? vieja.pago.metodo : '') }, creado: iso(new Date()), codigo: codigo(t), avisos: {}, ...(grupo ? { grupo, grupoN, grupoDe } : {}), ...(excl ? { reagendada: excl } : {}) };
   /* Abono real con Tilopay: la cita nace sin pagar; el servidor marca el pago cuando Tilopay lo aprueba.
      Si el abono es obligatorio queda "pendiente" (aparta la hora 30 min); si es opcional, la cita ya está confirmada.
      Si viene de un cambio de hora, lo ya pagado se conserva (Max, 18 dic). */
@@ -548,7 +567,7 @@ export function crearCita(tid, { items, extras = [], staffId, inicio, cliente, n
   /* solo estado y nota: en la nube el cliente no puede cambiar otros campos de su cita (firestore.rules · cambiaPoco) */
   if (excl) estado(excl, 'cancelada', { nota: `${origen === 'app' ? 'Reagendada por el cliente' : 'Reagendada'} → ${inicio.replace('T', ' ')}${ya ? ' (el abono pasó a la nueva cita)' : ''}` }, { silencio: true });
   if (q.cupon) put('coupons', { id: q.cupon.id, usos: (q.cupon.usos || 0) + 1 });
-  if (b.estado !== 'pendiente') disparar(tid, 'confirmacion', { b });
+  if (b.estado !== 'pendiente' && !b.grupoN) disparar(tid, 'confirmacion', { b });
   if (b.bienvenida) disparar(tid, 'bienvenida_sellos', { b, v: { sellos: b.bienvenida } });
   disparar(tid, 'nueva_cita_equipo', { b }); disparar(tid, 'nueva_cita_dueno', { b });
   return b;

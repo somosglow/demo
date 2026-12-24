@@ -1,3 +1,4 @@
+import { calendario, cerradoEn } from './agendar.js';
 import * as S from './store.js';
 import * as PG from './pagos.js';
 import * as CK from './checkout.js';
@@ -236,13 +237,13 @@ export function render(el, [slug]) {
     const pros = prosSuc().map(m => m.id);
     const llave = [S.version(), st.items, st.staffId, exd, st.suc, S.hm(hoy)].join('|'); if (memoH.k !== llave) memoH = { k: llave, d: {} }; // 28 días: se calculan una vez, no en cada toque
     const sl = d => (memoH.d[S.ymd(d)] ||= S.slots(tid, st.items, st.staffId, d, 15, exd).filter(x => pros.includes(x.staffId)));
-    const dias = Array.from({ length: 28 }, (_, i) => S.addDays(hoy, i));
+    const tope = S.addDays(hoy, 91), ini0 = st.fecha && S.parse(st.fecha + 'T00:00') > S.addDays(hoy, 24) ? S.addDays(S.parse(st.fecha + 'T00:00'), -3) : hoy, dias = Array.from({ length: 28 }, (_, i) => S.addDays(ini0, i)).filter(d => d <= tope); // 28 días a la vista; el calendario llega a 3 meses
     if (!st.fecha) st.fecha = S.ymd(dias.find(d => sl(d).length) || hoy);
     const ss = sl(S.parse(st.fecha + 'T00:00'));
     const grupos = [['Mañana', 0, 720], ['Tarde', 720, 1080], ['Noche', 1080, 1440]].map(([n, a, b]) => [n, ss.filter(s => S.toMin(s.hora) >= a && S.toMin(s.hora) < b)]).filter(g => g[1].length);
     const f0 = S.parse(st.fecha + 'T00:00');
     shell(`${domHora()}<h2 class="in" style="margin:18px 0 12px">${L('¿Cuándo?')}</h2>
-      <div class="xs mut" style="margin-bottom:6px;text-transform:capitalize">${MESES[f0.getMonth()]} ${f0.getFullYear()}</div>
+      <div class="row sp" style="margin-bottom:6px"><span class="xs mut" style="text-transform:capitalize">${MESES[f0.getMonth()]} ${f0.getFullYear()}</span><button class="btn ghost sm" data-a="meses">${ic('cal', 15)} ${L('Ver meses')}</button></div>
       <div class="days in2">${dias.map(d => { const k = S.ymd(d); const n = sl(d).length; return `<div class="day ${k === st.fecha ? 'on' : ''} ${n ? '' : 'off'}" data-dia="${k}"><small>${DIAS[d.getDay()]}</small><b>${d.getDate()}</b>${n ? `<i class="lv" style="${n < 6 ? 'background:var(--warn)' : ''}"></i>` : ''}</div>`; }).join('')}</div>
       ${grupos.length ? grupos.map(([n, g]) => `<div class="in3" style="margin-top:16px"><div class="row sp"><h3>${n}</h3><span class="xs mut">${g.length} libres</span></div><div class="slots stagger" style="margin-top:10px">${g.map(s => `<div class="slot ${st.hora === s.hora ? 'on' : ''}" data-hora="${s.hora}|${s.staffId}">${h12(s.hora)}${s.cupos != null ? `<small class="xs" style="display:block;opacity:.75">${s.cupos === 1 ? 'último cupo' : s.cupos + ' cupos'}${st.staffId ? '' : ' · ' + esc(S.member(s.staffId)?.nombre?.split(' ')[0] || '')}</small>` : ''}</div>`).join('')}</div></div>`).join('')
         : `<div class="card c" style="margin-top:20px"><h3>Este día está lleno</h3><p class="mut sm">Únete a la lista de espera por si se libera un espacio.</p><button class="btn ghost" data-a="espera">${ic('bell', 16)} Avisarme si se libera</button></div>`}
@@ -688,6 +689,7 @@ export function render(el, [slug]) {
     if (k === 'llamar') { if (!T().tel || T().demo) { e.preventDefault(); toast(T().demo ? 'Demo: aquí se abre la llamada al negocio' : 'Este negocio no tiene teléfono', 'bell'); } }
     if (k === 'calificar') { const c = miCliente(); const b = c && S.bookings(tid).filter(x => x.cid === c.id && x.estado === 'completada' && !S.reviews(tid).some(r => r.bid === x.id)).sort((a, b) => b.inicio.localeCompare(a.inicio))[0]; if (b) resena(b.id, c); else sheet(`<div class="c"><div style="font-size:44px;color:#F5A623">★★★★★</div><h2>Reseñas verificadas</h2><p class="mut">Para que las estrellas sean reales, solo pueden calificar los clientes que ya vinieron. ${pw('Después de tu cita te llega el enlace por WhatsApp, o lo encuentras en', 'Después de tu cita, califícalo en')} <b>Mis citas</b>.</p><button class="btn w" data-x="1">Entendido</button></div>`), $('.sheet [data-x]') && ($('.sheet [data-x]').onclick = closeSheet); }
     if (k === 'fila') fila(); if (k === 'regalo') regalo(); if (k === 'invita') invita(); if (k === 'chat') chat();
+    if (k === 'meses') { let mes = (st.fecha || S.ymd(new Date())).slice(0, 7); const ver = () => { sheet(`<h2>${L('¿Cuándo?')}</h2>${calendario({ mes, dia: st.fecha, max: S.ymd(S.addDays(new Date(), 91)), cerrado: cerradoEn(T()) })}`); $$('.sheet [data-cm]').forEach(x => x.onclick = () => { mes = x.dataset.cm; ver(); }); $$('.sheet [data-cd]').forEach(x => x.onclick = () => { st.fecha = x.dataset.cd; st.hora = ''; closeSheet(); hora(); }); }; return ver(); }
     if (k === 'espera') { const y = yo(); sheet(`<h2>Lista de espera</h2><p class="mut sm">${pw('Te avisamos por WhatsApp', 'El negocio te escribe')} si se libera un espacio el ${fechaL(S.parse(st.fecha + 'T00:00'))}.</p><div class="field"><label>Nombre</label><input id="w-n" value="${esc(y.nombre || '')}"></div><div class="field"><label>WhatsApp</label><input id="w-t" type="tel" value="${esc(y.telLocal || '')}"></div><button class="btn w" id="w-ok">Avisarme</button>`);
       $('#w-ok').onclick = () => { S.addWait({ tid, fecha: st.fecha, items: st.items, nombre: $('#w-n').value, tel: $('#w-t').value }); closeSheet(); toast(pw('Listo, te avisamos', 'Listo, quedaste en la lista')); }; }
   };

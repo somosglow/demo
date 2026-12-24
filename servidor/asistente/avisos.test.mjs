@@ -22,3 +22,9 @@ test('avisos: recepción recibe citas y llegadas, no los reportes del dueño', (
   const d = { r: { token: 'R', quien: 'recepcion' }, p: { token: 'P', quien: 'panel' } }, v = repartir([{ id: '1', canal: 'Panel', tipo: 'Llegada', texto: 'a' }, { id: '2', canal: 'Panel', tipo: 'Reporte del mes', texto: 'b' }, { id: '3', canal: 'Panel', flujo: 'resumen_dia', texto: 'c' }], d);
   assert.deepEqual(v.map(x => x.d.token + x.m.id), ['R1', 'P1', 'P2', 'P3']); assert.match(cuerpo({ slug: 'uno' }, d.r, { texto: 'a' }).message.data.url, /recepcion$/);
 });
+test('avisos: «tu próximo cliente» suena una sola vez y solo a su profesional', async () => {
+  const { proximos } = await import('./avisos.js'); const db = base([]), ah = DB.ahoraEn(DB.tzDe({})), en = m => new Date(Date.parse(ah + ':00Z') + m * 60e3).toISOString().slice(0, 16); const t = [];
+  db.rango = async (_, _p, c, _f, a, z) => c === 'bookings' ? [{ id: 'b1', staffId: 'm1', cid: 'c1', items: ['s1'], inicio: en(12), estado: 'confirmada' }, { id: 'b2', staffId: 'm9', cid: 'c1', items: [], inicio: en(12), estado: 'confirmada' }].filter(b => b.inicio >= a && b.inicio < z) : []; db.leerVarios = async () => ({ 'negocios/x01/clients/c1': { nombre: 'Luz' } });
+  const ns = [db.d['negocios/x01']], as = () => ({ 'negocios/x01/privado/avisos': db.d['negocios/x01/privado/avisos'] }), f = async (u, o) => { t.push(JSON.parse(o.body).message); return { ok: true }; };
+  assert.equal(await proximos(env, ns, as(), { db, f }), 1); assert.equal(t[0].token, 'T1'); assert.match(t[0].data.titulo, /12 min/); assert.match(t[0].data.texto, /Luz/); assert.equal(await proximos(env, ns, as(), { db, f }), 0);
+});

@@ -70,6 +70,13 @@ function anotarVia(h, hq) {
   const via = new URLSearchParams(h.split('?')[1] || '').get('via') || (/^#?\/?$/.test(antes ?? 'x') ? 'glow' : ''); if (!S.marcarVia(slug, via)) return;
   setTimeout(() => { const t = S.tenant(slug); if (t && !t.demo) import('./pagos.js').then(P => fetch(P.servidor() + '/mercado/visita', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tid: t.id, via }) })).catch(() => {}); }, 4000);
 }
+/* Adornos de temporada: portada de Glow, página de cada negocio (con sus colores) y panel. Cada negocio los puede apagar. */
+function adornar(hq = (location.hash || '#/').split('?')[0]) {
+  const G = window.GlowTemporada; if (!G?.modo) return; const m = hq.match(/^#\/s\/([^/]+)(?:\/(panel|equipo|recepcion|tv|accesos))?/), t = m && S.tenant(decodeURIComponent(m[1]));
+  if (/^#?\/?$/.test(hq)) return G.poner({ tipo: 'hub' }); if (!t || t.adornos === false || ['tv', 'equipo', 'recepcion', 'accesos'].includes(m[2])) return G.quitar();
+  G.poner(m[2] === 'panel' ? { tipo: 'panel' } : { tipo: t.estilo === 'elegante' ? 'cliente' : 'claro', color: t.color, color2: t.color2 });
+}
+addEventListener('glow:adornos', () => adornar());
 async function ir() {
   let h = location.hash || '#/';
   const q = new URLSearchParams(location.search); if (q.get('s') && h === '#/') { h = '#/s/' + q.get('s'); history.replaceState(null, '', location.pathname + h); }
@@ -86,7 +93,7 @@ async function ir() {
     if (!(await (listoYa ? Promise.race([g, new Promise(r => setTimeout(r, 2500, true))]) : g))) return; if ((location.hash || '#/').split('?')[0] !== hq && listoYa) return;
     fijarPais(hq);
     const M = await mod();
-    const pinta = () => { limpiar = M.render(app, m.slice(1)) || null; tilt(app); contar(app); };
+    const pinta = () => { limpiar = M.render(app, m.slice(1)) || null; tilt(app); contar(app); adornar(hq); };
     /* cambio de pantalla como en una app nativa: la que sale se aleja y la que entra se acerca */
     if (document.startViewTransition && yaPinto && !document.hidden && !matchMedia('(prefers-reduced-motion:reduce)').matches) { const v = document.startViewTransition(pinta), q = () => {}; v.ready.catch(q); v.finished.catch(q); } else { app.classList.remove('vt'); void app.offsetWidth; app.classList.add('vt'); pinta(); }
     yaPinto = true; fotoMia();

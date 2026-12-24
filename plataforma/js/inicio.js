@@ -32,7 +32,7 @@ export function render(el) {
   const PAL = ['tu corte', 'tus uñas', 'tu masaje', 'tu barba', 'tu facial', 'tu color'];
   el.innerHTML = `
   <header class="top ex-top"><div class="wide in-top">
-    <a class="logo" href="#/"><img src="img/glow-logo.png" alt="Glow" style="height:28px;display:block"></a><div class="g"></div>
+    <a class="logo nv-logo" href="#/"><img src="img/glow-logo.png" alt="Glow" style="height:28px;display:block"></a><div class="g"></div>
     <button class="btn ghost sm hide-m" data-a="mapa">${ic('globe', 16)} Mapa</button><a class="btn ghost sm hide-m" href="#/mio">${ic('wallet', 16)} Mi Glow</a><a class="btn ghost sm" href="#/negocios">${ic('bolt', 16)} Para negocios</a>
   </div></header>
   <main class="ex" style="padding-bottom:90px">

@@ -1,5 +1,6 @@
 import * as S from './store.js';
 import * as AV from './avisos.js';
+import * as AG from './agendar.js';
 import { canjear as canjearCupon } from './canje.js';
 import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, toast, sheet, closeSheet, tilt, setBrand, vibrar, contar, wa, avatar, estrellas, leerImagen , premioBanner, confetti, candado , disenoHtml } from './ui.js';
 
@@ -7,7 +8,7 @@ export function render(el, [slug]) {
   const t = S.tenant(slug); if (!t) { location.hash = '#/'; return; }
   setBrand(t); document.title = t.nombre + ' · Equipo';
   if (!S.tiene(S.tenant(slug), 'equipo_app')) { const tt = S.tenant(slug); el.innerHTML = `<main class="wrap c" style="padding-top:60px;max-width:480px"><span class="pill br">Plan ${S.planPara('equipo_app')}</span><h1 style="font-size:28px;margin:14px 0 8px">App del equipo</h1><p class="mut">${esc(S.FUNCION['equipo_app'][1])} está en los planes Básico, Pro y Business. Tu plan actual es ${esc(tt.plan)}.</p><a class="btn" style="margin-top:16px" href="#/s/${tt.slug}/panel/plan">Ver mi plan</a></main>`; return; }
-  const key = 'glow.eq.' + t.id; let yo = sessionStorage.getItem(key); let dia = 0; let vista = 'hoy';
+  const key = 'glow.eq.' + t.id; let yo = sessionStorage.getItem(key); if (!yo) try { const m = localStorage.getItem('glow.pinyo.' + t.id); if (m && candado.recordado(key + '.' + m, S.member(m)?.pin)) { yo = m; sessionStorage.setItem(key, m); } } catch (e) {} let dia = 0; let vista = 'hoy';
 
   function login(sel = null) {
     const ms = S.staff(t.id); let pin = '';
@@ -16,6 +17,7 @@ export function render(el, [slug]) {
       ${sel ? `<div class="c in2" style="margin-top:20px"><div class="av lg r" style="margin:0 auto;--c:${S.member(sel).color}">${esc(ini(S.member(sel).nombre))}</div><h3 style="margin:10px 0">${esc(S.member(sel).nombre)}</h3>
         <div class="row" id="pins" style="justify-content:center;gap:14px;margin:18px 0">${[0, 1, 2, 3].map(() => '<i style="width:14px;height:14px;border-radius:50%;border:1.5px solid var(--line2);display:block"></i>').join('')}</div>
         <div class="grid teclado" style="max-width:280px;margin:0 auto">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(k => k === '' ? '<span></span>' : `<button class="btn ghost" style="min-height:64px;font-size:22px" data-k="${k}">${k}</button>`).join('')}</div>
+        ${candado.casilla}
         ${t.demo ? `<p class="xs dim" style="margin-top:16px">Demo: el PIN de ${esc(S.member(sel).nombre)} es ${S.member(sel).pin}</p>` : ''}<button class="btn ghost sm" data-back>Cambiar de persona</button></div>`
       : `<div class="grid g2 stagger" style="margin-top:24px">${ms.map(m => `<button class="card tilt c" style="cursor:pointer" data-m="${m.id}">${avatar(m, 'lg r pop', 'margin:0 auto')}<div class="b" style="margin-top:10px">${esc(m.nombre)}</div><div class="xs mut">${esc(m.rol)}</div></button>`).join('')}</div>`}
       <p class="c" style="margin-top:24px"><a class="mut sm" href="#/s/${t.slug}/recepcion">Recepción</a> · <a class="mut sm" href="#/s/${t.slug}/panel">Soy el dueño → panel</a></p></main>`;
@@ -26,7 +28,7 @@ export function render(el, [slug]) {
       const k = e.target.closest('[data-k]'); if (!k) return; vibrar(10);
       pin = k.dataset.k === '⌫' ? pin.slice(0, -1) : (pin + k.dataset.k).slice(0, 4);
       $$('#pins i').forEach((d, i) => d.style.background = i < pin.length ? 'var(--brand)' : '');
-      if (pin.length === 4) { const lk = key + '.' + sel, bl = candado.bloqueado(lk); if (bl) { pin = ''; $$('#pins i').forEach(d => d.style.background = ''); return toast(candado.aviso(bl), 'lock'); } if (S.member(sel).pin && pin === String(S.member(sel).pin)) { candado.ok(lk); yo = sel; sessionStorage.setItem(key, yo); vibrar(30); app(); } else { $('#pins').animate([{ transform: 'translateX(-10px)' }, { transform: 'translateX(10px)' }, { transform: 'none' }], { duration: 300 }); pin = ''; $$('#pins i').forEach(d => d.style.background = ''); toast(candado.fallo(lk) ? candado.aviso(candado.bloqueado(lk)) : 'PIN incorrecto', 'lock'); } }
+      if (pin.length === 4) { const lk = key + '.' + sel, bl = candado.bloqueado(lk); if (bl) { pin = ''; $$('#pins i').forEach(d => d.style.background = ''); return toast(candado.aviso(bl), 'lock'); } if (S.member(sel).pin && pin === String(S.member(sel).pin)) { candado.ok(lk); if ($('#pin-fijo')?.checked) { candado.recordar(lk, S.member(sel).pin); try { localStorage.setItem('glow.pinyo.' + t.id, sel); } catch (e) {} } yo = sel; sessionStorage.setItem(key, yo); vibrar(30); app(); } else { $('#pins').animate([{ transform: 'translateX(-10px)' }, { transform: 'translateX(10px)' }, { transform: 'none' }], { duration: 300 }); pin = ''; $$('#pins i').forEach(d => d.style.background = ''); toast(candado.fallo(lk) ? candado.aviso(candado.bloqueado(lk)) : 'PIN incorrecto', 'lock'); } }
     };
   }
 
@@ -52,7 +54,7 @@ export function render(el, [slug]) {
           <div class="row" style="margin-top:14px">${acciones(sig)}<button class="btn ghost sm" data-fc="${sig.cid}">Ficha</button></div></div></div>` : ''}
         ${dia === 0 ? (() => { const hechos = mias.filter(b => b.estado === 'completada'); const hoyV = S.sales(t.id).filter(v => v.staffId === m.id && v.fecha.startsWith(d)); const gan = hoyV.reduce((a, v) => a + S.baseCom(v), 0) * m.comision / 100 + hoyV.reduce((a, v) => a + (v.propina || 0), 0); const faltan = mias.filter(b => ['confirmada', 'llegó', 'en curso'].includes(b.estado)).length;
           return `<div class="grid g3 eq-kpi in3" style="margin-top:14px"><div class="kpi"><div class="l">Atendidos</div><div class="v">${hechos.length}</div></div><div class="kpi"><div class="l">Te faltan</div><div class="v">${faltan}</div></div><div class="kpi"><div class="l">Ganaste hoy</div><div class="v grad-t">${S.money(gan)}</div></div></div>`; })() : ''}
-        <div class="row sp" style="margin:22px 0 8px"><h3>${mias.length} cita${mias.length === 1 ? '' : 's'}</h3><button class="btn ghost sm" data-a="bloq">${ic('lock', 15)} Bloquear tiempo</button></div>
+        <div class="row sp" style="margin:22px 0 8px"><h3>${mias.length} cita${mias.length === 1 ? '' : 's'}</h3><button class="btn ghost sm" data-a="bloq">${ic('lock', 15)} Bloquear: almuerzo, día libre o falta</button></div>
         <div class="col stagger">${mias.length ? mias.map(b => `<div class="card flat" style="padding:14px;border-left:3px solid ${b.estado === 'completada' ? 'var(--ok)' : b.estado === 'no-show' ? 'var(--bad)' : 'var(--brand)'}">
           <div class="row" data-fc="${b.cid}" style="cursor:pointer"><div style="width:74px;white-space:nowrap"><div class="b">${h12(b.inicio.slice(11))}</div><div class="xs mut">${durL(b.dur)}</div></div><div class="g"><div class="b">${esc(S.client(b.cid)?.nombre)}</div><div class="xs mut">${b.items.map(i => esc(S.service(i)?.nombre)).join(' + ')}</div></div>${pill(b.estado)}</div>${disenoHtml(b, b.diseno && S.diseno(b.diseno.id), 96)}
           ${['llegó', 'en curso'].includes(b.estado) || (b.estado === 'confirmada' && dia === 0 && Math.abs(S.parse(b.inicio) - new Date()) < 3600000) ? `<div class="row" style="margin-top:10px">${acciones(b)}</div>` : ''}</div>`).join('') : `<div class="empty">${ic('sun', 36)}<p>Día libre de citas.</p></div>`}</div>
@@ -117,9 +119,8 @@ export function render(el, [slug]) {
       if (est === 'terminar') return cobrarSheet(id);
       S.estado(id, est); toast(est === 'no-show' ? 'Marcado como no vino' : est === 'llegó' ? 'Llegada registrada' : 'Servicio en curso'); return; }
     const a = x.dataset.a;
-    if (a === 'salir') { sessionStorage.removeItem(key); yo = null; return login(); }
-    if (a === 'bloq') { sheet(`<h2>Bloquear tiempo</h2><p class="mut sm">Almuerzo, diligencia o descanso. Nadie podrá reservar en ese rango.</p><div class="grid g2"><div class="field"><label>Desde</label><input id="b-d" type="time" value="13:00"></div><div class="field"><label>Hasta</label><input id="b-h" type="time" value="14:00"></div></div><div class="field"><label>Motivo</label><input id="b-m" value="Almuerzo"></div><button class="btn w" id="b-ok">Bloquear</button>`);
-      $('#b-ok').onclick = () => { const m = S.member(yo); S.saveStaff({ id: m.id, bloqueos: [...(m.bloqueos || []), { fecha: S.ymd(S.addDays(new Date(), dia)), desde: $('#b-d').value, hasta: $('#b-h').value, motivo: $('#b-m').value }] }); closeSheet(); toast('Tiempo bloqueado', 'lock'); }; }
+    if (a === 'salir') { sessionStorage.removeItem(key); candado.olvidar(key + '.' + yo); yo = null; return login(); }
+    if (a === 'bloq') AG.bloquear(t.id, yo, { dia: S.ymd(S.addDays(new Date(), dia)) }, app);
     if (a === 'walkin') { const n = $('#n-n').value.trim(); if (!n) return toast('Escribe el nombre', 'user');
       const ahora = new Date(); ahora.setMinutes(Math.floor(ahora.getMinutes() / 5) * 5); const s = $('#n-s').value; const c = S.upsertClient(t.id, { nombre: n, tel: $('#n-t').value });
       const b = S.saveBooking({ id: S.uid('b'), tid: t.id, cid: c.id, items: [s], staffId: yo, inicio: S.iso(ahora), dur: S.service(s).dur, total: S.service(s).precio, estado: 'en curso', origen: 'sin cita', nota: '', pago: { deposito: 0, pagado: 0, metodo: '' }, creado: S.iso(ahora), codigo: 'SC-' + Math.floor(Math.random() * 9999) });

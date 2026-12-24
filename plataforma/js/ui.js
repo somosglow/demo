@@ -272,6 +272,12 @@ export const candado = {
   bloqueado(k) { const l = this._l(k); const s = Math.ceil((l.hasta - Date.now()) / 1000); return s > 0 ? s : 0; },
   fallo(k) { const l = this._l(k); l.n++; if (l.n >= 5) { l.veces++; l.n = 0; l.hasta = Date.now() + (l.veces > 1 ? 600 : 300) * 1000; } this._g(k, l); return this.bloqueado(k); },
   ok(k) { this._g(k, { n: 0, hasta: 0, veces: 0 }); },
+  /* «No volver a pedirlo en este celular»: se guarda una huella del PIN, así al cambiar el PIN se vuelve a pedir en todos lados. */
+  _h(k, pin) { let h = 5381; for (const c of k + '|' + pin) h = (h * 33 ^ c.charCodeAt(0)) >>> 0; return h.toString(36); },
+  recordar(k, pin) { try { localStorage.setItem('glow.pinfijo.' + k, this._h(k, pin)); } catch (e) {} },
+  recordado(k, pin) { try { return !!pin && localStorage.getItem('glow.pinfijo.' + k) === this._h(k, pin); } catch (e) { return false; } },
+  olvidar(k) { try { localStorage.removeItem('glow.pinfijo.' + k); } catch (e) {} },
+  casilla: `<label class="row" style="justify-content:center;gap:8px;margin:18px auto 0;color:var(--txt);max-width:300px"><input type="checkbox" id="pin-fijo" style="width:auto"> Es mi celular: no volver a pedirlo</label>`,
   aviso(s) { return `Demasiados intentos. Espera ${Math.ceil(s / 60)} min`; },
 };
 

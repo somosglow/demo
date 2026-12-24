@@ -39,8 +39,17 @@ export async function prueba(env, { tid, id }, { db = DB, f = fetch } = {}) {
   if (!vale(tid) || !/^[0-9a-f]{20}$/.test(id || '')) return 'no'; const [n, a] = await Promise.all([db.leer(env, `negocios/${tid}`), db.leer(env, `negocios/${tid}/privado/avisos`)]); const d = a?.disp?.[id]; if (!n || !d) return 'no';
   return mandar(env, n, d, { id: 'prueba', tipo: 'Avisos activados', texto: 'Así te llegará cada cita nueva, aunque Glow esté cerrado.' }, f);
 }
+/** «Tu próximo cliente en 15 min»: suena una vez al profesional que tiene su celular anotado. */
+export async function proximos(env, ns, as, { db = DB, f = fetch } = {}) {
+  const con = ns.filter(n => Object.values(as[`negocios/${n.id}/privado/avisos`]?.disp || {}).some(d => !['panel', 'recepcion'].includes(d.quien))); if (!con.length) return 0; let t = 0;
+  for (const n of con) { const a = as[`negocios/${n.id}/privado/avisos`], ahora = db.ahoraEn(db.tzDe(n)), en = m => new Date(Date.parse(ahora + ':00Z') + m * 60e3).toISOString().slice(0, 16);
+    const van = (await db.rango(env, `negocios/${n.id}`, 'bookings', 'inicio', en(5), en(17))).filter(b => b.estado === 'confirmada' && b.staffId && !(a.prox || []).includes(b.id) && Object.values(a.disp).some(d => d.quien === b.staffId)); if (!van.length) continue;
+    await db.escribir(env, `negocios/${n.id}/privado/avisos`, { prox: [...(a.prox || []), ...van.map(b => b.id)].slice(-60) }); const nom = await db.leerVarios(env, van.flatMap(b => [`negocios/${n.id}/clients/${b.cid}`, `negocios/${n.id}/services/${b.items?.[0]}`]));
+    for (const b of van) { const fal = Math.max(1, Math.round((Date.parse(b.inicio.slice(0, 16) + ':00Z') - Date.parse(ahora + ':00Z')) / 60e3)), m = { id: 'px' + b.id, tipo: `Tu próximo cliente en ${fal} min`, canal: 'Equipo', texto: `${nom[`negocios/${n.id}/clients/${b.cid}`]?.nombre || 'Cliente'} · ${nom[`negocios/${n.id}/services/${b.items?.[0]}`]?.nombre || 'Cita'}` };
+      for (const d of Object.values(a.disp).filter(d => d.quien === b.staffId)) if (await mandar(env, n, d, m, f).catch(() => 'error') === 'ok') t++; } } return t;
+}
 /** Cada 5 minutos: recoge lo que no se avisó al instante, solo en negocios con celulares anotados. */
 export async function repasar(env, { db = DB } = {}) {
   const ns = await db.negociosReales(env), as = await db.leerVarios(env, ns.map(n => `negocios/${n.id}/privado/avisos`)); let t = 0;
-  for (const n of ns) if (Object.keys(as[`negocios/${n.id}/privado/avisos`]?.disp || {}).length) t += await avisar(env, n.id, { db }).catch(e => (console.error('avisos', n.id, e.message), 0)); return t;
+  for (const n of ns) if (Object.keys(as[`negocios/${n.id}/privado/avisos`]?.disp || {}).length) t += await avisar(env, n.id, { db }).catch(e => (console.error('avisos', n.id, e.message), 0)); return t + await proximos(env, ns, as, { db }).catch(e => (console.error('próximos', e.message), 0));
 }
