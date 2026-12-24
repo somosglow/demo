@@ -136,7 +136,8 @@ function calc(){const n=+rg.value;$("cN").textContent=n;const P=n===1?["Personal
   while(ppl.children.length>n)ppl.lastChild.remove()}
 rg.addEventListener("input",calc);calc();
 /* barra superior */
-const top=$("top");addEventListener("scroll",()=>top.classList.toggle("sc",scrollY>10),{passive:true});
+/* la barra toma el color del oficio elegido mientras pasa por la portada */
+const top=$("top"),tinte=()=>{top.classList.toggle("sc",scrollY>10);const c=V.getBoundingClientRect().bottom>70?getComputedStyle(V).getPropertyValue("--fondo").trim():"";if(top.dataset.c!==c){top.dataset.c=c;c?top.style.setProperty("--tb",c):top.style.removeProperty("--tb")}};addEventListener("scroll",tinte,{passive:true});new MutationObserver(tinte).observe(V,{attributes:true,attributeFilter:["style"]});tinte();
 const links=[...document.querySelectorAll(".top nav a")];
 new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)links.forEach(a=>a.classList.toggle("on",a.dataset.s===e.target.id))}),{rootMargin:"-45% 0px -50% 0px"}).observe($("como"));
 ["pn2","pn3"].forEach(id=>new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)links.forEach(a=>a.classList.toggle("on",a.dataset.s===id))}),{rootMargin:"-45% 0px -50% 0px"}).observe($(id)));
