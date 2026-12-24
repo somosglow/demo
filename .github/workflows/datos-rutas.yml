@@ -1,0 +1,21 @@
+name: Datos de rutas
+on:
+  push:
+    branches: [datos-rutas]
+    paths: ['.github/workflows/datos-rutas.yml', 'plataforma/herramientas/rutas.py']
+permissions:
+  contents: write
+jobs:
+  armar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip install osmium
+          curl -fsSL -o /tmp/p.pbf https://download.geofabrik.de/central-america/panama-latest.osm.pbf
+          ls -la /tmp/p.pbf
+          rm -f plataforma/data/rutas/*
+          python3 plataforma/herramientas/rutas.py /tmp/p.pbf plataforma/data/rutas
+          git config user.name glow; git config user.email somosglowapp@gmail.com
+          git add -A plataforma/data/rutas && git commit -qm "Red de calles de Panamá con sentidos (OpenStreetMap, ODbL)" && git push
