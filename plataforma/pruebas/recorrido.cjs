@@ -450,6 +450,24 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
     { const p = await nueva(br, true); await panel(p, 'agenda'); const id = await p.locator('.ev[data-b]:not(.done):not(.ns)').last().getAttribute('data-b'); const ev = p.locator(`.ev[data-b="${id}"]`); await ev.scrollIntoViewIfNeeded(); const bb = await ev.boundingBox(), x = bb.x + 30, y = bb.y + Math.min(12, bb.height / 2), cdp = await p.context().newCDPSession(p), t = (type, yy) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: yy }] }), antes = [await S(p, (S, i) => S.booking(i).inicio, id), await ev.evaluate(e => e.style.top)];
       await t('touchStart', y); for (let i = 1; i < 8; i++) { await t('touchMove', y - i * 14); await esperar(p, 16); } await t('touchEnd'); await esperar(p, 500); prueba('deslizar la agenda no mueve la cita', (await S(p, (S, i) => S.booking(i).inicio, id)) === antes[0] && (await ev.evaluate(e => e.style.top)) === antes[1] && !(await p.locator('.sheet [data-mv]').count()));
       await tocar(p, '[data-agv=lista]'); prueba('la agenda también se ve en lista', (await p.locator('.agl-f').count()) > 3); prueba('la lista no se sale del celular', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await tocar(p, '[data-agv=cols]'); prueba('agenda sin errores', !p.errs.length, p.errs.join(' · ')); }
+    console.log('27. Sin instalación pagada en Mi plan Glow y clases con cupos (Max, 25 dic)');
+    { const p = await nueva(br, true); await p.goto(B + '?nube=0#/unete/DIVAS'); await esperar(p, 1000);
+      const tu = await texto(p); prueba('#/unete no ofrece instalación de $99 ni $249', !/\$99|\$249/.test(tu), tu.slice(0, 400));
+      await panel(p, 'plan'); const tp = await texto(p);
+      prueba('Mi plan Glow (ejemplo) no muestra «Instalación Completa»', !/Instalación \| Completa/.test(tp), tp.slice(0, 500));
+      await S(p, S => { const t = S.tenant('barberia-ejemplo'); S.guardar('tenants', { id: t.id, demo: false, cobro: null }); });
+      await p.goto(B + '#/s/barberia-ejemplo/panel/plan'); await esperar(p, 900); const ts = await texto(p);
+      prueba('negocio sin cobro guardado: Mi plan Glow no pide $249 de instalación', !/\$249|Instalación Completa/.test(ts), (ts.match(/[^|]*(249|Instalaci)[^|]*/g) || []).join(' / '));
+      await S(p, S => S.guardar('tenants', { id: S.tenant('barberia-ejemplo').id, demo: true }));
+      const pp = await S(p, S => { const t = S.crearNegocio({ nombre: 'Sin Cobro (ejemplo)', equipo: ['Uno'] }); const r = S.porPagarGlow({ ...t, cobro: undefined }); return [r.concepto, S.cuotaInst(t)]; });
+      prueba('porPagarGlow: sin cobro guardado se debe la mensualidad', pp[0] === 'mensualidad' && pp[1] === 0, JSON.stringify(pp));
+      const sid = await S(p, S => { const t = S.tenant('spa-ejemplo'); const st = S.staff(t.id)[0]; S.saveService({ id: 's-clase-ej', tid: t.id, cat: 'Clases', nombre: 'Yoga suave (ejemplo)', dur: 60, precio: 10, clase: { cupo: 2, horarios: [0, 1, 2, 3, 4, 5, 6].map(d => [d, '16:00', st.id]) } }); return 's-clase-ej'; });
+      await p.goto(B + '#/s/spa-ejemplo'); await esperar(p, 1200); await tocar(p, `[data-svc="${sid}"]`).catch(() => {}); await tocar(p, '[data-a=sig]').catch(() => {});
+      const th = await texto(p); prueba('lista de horas: dice «1 libre», no «1 libres»', !/\b1 libres/.test(th), th.slice(0, 400));
+      const r = await S(p, (S, sid) => { const t = S.tenant('spa-ejemplo'); const st = S.staff(t.id)[0]; const d = S.ymd(S.addDays(new Date(), 1)); const out = [];
+        for (const [n, tel] of [['Clase Uno (ejemplo)', '61110001'], ['Clase Dos (ejemplo)', '61110002'], ['Clase Tres (ejemplo)', '61110003']]) { try { S.crearCita(t.id, { items: [sid], staffId: st.id, inicio: d + 'T16:00', cliente: { nombre: n, tel } }); out.push('ok'); } catch (e) { out.push(e.message); } } return out; }, sid);
+      prueba('clase con cupo 2: entran dos y la tercera recibe «ya se llenó»', r[0] === 'ok' && r[1] === 'ok' && /llen/.test(r[2]), JSON.stringify(r));
+      prueba('sin errores', !p.errs.length, p.errs.join(' · ')); }
   } finally { await br.close(); srv.kill(); }
   console.log(`\n${ok} bien · ${mal} mal`); process.exit(mal ? 1 : 0);
 })();

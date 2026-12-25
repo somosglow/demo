@@ -943,9 +943,9 @@ export function render(el, [slug, sec = 'inicio']) {
 
   /* ================= AJUSTES ================= */
   /* ================= MI PLAN GLOW: lo que el negocio le paga a Glow (prototipo: tarjeta o transferencia ACH; Glow no cobra por Yappy) ================= */
-  function cobroDe(t) { return t.cobro || (t.demo ? { alta: S.ymd(new Date()), inst: 'completa', instPagada: S.iso(new Date()), proximo: S.ymd(S.addDays(new Date(), 9)), avisos: {}, ejemplo: true } : { inst: 'completa', avisos: {} }); }
+  function cobroDe(t) { return t.cobro || (t.demo ? { alta: S.ymd(new Date()), inst: 'propia', instPagada: '', proximo: S.ymd(S.addDays(new Date(), 9)), avisos: {}, ejemplo: true } : { inst: 'propia', avisos: {} }); } /* sin instalación pagada (22 dic): un negocio sin cobro guardado solo debe la mensualidad */
   function porPagar(t) { const c = cobroDe(t), tt = { ...t, cobro: c };
-    return !c.instPagada && S.cuotaInst(tt) > 0 ? { concepto: 'instalacion', monto: S.cuotaInst(tt), txt: 'Instalación ' + S.INST_NOMBRE[c.inst || 'completa'] } : { concepto: 'mensualidad', monto: c.pagos ? S.mensualidad(tt) : S.primerMes(tt), txt: 'Mensualidad ' + t.plan }; }
+    return !c.instPagada && S.cuotaInst(tt) > 0 ? { concepto: 'instalacion', monto: S.cuotaInst(tt), txt: 'Instalación ' + S.INST_NOMBRE[c.inst || 'propia'] } : { concepto: 'mensualidad', monto: c.pagos ? S.mensualidad(tt) : S.primerMes(tt), txt: 'Mensualidad ' + t.plan }; }
   /* Suscripción como Netflix o Spotify: al pagar con tarjeta queda suscrito y se cobra solo cada mes; la cancela cuando quiera. */
   const suscrito = c => !!(c.auto && c.tarjeta && !c.cancelada);
   const textoSuscripcion = (t, pp) => `Al suscribirte aceptas que Glow cobre ${S.money(S.mensualidad(t))} al mes a esta tarjeta${pp.monto < S.mensualidad(t) ? ` (el primer mes, ${S.money(pp.monto)})` : ''}, cada 30 días, hasta que canceles. Cancelas cuando quieras desde Mi plan Glow y sigues usando Glow hasta el final del mes pagado.`;
@@ -975,7 +975,7 @@ export function render(el, [slug, sec = 'inicio']) {
         <hr><div class="stat-line"><span>Estado</span><b>${S.faltaTarjeta(t) ? 'Falta activar tu prueba' : esc(e.l)}</b></div>
         <div class="stat-line"><span>Próximo cobro</span><b>${c.proximo ? fechaL(S.parse(c.proximo + 'T00:00')) : 'Cuando tu app quede en línea + ' + S.PRUEBA_DIAS + ' días'}</b></div>
         ${!c.pagos && S.primerMes(tt) < P.p ? `<div class="stat-line"><span>Tu primer mes, a mitad de precio</span><b>${S.money(S.primerMes(tt))}</b></div>` : ''}
-        ${!S.cuotaInst(tt) ? '' : `<div class="stat-line"><span>Instalación</span><b>${S.INST_NOMBRE[c.inst || 'completa']}${S.cuotaInst(tt) ? ' · ' + (c.instPagada ? 'pagada' : 'pendiente') : ''}</b></div>`}
+        ${!S.cuotaInst(tt) ? '' : `<div class="stat-line"><span>Instalación</span><b>${S.INST_NOMBRE[c.inst || 'propia']}${S.cuotaInst(tt) ? ' · ' + (c.instPagada ? 'pagada' : 'pendiente') : ''}</b></div>`}
         ${suscripcionHtml(t, c, tt)}
         ${S.faltaTarjeta(t) ? `<button class="btn w" data-a="activarprueba" style="margin-top:12px">${ic('lock', 17)} Activar mis 15 días gratis</button><p class="xs mut c" style="margin:6px 0 0">Tu página de reservas se abre cuando verificas tu tarjeta ($1 que se descuenta de tu primer mes).</p>` : ''}
         <div style="margin-top:12px">${t.capacitacion ? CAP.resumen(t.capacitacion) : '<button class="btn ghost w" data-a="capglow">Agendar mi capacitación</button>'}</div>

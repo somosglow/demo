@@ -439,7 +439,7 @@ function cobros(el) {
   }
   const pago = tid => { const t = S.tenant(tid); const inst = S.cuotaInst(t) > 0 && !t.cobro.instPagada; let met = 'Yappy';
     sheet(`<h2>Registrar pago</h2><p class="mut sm" style="margin:4px 0 12px">${esc(t.nombre)} · plan ${t.plan}</p>
-      <div class="field"><label>Concepto</label><select id="pg-c"><option value="instalacion" ${inst ? 'selected' : ''}>Instalación</option><option value="mensualidad" ${inst ? '' : 'selected'}>Mensualidad</option></select></div>
+      <div class="field"><label>Concepto</label><select id="pg-c">${S.cuotaInst(t) > 0 ? `<option value="instalacion" ${inst ? 'selected' : ''}>Instalación</option>` : ''}<option value="mensualidad" ${inst ? '' : 'selected'}>Mensualidad</option></select></div>
       <div class="field"><label>Monto</label><input id="pg-m" type="number" inputmode="decimal" value="${inst ? S.cuotaInst(t) : t.cobro?.pagos ? S.mensualidad(t) : S.primerMes(t)}"></div>
       <div class="row wrapx" style="margin:10px 0">${['Yappy', 'Tarjeta', 'Link de pago', 'Transferencia', 'Efectivo'].map(k => `<button class="chip g ${k === met ? 'on' : ''}" data-met="${k}">${k}</button>`).join('')}</div>
       ${t.ref ? `<p class="xs mut">Al registrar la mensualidad se crea la comisión de ${esc(S.aliado(t.ref)?.nombre || t.ref)}: ${S.aliado(t.ref)?.pct ?? S.COMISION_PCT}% del primer mes pagado y ${S.COMISION_REC}% de los siguientes ${S.COMISION_MESES} meses.</p>` : ''}

@@ -1141,7 +1141,7 @@ export const faltaTarjeta = t => !!(t?.cobro?.requiereTarjeta && !t.cobro.verifi
 /** Lo que el negocio le debe pagar ahora a Glow (o el concepto pedido): { concepto, monto, txt }. */
 export function porPagarGlow(t, concepto = '') { const c = t?.cobro || { inst: 'propia' };
   const inst = concepto ? concepto === 'instalacion' : (!c.instPagada && cuotaInst(t) > 0);
-  return inst ? { concepto: 'instalacion', monto: cuotaInst(t), txt: 'Instalación ' + INST_NOMBRE[c.inst || 'completa'] } : { concepto: 'mensualidad', monto: c.pagos ? mensualidad(t) : primerMes(t), txt: 'Mensualidad plan ' + t.plan }; }
+  return inst ? { concepto: 'instalacion', monto: cuotaInst(t), txt: 'Instalación ' + INST_NOMBRE[c.inst || 'propia'] } : { concepto: 'mensualidad', monto: c.pagos ? mensualidad(t) : primerMes(t), txt: 'Mensualidad plan ' + t.plan }; }
 /* Capacitación: se agenda al terminar el pago. Express y "por tu cuenta" = videollamada; Completa = visita al local (instalación + capacitación).
    Horario de Glow: lunes a sábado, 9 a. m. a 5 p. m., bloques de 1 hora, desde mañana y por 10 días. Una capacitación por hora. */
 export function horasCapacitacion(dias = 10) {
