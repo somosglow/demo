@@ -19,6 +19,8 @@ export const servicios = t => { const l = S.services(t.id).filter(s => !s.oculto
 export const cuantosServicios = t => S.services(t.id).filter(s => !s.oculto).length || t.mk?.n || 0;
 export function nota(t) { if (t.demo) return [0, 0]; const r = S.reviews(t.id); return r.length ? [r.reduce((a, x) => a + x.estrellas, 0) / r.length, r.length] : [t.mk?.r || 0, t.mk?.rn || 0]; }
 export const promos = t => t.demo ? [] : (S.promos(t.id).length ? S.promos(t.id) : t.mk?.p || []).filter(S.promoDisponible);
+export const enLlamas = t => !t.demo && !!t.mk?.fg; // lo calcula el servidor con las citas reales de 7 días
+export const top = t => { const [r, n] = nota(t); return n >= 5 && r >= 4.7; };
 export const destacado = t => !t.demo && S.destacado(t);
 /** Abierto ahora o cuándo abre, con el horario del negocio. */
 export function abierto(t, ahora = new Date()) {

@@ -1170,3 +1170,15 @@ button.switch{border:0;padding:0;cursor:pointer;flex:none}.switch.on{background:
 .mp-full{--b:calc(var(--hc,240px) + 20px + env(safe-area-inset-bottom))}.mp-full .mv .mg-attr{top:auto;right:8px;bottom:var(--b);max-width:calc(100vw - 78px);font-size:8.5px;line-height:1.3}
 .mp-full .mv .mg-brujula{bottom:calc(var(--b) + 2px)}.mp-full .mv .mv-modos{bottom:calc(var(--b) + 52px)}.mp-full .mv .mv-luz{bottom:calc(var(--b) + 110px)}.mp-full .mv>.mg-ctrl{bottom:calc(var(--b) + 52px)}
 .mp-full.guia .mv .mg-attr{bottom:2px}.mp-full.guia .mv>.mg-ctrl{bottom:auto}
+
+/* voy apurado */
+.ai-ej .ap-b,.mp-chips .ap-b{display:inline-flex;align-items:center;gap:6px;background:#FF7A59;color:#17120D;border-color:#FF7A59;font-weight:700}
+.ap-donde{margin-top:14px;box-shadow:none;background:var(--card2)}.ap-donde button{flex:1;color:var(--txt)}.ap-cosas{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.ap-esp{display:flex;align-items:center;gap:10px;padding:22px 2px;color:var(--mut)}.ap-l{display:grid;margin-top:14px}.ap-c{display:flex;gap:12px;align-items:flex-start;padding:14px 0;border-top:1px solid var(--line)}.ap-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ap-h b{font-size:19px;letter-spacing:-.01em}
+
+body:has(.mp-full)>.veil{z-index:9990}body:has(.mp-full)>.sheet{z-index:9991}
+/* negocios en llamas y mejor calificados */
+.mv-fg{position:absolute;top:-11px;left:-11px;width:27px;height:27px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 5px 12px -4px rgba(0,0,0,.45);z-index:3;font-style:normal}.mv-fg svg{transform-origin:50% 90%;animation:mv-arde 1.5s ease-in-out infinite}@keyframes mv-arde{0%,100%{transform:scale(1) rotate(-3deg)}40%{transform:scale(1.14,1.2) rotate(3deg)}70%{transform:scale(.97,1.05) rotate(-1deg)}}
+.mv-st{position:absolute;bottom:-9px;right:-13px;padding:2px 6px;border-radius:9px;background:#17120D;color:#FFD27A;font:700 11px/1.3 inherit;font-style:normal;z-index:3;white-space:nowrap;box-shadow:0 0 0 2px #fff}.pl-fg{display:inline-flex;align-items:center;gap:4px;background:#FFF1EB;color:#A8330F;border-color:#FFD3C4}
+@media(prefers-reduced-motion:reduce){.mv-fg svg{animation:none}}
+.mv-g{position:relative}
+.mg.mv:not(.lejos) .mv-st,.mg-pin.sel .mv-st{display:none}/* de cerca la nota ya sale junto al nombre */

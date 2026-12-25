@@ -88,6 +88,8 @@ function estilo(luzC, modo = 'mapa') {
     ] };
 }
 
+/* llama propia de Glow */
+export const LLAMA = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12.6 2c.6 3.6 5.9 5.8 5.9 11.700A6.5 6.5 0 0 1 12 20.500a6.5 6.5 0 0 1-6.5-6.700c0-3 1.7-4.6 2.7-6.3.7 1 .9 1.9 1 2.900C11.3 8.7 12.9 5.8 12.6 2Z" fill="#FF5B35"/><path d="M12.2 11.500c.3 1.7 2.6 2.5 2.6 4.900a2.8 2.8 0 0 1-5.6.1c0-2.1 2.5-2.8 3-5Z" fill="#FFD27A"/></svg>';
 export async function mapaVivo(cont, o = {}) {
   const respaldo = () => { cont.classList.remove('mv'); return mapaGlow(cont, o); };
   if (!puede() || navigator.onLine === false) return respaldo();
@@ -134,13 +136,13 @@ async function armar(cont, { negocios = [], centro = [8.983, -79.52], zoom = 12.
 
   /* ---------- pines: se agrupan según el zoom ---------- */
   let marcas = [], zAnt = -9;
-  const htmlPin = p => `<span class="mr-cab">${p.t.logo ? `<i style="background-image:url(${p.t.logo})"></i>` : `<b>${esc(ini(p.t.nombre))}</b>`}</span>${p.ab && !estatico ? '<em class="mv-ab"></em>' : ''}${estatico ? '' : `<span class="mr-et"><span class="mr-n">${esc(p.t.nombre)}</span>${p.r ? `<span class="mr-s">★ ${p.r.toFixed(1)}</span>` : ''}</span>${p.dest ? '<span class="mr-d">Destacado</span>' : ''}`}<span class="mr-punta"></span>`;
+  const htmlPin = p => `<span class="mr-cab">${p.t.logo ? `<i style="background-image:url(${p.t.logo})"></i>` : `<b>${esc(ini(p.t.nombre))}</b>`}</span>${p.ab && !estatico ? '<em class="mv-ab"></em>' : ''}${p.fg ? `<em class="mv-fg">${LLAMA}</em>` : ''}${p.top ? `<em class="mv-st">★ ${p.r.toFixed(1)}</em>` : ''}${estatico ? '' : `<span class="mr-et"><span class="mr-n">${esc(p.t.nombre)}</span>${p.r ? `<span class="mr-s">★ ${p.r.toFixed(1)}</span>` : ''}</span>${p.dest ? '<span class="mr-d">Destacado</span>' : ''}`}<span class="mr-punta"></span>`;
   function pines(fuerza) {
     if (!fuerza && Math.abs(map.getZoom() - zAnt) < .3) return; zAnt = map.getZoom(); marcas.forEach(m => m.remove()); marcas = [];
     const k = 512 * 2 ** zAnt / 360, gr = []; for (const p of ps) { const g = p.t === sel ? null : gr.find(g => !g.solo && Math.hypot(g.ll[0] - p.ll[0], g.ll[1] - p.ll[1]) * k < 72); if (g) g.items.push(p); else gr.push({ ll: p.ll, items: [p], solo: p.t === sel }); }
     for (const g of gr) { const el = document.createElement('button'), uno = g.items.length === 1, p = g.items[0]; el.className = 'mv-m';
-      if (uno) { el.innerHTML = `<span class="mr-pin mg-pin ${p.dest ? 'dest' : ''} ${p.t === sel ? 'sel' : ''}" style="--c:${esc(p.t.color)};--c2:${esc(p.t.color2)}">${htmlPin(p)}</span>`; el.setAttribute('aria-label', p.t.nombre + (p.ab ? ', abierto ahora' : '')); }
-      else { const col = g.items.slice(0, 3); el.innerHTML = `<span class="mv-g">${col.map(q => `<i style="--c:${esc(q.t.color)};--c2:${esc(q.t.color2)}">${q.t.logo ? `<img src="${esc(q.t.logo)}" alt="">` : esc(ini(q.t.nombre))}</i>`).join('')}<b>${g.items.length}</b></span>`; el.setAttribute('aria-label', g.items.length + ' negocios juntos'); }
+      if (uno) { el.innerHTML = `<span class="mr-pin mg-pin ${p.dest ? 'dest' : ''} ${p.t === sel ? 'sel' : ''}" style="--c:${esc(p.t.color)};--c2:${esc(p.t.color2)}">${htmlPin(p)}</span>`; el.setAttribute('aria-label', p.t.nombre + (p.ab ? ', abierto ahora' : '') + (p.fg ? ', en llamas esta semana' : '') + (p.top ? `, ${p.r.toFixed(1)} estrellas` : '')); }
+      else { const col = g.items.slice(0, 3); el.innerHTML = `<span class="mv-g">${col.map(q => `<i style="--c:${esc(q.t.color)};--c2:${esc(q.t.color2)}">${q.t.logo ? `<img src="${esc(q.t.logo)}" alt="">` : esc(ini(q.t.nombre))}</i>`).join('')}<b>${g.items.length}</b>${g.items.some(q => q.fg) ? `<em class="mv-fg">${LLAMA}</em>` : ''}</span>`; el.setAttribute('aria-label', g.items.length + ' negocios juntos' + (g.items.some(q => q.fg) ? ', alguno en llamas' : '')); }
       el.onclick = e => { e.stopPropagation(); parar(); if (uno) { volar(p.t); onElegir && onElegir(p.t, p.d); } else { const b = new M.LngLatBounds(); g.items.forEach(q => b.extend(q.ll)); const z = map.getZoom(); map.fitBounds(b, { padding: relleno(), maxZoom: Math.max(16.5, z + 1.5), pitch: map.getPitch(), bearing: map.getBearing(), duration: 900 }); } };
       marcas.push(new M.Marker({ element: el, anchor: uno ? 'bottom' : 'center' }).setLngLat(g.ll).addTo(map)); }
     cont.classList.toggle('lejos', zAnt < 12.2);

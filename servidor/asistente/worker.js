@@ -61,7 +61,7 @@ export default {
       if (PAG.demasiados(req, 6)) return new Response(JSON.stringify({ error: 'Demasiados intentos. Espera un minuto.' }), { status: 429, headers: { 'content-type': 'application/json', ...PAG.cors() } });
       return WA.conectar(req, env, PAG.cors()).catch(e => { console.error('whatsapp', e); return new Response(JSON.stringify({ error: 'Error conectando WhatsApp' }), { status: 500, headers: { 'content-type': 'application/json', ...PAG.cors() } }); });
     }
-    if (url.pathname.startsWith('/pagos/') || ['/cobros/enlace', '/citas/guardar', '/citas/apartar', '/diag', '/negocios/crear', '/negocios/capacitacion', '/negocios/leer-precios', '/negocios/leer-clientes', '/mercado/actualizar', '/mercado/visita', '/mercado/pedir'].includes(url.pathname)) {
+    if (url.pathname.startsWith('/pagos/') || ['/cobros/enlace', '/citas/guardar', '/citas/apartar', '/diag', '/negocios/crear', '/negocios/capacitacion', '/negocios/leer-precios', '/negocios/leer-clientes', '/mercado/actualizar', '/mercado/visita', '/mercado/pedir', '/mercado/ahora'].includes(url.pathname)) {
       const origenOk = PAG.fijarOrigen(req, env);
       if (req.method === 'OPTIONS') return new Response(null, { status: origenOk ? 204 : 403, headers: PAG.cors() });
       if (req.method === 'POST' && !origenOk) return new Response('origen no permitido', { status: 403 });
@@ -72,6 +72,7 @@ export default {
       if (url.pathname === '/negocios/leer-precios' && req.method === 'POST') { const r = await REG.leerPrecios(req, env).catch(falla); Object.entries(PAG.cors()).forEach(([k, v]) => r.headers.set(k, v)); return r; }
       if (url.pathname === '/negocios/capacitacion' && req.method === 'POST') { const r = await VEN.avisoCapacitacion(req, env).catch(falla); Object.entries(PAG.cors()).forEach(([k, v]) => r.headers.set(k, v)); return r; }
       if (url.pathname === '/mercado/visita' && req.method === 'POST') { const b = await req.json().catch(() => ({})); return new Response(JSON.stringify(await MER.visita(env, b).catch(() => ({ ok: false }))), { headers: { 'content-type': 'application/json', ...PAG.cors() } }); }
+      if (url.pathname === '/mercado/ahora' && req.method === 'POST') { const b = await req.json().catch(() => ({})); return new Response(JSON.stringify(await MER.ahora(env, b).catch(() => ({ ok: false }))), { headers: { 'content-type': 'application/json', ...PAG.cors() } }); }
       if (url.pathname === '/mercado/pedir' && req.method === 'POST') { const b = await req.json().catch(() => ({})); return new Response(JSON.stringify(await MER.pedir(env, b).catch(() => ({ ok: false }))), { headers: { 'content-type': 'application/json', ...PAG.cors() } }); }
       if (url.pathname === '/mercado/actualizar' && req.method === 'POST') { const b = await req.json().catch(() => ({})); return new Response(JSON.stringify(await MER.refrescar(env, b.tid).catch(() => ({ ok: false }))), { headers: { 'content-type': 'application/json', ...PAG.cors() } }); }
       if (url.pathname === '/negocios/crear' && req.method === 'POST') { const r = await REG.crear(req, env).catch(falla); if (r.ok) ctx.waitUntil(r.clone().json().then(j => MER.refrescar(env, j.tid || j.id)).catch(() => {})); Object.entries(PAG.cors()).forEach(([k, v]) => r.headers.set(k, v)); return r; }
