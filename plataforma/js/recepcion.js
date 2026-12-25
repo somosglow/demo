@@ -1,5 +1,6 @@
 import * as S from './store.js';
 import * as AV from './avisos.js';
+import * as CT from './citas.js';
 import * as AG from './agendar.js';
 import * as CB from './cobro.js';
 import { canjear as canjearCupon } from './canje.js';
@@ -42,9 +43,10 @@ export function render(el, [slug]) {
     return { k: 'ok', t: 'Libre', d: 'Sin más citas hoy' };
   }
 
+  let dia = '', elegido = false; // otro día: para quien llama a cambiar o preguntar su cita
   function pinta() {
     if (!sessionStorage.getItem(key)) return login();
-    const t = T(); const ahora = new Date(); const hoy = S.ymd(ahora); const ahoraMin = ahora.getHours() * 60 + ahora.getMinutes();
+    const t = T(); const ahora = new Date(); const hoy = S.ymd(ahora); if (!dia || !elegido) dia = hoy; const ahoraMin = ahora.getHours() * 60 + ahora.getMinutes();
     const hoyB = S.bookings(tid).filter(b => b.inicio.startsWith(hoy) && b.estado !== 'cancelada').sort((a, b) => a.inicio.localeCompare(b.inicio));
     const fila = S.esperaFila(tid); const ms = S.staff(tid);
     const cobrado = S.sales(tid).filter(v => v.fecha.startsWith(hoy)).reduce((a, v) => a + v.cobrado, 0);
@@ -55,7 +57,7 @@ export function render(el, [slug]) {
       proximas: hoyB.filter(b => b.estado === 'confirmada' && !tarde(b)), listas: hoyB.filter(b => ['completada', 'no-show'].includes(b.estado)),
     };
     if (!filtro) filtro = grupos.ahora.length ? 'ahora' : 'proximas';
-    const lista = grupos[filtro];
+    const otro = dia !== hoy, lista = otro ? S.activas(tid).filter(b => b.inicio.startsWith(dia)).sort((a, b) => a.inicio.localeCompare(b.inicio)) : grupos[filtro];
     const pill = b => tarde(b) ? '<span class="pill bad">Tarde</span>' : b.estado === 'llegó' ? '<span class="pill ok">Llegó</span>' : b.estado === 'en curso' ? '<span class="pill br">En silla</span>' : b.estado === 'completada' ? '<span class="pill">Pagada</span>' : b.estado === 'no-show' ? '<span class="pill bad">No vino</span>' : b.confirmo ? '<span class="pill ok">✓ Confirmó</span>' : S.riesgo(b)?.nivel === 'alto' ? `<span class="pill bad" title="${S.riesgo(b).motivo}">Puede faltar</span>` : '<span class="pill">Sin confirmar</span>';
     const acciones = b => b.estado === 'confirmada' ? `<button class="btn ok sm" data-ck="${b.id}">${ic('check', 15)} Llegó</button>${pe('cancelar') ? `<button class="btn ghost sm" data-ns="${b.id}">No vino</button>` : ''}<a class="ico" title="Escribirle" target="_blank" href="${wa(cli(b).tel, `Hola ${(cli(b).nombre || '').split(' ')[0]}, te esperamos en ${t.nombre} a las ${h12(b.inicio.slice(11))} ✨`)}">${ic('wa', 17)}</a>`
       : b.estado === 'llegó' ? `<button class="btn sm" data-silla="${b.id}">${ic('scissors', 15)} A la silla</button><button class="btn ghost sm" data-cob="${b.id}">Cobrar</button>`
@@ -65,15 +67,15 @@ export function render(el, [slug]) {
     el.innerHTML = `<div class="rec">
       <header class="rec-top"><div class="row" style="gap:12px">${t.logo ? `<div class="av" style="background:#fff url(${t.logo}) center/contain no-repeat;border:1px solid var(--line)"></div>` : `<div class="av">${esc(ini(t.nombre))}</div>`}<div><div class="b">${esc(t.nombre)}</div><div class="xs mut">Recepción · ${fechaL(ahora)}</div></div></div>
         <div class="rec-reloj disp">${reloj}</div>
-        <div class="row wrapx rec-acc"><button class="btn sm" data-a="nueva">${ic('plus', 16)} Cita</button><button class="btn ghost sm" data-a="walk">${ic('users', 16)} Sin cita</button>${pe('bloquear') ? `<button class="btn ghost sm" data-a="bloq">${ic('lock', 15)} Bloquear</button>` : ''}<button class="btn ghost sm" data-a="canjear">${ic('qr', 16)} Cupón</button><button class="btn ghost sm" data-a="venta">${ic('cash', 16)} Venta</button><a class="ico" href="#/s/${t.slug}/tv" target="_blank" title="Pantalla TV">${ic('play', 17)}</a><button class="ico" data-a="salir" title="Salir">${ic('logout', 17)}</button></div></header>${AV.tarjeta(t, 'recepcion')}
+        <div class="row wrapx rec-acc"><button class="btn sm" data-a="nueva">${ic('plus', 16)} Cita</button><button class="btn ghost sm" data-a="walk">${ic('users', 16)} Sin cita</button>${pe('bloquear') ? `<button class="btn ghost sm" data-a="bloq">${ic('lock', 15)} Bloquear</button>` : ''}<button class="btn ghost sm" data-a="canjear">${ic('qr', 16)} Cupón</button><button class="btn ghost sm" data-a="venta">${ic('cash', 16)} Venta</button><button class="btn ghost sm" data-a="buscar">${ic('search', 15)} Buscar cita</button><a class="btn ghost sm" href="#/s/${t.slug}/tv" target="_blank">${ic('play', 14)} TV</a><button class="ico" data-a="salir" title="Salir" aria-label="Salir">${ic('logout', 17)}</button></div></header>${AV.tarjeta(t, 'recepcion')}
       <div class="grid g4 rec-kpi stagger"><div class="kpi"><div class="l">Citas hoy</div><div class="v">${hoyB.length}</div></div><div class="kpi"><div class="l">Ya llegaron</div><div class="v">${llegaron}</div></div><div class="kpi"><div class="l">En fila</div><div class="v">${fila.length}</div></div>${pe('ventas') ? `<div class="kpi"><div class="l">Cobrado hoy</div><div class="v grad-t">${S.money(cobrado)}</div></div>` : ''}</div>
       ${(() => { const ps = S.premiosPendientes(tid).filter(v => hoyB.some(b => b.cid === v.cid && b.estado !== 'no-show')); return ps.length ? `<div class="avisos in2"><div class="row sp" style="margin-bottom:6px"><b>Avisos</b><span class="xs mut">clientes que vienen hoy</span></div>${ps.map(v => { const b = hoyB.find(x => x.cid === v.cid); return `<div class="prem-ban" style="margin-top:6px"><span class="pb-ic">${ic('gift', 22)}</span><div class="g"><div class="b sm">${esc(S.client(v.cid)?.nombre || '')} completó su tarjeta</div><div class="xs">Viene a las ${h12(b.inicio.slice(11))}. Puede reclamar: ${esc(v.titulo)} · ${v.codigo}</div></div><button class="btn sm" data-canje="${v.codigo}">Entregar</button></div>`; }).join('')}</div>` : ''; })()}
       <div class="rec-grid">
-        <section class="card rec-col"><div class="row sp wrapx"><h2>Llegadas</h2><div class="seg">${fil('ahora', 'Ahora')}${fil('proximas', 'Próximas')}${fil('listas', 'Listas')}${fil('todas', 'Todas')}</div></div>
+        <section class="card rec-col"><div class="row sp wrapx"><h2>${otro ? esc(fechaL(S.parse(dia + 'T00:00'))) : 'Llegadas'}</h2><div class="ag-dia"><button class="ico" data-dd="-1" aria-label="Día anterior">${ic('back', 17)}</button><input type="date" data-dia value="${dia}" aria-label="Ver otro día"><button class="ico" data-dd="1" aria-label="Día siguiente">${ic('next', 17)}</button>${otro ? '<button class="btn sm" data-dd="0">Hoy</button>' : ''}</div></div>${otro ? `<div class="sm mut" style="margin-top:6px">${lista.length} cita${lista.length === 1 ? '' : 's'}. Toca una para cambiarla.</div>` : `<div class="seg" style="margin-top:12px">${fil('ahora', 'Ahora')}${fil('proximas', 'Próximas')}${fil('listas', 'Listas')}${fil('todas', 'Todas')}</div>`}
           <div class="col" style="margin-top:12px;gap:8px">${lista.length ? lista.map(b => { const m = S.member(b.staffId); const c = cli(b); const visitas = S.bookings(tid).filter(x => x.cid === b.cid && x.estado === 'completada').length;
-            return `<div class="rec-row ${tarde(b) ? 'tarde' : ''} ${b.estado}"><div class="rec-h"><b>${h12(b.inicio.slice(11))}</b><span class="xs mut">${durL(b.dur)}</span></div>
+            return `<div class="rec-row ${!otro && tarde(b) ? 'tarde' : ''} ${b.estado}" data-ver="${b.id}"><div class="rec-h"><b>${h12(b.inicio.slice(11))}</b><span class="xs mut">${durL(b.dur)}</span></div>
               <div class="g"><div class="row" style="gap:8px"><span class="b">${esc(S.nombreCita(b))}</span>${b.listo && b.estado === 'en curso' ? '<span class="pill ok" style="font-size:10px">Listo para cobrar</span>' : ''}${visitas === 0 ? '<span class="pill br" style="font-size:10px">Nuevo</span>' : visitas >= 8 ? '<span class="pill" style="font-size:10px">Fiel</span>' : ''}${c.membresia ? `<span class="pill" style="font-size:10px">${esc(c.membresia)}</span>` : ''}${S.premiosDe(tid, b.cid).length ? '<span class="pill prem" style="font-size:10px">Premio listo</span>' : ''}${b.referencia || b.diseno ? '<span class="pill" style="font-size:10px">Trae diseño</span>' : ''}</div><div class="xs mut">${esc(svcs(b))} · ${avatar(m, 'r', 'width:18px;height:18px;font-size:8px;display:inline-grid;vertical-align:-4px')} ${esc(m?.nombre || '')}${b.pago?.pagado ? ' · depósito ' + S.money(b.pago.pagado) : ''}</div>${c.notas ? `<div class="xs" style="margin-top:2px">${esc(c.notas)}</div>` : ''}</div>
-              <div class="rec-st">${pill(b)}</div><div class="row rec-btns">${acciones(b)}</div></div>`; }).join('') : `<div class="empty">${filtro === 'ahora' ? 'Nadie esperando ahora mismo' : 'Nada por aquí'}</div>`}</div></section>
+              <div class="rec-st">${otro && b.estado === 'confirmada' ? (b.confirmo ? '<span class="pill ok">✓ Confirmó</span>' : '') : pill(b)}</div>${otro ? '' : `<div class="row rec-btns">${acciones(b)}</div>`}</div>`; }).join('') : `<div class="empty">${filtro === 'ahora' ? 'Nadie esperando ahora mismo' : otro ? 'No hay citas ese día' : 'Nada por aquí'}</div>`}</div></section>
         <div class="col" style="gap:14px">
           <section class="card"><h2>Equipo ahora</h2><div class="col" style="margin-top:10px;gap:8px">${ms.map(m => { const e = estadoPro(m, hoyB, ahoraMin); return `<div class="rec-pro">${avatar(m, 'r')}<div class="g"><div class="row sp"><b>${esc(m.nombre)}</b><span class="pill ${e.k}">${e.t}</span></div><div class="xs mut">${e.d}</div>${e.pct ? `<div class="bar-c" style="margin-top:6px;height:5px"><i style="width:${e.pct}%"></i></div>` : ''}</div></div>`; }).join('')}</div></section>
           <section class="card"><div class="row sp"><h2>Fila sin cita</h2><button class="btn ghost sm" data-a="walk">${ic('plus', 15)} Agregar</button></div>
@@ -81,7 +83,7 @@ export function render(el, [slug]) {
             ${S.queue(tid).filter(q => q.estado === 'atendiendo' && q.creado.startsWith(hoy)).map(q => `<div class="rec-pro" style="margin-top:8px;background:var(--soft)"><div class="av" style="font-size:14px">#${q.numero}</div><div class="g"><div class="b sm">${esc(q.nombre)}</div><div class="xs mut">con ${esc(S.member(q.staffId)?.nombre || '')}</div></div><button class="btn sm" data-qok="${q.id}">Terminar y cobrar</button></div>`).join('')}</section>
           <section class="card"><h2>Huecos libres hoy</h2><p class="xs mut" style="margin:4px 0 10px">Para quien llega o llama. Toca uno para agendar.</p><div class="row wrapx" style="gap:6px">${huecos(ahora).map(s => `<button class="chip" data-hueco="${s.hora}|${s.staffId}">${h12(s.hora)} · ${esc(S.member(s.staffId)?.nombre || '')}</button>`).join('') || '<span class="sm mut">Agenda llena por hoy</span>'}</div></section>
         </div></div></div>`;
-    el.onclick = click;
+    el.onclick = click; $('[data-dia]', el).onchange = e => { if (!e.target.value) return; dia = e.target.value; elegido = dia !== hoy; pinta(); };
     $$('[data-asig]', el).forEach(s => s.onchange = () => { if (!s.value) return; const q = S.queue(tid).find(x => x.id === s.dataset.asig); S.guardar('queue', { id: q.id, estado: 'atendiendo', staffId: s.value }); S.msg(tid, { tipo: 'Turno', texto: `${q.nombre}, ¡es tu turno! Pasa con ${S.member(s.value).nombre}.` }); toast(`#${q.numero} pasa con ${S.member(s.value).nombre}`, 'users'); });
   }
 
@@ -91,6 +93,7 @@ export function render(el, [slug]) {
   }
 
   const pe = k => S.permite({ permisos: T().permisosRec }, k);
+  const ver = id => CT.ver(tid, id, { puede: { mover: pe('mover'), cancelar: pe('cancelar') }, cobrar: pe('cobrar') ? cobrar : null });
   const nueva = (pre = {}) => AG.nuevaCita(tid, pre);
 
   function walk() {
@@ -117,9 +120,11 @@ export function render(el, [slug]) {
 
 
   function click(e) {
-    const x = e.target.closest('[data-avisos],[data-canje],[data-a],[data-f],[data-ck],[data-ns],[data-silla],[data-cob],[data-hueco],[data-qok]'); if (!x) return; vibrar(8); const d = x.dataset;
+    const x = e.target.closest('[data-avisos],[data-canje],[data-a],[data-f],[data-ck],[data-ns],[data-silla],[data-cob],[data-hueco],[data-qok],[data-dd],a,select,input,[data-ver]'); if (!x || x.matches('a:not([data-a]),select,input')) return; vibrar(8); const d = x.dataset;
     if (d.avisos != null) { AV.activar(T(), 'recepcion').then(pinta); return; }
     if (d.canje) return canjear(d.canje);
+    if (d.ver) return ver(d.ver);
+    if (d.dd !== undefined) { const h = S.ymd(new Date()); dia = d.dd === '0' ? h : S.ymd(S.addDays(S.parse(dia + 'T00:00'), +d.dd)); elegido = dia !== h; return pinta(); }
     if (d.f) { filtro = d.f; return pinta(); }
     if (d.ck) { S.estado(d.ck, 'llegó'); const b = S.booking(d.ck); S.msg(tid, { cid: b.cid, bid: b.id, tipo: 'Llegada', canal: 'Panel', texto: `${cli(b).nombre} llegó. Avisado a ${S.member(b.staffId)?.nombre}.` }); return toast(`Avisado a ${S.member(b.staffId)?.nombre}: llegó ${(cli(b).nombre || '').split(' ')[0]}`, 'bell'); }
     if (d.ns) { if (!x.dataset.ok) { x.dataset.ok = 1; x.textContent = '¿Seguro?'; return setTimeout(() => { delete x.dataset.ok; }, 3000); } S.estado(d.ns, 'no-show'); return toast('Marcada como no vino', 'x'); }
@@ -129,7 +134,7 @@ export function render(el, [slug]) {
     if (d.qok) { const q = S.queue(tid).find(z => z.id === d.qok); S.guardar('queue', { id: q.id, estado: 'listo' }); const c = S.upsertClient(tid, { nombre: q.nombre, tel: q.tel || '' }); const ahora = new Date(); const sv = S.service(q.servicio);
       const b = S.saveBooking({ id: S.uid('b'), tid, cid: c.id, items: [q.servicio], staffId: q.staffId, inicio: S.iso(new Date(ahora - (sv?.dur || 30) * 60000)), dur: sv?.dur || 30, total: S.precio(q.servicio, q.staffId), bruto: S.precio(q.servicio, q.staffId), descuento: 0, estado: 'en curso', origen: 'sin cita', nota: 'Fila #' + q.numero, extras: [], creado: S.iso(ahora) }); return cobrar(b.id); }
     const a = d.a;
-    if (a === 'nueva') nueva(); if (a === 'bloq') AG.bloquear(tid, '', { elegir: true }); if (a === 'walk') walk(); if (a === 'canjear') canjear();
+    if (a === 'nueva') nueva(elegido ? { d: dia } : {}); if (a === 'bloq') AG.bloquear(tid, '', { elegir: true }); if (a === 'walk') walk(); if (a === 'buscar') CT.buscar(tid, ver); if (a === 'canjear') canjear();
     if (a === 'venta') { toast('Ventas sin cita y productos: en Caja del panel', 'cash'); location.hash = `#/s/${T().slug}/panel/caja`; }
     if (a === 'salir') { sessionStorage.removeItem(key); off && off(); clearInterval(it); off = null; login(); }
   }

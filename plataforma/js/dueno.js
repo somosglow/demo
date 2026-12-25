@@ -3,6 +3,7 @@ import * as AV from './avisos.js';
 import * as AG from './agendar.js';
 import * as CB from './cobro.js';
 import { cerradoEn } from './agendar.js';
+import * as CT from './citas.js';
 import * as S from './store.js';
 import * as PG from './pagos.js';
 import * as CK from './checkout.js';
@@ -199,7 +200,7 @@ export function render(el, [slug, sec = 'inicio']) {
     const pos = m => Math.max(0, Math.min(100, (m - a0) / Math.max(1, a1 - a0) * 100));
     const prox = bs.find(b => !['completada', 'no-show'].includes(b.estado) && S.toMin(b.inicio.slice(11, 16)) >= mNow - 10);
     const falta = prox ? S.toMin(prox.inicio.slice(11, 16)) - mNow : 0;
-    const vendido = S.sales(tid).filter(v => v.fecha.startsWith(hoy)).reduce((a, v) => a + v.sub, 0);
+    const vendido = S.sales(tid).filter(v => v.fecha.startsWith(hoy)).reduce((a, v) => a + v.cobrado, 0); // lo mismo que dice Caja
     const p = tot ? hechas / tot : 0, R = 46, C = 2 * Math.PI * R;
     const svc = b => (b.items || []).map(i => S.service(i)?.nombre).filter(Boolean).join(' + ');
     return `<div class="dia3 tilt in" style="--pc:${p}">
@@ -213,7 +214,7 @@ export function render(el, [slug, sec = 'inicio']) {
         <div class="d3-line" aria-label="Citas de hoy en la línea de tiempo"><i class="now" style="left:${pos(mNow)}%"></i>${bs.map(b => `<b class="${b.estado === 'completada' ? 'ok' : b.estado === 'no-show' ? 'no' : ''}" style="left:${pos(S.toMin(b.inicio.slice(11, 16)))}%" title="${h12(b.inicio.slice(11, 16))} · ${esc(S.client(b.cid)?.nombre || '')}"></b>`).join('')}</div>
         <div class="d3-h"><span>${h12(S.fromMin(a0))}</span><span>${h12(S.fromMin(a1))}</span></div>
       </div>
-      <div class="d3-r pop"><span>Vendido hoy</span><b data-n="${vendido}" data-pre="$">$0</b><a class="btn sm" href="#/s/${t.slug}/panel/caja">${ic('cash', 15)} Cobrar</a></div>
+      <div class="d3-r pop"><span>Cobrado hoy</span><b data-n="${vendido}" data-pre="$" data-dec="2">$0</b><a class="btn sm" href="#/s/${t.slug}/panel/caja">${ic('cash', 15)} Cobrar</a></div>
     </div>`;
   }
 
@@ -249,7 +250,7 @@ export function render(el, [slug, sec = 'inicio']) {
       ${AV.tarjeta(t, 'panel')}
       ${alertas.length ? `<div class="scroll-x in" style="margin:0 -16px 12px;padding:2px 16px 4px">${alertas.map(([a, b, s]) => `<a class="card flat" href="#/s/${t.slug}/panel/${s}" style="min-width:240px;text-decoration:none"><div class="b sm">${a}</div><div class="xs mut">${esc(b)}</div></a>`).join('')}</div>` : ''}
       <div class="grid g4 stagger">
-        <div class="kpi tilt"><div class="l">Vendido hoy</div><div class="v pop" data-n="${mh.ingresos}" data-pre="$">0</div><div class="xs mut">${mh.completadas} servicios</div></div>
+        <div class="kpi tilt"><div class="l">Vendido hoy${S.sales(tid).some(v => v.itbms) ? ' <span class="xs">(sin ITBMS)</span>' : ''}</div><div class="v pop" data-n="${mh.ingresos}" data-pre="$">0</div><div class="xs mut">${mh.completadas} servicios</div></div>
         <div class="kpi tilt"><div class="l">Citas hoy</div><div class="v pop" data-n="${mh.citas - mh.cancel}">0</div><div class="xs mut">${pend.length} por atender</div></div>
         <div class="kpi tilt"><div class="l">Vendido en el mes</div><div class="v pop grad-t" data-n="${mm.ingresos}" data-pre="$">0</div><div class="xs mut">Ganancia aprox. ${S.money(mm.ingresos - gastos)}</div></div>
         <div class="kpi tilt"><div class="l">Reputación</div><div class="v pop">${rt.length ? prom.toFixed(1) : '—'}</div><div class="xs">${rt.length ? `${estrellas(prom, 13)} <span class="mut">${rt.length}</span>` : '<span class="mut">Aún sin reseñas</span>'}</div></div>
@@ -274,34 +275,58 @@ export function render(el, [slug, sec = 'inicio']) {
     const t = T(); const sucs = t.sucursales || []; const ms = S.staff(tid).filter(m => st.suc === 'todas' || (m.sucursal || 'principal') === st.suc); const f = S.parse(st.dia + 'T00:00');
     const hs = Object.values(t.horario).flat(); const a0 = Math.min(...hs.map(x => S.toMin(x[0])), 540), a1 = Math.max(...hs.map(x => S.toMin(x[1])), 1140);
     const H = 64 / 30; const bs = S.bookings(tid).filter(b => b.inicio.startsWith(st.dia) && b.estado !== 'cancelada'); const filas = (a1 - a0) / 30;
-    const cierre = (t.cierres || []).find(c => c.fecha === st.dia);
-    layout(`${head('Agenda', `${fechaL(f)} · ${bs.length} citas${cierre ? ' · ' + esc(cierre.motivo) : ''}`, `${sucs.length > 1 ? `<select data-sucsel style="flex:1 1 150px;width:auto;min-width:140px;padding:9px 12px"><option value="todas">Todas las sucursales</option>${sucs.map(s => `<option value="${s.id}" ${st.suc === s.id ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select>` : ''}<button class="ico" data-dd="-1">${ic('back')}</button><input type="date" value="${st.dia}" data-fecha style="width:auto;min-width:132px;padding:9px 12px"><button class="ico" data-dd="1">${ic('next')}</button><button class="btn ghost sm" data-dd="0">Hoy</button><button class="btn ghost sm" data-a="bloquear">${ic('lock', 15)} Bloquear</button><button class="btn sm" data-a="nueva">${ic('plus', 16)} Cita</button>`)}
-      <div class="agenda in2" id="ag" style="grid-template-columns:58px repeat(${ms.length},minmax(150px,1fr))">
+    const cierre = (t.cierres || []).find(c => c.fecha === st.dia); const lista = localStorage.getItem('glow.agv') === 'lista';
+    layout(`${head('Agenda', `${fechaL(f)} · ${bs.length} citas${cierre ? ' · ' + esc(cierre.motivo) : ''}`, `<div class="ag-dia"><button class="ico" data-dd="-1" aria-label="Día anterior">${ic('back')}</button><input type="date" value="${st.dia}" data-fecha aria-label="Escoger día"><button class="ico" data-dd="1" aria-label="Día siguiente">${ic('next')}</button><button class="btn ghost sm" data-dd="0">Hoy</button></div>
+      <div class="ag-acc">${sucs.length > 1 ? `<select data-sucsel aria-label="Sucursal"><option value="todas">Todas las sucursales</option>${sucs.map(s => `<option value="${s.id}" ${st.suc === s.id ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select>` : ''}<div class="seg ag-v" role="group" aria-label="Cómo ver el día"><button class="${lista ? '' : 'on'}" data-agv="cols">Horario</button><button class="${lista ? 'on' : ''}" data-agv="lista">Lista</button></div><button class="btn ghost sm" data-a="bloquear">${ic('lock', 15)} Bloquear</button><button class="btn sm" data-a="nueva">${ic('plus', 16)} Cita</button></div>`)}
+      ${lista ? listaDia(bs, ms) : `
+      <div class="agenda in2" id="ag" style="--n:${ms.length}">
         <div class="hcol"><div class="hd" style="height:56px"></div>${Array.from({ length: filas }, (_, i) => `<div class="hl">${(a0 + i * 30) % 60 === 0 ? h12(S.fromMin(a0 + i * 30)).replace(':00', '') : ''}</div>`).join('')}</div>
         ${ms.map(m => `<div style="position:relative" data-col="${m.id}"><div class="hd" style="height:56px">${avatar(m, 'r', 'width:30px;height:30px;font-size:11px')}<div><div>${esc(m.nombre)}</div><div class="xs mut" style="font-weight:400">${bs.filter(b => b.staffId === m.id).length} citas</div></div></div>
           <div style="position:relative" class="colb">${Array.from({ length: filas }, (_, i) => `<div class="cell" data-slot="${m.id}|${S.fromMin(a0 + i * 30)}"></div>`).join('')}
           ${(m.bloqueos || []).filter(x => x.fecha === st.dia).map(x => `<div class="ev" style="top:${(S.toMin(x.desde) - a0) * H}px;height:${(S.toMin(x.hasta) - S.toMin(x.desde)) * H}px;left:4px;right:4px;--c:repeating-linear-gradient(45deg,#F1F0EC,#F1F0EC 6px,#fff 6px,#fff 12px);color:var(--mut);cursor:default;border:1px dashed var(--line2)">${esc(x.motivo || 'Bloqueado')}</div>`).join('')}
-          ${bs.filter(b => b.staffId === m.id).map(b => `<div class="ev ${b.estado === 'completada' ? 'done' : ''} ${b.estado === 'no-show' ? 'ns' : ''}" data-b="${b.id}" style="top:${(S.toMin(b.inicio.slice(11)) - a0) * H}px;height:${b.dur * H - 3}px;left:4px;right:4px;--c:linear-gradient(135deg,color-mix(in srgb,${m.color} 22%,#fff),color-mix(in srgb,${m.color} 12%,#fff));border-left:4px solid ${m.color}"><b>${b.estado === 'llegó' ? '' : ''}${S.riesgo(b) ? `<span title="Riesgo de que no llegue: ${esc(S.riesgo(b).motivo)}">${S.riesgo(b).emoji} </span>` : ''}${esc(S.client(b.cid)?.nombre)}</b>${h12(b.inicio.slice(11))} · ${b.items.map(i => esc(S.service(i)?.nombre)).join(' + ')}${b.origen === 'app' ? ' ·' : ''}</div>`).join('')}
+          ${bs.filter(b => b.staffId === m.id).map(b => `<div class="ev ${b.dur * H < 46 ? 'corta' : ''} ${b.estado === 'completada' ? 'done' : ''} ${b.estado === 'no-show' ? 'ns' : ''}" data-b="${b.id}" style="top:${(S.toMin(b.inicio.slice(11)) - a0) * H}px;height:${b.dur * H - 3}px;left:4px;right:4px;--c:linear-gradient(135deg,color-mix(in srgb,${m.color} 22%,#fff),color-mix(in srgb,${m.color} 12%,#fff));border-left:4px solid ${m.color}"><b>${b.estado === 'llegó' ? '' : ''}${S.riesgo(b) ? `<span title="Riesgo de que no llegue: ${esc(S.riesgo(b).motivo)}">${S.riesgo(b).emoji} </span>` : ''}${esc(S.client(b.cid)?.nombre)}</b>${h12(b.inicio.slice(11))} · ${b.items.map(i => esc(S.service(i)?.nombre)).join(' + ')}</div>`).join('')}
           </div></div>`).join('')}
-      </div><p class="xs dim" style="margin-top:10px">Toca una cita para cobrar o cambiarla. Arrástrala para moverla de hora o de profesional. Toca un espacio vacío para crear una cita.</p>`);
-    if (st.dia === S.ymd(new Date())) { const n = new Date(); const mm = n.getHours() * 60 + n.getMinutes(); if (mm > a0 && mm < a1) $$('.colb', el).forEach(c => { const d = document.createElement('div'); d.className = 'now'; d.style.top = (mm - a0) * H + 'px'; c.append(d); }); }
-    arrastrar(a0, H);
+      </div><p class="xs dim" style="margin-top:10px">Toca una cita para cobrar o cambiarla. Toca un espacio vacío para crear una. Para mover una cita de hora o de persona, ${matchMedia('(pointer:coarse)').matches ? 'déjala presionada y arrástrala' : 'arrástrala'}.</p>`}`);
+    $$('[data-agv]', el).forEach(x => x.onclick = () => { localStorage.setItem('glow.agv', x.dataset.agv); agenda(); });
+    if (st.dia === S.ymd(new Date())) { const n = new Date(); const mm = n.getHours() * 60 + n.getMinutes(); if (mm > a0 && mm < a1) $$('.colb', el).forEach(c => { const d = document.createElement('div'); d.className = 'now'; d.style.top = (mm - a0) * H + 'px'; c.append(d); }); const ag = $('#ag', el); if (ag && mm > a0 && mm < a1) ag.scrollTop = agTop?.dia === st.dia ? agTop.y : Math.max(0, (mm - a0 - 45) * H); }
+    const ag = $('#ag', el); if (ag) { if (agTop?.dia === st.dia) { ag.scrollTop = agTop.y; ag.scrollLeft = agTop.x; } ag.onscroll = () => { agTop = { dia: st.dia, y: ag.scrollTop, x: ag.scrollLeft }; }; arrastrar(a0, H); }
     $('[data-fecha]', el).onchange = e => { st.dia = e.target.value; agenda(); };
     const ss = $('[data-sucsel]', el); if (ss) ss.onchange = e => { st.suc = e.target.value; agenda(); };
   }
+  let agTop = null; // al cobrar o mover una cita, la agenda se queda donde estaba
+  /* El día en lista: una cita por renglón, en orden, para el celular de recepción. */
+  function listaDia(bs, ms) {
+    const ids = new Set(ms.map(m => m.id)), l = bs.filter(b => ids.has(b.staffId) || !S.member(b.staffId)).sort((a, b) => a.inicio.localeCompare(b.inicio)), ya = S.iso(new Date());
+    if (!l.length) return `<div class="card flat c in2" style="padding:34px 20px"><h3>No hay citas este día</h3><p class="mut sm" style="margin:6px 0 14px">Agenda una o mira otro día.</p><button class="btn sm" data-a="nueva">${ic('plus', 16)} Cita</button></div>`;
+    const EST = { completada: ['Cobrada', 'ok'], 'no-show': ['No vino', 'no'], 'llegó': ['Ya llegó', 'ok'], 'en curso': ['En curso', 'va'], pendiente: ['Por aprobar', 'va'] }; let paso = false;
+    return `<div class="card flat pad0 in2 agl">${l.map(b => { const m = S.member(b.staffId), e = EST[b.estado], linea = !paso && b.inicio >= ya && st.dia === ya.slice(0, 10) ? (paso = true, '<div class="agl-ya"><span>Ahora</span></div>') : '';
+      return `${linea}<button class="agl-f ${['completada', 'no-show'].includes(b.estado) ? 'fin' : ''}" data-b="${b.id}"><span class="agl-h"><b>${h12(b.inicio.slice(11))}</b><small>${durL(b.dur)}</small></span><i style="background:${m?.color || 'var(--line2)'}"></i><span class="g"><b>${esc(S.client(b.cid)?.nombre || 'Cliente')}</b><small>${b.items.map(i => esc(S.service(i)?.nombre || '')).join(' + ')}</small><small>con ${esc(m?.nombre || 'nadie asignado')}</small></span><span class="agl-d"><b>${S.money(b.total)}</b>${e ? `<small class="${e[1]}">${e[0]}</small>` : ''}</span></button>`; }).join('')}</div>`;
+  }
   function arrastrar(a0, H) {
     $$('.ev[data-b]', el).forEach(ev => {
-      let y0, x0, top0, mov = false, col0;
-      ev.onpointerdown = e => { y0 = e.clientY; x0 = e.clientX; top0 = ev.offsetTop; mov = false; col0 = ev.closest('[data-col]'); ev.setPointerCapture(e.pointerId); };
-      ev.onpointermove = e => { if (y0 == null) return; const dy = e.clientY - y0; if (Math.abs(dy) > 6 || Math.abs(e.clientX - x0) > 20) mov = true; if (mov) { ev.classList.add('drag'); ev.style.top = Math.max(0, top0 + Math.round(dy / (15 * H)) * 15 * H) + 'px'; } };
-      ev.onpointerup = e => { const was = mov; y0 = null; ev.classList.remove('drag'); if (!was) return cita(ev.dataset.b);
-        const b = S.booking(ev.dataset.b); const nueva = a0 + Math.round(ev.offsetTop / H / 15) * 15;
-        const destCol = document.elementsFromPoint(e.clientX, e.clientY).map(n => n.closest && n.closest('[data-col]')).find(Boolean) || col0; const sid = destCol.dataset.col;
-        const ini0 = `${st.dia}T${S.fromMin(nueva)}`;
-        if (S.libre(tid, sid, ini0, b.dur, b.id)) { S.saveBooking({ id: b.id, inicio: ini0, staffId: sid }); S.disparar(tid, 'cambio_hora', { b: S.booking(b.id) }); toast(`Movida a ${h12(S.fromMin(nueva))} · ${S.member(sid).nombre} (cliente avisado)`, 'cal'); }
-        else { agenda(); toast('Ese espacio está ocupado o fuera de horario', 'x'); }
-      };
+      /* Con el dedo hay que dejar la cita presionada; así, deslizar la agenda nunca mueve nada. Y nada se mueve ni se avisa sin confirmarlo. */
+      let y0 = null, x0, top0, mov = false, col0, listo = false, reloj = 0;
+      const suelta = () => { clearTimeout(reloj); y0 = null; listo = false; mov = false; ev.classList.remove('drag'); ev.style.top = top0 + 'px'; };
+      ev.addEventListener('touchmove', e => { if (listo) e.preventDefault(); }, { passive: false });
+      ev.oncontextmenu = e => e.preventDefault();
+      ev.onpointerdown = e => { if (e.button) return; y0 = e.clientY; x0 = e.clientX; top0 = parseFloat(ev.style.top); mov = false; col0 = ev.closest('[data-col]'); listo = e.pointerType === 'mouse';
+        if (!listo) reloj = setTimeout(() => { if (y0 == null) return; listo = true; ev.classList.add('drag'); vibrar(15); }, 380); else ev.setPointerCapture(e.pointerId); };
+      ev.onpointermove = e => { if (y0 == null) return; const dy = e.clientY - y0, lejos = Math.abs(dy) > 6 || Math.abs(e.clientX - x0) > 12; if (!listo) { if (lejos) suelta(); return; } if (lejos) mov = true; if (mov) { ev.classList.add('drag'); ev.style.top = Math.max(0, top0 + Math.round(dy / (15 * H)) * 15 * H) + 'px'; } };
+      ev.onpointercancel = () => { if (y0 != null) suelta(); };
+      ev.onpointerup = e => { if (y0 == null) return; const was = mov, sost = listo && e.pointerType !== 'mouse', y = parseFloat(ev.style.top); clearTimeout(reloj); y0 = null; listo = false; mov = false; ev.classList.remove('drag'); if (!was) return sost ? null : cita(ev.dataset.b);
+        const b = S.booking(ev.dataset.b), nueva = a0 + Math.round(y / H / 15) * 15, volver = () => { ev.style.top = top0 + 'px'; };
+        const destCol = document.elementsFromPoint(e.clientX, e.clientY).map(n => n.closest && n.closest('[data-col]')).find(Boolean) || col0; const sid = destCol.dataset.col, ini0 = `${st.dia}T${S.fromMin(nueva)}`;
+        if (ini0 === b.inicio && sid === b.staffId) return volver();
+        if (['completada', 'no-show'].includes(b.estado)) { volver(); return toast('Esa cita ya terminó', 'x'); }
+        if (!S.libre(tid, sid, ini0, b.dur, b.id)) { volver(); return toast('Ese espacio está ocupado o fuera de horario', 'x'); }
+        volver(); mover(b, ini0, sid); };
     });
+  }
+  function mover(b, ini0, sid) {
+    const de = S.member(b.staffId)?.nombre || '', a = S.member(sid).nombre, nom = S.client(b.cid)?.nombre || 'Cliente';
+    sheet(`<h2>¿Mover esta cita?</h2><div class="card flat" style="margin:14px 0"><div class="b">${esc(nom)}</div><div class="stat-line"><span class="mut">Antes</span><span>${h12(b.inicio.slice(11))} con ${esc(de)}</span></div><div class="stat-line"><span class="mut">Ahora</span><b>${h12(ini0.slice(11))} con ${esc(a)}</b></div></div><button class="btn w" data-mv="1">Mover y avisarle</button><button class="btn ghost w" style="margin-top:8px" data-mv="0">Mover sin avisar</button><button class="btn ghost w" style="margin-top:8px;border:0" data-mv="">Dejarla como estaba</button>`);
+    $$('.sheet [data-mv]').forEach(x => x.onclick = () => { closeSheet(); if (!x.dataset.mv) return;
+      if (!S.moverCita(b.id, ini0, sid, { avisar: x.dataset.mv === '1' })) return toast('Ese espacio se acaba de ocupar', 'x'); toast(`Movida a ${h12(ini0.slice(11))} · ${a}`, 'cal'); });
   }
   function cita(id) {
     const b = S.booking(id); if (!b) return; const c = S.client(b.cid) || { id: '', nombre: 'Cliente', tel: '' }; const m = S.member(b.staffId) || { nombre: 'profesional que ya no está' }; const t = T();
@@ -313,9 +338,9 @@ export function render(el, [slug, sec = 'inicio']) {
       <div class="grid g2" style="margin-top:12px">
         ${b.estado !== 'completada' ? `<button class="btn" data-x="cobrar">${ic('cash', 17)} Cobrar</button>${b.estado === 'confirmada' ? `<button class="btn ok" data-x="llegó">${ic('check', 17)} Llegó</button>` : `<button class="btn ok" data-x="en curso">${ic('play', 15)} En curso</button>`}` : ''}
         <a class="btn ghost" target="_blank" href="${wa(c.tel, `Hola ${c.nombre.split(' ')[0]} 👋 Te recordamos tu cita en ${t.nombre} el ${fechaL(S.parse(b.inicio))} a las ${h12(b.inicio.slice(11))}. ¿Nos confirmas? ✦`)}">${ic('wa', 17)} Recordar</a>
-        <button class="btn ghost" data-x="ficha">${ic('user', 16)} Ficha</button>
+        ${CT.seMueve(b) ? `<button class="btn ghost" style="grid-column:1/-1" data-x="mover">${ic('cal', 16)} Cambiar día u hora</button>` : ''}<button class="btn ghost" data-x="ficha">${ic('user', 16)} Ficha</button>
         ${b.estado !== 'completada' ? `${b.inicio <= S.iso(new Date()) ? '<button class="btn danger" data-x="no-show">No vino</button>' : ''}<button class="btn danger" data-x="cancelada">${ic('x', 16)} Cancelar</button>` : ''}</div>`);
-    $$('[data-x]').forEach(x => x.onclick = () => { const k = x.dataset.x; if (k === 'cobrar') return cobrar(id); if (k === 'ficha') return ficha(c.id);
+    $$('[data-x]').forEach(x => x.onclick = () => { const k = x.dataset.x; if (k === 'cobrar') return cobrar(id); if (k === 'mover') return CT.cambiar(tid, id); if (k === 'ficha') return ficha(c.id);
       /* "No vino" y "Cancelar" le escriben al cliente: se piden dos toques para evitar un toque sin querer. */
       if ((k === 'no-show' || k === 'cancelada' || k === 'grupo') && !x.dataset.ok) { x.dataset.ok = 1; x.dataset.txt = x.innerHTML; x.textContent = '¿Seguro? Toca otra vez'; return setTimeout(() => { delete x.dataset.ok; x.innerHTML = x.dataset.txt; }, 3000); }
       if (k === 'grupo') { S.delGrupo(b).filter(x => x.estado !== 'completada').forEach(x => S.estado(x.id, 'cancelada', {}, { silencio: true })); S.estado(id, 'cancelada'); closeSheet(); return toast('Visita cancelada'); }
@@ -1085,8 +1110,8 @@ export function render(el, [slug, sec = 'inicio']) {
     const t = T();
     layout(`${head('Ajustes', 'Tu marca, fotos, horario, sucursales y reglas. Todo se ve al instante en tu app.', `<a class="btn ghost sm" href="#/s/${t.slug}" target="_blank">${ic('link', 16)} Ver cómo queda</a><button class="btn sm" data-a="guardar">${ic('check', 18)} Guardar</button>`)}
       ${window.GlowTemporada?.modo ? `<div class="card flat in row sp" style="margin-bottom:12px"><div><div class="b">Adornos de Navidad y Año Nuevo</div><div class="xs mut">Luces y nieve en tu página y tu panel, con tus colores. Se quitan solos el 7 de enero.</div></div><div class="switch ${t.adornos !== false ? 'on' : ''}" data-a="adornos" role="switch" aria-label="Adornos de temporada"></div></div>` : ''}
-      ${S.conCitas(t) ? `<div class="card flat in row sp" style="margin-bottom:12px"><div><div class="b">Permisos de recepción</div><div class="xs mut">Qué ve y qué puede hacer. Los de cada profesional están en Equipo.</div></div><button class="btn ghost sm" data-a="permisosrec">Cambiar</button></div>` : ''}
-      <div class="card flat in" style="margin-bottom:12px"><div class="row sp wrapx"><div><h3>Estilo de tu app</h3><p class="xs mut" style="margin:2px 0 10px">Así la ven tus clientes y la pantalla TV. Tu panel no cambia.</p></div><a class="btn ghost sm" href="#/s/${t.slug}" target="_blank">Ver en vivo</a></div><div class="estilos est5">${pickerEstilos(t.estilo || 'claro', t.nombre).replace('<div class="estilos">', '').replace(/<\/div>$/, '')}</div></div>
+      ${S.conCitas(t) ? `<div class="card flat in row sp" style="margin-bottom:12px"><div><div class="b">Permisos de recepción</div><div class="xs mut">Qué ve y qué puede hacer. Los de cada profesional están en Equipo.</div></div><button class="btn ghost sm" style="flex:none" data-a="permisosrec">Cambiar</button></div>` : ''}
+      <div class="card flat in" style="margin-bottom:12px"><div class="row sp wrapx" style="margin-bottom:12px"><div><h3>Estilo de tu app</h3><p class="xs mut" style="margin:2px 0 10px">Así la ven tus clientes y la pantalla TV. Tu panel no cambia.</p></div><a class="btn ghost sm" href="#/s/${t.slug}" target="_blank">Ver en vivo</a></div><div class="estilos est5">${pickerEstilos(t.estilo || 'claro', t.nombre).replace('<div class="estilos">', '').replace(/<\/div>$/, '')}</div></div>
       ${domAjuste(t)}
       ${paisAjuste(t)}
       ${masAjustes(t)}

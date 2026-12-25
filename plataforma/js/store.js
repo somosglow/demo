@@ -192,6 +192,12 @@ export const saveService = s => put('services', s);
 export const saveStaff = s => put('staff', s);
 export const saveClient = c => put('clients', c);
 export const saveBooking = b => put('bookings', b);
+/** Mueve una cita de hora, día o profesional. Reinicia recordatorios y confirmación, igual que el servidor: los de la hora vieja ya no sirven. */
+export function moverCita(bid, inicio, staffId, { avisar = true } = {}) {
+  const b = booking(bid); if (!b || !libre(b.tid, staffId, inicio, b.dur, b.id, b.items)) return null;
+  put('bookings', { id: bid, inicio, staffId, auto: {}, avisos: {}, confirmo: '', cambios: [...(b.cambios || []), { de: b.inicio, a: inicio, via: 'negocio', fecha: iso(new Date()) }].slice(-10) });
+  if (avisar) disparar(b.tid, 'cambio_hora', { b: booking(bid) }); return booking(bid);
+}
 /** Horas en que caben varios servicios, cada uno con su profesional. lineas: [{ s, m | '', para? }] (`para`: nombre del acompañante). modo: 'seguido' (uno tras otro) o 'junto' (a la misma hora, con personas distintas).
     Devuelve [{ hora, asign: [{ s, m, inicio, dur }] }]. */
 export function combos(tid, lineas, fecha, modo = 'seguido', paso = 15) {
@@ -478,7 +484,7 @@ export function unirClientes(tid, queda, otros) {
     put('clients', { id: oid, unidoA: id, unido: iso(new Date()) }); n++; } return n;
 }
 /* ===== Permisos: qué ve y hace cada quien. Sin configurar, todo queda como siempre (permitido). ===== */
-export const PERMISOS = { equipo: [['tel', 'Ver el teléfono de los clientes'], ['cobrar', 'Cobrar'], ['bloquear', 'Bloquear su horario y pedir días libres'], ['dinero', 'Ver lo que gana y vende']], recepcion: [['ventas', 'Ver lo cobrado en el día'], ['cobrar', 'Cobrar'], ['bloquear', 'Bloquear horarios del equipo'], ['cancelar', 'Marcar que no vino']] };
+export const PERMISOS = { equipo: [['tel', 'Ver el teléfono de los clientes'], ['cobrar', 'Cobrar'], ['bloquear', 'Bloquear su horario y pedir días libres'], ['dinero', 'Ver lo que gana y vende']], recepcion: [['ventas', 'Ver lo cobrado en el día'], ['cobrar', 'Cobrar'], ['bloquear', 'Bloquear horarios del equipo'], ['mover', 'Cambiar el día o la hora de una cita'], ['cancelar', 'Cancelar citas y marcar que no vino']] };
 export const permite = (x, k) => x?.permisos?.[k] !== false;
 export function upsertClient(tid, { nombre, tel, email, promos, consentimiento }) {
   const dig = String(tel || '').replace(/\D/g, '').slice(-8);
