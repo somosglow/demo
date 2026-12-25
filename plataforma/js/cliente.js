@@ -102,9 +102,9 @@ export function render(el, [slug]) {
       for (const x of S.slots(tid, items, pro, d, 15, 0)) { const m = S.toMin(x.hora); if (!pros.has(x.staffId) || m - antes < 60) continue; hs.push([d, x, i]); antes = m; if (++k === 2 || hs.length === 3) break; } }
     if (!hs.length) return '';
     const nom = items.map(i => S.service(i).nombre).join(' + '), dur = items.reduce((a, i) => a + (S.service(i).dur || 0), 0), totales = hs.map(([, x]) => S.cotizar(tid, { items, extras: [], staffId: x.staffId }).total), total = Math.min(...totales), varia = totales.some(x => x !== total);
-    return `<section class="xp in2" aria-label="Reserva exprés"><div class="xp-top"><span class="xp-ic">${ic('bolt', 18)}</span><div class="g"><div class="b">${ult ? `¿Lo de siempre, ${esc(c.nombre.split(' ')[0])}?` : 'Reserva en un toque'}</div><div class="xs mut">${esc(nom)} · ${durL(dur)}${pro ? ' · con ' + esc(S.member(pro).nombre.split(' ')[0]) : ''}</div></div><div class="xp-p">${varia ? '<small class="xs mut">desde</small> ' : ''}<b>${S.money(total)}</b></div></div>
-      <div class="xp-hs">${hs.map(([d, x, i]) => `<button data-xp="${items.join(',')}|${pro || ''}|${S.ymd(d)}|${x.hora}|${x.staffId}"><small>${i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : DIAS[d.getDay()] + ' ' + d.getDate()}</small><b>${h12(x.hora)}</b></button>`).join('')}</div>
-      <button class="xp-mas" data-a="scrollsvc">Ver todos los servicios y horas ${ic('next', 13)}</button></section>`;
+    return `<section class="xp in2" aria-label="Reserva exprés"><div class="xp-top"><span class="xp-ic">${ic('bolt', 18)}</span><div class="g"><div class="b">${ult ? `¿Repetimos, ${esc(c.nombre.split(' ')[0])}?` : 'Horas libres más cercanas'}</div><div class="xs mut">${ult ? 'La última vez: ' : ''}${esc(nom)}${pro ? ' con ' + esc(S.member(pro).nombre.split(' ')[0]) : ''} · ${durL(dur)}</div></div><div class="xp-p">${varia ? '<small class="xs mut">desde</small> ' : ''}<b>${S.money(total)}</b></div></div>
+      <p class="xs mut xp-ay">${ult ? 'Toca una hora libre para reservar lo mismo.' : 'Toca una hora para reservar.'} Verás todo antes de confirmar.</p><div class="xp-hs">${hs.map(([d, x, i]) => `<button data-xp="${items.join(',')}|${pro || ''}|${S.ymd(d)}|${x.hora}|${x.staffId}"><small>${i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : DIAS[d.getDay()] + ' ' + d.getDate()}</small><b>${h12(x.hora)}</b></button>`).join('')}</div>
+      <button class="xp-mas" data-a="scrollsvc">${ult ? 'Quiero otro servicio u otra hora' : 'Ver todos los servicios y horas'} ${ic('next', 13)}</button></section>`;
   }
 
   let cv3 = null, cv3caja = null; // el objeto 3D del oficio: uno solo por visita
@@ -113,7 +113,8 @@ export function render(el, [slug]) {
     const svs = S.services(tid); const cats = [...new Set(svs.map(s => s.cat))];
     const eleg = s => st.items.includes(s.id) || S.opcionesDe(s.id).some(o => st.items.includes(o.id)); const lista = svs.filter(s => !s.oculto && (!st.cat || s.cat === st.cat) && (!st.q || s.nombre.toLowerCase().includes(st.q.toLowerCase())));
     const c = miCliente(); const ahora = S.iso(new Date());
-    const prox = c ? S.activas(tid).filter(b => b.cid === c.id && ['confirmada', 'llegó'].includes(b.estado) && b.inicio.slice(0, 10) >= ahora.slice(0, 10)).sort((a, b) => a.inicio.localeCompare(b.inicio))[0] : null;
+    const suyas = c ? S.activas(tid).filter(b => b.cid === c.id) : [], prox = [...suyas, ...exts.leer().filter(b => !suyas.some(x => x.id === b.id)).map(b => S.booking(b.id) || b)].filter(b => ['confirmada', 'llegó', 'pendiente'].includes(b.estado) && b.inicio.slice(0, 10) >= ahora.slice(0, 10)).sort((a, b) => a.inicio.localeCompare(b.inicio))[0] || null;
+    if (prox?._ext) setTimeout(() => refrescaExt(prox.id), 1500);
     const ofs = S.tiene(t, 'promos') ? S.offers(tid).filter(o => o.activa && (!o.vence || o.vence >= S.ymd(new Date()))) : [];
     const rt = rating(); const fila = S.esperaFila(tid); const ps = S.products(tid).filter(p => p.stock > 0).slice(0, 8); const pk = S.tiene(t, 'paquetes') ? S.packages(tid).filter(k => k.activo) : [];
     const mem = S.tiene(t, 'paquetes') ? S.clubOn(t) && (t.membresias || []).filter(m => m.activa) || [] : []; const rs = S.reviews(tid);
@@ -131,7 +132,7 @@ export function render(el, [slug]) {
         ${t.fila && fila.length ? `<div class="xs" style="margin-top:10px;opacity:.9">${fila.length} persona${fila.length > 1 ? 's' : ''} en fila · espera aprox. ${fila[fila.length - 1].min + 15} min</div>` : ''}</div>
       </section>
       ${(t.galeria || []).length ? `<div class="scroll-x in2" style="margin-top:12px">${t.galeria.map((g, i) => `<div data-gal="${i}" style="flex:none;width:${i === 0 ? 220 : 140}px;height:140px;border-radius:18px;background:url(${g}) center/cover;cursor:pointer;box-shadow:var(--sh)"></div>`).join('')}</div>` : ''}
-      ${prox ? `<div class="card glass in2" style="margin-top:14px;cursor:pointer" data-a="pase" data-b="${prox.id}"><div class="row"><div class="ico" style="background:var(--grad);color:var(--ink);border:0">${ic('qr')}</div><div class="g"><div class="xs mut">Tu próxima cita</div><div class="b">${fechaL(S.parse(prox.inicio))} · ${h12(prox.inicio.slice(11))}</div></div><span class="btn sm">Ver pase</span></div></div>` : ''}
+      ${prox ? `<div class="card glass in2" style="margin-top:14px;cursor:pointer" data-a="pase" data-b="${prox.id}"><div class="row"><div class="ico" style="background:var(--grad);color:var(--ink);border:0">${ic('qr')}</div><div class="g"><div class="xs mut">Ya tienes cita</div><div class="b">${fechaL(S.parse(prox.inicio))} · ${h12(prox.inicio.slice(11))}</div><div class="xs mut">${esc([(prox.items || []).map(i => S.service(i)?.nombre).filter(Boolean).join(' + '), S.member(prox.staffId) ? 'con ' + S.member(prox.staffId).nombre.split(' ')[0] : ''].filter(Boolean).join(' '))}</div></div><span class="btn sm">Ver mi cita</span></div></div>` : ''}
       ${prox ? '' : expres(top[0]?.[0])}
       <nav class="seg" style="position:sticky;top:70px;z-index:20;margin-top:14px;width:100%;justify-content:space-between;box-shadow:0 6px 20px -12px rgba(15,20,32,.3)">${[['svcs', lang === 'en' ? L('Servicios') : S.voz(t, 'servicios')], ['equipo', 'Equipo'], ['resenas', 'Reseñas'], ['info', 'Info']].map(([k, l]) => `<button data-ir="${k}" style="flex:1">${l}</button>`).join('')}</nav>
       ${t.tipo === 'unas' ? casaUnas() : ''}
@@ -481,7 +482,7 @@ export function render(el, [slug]) {
     const y = yo();
     if (!y.tel) { sheet(`<h2>${L('Mis citas')}</h2><p class="mut sm">Escribe el WhatsApp con el que reservaste.</p><div id="m-cuenta" style="margin-top:12px"></div><div class="field"><input id="m-tel" type="tel" aria-label="Tu WhatsApp" placeholder="6000-0000" autofocus></div><button class="btn w" id="m-ok">Ver mis citas</button>`); cuentaCard($('#m-cuenta'), { titulo: 'o con tu WhatsApp', alEntrar: y => { if (y.tel) { closeSheet(); setTimeout(mis, 900); } else { toast('Escribe el WhatsApp con el que reservas', 'wa'); $('#m-tel')?.focus(); } } }); $('#m-ok').onclick = () => { const v = $('#m-tel').value; if (v.replace(/\D/g, '').length < 7) return; localStorage.setItem(yoKey, JSON.stringify({ ...y, tel: v, telLocal: v })); closeSheet(); mis(); }; return; }
     const t = T(); const c = miCliente();
-    const bs = c ? S.bookings(tid).filter(b => b.cid === c.id).sort((a, b) => b.inicio.localeCompare(a.inicio)) : [];
+    const de = c ? S.bookings(tid).filter(b => b.cid === c.id) : [], bs = [...de, ...exts.leer().filter(b => !de.some(x => x.id === b.id) && exts.poner(b.id)).map(b => S.booking(b.id))].sort((a, b) => b.inicio.localeCompare(a.inicio));
     const hoyS = S.ymd(new Date()); const fut = bs.filter(b => b.inicio.slice(0, 10) >= hoyS && ['confirmada', 'llegó', 'pendiente'].includes(b.estado)).reverse(); const pas = bs.filter(b => !fut.includes(b)).slice(0, 10);
     const rv = S.reviews(tid); const paqs = c ? S.cpackages(tid).filter(k => k.cid === c.id && k.restantes > 0) : [];
     sheet(`<div class="row sp"><h2>${L('Mis citas')}</h2><button class="btn ghost sm" id="m-salir">Cambiar número</button></div>
@@ -536,19 +537,29 @@ export function render(el, [slug]) {
     if (cn) cn.onclick = async () => { if (!dosToques(cn, '¿Seguro? Toca otra vez')) return; cn.disabled = true; if (await cancelarMia(bid)) { closeSheet(); inicio(); } else cn.disabled = false; };
   }
   /* En un negocio real, todo lo que el cliente hace con su cita pasa por el servidor: así siempre llega al negocio, aunque la cita la haya anotado el salón o se abra en otro celular. */
+  /* Citas que se abrieron desde un link: se recuerdan en este celular para que salgan de primero en la página y en Mis citas. */
+  const extKey = 'glow.ext.' + tid;
+  const exts = { leer: () => { try { return (JSON.parse(localStorage.getItem(extKey)) || []).filter(b => b.inicio >= S.ymd(S.addDays(new Date(), -1))); } catch (e) { return []; } },
+    guardar: c => { try { localStorage.setItem(extKey, JSON.stringify([...exts.leer().filter(b => b.id !== c.id), { ...c, _ext: true }].slice(-10))); } catch (e) {} },
+    quitar: id => { try { localStorage.setItem(extKey, JSON.stringify(exts.leer().filter(b => b.id !== id))); } catch (e) {} },
+    /** Pone la cita en la app si la nube todavía no la trajo. */ poner: id => { if (S.booking(id)) return true; const c = exts.leer().find(b => b.id === id); if (c) S._remoto('bookings', [c]); return !!c; } };
+  let extVista = false;
+  const refrescaExt = async id => { if (extVista || T().demo) return; extVista = true; const c = exts.leer().find(b => b.id === id); if (!c) return; try { const j = await PG.miCita(tid, c, 'ver'); if (JSON.stringify([j.cita.inicio, j.cita.estado, j.cita.staffId]) !== JSON.stringify([c.inicio, c.estado, c.staffId])) { guardaExt(j); if (st.paso === 0 && el.isConnected && !document.querySelector('.sheet')) inicio(); } } catch (e) { if (/No encontramos/.test(e.message)) { exts.quitar(id); if (st.paso === 0 && el.isConnected && !document.querySelector('.sheet')) inicio(); } } };
   const porServidor = b => !T().demo && !!b?.codigo;
-  const guardaExt = j => { const ya = S.booking(j.cita.id); S._remoto('bookings', [ya?.codigo && !ya._ext ? { id: j.cita.id, inicio: j.cita.inicio, staffId: j.cita.staffId, estado: j.cita.estado, confirmo: j.cita.confirmo } : { ...j.cita, _ext: true }]); return j.cita.id; };
+  const guardaExt = j => { exts.guardar(j.cita); const ya = S.booking(j.cita.id); S._remoto('bookings', [ya?.codigo && !ya._ext ? { id: j.cita.id, inicio: j.cita.inicio, staffId: j.cita.staffId, estado: j.cita.estado, confirmo: j.cita.confirmo } : { ...j.cita, _ext: true }]); return j.cita.id; };
   async function cancelarMia(bid) { const b = S.booking(bid); try { if (porServidor(b)) guardaExt(await PG.miCita(tid, b, 'cancelar')); else { S.delGrupo(b).filter(x => ['confirmada', 'pendiente'].includes(x.estado)).forEach(x => S.estado(x.id, 'cancelada', { nota: 'Cancelada por el cliente' }, { silencio: true })); S.estado(bid, 'cancelada', { nota: 'Cancelada por el cliente' }); } toast('Cita cancelada'); return true; } catch (e) { toast(e.message, 'x'); return false; } }
   /** Abre la cita de un link (?cita= o ?confirmar=): primero la busca en este celular y, si no está, se la pide al servidor. */
   async function abrirCita(codigo, bid, confirma) {
-    const mia = () => S.bookings(tid).find(x => x.codigo === codigo && !x._ext), fin = (id, ok) => { if (!el.isConnected) return; verPase(id); if (ok) toast('¡Gracias! Tu cita quedó confirmada'); };
+    if (!T().demo && !S.bookings(tid).some(x => x.codigo === codigo && !x._ext)) sheet(`<div class="c" style="padding:26px 0" role="status"><div class="esp-c"></div><h3 style="margin-top:16px">Abriendo tu cita…</h3></div>`);
+    const falla = m => { if (!el.isConnected) return; const t = T(); sheet(`<div class="c"><h2>No pudimos abrir tu cita</h2><p class="mut sm" style="margin:8px 0 16px">${esc(/fetch|network|abort|time/i.test(m || '') || !m ? 'Parece un problema de conexión. Tu cita sigue guardada en el negocio.' : m)}</p><button class="btn w" id="ac-re">Intentar otra vez</button>${t.tel ? `<a class="btn ghost w" style="margin-top:8px" target="_blank" href="${wa(t.tel, `Hola ${t.nombre}, no puedo abrir mi cita con código ${codigo}.`)}">${ic('wa', 16)} Escribirle al negocio</a>` : ''}</div>`); $('#ac-re').onclick = () => abrirCita(codigo, bid, confirma); };
+    const mia = () => S.bookings(tid).find(x => x.codigo === codigo && !x._ext), fin = (id, ok) => { if (!el.isConnected) return; if (st.paso === 0) inicio(); verPase(id); if (ok) toast('¡Gracias! Tu cita quedó confirmada'); };
     const local = b => { const ok = confirma && b.estado === 'confirmada'; if (ok) S.confirmarCita(b.id); fin(b.id, ok); };
     let b = mia(); const id = bid || b?.id;
     if (id && !T().demo) { let j = null, er = null; try { j = await PG.miCita(tid, { id, codigo }, confirma ? 'confirmar' : 'ver'); } catch (e) { er = e; if (confirma) j = await PG.miCita(tid, { id, codigo }, 'ver').catch(() => null); }
-      if (j) return fin(guardaExt(j), confirma && !er); if ((b = mia())) return fin(b.id); return toast(er?.message || 'No se pudo abrir tu cita', 'x'); }
+      if (j) return fin(guardaExt(j), confirma && !er); if ((b = mia())) return fin(b.id); return falla(er?.message); }
     if (b) return local(b);
     for (let i = 0; i < 16 && el.isConnected; i++) { await new Promise(ok => setTimeout(ok, 500)); if ((b = mia())) return local(b); } // sus citas todavía están bajando de la nube
-    if (el.isConnected) toast('No encontramos esa cita en este celular. Búscala en Mis citas.', 'x');
+    falla('No encontramos esa cita con ese código.');
   }
   async function llegue(bid) { const b = S.booking(bid); if (porServidor(b)) { try { guardaExt(await PG.miCita(tid, b, 'llegue')); } catch (e) { return toast(e.message, 'x'); } closeSheet(); confetti(); toast('¡Bienvenido! Ya le avisamos a tu profesional'); return inicio(); } S.estado(bid, 'llegó'); S.msg(tid, { cid: b.cid, bid, tipo: 'Llegada', canal: 'Panel', texto: `${S.client(b.cid)?.nombre} llegó a su cita (${b.inicio.slice(11)}).` }); closeSheet(); confetti(); toast('¡Bienvenido! Ya le avisamos a tu profesional'); inicio(); }
   function cambiarHora(bid) { if (S.delGrupo(S.booking(arguments[0])).length) return toast('Vienen varias personas: para cambiar la hora escríbele al negocio', 'wa'); const b = S.booking(bid); const dz = b.diseno?.id && S.disenos(tid).some(d => d.id === b.diseno.id) ? b.diseno.id : '';
@@ -714,7 +725,7 @@ export function render(el, [slug]) {
     if (k === 'quitadz') { leerRef(); st.diseno = ''; return keep(confirmar); }
     if (k === 'cupon') { const v = $('#f-cup').value.trim().toUpperCase(); if (!v) return; if (S.cuponValido(tid, v)) { st.cupon = v; toast('Cupón aplicado', 'gift'); keep(confirmar); } else toast('Cupón no válido o vencido', 'x'); }
     if (k === 'mis') mis();
-    if (k === 'pase') verPase(a.dataset.b);
+    if (k === 'pase' && exts.poner(a.dataset.b)) verPase(a.dataset.b);
     if (k === 'llegue') llegue(a.dataset.b);
     if (k === 'ics') { const b = S.booking(a.dataset.b); ics({ titulo: `${T().nombre}: ${b.items.map(i => S.service(i).nombre).join(' + ')}`, inicio: S.parse(b.inicio), dur: b.dur, lugar: suc()?.dir || T().zona }); }
     if (k === 'inicio') { Object.assign(st, { items: [], extras: [], staffId: null, fecha: null, hora: null, diseno: '', ref: {} }); inicio(); }

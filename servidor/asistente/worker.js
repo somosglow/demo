@@ -62,7 +62,7 @@ export default {
       if (PAG.demasiados(req, 6)) return new Response(JSON.stringify({ error: 'Demasiados intentos. Espera un minuto.' }), { status: 429, headers: { 'content-type': 'application/json', ...PAG.cors() } });
       return WA.conectar(req, env, PAG.cors()).catch(e => { console.error('whatsapp', e); return new Response(JSON.stringify({ error: 'Error conectando WhatsApp' }), { status: 500, headers: { 'content-type': 'application/json', ...PAG.cors() } }); });
     }
-    if (url.pathname.startsWith('/pagos/') || ['/cobros/enlace', '/citas/guardar', '/citas/apartar', '/diag', '/negocios/crear', '/negocios/capacitacion', '/negocios/leer-precios', '/negocios/leer-clientes', '/mercado/actualizar', '/mercado/visita', '/mercado/pedir', '/mercado/ahora'].includes(url.pathname)) {
+    if (url.pathname.startsWith('/pagos/') || ['/cobros/enlace', '/citas/mia', '/avisos/ya', '/avisos/prueba', '/citas/guardar', '/citas/apartar', '/diag', '/negocios/crear', '/negocios/capacitacion', '/negocios/leer-precios', '/negocios/leer-clientes', '/mercado/actualizar', '/mercado/visita', '/mercado/pedir', '/mercado/ahora'].includes(url.pathname)) {
       const origenOk = PAG.fijarOrigen(req, env);
       if (req.method === 'OPTIONS') return new Response(null, { status: origenOk ? 204 : 403, headers: PAG.cors() });
       if (req.method === 'POST' && !origenOk) return new Response('origen no permitido', { status: 403 });
