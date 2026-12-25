@@ -139,6 +139,7 @@ export function render(el, [slug]) {
       ${misVch().length ? `<div class="card glass in2" style="margin-top:14px;cursor:pointer" data-a="misvch"><div class="row"><div class="ico" style="background:var(--grad);color:var(--ink);border:0">${ic('gift')}</div><div class="g"><div class="xs mut">Tus cupones</div><div class="b">${misVch().length} cupón${misVch().length > 1 ? 'es' : ''} listo${misVch().length > 1 ? 's' : ''} para usar</div></div><span class="btn sm">Ver</span></div></div>` : ''}
       ${prs.length ? `<div class="in2" style="margin-top:22px"><div class="row sp"><h2>Promos</h2><span class="xs mut">Cupos limitados</span></div><div class="scroll-x" style="margin-top:12px">${prs.map(promoCard).join('')}</div></div>` : ''}
       ${ofs.length ? `<div class="in2" style="margin-top:22px"><h2>${L('Ofertas')}</h2><div class="scroll-x" style="margin-top:12px">${ofs.map(o => `<div class="offer" data-of="${o.id}" style="cursor:pointer"><span class="tag">${o.tipo === 'pct' ? '-' + o.valor + '%' : '-' + S.money(o.valor)}</span><div class="b" style="padding-right:60px">${esc(o.titulo)}</div><p class="sm mut" style="margin:6px 0 10px">${esc(o.desc)}</p><span class="xs mut">${S.diasOferta(o) ? S.diasOferta(o) + ' · ' : ''}${o.vence ? 'Hasta el ' + S.parse(o.vence + 'T00:00').getDate() + ' ' + MESES[S.parse(o.vence + 'T00:00').getMonth()] : 'Por tiempo limitado'}</span></div>`).join('')}</div></div>` : ''}
+      ${t.tipo === 'unas' ? casaUnas() : ''}
       <div class="in3" style="margin-top:24px" id="svcs"><h2>${lang === 'en' ? L('Servicios') : esc(S.voz(t, 'servicios'))}</h2>
         <div style="position:relative;margin-top:12px"><input id="buscar" placeholder="Buscar servicio" value="${esc(st.q || '')}" style="padding-left:42px"><span style="position:absolute;left:14px;top:13px;color:var(--mut)">${ic('search', 18)}</span></div>
         <div class="scroll-x" style="margin:12px -18px 14px"><button class="chip ${!st.cat ? 'on' : ''}" data-cat="">${L('Todos')}</button>${cats.map(k => `<button class="chip ${st.cat === k ? 'on' : ''}" data-cat="${esc(k)}">${esc(k)}</button>`).join('')}</div>
@@ -148,6 +149,7 @@ export function render(el, [slug]) {
             <div class="b" style="text-align:right;white-space:nowrap">${precioTxt(s)}</div><div class="chk">${eleg(s) ? ic('check', 15) : ''}</div>
           </div>`; }).join('')}</div>
       </div>
+      ${t.tipo === 'unas' ? '' : casaUnas()}
       ${S.unasActivo(T()) && S.disenos(tid).length ? `<div class="in3" style="margin-top:26px" id="disenos"><div class="row sp"><h2>Diseños de uñas</h2><span class="xs mut">toca uno para reservarlo</span></div>
         <div class="scroll-x" style="margin-top:12px">${S.disenos(tid).map(d => `<button class="card flat" data-dz="${d.id}" style="min-width:172px;max-width:172px;padding:0;overflow:hidden;text-align:left;cursor:pointer"><img src="${esc(d.foto)}" alt="${esc(d.nombre)}" loading="lazy" style="width:100%;aspect-ratio:4/3;height:auto;object-fit:cover;display:block"><div style="padding:10px 12px"><div class="b sm">${esc(d.nombre)}</div><div class="xs mut">+${S.money(d.precio)} · +${durL(d.dur)}${d.ejemplo ? ' · ejemplo' : ''}</div></div></button>`).join('')}</div>
         <p class="xs mut" style="margin-top:8px">¿Quieres otro diseño? Al confirmar tu cita puedes subir la foto del que te gusta.</p></div>` : ''}
@@ -170,6 +172,7 @@ export function render(el, [slug]) {
     `, st.items.length ? dockHtml(L('Elegir profesional')) : '');
     if (!t.portada) { if (!cv3) { cv3caja = document.createElement('div'); cv3caja.className = 'cv-3d-in'; $('#cv-3d', el).append(cv3caja); cv3 = objeto3d(cv3caja, { tipo: t.tipo, zoom: innerWidth < 1000 ? 1.02 : .92 }); } else $('#cv-3d', el).append(cv3caja); }
     const bq = $('#buscar', el); if (bq) bq.oninput = () => { st.q = bq.value; const y = scrollY, p = bq.selectionStart; inicio(); scrollTo(0, y); const n = $('#buscar', el); n.focus(); n.setSelectionRange(p, p); };
+    pasarela();
   }
   const vchKey = 'glow.vch.' + tid;
   const misVch = () => { let ids = []; try { ids = JSON.parse(localStorage.getItem(vchKey)) || []; } catch (e) {} const c = miCliente(); return S.vouchers(tid).filter(v => v.estado === 'activo' && (ids.includes(v.id) || (c && v.tipo === 'premio' && v.cid === c.id))); };
@@ -312,11 +315,23 @@ export function render(el, [slug]) {
     return `<div class="card flat in3" style="margin-top:12px" id="unas"><div class="row sp"><div class="b">Tu diseño de uñas</div>${dz ? '<button class="chip" data-a="quitadz">Quitar diseño</button>' : ''}</div>
       ${dz ? `<div class="row" style="gap:10px;margin-top:10px"><img src="${esc(dz.foto)}" alt="${esc(dz.nombre)}" style="width:64px;height:64px;object-fit:cover;border-radius:12px;flex:none"><div class="g"><div class="b sm">${esc(dz.nombre)}</div><div class="xs mut">+${S.money(dz.precio)} · +${durL(dz.dur)}, ya sumado a tu total</div></div></div>`
         : `<p class="xs mut" style="margin:6px 0 0">Opcional. Sube la foto del diseño que quieres: tu manicurista lo ve antes de la cita, prepara los materiales y te dice el precio exacto si cambia.${S.disenos(tid).length ? ' También puedes escoger uno del catálogo.' : ''}</p>`}
+      ${T().unas?.estudio !== false ? `<button class="btn w" data-a="estudio" style="margin-top:12px">${r.look ? 'Cambiar mi diseño' : 'Armar mis uñas'}</button>` : ''}
       <div class="row" style="gap:10px;margin-top:12px;align-items:center"><img id="ref-img" src="${esc(r.foto || '')}" alt="Tu foto de referencia" style="width:64px;height:64px;object-fit:cover;border-radius:12px;flex:none;${r.foto ? '' : 'display:none'}"><label class="btn ghost" style="cursor:pointer;flex:1">${ic('plus', 16)} <span id="ref-txt">${r.foto ? 'Cambiar foto' : 'Subir foto de referencia'}</span><input type="file" accept="image/*" id="f-ref" hidden></label></div>
       <div class="xs mut" style="margin:12px 0 6px">Forma</div><div class="row wrapx" style="gap:6px">${S.FORMAS.map(f => `<button class="chip ${r.forma === f ? 'on' : ''}" data-forma="${f}">${f}</button>`).join('')}</div>
       <div class="xs mut" style="margin:12px 0 6px">Largo</div><div class="row wrapx" style="gap:6px">${S.LARGOS.map(f => `<button class="chip ${r.largo === f ? 'on' : ''}" data-largo="${f}">${f}</button>`).join('')}</div>
       <input id="f-refn" maxlength="200" placeholder="Detalle (opcional): color, piedritas, solo 2 uñas con diseño…" value="${esc(r.nota || '')}" style="margin-top:12px"></div>`;
   }
+  const casaUnas = () => S.unasActivo(T()) && T().unas?.estudio !== false && (T().tipo === 'unas' || S.services(tid).some(S.esUnas)) ? `<section class="un-casa in3" id="un-casa"><div id="un-pasa"></div><div><h2>Prueba tus uñas antes de venir</h2><p>Escoge forma, largo, color y diseño, uña por uña.</p><button class="btn" data-a="estudio">Probar diseños</button></div></section>` : '';
+  /* Estudio de uñas: lo que arma la clienta queda en su cita como foto, forma, largo y nota */
+  async function abrirEstudio() {
+    leerRef(); const U = await import('./unas.js'), t = T();
+    U.estudio({ inicial: st.ref.look || null, catalogo: S.disenos(tid).filter(d => !d.ejemplo || t.demo).map(d => ({ id: d.id, nombre: d.nombre, foto: d.foto, look: d.look })), precios: t.unas?.precios || null, boton: st.paso === 3 ? 'Usar este diseño' : 'Reservar con este diseño', listo: async (L, cat) => {
+      if (cat) return verDiseno(cat.id); const e = U.estimar(L, t.unas?.precios); try { st.ref = { ...st.ref, foto: await U.foto(L), forma: L.forma, largo: L.largo, nota: (U.describir(L) + (e ? ` Extra aprox. $${e}.` : '')).slice(0, 200), look: L }; } catch (er) { return toast('No pudimos guardar tu diseño. Intenta otra vez.', 'x'); }
+      if (st.paso === 3) { const g = k => $(k)?.value, a = [g('#f-nom'), g('#f-tel'), g('#f-nota')], y = scrollY; confirmar(); scrollTo(0, y); ['#f-nom', '#f-tel', '#f-nota'].forEach((k, i) => { if (a[i] != null && $(k)) $(k).value = a[i]; }); return toast('Tu diseño va en la cita', 'check'); }
+      toast('Diseño guardado. Escoge tu servicio y tu hora', 'check'); if (st.items.some(i => S.esUnas(S.service(i)) || t.tipo === 'unas')) return profesional(); const s = S.services(tid).filter(x => t.tipo === 'unas' || S.esUnas(x)); if (s.length === 1 && !S.opcionesDe(s[0].id).length) { st.items = [s[0].id]; return profesional(); } st.cat = null; inicio(); setTimeout(() => document.getElementById('servicios')?.scrollIntoView({ behavior: 'smooth' }), 80); } });
+  }
+  /* la mano de la página se va cambiando sola de diseño, solo mientras se ve */
+  let pasa = null; async function pasarela() { clearInterval(pasa); const c = $('#un-pasa'); if (!c) return; const U = await import('./unas.js'); let i = 0, piel = +localStorage.getItem('glow.piel') || 1; const p = () => { const x = $('#un-pasa'); if (!x) return clearInterval(pasa); const r = x.getBoundingClientRect(); if (i && (r.bottom < 0 || r.top > innerHeight || document.hidden || document.querySelector('.un'))) return; x.innerHTML = U.mano(st.ref.look || U.nuevo(U.LISTOS[i++ % U.LISTOS.length], piel)); }; p(); if (!matchMedia('(prefers-reduced-motion:reduce)').matches) pasa = setInterval(p, 2600); }
   function verDiseno(id) {
     const d = S.disenos(tid).find(x => x.id === id); if (!d) return; const sv = S.service(d.servicio);
     sheet(`<img src="${esc(d.foto)}" alt="${esc(d.nombre)}" style="width:100%;max-height:340px;object-fit:cover;border-radius:18px;display:block">
@@ -667,6 +682,7 @@ export function render(el, [slug]) {
     if (a.dataset.dom || a.dataset.dzona !== undefined) { leerRef(); leerDom(); leerFicha(); const g = id => $(id)?.value, nom = g('#f-nom'), tl = g('#f-tel'), nt = g('#f-nota'); if (a.dataset.dom) st.dom.modo = a.dataset.dom; else st.dom.zona = a.dataset.dzona;
       if (st.paso === 2) { st.hora = null; const y2 = scrollY; hora(); scrollTo(0, y2); return; }
       const y = scrollY; confirmar(); scrollTo(0, y); if (nom != null) $('#f-nom').value = nom; if (tl != null) $('#f-tel').value = tl; if (nt != null) $('#f-nota').value = nt; return; }
+    if (a.dataset.a === 'estudio') return abrirEstudio();
     if (a.dataset.dz) return verDiseno(a.dataset.dz);
     if (a.dataset.forma || a.dataset.largo) { const k = a.dataset.forma ? 'forma' : 'largo', v = a.dataset[k]; st.ref[k] = st.ref[k] === v ? '' : v; a.parentElement.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === a && !!st.ref[k])); return; }
     if (a.dataset.ir) return document.getElementById(a.dataset.ir)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -742,5 +758,5 @@ export function render(el, [slug]) {
   if (qs.get('pago') === 'no' && !(bq && PG.abonoReal(T()))) toast('El pago no se completó. Puedes intentarlo de nuevo desde Mis citas.', 'x');
   const conf = qs.get('confirmar'); if (conf) abrirCita(conf, qs.get('b'), true);
   const res = qs.get('resena'); if (res) { const b = S.bookings(tid).find(x => x.codigo === res); if (b && b.estado === 'completada' && !S.reviews(tid).some(r => r.bid === b.id)) setTimeout(() => resena(b.id, S.client(b.cid)), 400); }
-  return () => { off(); el.onclick = null; cv3 && cv3.destruir(); };
+  return () => { clearInterval(pasa); document.querySelector('.un')?.remove(); document.body.classList.remove('un-on'); off(); el.onclick = null; cv3 && cv3.destruir(); };
 }
