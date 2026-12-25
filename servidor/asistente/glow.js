@@ -5,6 +5,7 @@
    - Historial en Firestore: glow_chats/{canal}_{id}.
    - Si Wander contesta a mano desde la bandeja de Meta, la IA se calla 12 horas en ese chat.
    - Cuando la persona deja sus datos, entra como lead "nuevo" a Glow Ventas y le llega el aviso a Wander. */
+import { NOTA_VOZ, RESPUESTA_VOZ, PISTA_VOZ, escuchar } from './voz.js';
 import * as DB from './db.js';
 import { HERR_CITAS, usarCitas, calendario, agendaPorChat } from './citas.js';
 import * as VEN from './ventas.js';
@@ -38,16 +39,14 @@ const HERRAMIENTAS = [
 
 const ruta = m => `glow_chats/${m.canal}_${String(m.de).replace(/[^\w-]/g, '')}`;
 
-/* Notas de voz: la IA todavía no las escucha. En vez de dejar a la persona sin respuesta, le pedimos que lo escriba. */
-export const NOTA_VOZ = '[nota de voz]';
-export const RESPUESTA_VOZ = 'Por aquí todavía no puedo escuchar notas de voz 🙏 ¿Me lo escribes en un mensaje corto y te ayudo de una vez?';
+export { NOTA_VOZ, RESPUESTA_VOZ };
 /** Lee un mensaje de WhatsApp: texto, botón de plantilla, opción de lista o nota de voz. null = no se contesta (stickers, reacciones…). */
 export function leerWA(m) {
   if (m.type === 'text') return { texto: String(m.text?.body || '') };
   if (m.type === 'button') return { texto: String(m.button?.text || '') };
   if (m.type === 'interactive') return { texto: String(m.interactive?.button_reply?.title || m.interactive?.list_reply?.title || '') };
   if (m.type === 'image' && m.image?.caption) return { texto: String(m.image.caption) };
-  if (m.type === 'audio') return { texto: NOTA_VOZ, voz: true };
+  if (m.type === 'audio') return { texto: NOTA_VOZ, voz: true, audio: { id: String(m.audio?.id || '') } };
   const otro = { image: '[imagen]', sticker: '[sticker]', video: '[video]', document: '[documento]', location: '[ubicación]', contacts: '[contacto]' }[m.type];
   return otro ? { texto: otro, adjunto: true } : null;
 }
@@ -85,7 +84,7 @@ export function deGlow(env, data, meta = {}) {
     for (const m of e.messaging || []) {
       if (m.message?.is_echo) { if (String(m.message.app_id || '') !== String(env.META_APP_ID || '')) ecos.push({ canal, de: m.recipient?.id }); continue; }
       if (m.message?.text) mensajes.push({ canal, cuenta: e.id, de: m.sender.id, texto: String(m.message.text).slice(0, 1500), id: m.message.mid });
-      else if ((m.message?.attachments || []).some(a => a.type === 'audio')) mensajes.push({ canal, cuenta: e.id, de: m.sender.id, texto: NOTA_VOZ, voz: true, id: m.message.mid });
+      else if ((m.message?.attachments || []).some(a => a.type === 'audio')) mensajes.push({ canal, cuenta: e.id, de: m.sender.id, texto: NOTA_VOZ, voz: true, audio: { url: m.message.attachments.find(a => a.type === 'audio').payload?.url || '' }, id: m.message.mid });
     }
   }
   return { mensajes, ecos, comentarios };
@@ -103,6 +102,7 @@ export async function procesar(env, data, deps = {}) {
     if (v.messages?.length) await rastro(env, { recibido: new Date().toISOString(), paso: mensajes.length ? 'recibido' : 'descartado', detalle: mensajes.length ? '' : `tipo ${v.messages[0].type}; número ${String(v.metadata?.phone_number_id) === String(env.GLOW_WA_PHONE_ID) ? 'de Glow' : 'de otro'}; campos ${Object.keys(v.messages[0]).join(',')}` });
     for (const m of mensajes) try {
       if (await DB.yaProcesado(env, m.id)) continue;
+      if (m.voz) { if (!deps.pensar) await escribiendo(env, m); const x = await escuchar(env, m, env.GLOW_WA_TOKEN, deps); await rastro(env, { paso: x ? 'nota de voz sin escuchar' : 'nota de voz escuchada', detalle: x }); }
       const respuesta = await atender(env, m, deps);
       if (!respuesta) { await rastro(env, m.fallo ? { paso: 'la IA no contestó', detalle: m.fallo.replace(/\d{7,}/g, '#') } : { paso: 'en silencio o se contesta en el mensaje siguiente', detalle: '' }); continue; }
       const r = await (deps.enviar || enviar)(env, m, respuesta);
@@ -120,6 +120,7 @@ export async function procesar(env, data, deps = {}) {
   for (const x of ecos) if (x.de) await DB.escribir(env, ruta(x), { callarHasta: Date.now() + SILENCIO_MS });
   for (const m of mensajes) {
     if (await DB.yaProcesado(env, m.id)) continue;
+    await escuchar(env, m, '', deps);
     const respuesta = await atender(env, m, deps);
     if (respuesta) await (deps.enviar || enviar)(env, m, respuesta);
   }
@@ -283,7 +284,7 @@ async function pensar(env, m, msgs, doc) {
   for (let vuelta = 0; vuelta < (cli ? 8 : 4); vuelta++) {
     const pedir = () => fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
       headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ inference_geo: 'us', model: env.MODELO, max_tokens: 2000, output_config: { effort: 'low' }, system: sys, tools: cli ? HERR_CITAS : HERRAMIENTAS, messages: mensajes }) });
+      body: JSON.stringify({ inference_geo: 'us', model: env.MODELO, max_tokens: 2000, output_config: { effort: 'low' }, system: sys + PISTA_VOZ, tools: cli ? HERR_CITAS : HERRAMIENTAS, messages: mensajes }) });
     let r = await pedir(); if (r.status === 429 || r.status >= 500) { await new Promise(ok => setTimeout(ok, 2500)); r = await pedir(); } // un segundo intento si la IA está ocupada
     if (!r.ok) { const j = await r.json().catch(() => ({})); doc.fallo = `IA ${r.status} ${j.error?.type || ''}: ${String(j.error?.message || '').slice(0, 160)}`; console.error('glow ia', doc.fallo); return ''; }
     const res = await r.json(); doc.fallo = `IA sin texto: fin ${res.stop_reason}, bloques ${(res.content || []).map(c => c.type).join(',') || 'ninguno'}, tokens ${res.usage?.output_tokens}`;

@@ -1,6 +1,7 @@
 /* Glow · Asistente IA (plan Pro) — webhook único para WhatsApp Cloud API, Instagram y Facebook Messenger.
    Flujo: Meta manda el mensaje → buscamos el negocio dueño de ese número/página → si es Pro y el asistente está
    encendido, Claude responde usando herramientas que leen y escriben la agenda real → contestamos por el mismo canal. */
+import { PISTA_VOZ, escuchar } from './voz.js';
 import * as AVI from './avisos.js';
 import * as DB from './db.js';
 import { enviarPendientes, permitido, estados } from './envios.js';
@@ -144,7 +145,7 @@ export function entrantes(data) {
     for (const e of data.entry || []) for (const m of e.messaging || []) {
       if (!m.message || m.message.is_echo) continue;
       if (m.message.text) out.push({ canal, cuenta: e.id, de: m.sender.id, nombre: '', texto: m.message.text, id: m.message.mid });
-      else if ((m.message.attachments || []).some(a => a.type === 'audio')) out.push({ canal, cuenta: e.id, de: m.sender.id, nombre: '', texto: GLOW.NOTA_VOZ, voz: true, id: m.message.mid });
+      else if ((m.message.attachments || []).some(a => a.type === 'audio')) out.push({ canal, cuenta: e.id, de: m.sender.id, nombre: '', texto: GLOW.NOTA_VOZ, voz: true, audio: { url: m.message.attachments.find(a => a.type === 'audio').payload?.url || '' }, id: m.message.mid });
     }
   }
   return out;
@@ -169,6 +170,7 @@ async function responder(m, env) {
     if (!negocio) return;
     if (!['Pro', 'Business', 'Negocio'].includes(negocio.plan) || negocio.asistente?.activo === false) return; // Personal y Básico: lo atiende el dueño
     if (await DB.yaProcesado(env, m.id)) return; // Meta a veces reenvía el mismo mensaje
+    await escuchar(env, m, negocio.canales?.[m.canal]?.token);
     const chat = await DB.chat(env, negocio.id, m.canal, m.de, m.nombre);
     await DB.guardarMensaje(env, chat, 'cliente', m.texto);
     if ((chat.callarHasta || 0) > Date.now()) return; // el dueño acaba de contestar desde su teléfono
@@ -214,7 +216,7 @@ async function pensar(env, negocio, chat, m) {
   for (let vuelta = 0; vuelta < 6; vuelta++) {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ inference_geo: 'us', model: env.MODELO, max_tokens: 2000, output_config: { effort: 'low' }, system: sistema(negocio, m), tools: m.canal === 'whatsapp' ? HERR_WA : HERRAMIENTAS, messages: mensajes }),
+      body: JSON.stringify({ inference_geo: 'us', model: env.MODELO, max_tokens: 2000, output_config: { effort: 'low' }, system: sistema(negocio, m) + PISTA_VOZ, tools: m.canal === 'whatsapp' ? HERR_WA : HERRAMIENTAS, messages: mensajes }),
     });
     if (!r.ok) { console.error('claude', r.status, await r.text()); await DB.pasarAPersona(env, negocio.id, chat, 'El asistente no pudo responder. Contéstale tú.').catch(() => {}); return 'Uy, tuve un problema. Te paso con una persona del equipo 🙏'; }
     const res = await r.json();
