@@ -116,7 +116,7 @@ import('./wallet.js');
 /* En la página de un negocio, "Agregar a inicio" guarda esa página y no la portada de Glow. */
 const mani = document.querySelector('link[rel=manifest]'); const inicioDe = () => { const s = /^#\/s\/[^/?]+\/?(\?|$)/.test(location.hash); if (s) mani?.remove(); else if (mani && !mani.isConnected) document.head.append(mani); }; addEventListener('hashchange', inicioDe); inicioDe();
 import('./ui.js').then(U => U.usarRiesgo && U.usarRiesgo(S.riesgo)).catch(() => {});
-let versionNueva = false; addEventListener('hashchange', () => versionNueva && !document.querySelector('.sheet') ? location.reload() : ir()); ir();
+let versionNueva = false, aplicar = () => location.reload(); addEventListener('hashchange', () => versionNueva && !document.querySelector('.sheet') ? aplicar() : ir()); ir();
 /* Enlaces que solo bajan a una sección de la misma pantalla (sin cambiar de ruta). */
 /* Botones de imprimir (la CSP no deja usar onclick en el HTML). */
 document.addEventListener('click', e => { if (e.target.closest('[data-imprimir]')) window.print(); });
@@ -124,8 +124,19 @@ document.addEventListener('click', e => { const a = e.target.closest('[data-ir]'
 const st = document.createElement('style'); st.textContent = '#app.vt{animation:fade .35s ease both}'; document.head.append(st);
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || window.__probarSW)) {
   const SW = navigator.serviceWorker, habia = !!SW.controller, t0 = Date.now(); let toco = false; ['pointerdown', 'keydown'].forEach(k => addEventListener(k, () => { toco = true; }, { once: true, capture: true }));
-  /* Llegó una versión nueva: si la persona todavía no ha tocado nada se aplica ya; si está usando la app, en el próximo cambio de pantalla. */
-  SW.addEventListener('controllerchange', () => { if (!habia) return; if (!toco && Date.now() - t0 < 15000) location.reload(); else versionNueva = true; });
-  setTimeout(() => SW.register('sw.js', { updateViaCache: 'none' }).then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {}), habia ? 300 : 3500);
+  /* Llegó una versión nueva: si la persona todavía no ha tocado nada se aplica ya; si está usando la app, se le avisa y se aplica al cambiar de pantalla o al volver.
+     A veces el navegador baja la versión nueva y la deja esperando: por eso aplicar() borra las copias viejas, y así lo que abre es siempre lo último. */
+  let aplicando = false, escribio = false;
+  aplicar = async () => { if (aplicando) return; aplicando = true;
+    try { const ks = (await caches.keys()).filter(k => k.startsWith('glow-plataforma-')).sort(); await Promise.all(ks.slice(0, -1).map(k => caches.delete(k))); sessionStorage.setItem('glow.aplicada', ks.pop() || ''); } catch (e) {}
+    location.reload(); };
+  const llego = async () => { if (versionNueva) return; try { const ult = (await caches.keys()).filter(k => k.startsWith('glow-plataforma-')).sort().pop(); if (ult && sessionStorage.getItem('glow.aplicada') === ult) return; } catch (e) {} // esa ya se aplicó: no se recarga dos veces por la misma
+    if (versionNueva) return; versionNueva = true; if (!toco && Date.now() - t0 < 15000) return aplicar();
+    const b = document.createElement('div'); b.className = 'vn'; b.setAttribute('role', 'status'); b.innerHTML = '<span>Hay una versión nueva de Glow</span><button type="button">Actualizar</button>'; b.querySelector('button').onclick = aplicar; document.body.append(b); };
+  if (habia) SW.addEventListener('controllerchange', llego);
+  addEventListener('input', () => { escribio = true; }, true); addEventListener('hashchange', () => { escribio = false; });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && versionNueva && !escribio && !document.querySelector('.sheet,.un')) aplicar(); });
+  const vigila = r => { const mira = w => { if (!w || !habia) return; const v = () => w.state === 'installed' && setTimeout(llego, 1200); v(); w.addEventListener('statechange', v); }; mira(r.waiting); mira(r.installing); r.addEventListener('updatefound', () => mira(r.installing)); };
+  setTimeout(() => SW.register('sw.js', { updateViaCache: 'none' }).then(r => { vigila(r); document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {}), habia ? 0 : 3500);
 }
 export { S };
