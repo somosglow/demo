@@ -24,7 +24,7 @@ export const top = t => { const [r, n] = nota(t); return n >= 5 && r >= 4.7; };
 export const destacado = t => !t.demo && S.destacado(t);
 /** Abierto ahora o cuándo abre, con el horario del negocio. */
 export function abierto(t, ahora = new Date()) {
-  const m = ahora.getHours() * 60 + ahora.getMinutes(), dia = d => (t.cierres || []).some(c => c.fecha === S.ymd(d)) ? [] : t.horario?.[d.getDay()] || [];
+  const m = ahora.getHours() * 60 + ahora.getMinutes(), dia = d => S.horasDia(t, d);
   for (const [a, b] of dia(ahora)) if (m >= S.toMin(a) && m < S.toMin(b)) return { si: true, t: 'Abierto hasta las ' + h12(b) };
   for (let i = 0; i < 7; i++) { const d = S.addDays(ahora, i), h = dia(d).find(([a]) => i || S.toMin(a) > m); if (h) return { si: false, t: `Abre ${i === 0 ? 'hoy' : i === 1 ? 'mañana' : ['el domingo', 'el lunes', 'el martes', 'el miércoles', 'el jueves', 'el viernes', 'el sábado'][d.getDay()]} a las ${h12(h[0])}` }; }
   return null;

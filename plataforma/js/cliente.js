@@ -34,10 +34,10 @@ export function render(el, [slug]) {
   const miCliente = () => { const y = yo(); if (!y.tel) return null; const d = String(y.tel).replace(/\D/g, '').slice(-8); return S.clients(tid).find(x => x.tel.replace(/\D/g, '').slice(-8) === d); };
 
   function abierto() {
-    const t = T(); const d = new Date(), m = d.getHours() * 60 + d.getMinutes(); const h = (t.horario[d.getDay()] || []).map(([a, b]) => [S.toMin(a), S.toMin(b)]);
+    const t = T(); const d = new Date(), m = d.getHours() * 60 + d.getMinutes(); const h = S.horasDia(t, d).map(([a, b]) => [S.toMin(a), S.toMin(b)]);
     const cz = (t.cierres || []).find(c => c.fecha === S.ymd(d)); if (cz) return `<span class="pill">Hoy cerrado · ${esc(cz.motivo)}</span>`;
     const ab = h.find(([a, b]) => m >= a && m < b); if (ab) return `<span class="pill"><i class="dot"></i> Abierto · cierra ${h12(S.fromMin(ab[1]))}</span>`;
-    for (let i = 0; i < 7; i++) { const dd = S.addDays(d, i); const hh = t.horario[dd.getDay()] || []; const nx = hh.find(([a]) => i > 0 || S.toMin(a) > m); if (nx) return `<span class="pill">Cerrado · abre ${i === 0 ? 'hoy' : i === 1 ? 'mañana' : DIAS[dd.getDay()]} ${h12(nx[0])}</span>`; }
+    for (let i = 0; i < 7; i++) { const dd = S.addDays(d, i); const hh = S.horasDia(t, dd); const nx = hh.find(([a]) => i > 0 || S.toMin(a) > m); if (nx) return `<span class="pill">Cerrado · abre ${i === 0 ? 'hoy' : i === 1 ? 'mañana' : DIAS[dd.getDay()]} ${h12(nx[0])}</span>`; }
     return '';
   }
   const rating = sid => { const r = S.reviews(tid).filter(x => !sid || x.staffId === sid); return r.length ? [(r.reduce((a, x) => a + x.estrellas, 0) / r.length).toFixed(1), r.length] : null; };
@@ -48,7 +48,7 @@ export function render(el, [slug]) {
   function resumen() {
     const t = T(), c = q(), rt = rating(), m = S.member(st.asignado || st.staffId);
     const btn = st.paso === 0 ? [L('Elegir profesional'), 'sig'] : st.paso === 1 ? [L('Elegir hora'), 'sig'] : st.paso === 2 ? (st.hora ? ['Continuar', 'sig'] : null) : [L('Confirmar reserva'), 'reservar'];
-    const hoy = (t.horario[new Date().getDay()] || []);
+    const hoy = S.horasDia(t, new Date());
     return `<div class="card side-res in2">
       <div class="row">${t.logo ? `<div class="av lg" style="background:#fff url(${t.logo}) center/contain no-repeat;border:1px solid var(--line)"></div>` : `<div class="av lg">${esc(ini(t.nombre))}</div>`}<div class="g"><div class="b disp" style="font-size:19px;line-height:1.1">${esc(t.nombre)}</div>${rt ? `<div class="row" style="gap:6px;margin-top:3px">${estrellas(+rt[0], 13)}<span class="xs b">${rt[0]}</span><span class="xs mut">(${rt[1]})</span></div>` : ''}</div></div>
       <div style="margin-top:10px" class="side-ab">${abierto()}</div><hr>
@@ -91,12 +91,16 @@ export function render(el, [slug]) {
   /* ================= RESERVA EXPRÉS =================
      Un toque y vas directo a confirmar: "lo de siempre" si ya eres cliente, o el servicio más pedido, con las 3 horas más próximas de verdad. */
   /* sin historial, se ofrece el servicio típico del oficio y no el primero de la lista */
-  const principal = vivos => { const l = S.agendables(tid).filter(s => vivos.has(s.id)), re = { barberia: /corte/i, salon: /corte|blower/i, unas: /manicur|semi/i, spa: /masaj|relaj/i, estetica: /facial|limpieza/i }[T().tipo]; return (re && l.find(s => re.test(s.nombre) && !/ni[ñn]|vip|barba/i.test(s.nombre)) || l[0])?.id; };
-  function expres(masPedido) {
+  const TIPICO = { barberia: /corte/i, salon: /corte|blower/i, unas: /manicur|semi/i, spa: /masaj|relaj/i, estetica: /facial|limpieza/i };
+  const delOficio = s => { const re = TIPICO[T().tipo]; return !re || (re.test(s.nombre) && !/ni[ñn]|vip|barba/i.test(s.nombre)); };
+  /* primero lo más pedido que sea propio del oficio (en una barbería, un corte y no una manicure); si no hay, lo que el dueño marcó como popular */
+  const principal = (vivos, top) => { const l = S.agendables(tid).filter(s => vivos.has(s.id)), pop = (a, b) => (b.pop || 0) - (a.pop || 0);
+    return (top.map(x => l.find(s => s.id === x)).find(s => s && delOficio(s)) || l.filter(delOficio).sort(pop)[0] || l.find(s => s.id === top[0]) || [...l].sort(pop)[0])?.id; };
+  function expres(top) {
     const t = T(); if (S.faltaTarjeta(t) || t.estado === 'pausado' || st.items.length || st.reag) return '';
     const c = miCliente(); const vivos = new Set(S.agendables(tid).filter(s => !s.oculto && !S.esClase(s.id)).map(s => s.id)); const pros = new Set(prosSuc().map(m => m.id));
     const ult = c && S.bookings(tid).filter(b => b.cid === c.id && !['cancelada', 'no-show'].includes(b.estado) && b.items?.length && b.items.every(i => vivos.has(i))).sort((a, b) => b.inicio.localeCompare(a.inicio))[0];
-    const items = ult ? ult.items : [masPedido && vivos.has(masPedido) ? masPedido : S.agendables(tid).filter(s => vivos.has(s.id) && s.pop).sort((a, b) => b.pop - a.pop)[0]?.id || principal(vivos)].filter(Boolean); if (!items.length) return '';
+    const items = ult ? ult.items : [principal(vivos, top)].filter(Boolean); if (!items.length) return '';
     const pro = ult && pros.has(ult.staffId) && S.puede(S.member(ult.staffId), items) ? ult.staffId : null;
     const hs = []; for (let i = 0; i < 14 && hs.length < 3; i++) { const d = S.addDays(new Date(), i); let antes = -999, k = 0;
       for (const x of S.slots(tid, items, pro, d, 15, 0)) { const m = S.toMin(x.hora); if (!pros.has(x.staffId) || m - antes < 60) continue; hs.push([d, x, i]); antes = m; if (++k === 2 || hs.length === 3) break; } }
@@ -112,6 +116,9 @@ export function render(el, [slug]) {
     st.paso = 0; const t = T();
     const svs = S.services(tid); const cats = [...new Set(svs.map(s => s.cat))];
     const eleg = s => st.items.includes(s.id) || S.opcionesDe(s.id).some(o => st.items.includes(o.id)); const lista = svs.filter(s => !s.oculto && (!st.cat || s.cat === st.cat) && (!st.q || s.nombre.toLowerCase().includes(st.q.toLowerCase())));
+    /* catálogos largos: por categoría, con 4 a la vista y un botón para ver el resto (antes eran 80 filas seguidas) */
+    const porCat = lista.length > 14 && cats.length > 1 && !st.cat && !st.q, grupos = porCat ? cats.map(k => [k, lista.filter(s => s.cat === k)]).filter(g => g[1].length) : [['', lista]];
+    const corta = l => l.length < 6 ? l : l.filter((s, i) => i < 4 || eleg(s));
     const c = miCliente(); const ahora = S.iso(new Date());
     const suyas = c ? S.activas(tid).filter(b => b.cid === c.id) : [], prox = [...suyas, ...exts.leer().filter(b => !suyas.some(x => x.id === b.id)).map(b => S.booking(b.id) || b)].filter(b => ['confirmada', 'llegó', 'pendiente'].includes(b.estado) && b.inicio.slice(0, 10) >= ahora.slice(0, 10)).sort((a, b) => a.inicio.localeCompare(b.inicio))[0] || null;
     if (prox?._ext) setTimeout(() => refrescaExt(prox.id), 1500);
@@ -133,7 +140,7 @@ export function render(el, [slug]) {
       </section>
       ${(t.galeria || []).length ? `<div class="scroll-x in2" style="margin-top:12px">${t.galeria.map((g, i) => `<div data-gal="${i}" style="flex:none;width:${i === 0 ? 220 : 140}px;height:140px;border-radius:18px;background:url(${g}) center/cover;cursor:pointer;box-shadow:var(--sh)"></div>`).join('')}</div>` : ''}
       ${prox ? `<div class="card glass in2" style="margin-top:14px;cursor:pointer" data-a="pase" data-b="${prox.id}"><div class="row"><div class="ico" style="background:var(--grad);color:var(--ink);border:0">${ic('qr')}</div><div class="g"><div class="xs mut">Ya tienes cita</div><div class="b">${fechaL(S.parse(prox.inicio))} · ${h12(prox.inicio.slice(11))}</div><div class="xs mut">${esc([(prox.items || []).map(i => S.service(i)?.nombre).filter(Boolean).join(' + '), S.member(prox.staffId) ? 'con ' + S.member(prox.staffId).nombre.split(' ')[0] : ''].filter(Boolean).join(' '))}</div></div><span class="btn sm">Ver mi cita</span></div></div>` : ''}
-      ${prox ? '' : expres(top[0]?.[0])}
+      ${prox ? '' : expres(top.map(x => x[0]))}
       <nav class="seg" style="position:sticky;top:70px;z-index:20;margin-top:14px;width:100%;justify-content:space-between;box-shadow:0 6px 20px -12px rgba(15,20,32,.3)">${[['svcs', lang === 'en' ? L('Servicios') : S.voz(t, 'servicios')], ['equipo', 'Equipo'], ['resenas', 'Reseñas'], ['info', 'Info']].map(([k, l]) => `<button data-ir="${k}" style="flex:1">${l}</button>`).join('')}</nav>
       ${t.tipo === 'unas' ? casaUnas() : ''}
       ${top.length ? `<div class="in2" style="margin-top:22px"><div class="row sp"><h2>Lo más pedido</h2>${t.demo ? '<span class="xs mut">este mes</span>' : ''}</div><div class="scroll-x" style="margin-top:12px">${top.map(([sid, n], i) => { const sv = S.service(sid); return sv ? `<div class="card flat" style="min-width:210px"><div class="row sp"><span class="pill ${i === 0 ? 'br' : ''}">N.º ${i + 1} en reservas</span></div><div class="b" style="margin-top:10px">${esc(sv.nombre)}</div><div class="xs mut">${durL(sv.dur)}${t.demo ? ` · ${n} clientes este mes` : ''}</div><div class="row sp" style="margin-top:10px"><b>${precioTxt(sv)}</b><button class="btn sm" data-svc="${sv.id}" data-go="1">Reservar</button></div></div>` : ''; }).join('')}</div></div>` : ''}
@@ -144,17 +151,17 @@ export function render(el, [slug]) {
       <div class="in3" style="margin-top:24px" id="svcs"><h2>${lang === 'en' ? L('Servicios') : esc(S.voz(t, 'servicios'))}</h2>
         <div style="position:relative;margin-top:12px"><input id="buscar" placeholder="Buscar servicio" value="${esc(st.q || '')}" style="padding-left:42px"><span style="position:absolute;left:14px;top:13px;color:var(--mut)">${ic('search', 18)}</span></div>
         <div class="scroll-x" style="margin:12px -18px 14px"><button class="chip ${!st.cat ? 'on' : ''}" data-cat="">${L('Todos')}</button>${cats.map(k => `<button class="chip ${st.cat === k ? 'on' : ''}" data-cat="${esc(k)}">${esc(k)}</button>`).join('')}</div>
-        <div class="col stagger">${lista.map(s => { const of = S.ofertaActiva(tid, s.id); return `
+        <div class="col stagger">${grupos.map(([k, l]) => `${k ? `<h3 class="svc-g">${esc(k)}</h3>` : ''}${(k ? corta(l) : l).map(s => { const of = S.ofertaActiva(tid, s.id); return `
           <div class="svc ${eleg(s) ? 'on' : ''}" data-svc="${s.id}">
             <div class="g"><div class="b">${esc(s.nombre)}${pop.has(s.id) ? ' <span class="pill br" style="font-size:10px;padding:1px 7px">Popular</span>' : ''}</div><div class="xs mut">${S.opcionesDe(s.id).length ? esc(S.opcionesDe(s.id).find(o => st.items.includes(o.id))?.op || S.opcionesDe(s.id).map(o => o.op).join(', ')) : durL(s.dur)}${of ? ` · <span style="color:var(--brand);font-weight:600">${of.tipo === 'pct' ? '-' + of.valor + '%' : '-' + S.money(of.valor)}</span>` : ''}</div>${s.desc ? `<div class="xs dim">${esc(s.desc)}</div>` : ''}</div>
             <div class="b" style="text-align:right;white-space:nowrap">${precioTxt(s)}</div><div class="chk">${eleg(s) ? ic('check', 15) : ''}</div>
-          </div>`; }).join('')}</div>
+          </div>`; }).join('')}${k && l.length > corta(l).length ? `<button class="btn ghost sm w svc-mas" data-cat="${esc(k)}">Ver los ${l.length} de ${esc(k)}</button>` : ''}`).join('')}${lista.length ? '' : '<p class="sm mut c" style="padding:18px 0">No encontramos ese servicio. Prueba con otra palabra.</p>'}</div>
       </div>
       ${t.tipo === 'unas' ? '' : casaUnas()}
       ${S.unasActivo(T()) && S.disenos(tid).length ? `<div class="in3" style="margin-top:26px" id="disenos"><div class="row sp"><h2>Diseños de uñas</h2><span class="xs mut">toca uno para reservarlo</span></div>
         <div class="scroll-x" style="margin-top:12px">${S.disenos(tid).map(d => `<button class="card flat" data-dz="${d.id}" style="min-width:172px;max-width:172px;padding:0;overflow:hidden;text-align:left;cursor:pointer"><img src="${esc(d.foto)}" alt="${esc(d.nombre)}" loading="lazy" style="width:100%;aspect-ratio:4/3;height:auto;object-fit:cover;display:block"><div style="padding:10px 12px"><div class="b sm">${esc(d.nombre)}</div><div class="xs mut">+${S.money(d.precio)} · +${durL(d.dur)}${d.ejemplo ? ' · ejemplo' : ''}</div></div></button>`).join('')}</div>
         <p class="xs mut" style="margin-top:8px">¿Quieres otro diseño? Al confirmar tu cita puedes subir la foto del que te gusta.</p></div>` : ''}
-      <div style="margin-top:26px" id="equipo"><h2>${lang === 'en' ? L('Nuestro equipo') : esc(S.voz(t, 'equipo'))}</h2><div class="scroll-x" style="margin-top:12px">${prosSuc().length < 2 ? '' : `<div class="card flat c" style="min-width:160px;cursor:pointer" data-cual="1"><div class="av lg r" style="margin:0 auto;--c:var(--grad)">${ic('bolt', 26)}</div><div class="b" style="margin-top:10px">Cualquiera</div><div class="xs mut">El más pronto</div><span class="btn sm" style="margin-top:10px">Reservar</span></div>`}${prosSuc().map(m => { const r = rating(m.id); return `<div class="card tilt c" style="min-width:170px;cursor:pointer" data-verpro="${m.id}"><div class="pop">${avatar(m, 'lg r', 'margin:0 auto')}<div class="b" style="margin-top:10px">${esc(m.nombre)}</div><div class="xs mut">${esc(m.rol.split('·')[0])}</div>${r ? `<div class="xs" style="margin-top:4px">${estrellas(+r[0], 12)} <span class="mut">${r[0]}</span></div>` : ''}<span class="btn ghost sm" style="margin-top:10px">Ver perfil</span></div></div>`; }).join('')}</div></div>
+      <div style="margin-top:26px" id="equipo"><h2>${lang === 'en' ? L('Nuestro equipo') : esc(prosSuc().some(m => m.rol && !/barber/i.test(m.rol)) && t.tipo === 'barberia' ? 'Nuestro equipo' : S.voz(t, 'equipo'))}</h2><div class="scroll-x" style="margin-top:12px">${prosSuc().length < 2 ? '' : `<div class="card flat c" style="min-width:160px;cursor:pointer" data-cual="1"><div class="av lg r" style="margin:0 auto;--c:var(--grad)">${ic('bolt', 26)}</div><div class="b" style="margin-top:10px">Cualquiera</div><div class="xs mut">El más pronto</div><span class="btn sm" style="margin-top:10px">Reservar</span></div>`}${prosSuc().map(m => { const r = rating(m.id); return `<div class="card tilt c" style="min-width:170px;cursor:pointer" data-verpro="${m.id}"><div class="pop">${avatar(m, 'lg r', 'margin:0 auto')}<div class="b" style="margin-top:10px">${esc(m.nombre)}</div><div class="xs mut">${esc(m.rol.split('·')[0])}</div>${r ? `<div class="xs" style="margin-top:4px">${estrellas(+r[0], 12)} <span class="mut">${r[0]}</span></div>` : ''}<span class="btn ghost sm" style="margin-top:10px">Ver perfil</span></div></div>`; }).join('')}</div></div>
       ${S.daSellos(t) ? `<div class="card glass" style="margin-top:22px"><div class="row sp"><div><div class="xs mut">Programa de fidelidad</div><h3>${esc(t.fidelidad?.premio || 'Premio')} al completar ${t.fidelidad?.meta || 12} visitas</h3></div><div class="ic-g">${ic('gift', 30)}</div></div>
         ${(t.fidelidad?.regalo ?? 2) > 0 && !miCliente()?.bienvenida ? `<div class="pill br" style="margin-top:8px">${t.fidelidad?.regalo ?? 2} sellos de regalo en tu primera reserva</div>` : ''}<div class="row" style="gap:6px;margin-top:10px">${Array.from({ length: Math.min(5, t.fidelidad?.meta || 12) }, (_, i) => `<div class="fs ${i < 2 ? 'on' : ''}" style="width:34px;color:var(--mut);--sc:${t.color}">${i < 2 ? selloHtml(t) : ''}</div>`).join('')}<span class="xs mut">…</span></div>
         <div class="grid g2" style="margin-top:10px"><div class="sm"><b>Cómo ganas:</b> 1 sello por cada visita.</div><div class="sm"><b>Cómo canjeas:</b> al llenar tu tarjeta, tu premio se aplica solo en tu próxima cita.</div></div>
@@ -214,7 +221,7 @@ export function render(el, [slug]) {
   const comoLlegar = (cls = 'sm') => { const t = T(), b = [wazeUrl() && `<a class="btn ghost ${cls}" target="_blank" href="${wazeUrl()}"><span class="wz">W</span> Waze</a>`,
     donde() && `<a class="btn ghost ${cls}" target="_blank" href="https://www.google.com/maps/search/?api=1&query=${t.ubicExacta ? geo().join(',') : encodeURIComponent(t.nombre + ' ' + donde())}">${ic('globe', 15)} Maps</a>`,
     t.tel && `<a class="btn ghost ${cls}" data-a="llamar" href="tel:${t.tel.replace(/[^+\d]/g, '')}">${ic('bell', 15)} Llamar</a>`].filter(Boolean); return b.length ? `<div class="grid llegar" style="grid-template-columns:repeat(${b.length},minmax(0,1fr))">${b.join('')}</div>` : ''; };
-  function horarioTxt() { const t = T(); return [1, 2, 3, 4, 5, 6, 0].map(d => { const h = t.horario[d] || []; const hoy = new Date().getDay() === d; return `<div class="row sp" style="padding:3px 0;${hoy ? 'font-weight:600' : ''}"><span class="${hoy ? '' : 'mut'}">${DIAS[d]}${hoy ? ' · hoy' : ''}</span><span>${h.length ? h.map(([a, b]) => h12(a) + ' – ' + h12(b)).join(', ') : 'Cerrado'}</span></div>`; }).join('') + ((t.cierres || []).filter(c => c.fecha >= S.ymd(new Date())).slice(0, 3).map(c => `<div class="xs" style="color:var(--bad);margin-top:6px">Cerrado el ${S.parse(c.fecha + 'T00:00').getDate()} ${MESES[S.parse(c.fecha + 'T00:00').getMonth()]} · ${esc(c.motivo)}</div>`).join('')); }
+  function horarioTxt() { const t = T(); return [1, 2, 3, 4, 5, 6, 0].map(d => { const hoy = new Date().getDay() === d, h = hoy ? S.horasDia(t, new Date()) : t.horario[d] || []; return `<div class="row sp" style="padding:3px 0;${hoy ? 'font-weight:600' : ''}"><span class="${hoy ? '' : 'mut'}">${DIAS[d]}${hoy ? ' · hoy' : ''}</span><span>${h.length ? h.map(([a, b]) => h12(a) + ' – ' + h12(b)).join(', ') : 'Cerrado'}</span></div>`; }).join('') + ((t.cierres || []).filter(c => c.fecha >= S.ymd(new Date())).slice(0, 3).map(c => `<div class="xs" style="color:var(--bad);margin-top:6px">Cerrado el ${S.parse(c.fecha + 'T00:00').getDate()} ${MESES[S.parse(c.fecha + 'T00:00').getMonth()]} · ${esc(c.motivo)}</div>`).join('')) + (t.temprano || []).filter(c => c.fecha >= S.ymd(new Date())).slice(0, 3).map(c => `<div class="xs" style="color:var(--bad);margin-top:6px">El ${S.parse(c.fecha + 'T00:00').getDate()} ${MESES[S.parse(c.fecha + 'T00:00').getMonth()]} cerramos a las ${h12(c.hasta)}${c.motivo ? ' · ' + esc(c.motivo) : ''}</div>`).join(''); }
   const dockHtml = (txt) => { const c = q(); return `<div class="dock"><div class="card glass"><div class="g"><div class="b">${S.money(c.total)}${c.descuento ? ` <s class="xs dim">${S.money(c.sub)}</s>` : ''} <span class="mut xs">· ${durL(c.dur)}</span></div><div class="xs mut">${st.items.length} servicio${st.items.length > 1 ? 's' : ''}${st.extras.length ? ' + ' + st.extras.length + ' extra' : ''}</div></div><button class="btn" data-a="sig">${txt} ${ic('next', 16)}</button></div></div>`; };
 
   /* ================= PROFESIONAL + EXTRAS ================= */
@@ -707,7 +714,7 @@ export function render(el, [slug]) {
     const keep = f => { const y = scrollY; f(); scrollTo(0, y); };
     if (a.dataset.svc) { const i = st.items.indexOf(a.dataset.svc); // una clase se reserva sola: no se mezcla con otros servicios
       if (i >= 0) st.items.splice(i, 1); else if (S.esClase(a.dataset.svc) || S.esClase(st.items[0])) { if (st.items.length) toast(S.esClase(a.dataset.svc) ? 'Las clases se reservan solas' : 'Cambiamos la clase por este servicio', 'cal'); st.items = [a.dataset.svc]; } else st.items.push(a.dataset.svc); st.hora = null; st.fecha = null; return keep(inicio); }
-    if (a.dataset.cat !== undefined) { st.cat = a.dataset.cat || null; return keep(inicio); }
+    if (a.dataset.cat !== undefined) { st.cat = a.dataset.cat || null; if (a.classList.contains('svc-mas')) { inicio(); return $('#svcs', el)?.scrollIntoView({ block: 'start' }); } return keep(inicio); }
     if (a.dataset.suc) { st.suc = a.dataset.suc; st.staffId = null; return keep(inicio); }
     if (a.dataset.of) { const o = S.offers(tid).find(x => x.id === a.dataset.of); (o.servicios || []).filter(s => !S.opcionesDe(s).length).forEach(s => !st.items.includes(s) && st.items.push(s)); toast('Oferta agregada', 'gift'); return keep(inicio); }
     if (a.dataset.verpro) return verPro(a.dataset.verpro);

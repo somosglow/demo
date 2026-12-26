@@ -71,7 +71,7 @@ const NO = /^(no|nop|mejor no|nel|otra)\b/;
 /* ---------- respuestas ---------- */
 const precioL = (tid, s) => S.money(S.precio(s.id, null) ?? s.precio);
 function fechaL(d) { const hoy = new Date(); hoy.setHours(0, 0, 0, 0); const k = Math.round((d - hoy) / 864e5); return k === 0 ? 'hoy' : k === 1 ? 'mañana' : `el ${DIAS[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]}`; }
-function horarioTxt(t) { const nom = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']; return [1, 2, 3, 4, 5, 6, 0].map(i => `${nom[i]}: ${(t.horario[i] || []).map(([a, b]) => `${S.hora12(a)} a ${S.hora12(b)}`).join(', ') || 'cerrado'}`).join('\n'); }
+function horarioTxt(t) { const nom = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']; return [1, 2, 3, 4, 5, 6, 0].map(i => `${nom[i]}: ${(t.horario[i] || []).map(([a, b]) => `${S.hora12(a)} a ${S.hora12(b)}`).join(', ') || 'cerrado'}`).join('\n') + (t.temprano || []).filter(c => c.fecha >= S.ymd(new Date())).map(c => `\nOjo: ${fechaL(S.parse(c.fecha + 'T00:00'))} cerramos a las ${S.hora12(c.hasta)}`).join(''); }
 function menu(t) { return `Puedo ayudarte con:\n1️⃣ Agendar una cita\n2️⃣ Ver servicios y precios\n3️⃣ Cambiar o cancelar tu cita\n4️⃣ Hablar con una persona del equipo`; }
 
 /** Mensaje entrante → respuestas. Devuelve { chat, respuestas: [texto] } */

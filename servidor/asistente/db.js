@@ -86,6 +86,8 @@ export const ultimosMensajes = async (env, ch, n) => ((await leer(env, `negocios
 export const servicios = async (env, tid, n = null) => (await lista(env, `negocios/${tid}/services`)).filter(s => s.activo !== false && !s.borrado && !s.clase?.cupo && !s.opciones).map(s => ({ id: s.id, nombre: s.nombre, precio: formatear(s.precio, confPais(n)), minutos: s.dur }));
 
 /* Horas libres: horario del negocio (o del profesional) menos las citas ocupadas, cada 15 minutos, hora de Panamá. */
+/* el día que el local cierra temprano (31 de diciembre, por ejemplo) nadie atiende después de esa hora */
+export const recorta = (n, fecha, tramos) => { const x = (n.temprano || []).find(c => c.fecha === fecha)?.hasta; return x ? tramos.filter(([a]) => a < x).map(([a, b]) => [a, b > x ? x : b]) : tramos; };
 export async function horasLibres(env, tid, sid, fecha, staffId, { dur = 0, excl = '' } = {}) {
   const [n, s, equipo, ocup, svcs] = await Promise.all([leer(env, `negocios/${tid}`), leer(env, `negocios/${tid}/services/${sid}`), lista(env, `negocios/${tid}/staff`), rango(env, `negocios/${tid}`, 'ocupado', 'inicio', fecha, fecha + '~'), lista(env, `negocios/${tid}/services`)]);
   if (!s) throw new Error('Ese servicio no existe');
@@ -103,7 +105,7 @@ export async function horasLibres(env, tid, sid, fecha, staffId, { dur = 0, excl
   const out = [];
   for (const m of equipo.filter(m => m.activo !== false && (!staffId || m.id === staffId) && (!m.servicios || !m.servicios.length || m.servicios.includes(sid) || (s.de && m.servicios.includes(s.de))))) {
     if ((m.libres || []).includes(fecha)) continue;
-    const tramos = (m.horario || n.horario || {})[dia] || [];
+    const tramos = recorta(n, fecha, (m.horario || n.horario || {})[dia] || []);
     const ocupado = deDia.filter(o => o.staffId === m.id).map(o => [toMin(o.inicio.slice(11, 16)), toMin(o.inicio.slice(11, 16)) + (o.dur || 30) + pausa(o.items)])
       .concat(svcs.filter(x => x.clase?.cupo && !x.borrado).flatMap(x => (x.clase.horarios || []).filter(h => +h[0] === dia && h[2] === m.id).map(h => [toMin(h[1]), toMin(h[1]) + (x.dur || 60)])));
     ocupado.push(...(m.bloqueos || []).filter(x => x.fecha === fecha).map(x => [toMin(x.desde), toMin(x.hasta)])); // almuerzo, permiso o cierre temprano que puso el equipo

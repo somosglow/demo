@@ -7,7 +7,7 @@ const min = h => +h.slice(0, 2) * 60 + +h.slice(3, 5);
 for (const tid of ['kingbarbershop', 'kingviaespana', 'wandacoronado', 'wandavistaalegre']) {
   const via = tid === 'kingviaespana', [n, equipo, citas] = await Promise.all([DB.leer(env, `negocios/${tid}`), DB.lista(env, `negocios/${tid}/staff`), DB.lista(env, `negocios/${tid}/bookings`)]);
   if (!n) { console.log(tid, 'no existe'); continue; }
-  const cambio = { ...(via ? { horario: VIA } : {}), ...(tid === 'wandacoronado' ? { tel: '6135-6203' } : {}) }; if (Object.keys(cambio).length) await DB.escribir(env, `negocios/${tid}`, cambio);
+  const cambio = { temprano: [...(n.temprano || []).filter(c => c.fecha !== D31), { fecha: D31, hasta: '16:00', motivo: 'Fin de año' }], ...(via ? { horario: VIA } : {}), ...(tid === 'wandacoronado' ? { tel: '6135-6203' } : {}) }; if (Object.keys(cambio).length) await DB.escribir(env, `negocios/${tid}`, cambio);
   for (const m of equipo) { const bl = (m.bloqueos || []).filter(b => !(b.fecha === D31 && b.motivo === MOTIVO)); bl.push({ fecha: D31, desde: '16:00', hasta: '22:00', motivo: MOTIVO });
     await DB.escribir(env, `negocios/${tid}/staff/${m.id}`, { bloqueos: bl, ...(via ? { horario: VIA } : {}) }); }
   // citas ya hechas que quedan fuera del horario: solo la cantidad y el día, sin datos de nadie

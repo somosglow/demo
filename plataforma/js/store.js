@@ -171,7 +171,7 @@ export const diasOferta = o => o?.dias?.length && o.dias.length < 7 ? 'Solo ' + 
 export const activas = tid => bookings(tid).filter(b => !['cancelada'].includes(b.estado));
 
 /* ---------- escritura ---------- */
-function put(col, obj) { const i = db[col].findIndex(x => x.id === obj.id); if (i >= 0) db[col][i] = { ...db[col][i], ...obj }; else db[col].push(obj); const r = i >= 0 ? db[col][i] : db[col][db[col].length - 1]; ver++; if (_nube.hook && !_nube.silencio) { try { _nube.hook(col, r, i < 0); } catch (e) { console.warn('nube', e); } if (col === 'clients' && i >= 0 && 'sellos' in obj && typeof dispatchEvent === 'function' && !tenant(r.tid)?.demo) dispatchEvent(new CustomEvent('glow:sellos', { detail: { tid: r.tid, cid: r.id } })); } save(); return r; }
+function put(col, obj) { const i = db[col].findIndex(x => x.id === obj.id); if (i >= 0) db[col][i] = { ...db[col][i], ...obj }; else db[col].push(obj); const r = i >= 0 ? db[col][i] : db[col][db[col].length - 1]; ver++; if (_nube.hook && !_nube.silencio) { try { _nube.hook(col, r, i < 0 ? null : Object.keys(obj)); } catch (e) { console.warn('nube', e); } if (col === 'clients' && i >= 0 && 'sellos' in obj && typeof dispatchEvent === 'function' && !tenant(r.tid)?.demo) dispatchEvent(new CustomEvent('glow:sellos', { detail: { tid: r.tid, cid: r.id } })); } save(); return r; }
 /* ---------- puente con la nube (js/nube.js) ---------- */
 export const _col = col => db[col];
 export const COLECCIONES = COLS;
@@ -791,12 +791,18 @@ export function venderPaquete(tid, { pkgId, cid, metodo }) {
 export function unirseFila(tid, { nombre, tel, servicio }) { const n = queue(tid).filter(q => q.creado.startsWith(ymd(new Date()))).length + 1; return put('queue', { id: uid('q'), tid, nombre, tel, servicio, numero: n, estado: 'esperando', creado: iso(new Date()) }); }
 export function esperaFila(tid) { const w = queue(tid).filter(q => q.estado === 'esperando' && q.creado.startsWith(ymd(new Date()))); const libres = Math.max(1, staff(tid).filter(m => m.estadoFila !== 'almorzando').length); return w.map((q, i) => ({ ...q, pos: i + 1, min: Math.round((i + 1) * 30 / libres) })); }
 /* ---------- disponibilidad ---------- */
+/** Día que cierra antes de lo normal (31 de diciembre, un evento…): { fecha, hasta, motivo } o undefined. */
+export const tempranoEn = (t, f) => (t?.temprano || []).find(c => c.fecha === f);
+/** Horario real del local ese día: [] si está cerrado y recortado si cierra temprano. */
+export function horasDia(t, fecha, h = t?.horario?.[fecha.getDay()] || []) {
+  const f = ymd(fecha); if ((t?.cierres || []).some(c => c.fecha === f)) return [];
+  const x = tempranoEn(t, f)?.hasta; return x ? h.filter(([a]) => a < x).map(([a, b]) => [a, b > x ? x : b]) : h;
+}
 export function horarioDe(tid, staffId, fecha) {
   const t = tenant(tid); const dow = fecha.getDay();
   const m = staffId ? member(staffId) : null;
   if (m?.libres?.includes(ymd(fecha))) return [];
-  if ((t.cierres || []).some(c => c.fecha === ymd(fecha))) return [];
-  const h = (m?.horario && m.horario[dow]) || t.horario[dow] || [];
+  const h = horasDia(t, fecha, (m?.horario && m.horario[dow]) || t.horario[dow] || []);
   return h.map(([a, b]) => [toMin(a), toMin(b)]);
 }
 /** Minutos que el profesional necesita después de un servicio (limpiar, preparar la silla). El cliente no los ve ni los paga. */

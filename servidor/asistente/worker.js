@@ -206,7 +206,7 @@ Reglas:
 ${m.canal === 'whatsapp' ? `- Fechas: ${CIT.calendario(n)}.
 - Para cambiar una cita: mis_citas, horas_libres con su cita_id, ofrece hasta 3 horas y cámbiala cuando escoja. Si dice que no puede ir, pregúntale si prefiere otra hora o cancelarla. Si pide una hora exacta, revísala con el campo hora; si no está disponible, dile claro que a esa hora ya no hay espacio y ofrécele las más cercanas. Al ofrecer horas di con quién es, aclarando que es parte del equipo (por ejemplo 'con Ana, de nuestro equipo'). Si a esa hora hay más de una persona libre y no dijo a quién prefiere, pregúntale con quién o si le da igual. Lo que dijiste antes en este chat salió de las herramientas aunque no veas sus resultados: no lo corrijas ni te disculpes por eso. Los ids búscalos de nuevo cada vez y nunca los muestres. Solo di que algo quedó hecho si la herramienta respondió ok.
 ` : ''}- Al agendar, comparte el código y el link del pase que devuelve la herramienta.
-Horario: ${JSON.stringify(n.horario || {})}
+Horario: ${JSON.stringify(n.horario || {})}${CIT.temprano(n)}
 Lo que el dueño quiere que sepas: ${a.instrucciones || '—'}`;
 }
 

@@ -163,7 +163,7 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
       const real = await S(p, S => { const t = S.tenant('barberia-ejemplo'), a = S.ymd(S.addDays(new Date(), -1)); return S.money(S.sales(t.id).filter(v => v.fecha.startsWith(a)).reduce((x, v) => x + v.cobrado, 0)); });
       const ay = await res('¿Cuánto vendí ayer?'); prueba('la venta de ayer es la real', ay.startsWith(real), ay.slice(0, 80) + ' / ' + real);
       const nom = await S(p, S => S.clients(S.tenant('barberia-ejemplo').id)[3].nombre); prueba('encuentra un cliente por nombre', (await res(nom)).includes(nom));
-      await res('espacio mañana'); await p.keyboard.press('Enter'); await esperar(p, 400); const dia = await p.locator('#n-d').inputValue().catch(() => ''); prueba('un espacio libre abre la cita con ese día', dia === await S(p, S => S.ymd(S.addDays(new Date(), 1))), dia);
+      await res('espacio mañana'); await p.keyboard.press('Enter'); await esperar(p, 400); const dia = await p.locator('#n-d').inputValue().catch(() => ''), abre = await S(p, S => S.horasDia(S.tenant('barberia-ejemplo'), S.addDays(new Date(), 1)).length > 0); prueba('un espacio libre abre la cita con ese día', !abre || dia === await S(p, S => S.ymd(S.addDays(new Date(), 1))), dia);
       prueba('buscador sin errores', !p.errs.length, p.errs.join(' ')); }
 
     console.log('9c. Guardado y segunda visita');
@@ -472,6 +472,29 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
         for (const [n, tel] of [['Clase Uno (ejemplo)', '61110001'], ['Clase Dos (ejemplo)', '61110002'], ['Clase Tres (ejemplo)', '61110003']]) { try { S.crearCita(t.id, { items: [sid], staffId: st.id, inicio: d + 'T16:00', cliente: { nombre: n, tel } }); out.push('ok'); } catch (e) { out.push(e.message); } } return out; }, sid);
       prueba('clase con cupo 2: entran dos y la tercera recibe «ya se llenó»', r[0] === 'ok' && r[1] === 'ok' && /llen/.test(r[2]), JSON.stringify(r));
       prueba('sin errores', !p.errs.length, p.errs.join(' · ')); }
+    console.log('28. Un celular con datos viejos no pisa la ficha, cierre temprano y catálogos largos (26 dic)');
+    { const p = await nueva(br, true); await p.goto(B + '?nube=0#/s/barberia-ejemplo'); await esperar(p, 1000);
+      const n = await p.evaluate(async () => { const N = await import(document.querySelector('script[type=module][src]')?.src.replace(/[^/]+$/, 'nube.js') || new URL('js/nube.js', location).href);
+        const t = { id: 'k', horario: { 0: [['09:00', '22:00']] }, auto: { resumenDia: 'x' }, tel: '1' };
+        return [N.parte('tenants', t, ['id', 'auto']), N.parte('tenants', t, null), N.juntar(undefined, ['a']), N.juntar(['a'], ['b', 'a']), N.juntar(null, ['a']), N.juntar(['a'], null)]; });
+      prueba('un aviso automático sube solo su dato, sin el horario', JSON.stringify(n[0]) === '{"id":"k","auto":{"resumenDia":"x"}}' && !!n[1].horario, JSON.stringify(n[0]));
+      prueba('cambios seguidos se juntan y un documento nuevo va completo', JSON.stringify(n.slice(2)) === '[["a"],["a","b"],null,null]', JSON.stringify(n.slice(2)));
+      const h = await S(p, S => { const t = S.tenant('barberia-ejemplo'), out = []; S._nube.hook = (c, o, k) => out.push([c, k]); S.saveTenant({ id: t.id, auto: { ...(t.auto || {}), resumenDia: 'hoy' } }); S._nube.hook = null; return out; });
+      prueba('el panel le dice a la nube qué campos cambió', JSON.stringify(h) === '[["tenants",["id","auto"]]]', JSON.stringify(h));
+      const c = await S(p, S => { const t = S.tenant('barberia-ejemplo'); let d = S.addDays(new Date(), 1); while (!S.horasDia(t, d).length) d = S.addDays(d, 1); const f = S.ymd(d); S.saveTenant({ id: t.id, temprano: [{ fecha: f, hasta: '16:00', motivo: 'Fin de año' }] });
+        const it = [S.agendables(t.id)[0].id], sl = S.slots(t.id, it, null, d, 15, 0).map(x => x.hora).sort(); return { ult: sl[sl.length - 1], dur: S.service(it[0]).dur, n: sl.length }; });
+      const [hh, mm] = c.ult.split(':').map(Number); prueba('el día que cierra temprano no se reserva después', c.n > 0 && hh * 60 + mm + c.dur <= 960, JSON.stringify(c));
+      await p.goto('about:blank'); await p.goto(B + '?nube=0#/s/barberia-ejemplo'); await esperar(p, 1000); prueba('la página avisa el cierre temprano', /cerramos a las 4/.test(await p.locator('#info').textContent()));
+      await S(p, S => { const t = S.tenant('barberia-ejemplo'); S.saveTenant({ id: t.id, temprano: [] }); for (let i = 0; i < 16; i++) S.saveService({ id: 'lg' + i, tid: t.id, cat: 'Uñas (ejemplo)', nombre: 'Manicure ' + i, dur: 30, precio: 10, pop: 99 }); });
+      await p.goto('about:blank'); await p.goto(B + '?nube=0#/s/barberia-ejemplo'); await esperar(p, 1000);
+      prueba('catálogo largo: por categoría y con 4 a la vista', (await p.locator('[data-svc^=lg].svc').count()) === 4 && (await p.locator('.svc-g').count()) > 1);
+      const xp = await p.locator('.xp').count() ? await p.locator('.xp').innerText() : ''; prueba('en una barbería lo exprés ofrece un corte, no una manicure', /corte/i.test(xp) && !/manicure/i.test(xp), xp.slice(0, 200));
+      if (process.env.FOTO) { await p.locator('#svcs').scrollIntoViewIfNeeded(); await p.screenshot({ path: '/tmp/v28.png' }); }
+      await tocar(p, '.svc-mas'); prueba('«Ver los 16» muestra la categoría entera', (await p.locator('[data-svc^=lg].svc').count()) === 16);
+      await S(p, S => { for (let i = 0; i < 16; i++) S.saveService({ id: 'lg' + i, borrado: true, oculto: true }); });
+      await panel(p, 'ajustes'); if (await p.locator('#a-czf').count()) { await p.locator('#a-czf').scrollIntoViewIfNeeded(); await p.locator('#a-czf').fill('2099-12-31'); await p.locator('#a-czh').selectOption('16:00'); if (process.env.FOTO) await p.screenshot({ path: '/tmp/v28b.png' }); await tocar(p, '[data-a=addcz]'); }
+      prueba('el dueño agrega un cierre temprano', (await S(p, S => S.tenant('barberia-ejemplo').temprano)).some(x => x.hasta === '16:00' && x.fecha === '2099-12-31'));
+      prueba('28 sin errores', !p.errs.length, p.errs.join(' · ')); }
   } finally { await br.close(); srv.kill(); }
   console.log(`\n${ok} bien · ${mal} mal`); process.exit(mal ? 1 : 0);
 })();

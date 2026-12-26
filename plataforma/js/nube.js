@@ -133,7 +133,7 @@ const idSano = d => /^[\w.:-]{1,120}$/.test(d.id);
 function oir(ref, col, tid, mapa = d => d) {
   subs.push(fb.onSnapshot(ref, snap => {
     const docs = snap.docs.filter(idSano).map(d => mapa(limpio({ id: d.id, ...d.data() }))).filter(Boolean);
-    S._remoto(col, docs, { reemplazarTid: tid });
+    docs.forEach(d => enNube.add(col + '|' + d.id)); S._remoto(col, docs, { reemplazarTid: tid });
   }, e => console.warn('nube', col, e.code || e.message)));
 }
 /** Panel del negocio (dueño, recepción, equipo, TV): todo el negocio en tiempo real. */
@@ -199,27 +199,33 @@ const ruta = (col, o) => {
   if (col === 'outbox' && String(o.tid).startsWith('aliado:')) return ['negocios', 'glow', 'aliados', o.tid.slice(7).toUpperCase(), 'avisos', o.id];
   return ['negocios', DE_GLOW.includes(col) ? 'glow' : o.tid, col, o.id];
 };
-function encolar(col, obj) {
+/* Al guardar un cambio se sube solo lo que cambió, no la ficha entera: un celular con datos viejos pisaba lo que otro acababa de corregir
+   (así volvió solo el horario de Vía España). `campos` = lo que tocó este cambio; null = documento nuevo, va completo. */
+const enNube = new Set(); // lo que ya se vio en la base; si no consta, se sube completo para no crear documentos a medias
+export function parte(col, o, campos) { if (!campos) return o; const x = { id: o.id }; if (o.tid !== undefined) x.tid = o.tid; campos.forEach(k => { if (o[k] !== undefined) x[k] = o[k]; }); return x; }
+export function juntar(antes, campos) { return antes === undefined ? campos : !antes || !campos ? null : [...new Set([...antes, ...campos])]; }
+function encolar(col, obj, campos = null) {
   if (!usuario || !obj?.id || (col !== 'tenants' && !obj.tid && !DE_GLOW.includes(col))) return;
   if (esCliente() && !CLIENTE_ESCRIBE.includes(col)) return; // el cliente no toca la configuración del negocio
-  cola.set(col + '|' + obj.id, [col, obj]); clearTimeout(timer); timer = setTimeout(vaciar, 350);
+  const k = col + '|' + obj.id, ya = cola.get(k); if (campos && col !== 'tenants' && !enNube.has(k)) campos = null;
+  cola.set(k, [col, obj, juntar(ya ? ya[2] : undefined, campos)]); clearTimeout(timer); timer = setTimeout(vaciar, 350);
 }
 export async function vaciar() {
   if (!cola.size) return; const items = [...cola.values()]; cola.clear();
   for (let i = 0; i < items.length; i += 150) {
     const b = fb.writeBatch(fs);
-    items.slice(i, i + 150).forEach(([col, o]) => escribir(b, col, o));
-    try { await b.commit(); items.slice(i, i + 150).forEach(([c, o]) => { if (['services', 'promos', 'reviews'].includes(c)) avisarMercado(o.tid); if (c === 'outbox' && !o.visto && ['Equipo', 'Panel'].includes(o.canal) && !/^(glow$|aliado:)/.test(o.tid)) import('./avisos.js').then(A => A.empujar(o.tid)).catch(() => {}); }); } catch (e) { console.warn('nube: no se pudo guardar', e.code || e.message); import('./pagos.js').then(P => P.reportar('nube-guardar', e)).catch(() => {}); if (e.code === 'permission-denied') items.slice(i, i + 150).forEach(([c, o]) => reintentoSolo(c, o)); }
+    items.slice(i, i + 150).forEach(([col, o, c]) => escribir(b, col, o, c));
+    try { await b.commit(); items.slice(i, i + 150).forEach(([c, o]) => { enNube.add(c + '|' + o.id); if (['services', 'promos', 'reviews'].includes(c)) avisarMercado(o.tid); if (c === 'outbox' && !o.visto && ['Equipo', 'Panel'].includes(o.canal) && !/^(glow$|aliado:)/.test(o.tid)) import('./avisos.js').then(A => A.empujar(o.tid)).catch(() => {}); }); } catch (e) { console.warn('nube: no se pudo guardar', e.code || e.message); import('./pagos.js').then(P => P.reportar('nube-guardar', e)).catch(() => {}); if (e.code === 'permission-denied') items.slice(i, i + 150).forEach(([c, o, p]) => reintentoSolo(c, o, p)); }
   }
 }
 /* El servidor rehace el resumen público del negocio (servicios, promos y estrellas) unos segundos después del último cambio. */
 const porAvisar = new Map();
 function avisarMercado(tid) { clearTimeout(porAvisar.get(tid)); porAvisar.set(tid, setTimeout(() => { porAvisar.delete(tid); import('./pagos.js').then(P => fetch(P.servidor() + '/mercado/actualizar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tid }) })).catch(() => {}); }, 5000)); }
-function escribir(b, col, o) {
-  const d = empacar(JSON.parse(JSON.stringify(o))); if (esCliente()) d._autor = usuario.uid;
+function escribir(b, col, o, campos = null) {
+  const d = empacar(JSON.parse(JSON.stringify(parte(col, o, campos)))); if (esCliente()) d._autor = usuario.uid;
   if (col === 'staff') { const pin = d.pin; delete d.pin; if (pin != null) b.set(fb.doc(fs, 'negocios', o.tid, 'privado', 'pins'), { [o.id]: String(pin) }, { merge: true });
     const priv = {}; ['comision', 'tel', 'email'].forEach(k => { if (d[k] != null) priv[k] = d[k]; delete d[k]; }); if (Object.keys(priv).length && !esCliente()) b.set(fb.doc(fs, 'negocios', o.tid, 'privado', 'equipo'), { [o.id]: priv }, { merge: true }); }
-  if (col === 'tenants') { d.publico = d.demo ? false : d.publico !== false;
+  if (col === 'tenants') { d.publico = o.demo ? false : o.publico !== false; if (campos && !campos.includes('publico') && !campos.includes('demo')) delete d.publico;
     // la ficha del negocio es pública: el código de invitación y el correo del dueño van aparte, en privado/acceso
     const inv = d.invitacion; ['invitacion', 'duenoCorreo', 'mk'].forEach(k => delete d[k]);
     if (inv && !esCliente()) b.set(fb.doc(fs, 'negocios', o.id, 'privado', 'acceso'), { invitacion: String(inv) }, { merge: true }); }
@@ -227,10 +233,10 @@ function escribir(b, col, o) {
   if (col === 'bookings') b.set(fb.doc(fs, 'negocios', o.tid, 'ocupado', o.id), { staffId: o.staffId || null, inicio: o.inicio, dur: o.dur || 30, items: (o.items || []).slice(0, 10), estado: o.estado || 'confirmada', sucursal: o.sucursal || '', ...(esCliente() ? { _autor: usuario.uid } : {}) }, { merge: true });
 }
 /* Si un lote falla por permisos (por ejemplo, un cliente intentando cambiar algo que no puede), se reintenta documento por documento para no perder lo demás. */
-async function reintentoSolo(col, o) { const b = fb.writeBatch(fs); escribir(b, col, o); try { await b.commit(); } catch (e) { console.warn('nube: sin permiso para', col, o.id);
+async function reintentoSolo(col, o, campos) { const b = fb.writeBatch(fs); escribir(b, col, o, campos); try { await b.commit(); } catch (e) { console.warn('nube: sin permiso para', col, o.id);
   if (col === 'bookings' && o.estado === 'cancelada' && o.codigo && esCliente()) import('./pagos.js').then(P => P.miCita(o.tid, o, 'cancelar')).catch(() => {}); /* una cancelación nunca se pierde: la hace el servidor con el código */ } }
 export async function subirTodo(tid) {
   const items = [['tenants', S.tenant(tid)], ...S.COLECCIONES.filter(c => c !== 'tenants' && !DE_GLOW.includes(c)).flatMap(c => S._col(c).filter(x => x.tid === tid).map(x => [c, x]))];
-  items.forEach(([c, o]) => cola.set(c + '|' + o.id, [c, o])); await vaciar();
+  items.forEach(([c, o]) => cola.set(c + '|' + o.id, [c, o, null])); await vaciar();
 }
 addEventListener('pagehide', () => { if (cola.size) vaciar(); });

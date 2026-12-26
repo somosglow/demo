@@ -1213,3 +1213,6 @@ body:has(.mp-full)>.veil{z-index:9990}body:has(.mp-full)>.sheet{z-index:9991}
 @media(max-width:350px){.ag-dia{gap:5px}.ag-dia .ico{width:36px;min-width:36px}.ag-dia input{padding:9px 6px}.ag-acc .seg button{padding-inline:6px}}
 .ag-dia,.ag-acc,.ag-acc>*{min-width:0}
 .xp-ay{margin:10px 0 0}.esp-c{width:38px;height:38px;margin:0 auto;border-radius:50%;border:4px solid var(--line);border-top-color:var(--brand);animation:espc .8s linear infinite}@keyframes espc{to{transform:rotate(1turn)}}
+
+/* servicios por categoría en catálogos largos */
+.svc-g{margin:14px 2px 0;font-size:16px}.svc-g:first-child{margin-top:0}

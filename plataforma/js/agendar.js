@@ -11,7 +11,7 @@ export function calendario({ mes, dia, min = S.ymd(new Date()), max = '', cerrad
     <div class="calm-g">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<i>${x}</i>`).join('')}${'<span></span>'.repeat(hueco)}${celdas}</div></div>`;
 }
 /** Días en que el local no abre: feriados, cierres y días sin horario. */
-export const cerradoEn = t => f => (t.cierres || []).some(c => c.fecha === f) || (t.horario && !(t.horario[S.parse(f + 'T00:00').getDay()] || []).length);
+export const cerradoEn = t => f => (t.cierres || []).some(c => c.fecha === f) || (t.horario && !S.horasDia(t, S.parse(f + 'T00:00')).length);
 
 /** Hoja «Nueva cita». pre: { d, h, m, s, cliente } */
 export function nuevaCita(tid, pre = {}, alListo = () => {}) {

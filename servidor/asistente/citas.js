@@ -123,4 +123,6 @@ export async function usarCitas(env, n, tel, nombre, inp, { quien = '', db = DB 
   return { error: 'herramienta desconocida' };
 }
 /** Próximos días con su fecha exacta, para que la IA no se equivoque con "el sábado" o "mañana". */
+/** Días próximos en que el local cierra temprano o no abre, para que el asistente no prometa de más. */
+export const temprano = n => { const h = ahoraN(n).slice(0, 10), v = l => (l || []).filter(c => c.fecha >= h).slice(0, 5); return [...v(n.temprano).map(c => ` El ${fechaTxt(c.fecha)} cierra a las ${hora12(c.hasta)}.`), ...v(n.cierres).map(c => ` El ${fechaTxt(c.fecha)} no abre.`)].join(''); };
 export const calendario = n => { const h = ahoraN(n).slice(0, 10); return Array.from({ length: 10 }, (_, i) => { const d = new Date(Date.parse(h + 'T12:00Z') + i * 864e5).toISOString().slice(0, 10); return `${i === 0 ? 'hoy ' : i === 1 ? 'mañana ' : ''}${fechaTxt(d)} = ${d}`; }).join('; '); };

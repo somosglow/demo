@@ -7,7 +7,7 @@
    - Cuando la persona deja sus datos, entra como lead "nuevo" a Glow Ventas y le llega el aviso a Wander. */
 import { NOTA_VOZ, RESPUESTA_VOZ, PISTA_VOZ, escuchar } from './voz.js';
 import * as DB from './db.js';
-import { HERR_CITAS, usarCitas, calendario, agendaPorChat } from './citas.js';
+import { HERR_CITAS, usarCitas, calendario, temprano, agendaPorChat } from './citas.js';
 import * as VEN from './ventas.js';
 
 const GRAPH = 'https://graph.facebook.com/v21.0';
@@ -262,7 +262,7 @@ export async function clienteDe(env, m, db = DB) {
 export const sistemaCliente = (c, n) => `Eres el asistente virtual de citas de ${c.negocio}, que usa Glow para enviar sus avisos. Contestas por WhatsApp a un CLIENTE de ese negocio. El último aviso que recibió dice:
 «${c.texto}»
 
-Fechas: ${calendario(n)}. Horario del negocio (0 = domingo): ${JSON.stringify(n.horario || {})}.
+Fechas: ${calendario(n)}. Horario del negocio (0 = domingo): ${JSON.stringify(n.horario || {})}.${temprano(n)}
 Cómo hablas: español de Panamá, cálido y natural, de tú, 1 a 3 frases. Sin listas largas: máximo 3 horas a la vez. Sigue el hilo y no repitas lo que ya dijiste.
 Resuelve todo aquí mismo, con las herramientas, sin mandar a la persona a hacerlo en otro lado:
 - Confirmar que va: si dice que sí va, confírmala.
