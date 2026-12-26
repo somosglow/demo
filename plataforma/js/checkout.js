@@ -11,6 +11,19 @@ const SDK = 'https://app.tilopay.com/sdk/v2/sdk_tpay.min.js';
    banco (3DS) que la seguridad de esta página bloquea, y el pago moría sin llegar a Tilopay. En vez de abrir la seguridad, se paga en la página de
    Tilopay, que trae todo eso, y el cliente vuelve solo a Glow. DENTRO = true vuelve a usar el formulario de Glow. */
 export const DENTRO = false;
+/** Lo que respondió el banco, en español y con qué hacer. Si no se reconoce, un texto general: nunca inglés ni códigos. */
+export function motivoBanco(m) {
+  const t = String(m || '').toLowerCase(), es = [
+    [/expired|vencid|expirad/, 'El banco dice que la tarjeta está vencida o que la fecha no coincide. Revisa mes y año, o usa otra tarjeta.'],
+    [/insufficient|fondos|saldo|over.?limit|exceeds|l[ií]mite/, 'La tarjeta no tiene saldo suficiente o llegó a su límite. Prueba con otra.'],
+    [/cvv|cvc|cv2|security code|c[oó]digo de seguridad/, 'El código de seguridad (CVV) no coincide. Revísalo e intenta de nuevo.'],
+    [/invalid card|card number|n[uú]mero de tarjeta|no such (card|issuer)/, 'El número de tarjeta no es correcto. Revísalo e intenta de nuevo.'],
+    [/3d|authentica|autentic|verif/, 'No se completó la verificación de tu banco. Intenta de nuevo y aprueba el pago cuando te lo pida.'],
+    [/lost|stolen|pick.?up|restricted|blocked|not permitted|not allowed|bloquead|robad|perdid/, 'Tu banco no permite este pago con esa tarjeta. Llámalo o usa otra.'],
+    [/cancel/, 'Cancelaste el pago.'], [/time.?out|expir[oó] la sesi|unavailable|system|issuer.*(down|inop)/, 'El banco no respondió a tiempo. Espera un minuto e intenta de nuevo.'],
+    [/declin|do not hono|denied|rechaz|deneg|refused/, 'El banco no aprobó el pago. Usa otra tarjeta o llama a tu banco.']].find(([re]) => re.test(t));
+  return es ? es[1] : 'El banco no aprobó el pago. Usa otra tarjeta o llama a tu banco.';
+}
 let cargando = null;
 function cargarSDK() {
   if (window.Tilopay?.Init) return Promise.resolve(window.Tilopay);

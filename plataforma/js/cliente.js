@@ -766,10 +766,11 @@ export function render(el, [slug]) {
   const promoQ = qs.get('promo'); if (promoQ && S.promo(promoQ)?.tid === tid) setTimeout(() => comprar(promoQ), 500);
   /* regreso de la pasarela: si el pago no pasó, lo decimos claro y se puede reintentar ahí mismo */
   const cita = qs.get('cita'); const bq = cita ? S.bookings(tid).find(x => x.codigo === cita) : null;
+  if (qs.get('pago') === 'revisar') sheet(`<div class="c"><h3 style="margin:8px 0 4px">Estamos confirmando tu pago</h3><p class="sm mut" style="margin:0">Tu banco lo aprobó y falta que quede registrado en tu cita. <b>No pagues otra vez.</b> Lo revisamos solos en unos minutos; si no cambia, escríbele al negocio con tu código ${esc(qs.get('cita') || '')}.</p></div><button class="btn w" id="pr-x" style="margin-top:16px">Entendido</button>`), $('#pr-x').onclick = () => closeSheet();
   if (qs.get('pago') === 'no' && bq && PG.abonoReal(T())) {
     const falta = Number(bq.pago?.deposito || 0) - Number(bq.pago?.pagado || 0); const motivo = (qs.get('motivo') || '').slice(0, 140);
     sheet(`<div class="c"><div class="ico" style="margin:0 auto;width:56px;height:56px;border-radius:18px;background:rgba(229,72,77,.12);color:#C2363B;border:0">${ic('x', 26)}</div>
-      <h3 style="margin:12px 0 4px">Tu abono no se completó</h3><p class="sm mut" style="margin:0">${motivo ? esc(motivo) : 'El banco no aprobó el pago.'} No se te cobró nada.</p>
+      <h3 style="margin:12px 0 4px">Tu abono no se completó</h3><p class="sm mut" style="margin:0">${esc(CK.motivoBanco(motivo))} No se te cobró nada.</p>
       ${bq.estado === 'pendiente' ? '<p class="xs mut" style="margin-top:8px">Tu hora queda apartada unos minutos mientras pagas.</p>' : ''}</div>
       <button class="btn w" id="ab-re" style="margin-top:16px">${ic('lock', 16)} Intentar de nuevo · ${S.money(falta)}</button><button class="btn ghost w" id="ab-ver" style="margin-top:8px">Ver mi cita</button>`);
     $('#ab-ver').onclick = () => { closeSheet(); verPase(bq.id); };

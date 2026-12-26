@@ -43,10 +43,12 @@ export function cuerpoPago({ key, monto, orden, retorno, webhook, cliente = {}, 
   return c;
 }
 
-/** Lee la respuesta de consult: aprobada solo si code === "1" y es la orden pedida. */
+/** En producción Tilopay devuelve la orden con un código delante («PFC033720-ab-…»); en modo prueba, tal cual. Nuestras órdenes son únicas y largas. */
+export const mismaOrden = (suya, orden) => { const o = String(orden || ''), s = String(suya || ''); return o.length > 0 && (s === o || (o.length >= 12 && /^[A-Za-z0-9]{1,20}-$/.test(s.slice(0, -o.length)) && s.endsWith(o))); };
+/** Lee la respuesta de consult: aprobada solo si code === "1" y es la orden pedida. Si hubo varios intentos con la misma orden, manda el aprobado. */
 export function leerConsulta(j, orden) {
   const lista = Array.isArray(j?.response) ? j.response : [];
-  const op = lista.find(x => String(x.orderNumber) === String(orden));
+  const suyas = lista.filter(x => mismaOrden(x.orderNumber, orden)), op = suyas.find(x => String(x.code) === '1') || suyas[0];
   if (!op) return { aprobada: false, monto: 0, orden };
   return { aprobada: String(op.code) === '1', monto: Number(op.amount || 0), orden, id: String(op.id_tilopay || op.id || ''), auth: op.auth || '', ultimos: op.last || '', entorno: op.environment || '', moneda: op.currency || 'USD',
     capturada: op.capture == null ? null : /^capt/i.test(String(op.capture)) };

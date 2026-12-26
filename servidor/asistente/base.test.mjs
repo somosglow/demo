@@ -216,3 +216,22 @@ test('pedir un negocio: junta los nombres iguales, no acepta links y no guarda q
   assert.equal(e[0][0], e[1][0]); assert.deepEqual(n[0][1], ['n']); assert.ok(!('tel' in e[0][1])); assert.ok(!/[<>]/.test(e[0][1].nombre));
   for (const x of ['', 'ab', 'http://malo.com', '///']) assert.equal((await pedir({}, { nombre: x }, { db })).ok, false);
 });
+
+test('abono en producción: la orden vuelve con un código delante, se registra una vez y un pago tarde recupera la hora', async () => {
+  const TPM = await import('./tilopay.js'); const O = 'ab-b6y7a49b69-my45z59c';
+  assert.ok(TPM.mismaOrden('PFC033720-' + O, O)); assert.ok(TPM.mismaOrden(O, O)); assert.ok(!TPM.mismaOrden('PFC033720-x' + O, O)); assert.ok(!TPM.mismaOrden('PFC-59c', '59c')); assert.ok(!TPM.mismaOrden('', ''));
+  assert.equal(TPM.leerConsulta({ response: [{ orderNumber: 'PFC1-' + O, code: '54', amount: '1.00' }, { orderNumber: 'PFC1-' + O, code: '1', amount: '1.00' }] }, O).aprobada, true, 'manda el intento aprobado');
+  const cita = x => ({ estado: 'pendiente', inicio: '2099-01-05T09:30', dur: 30, staffId: 'm1', total: 12, codigo: 'SN-1', pago: { deposito: 1, pagado: 0, pendiente: true, orden: O, via: 'tilopay', previas: [{ orden: 'ab-b6y7a49b69-vencida1' }] }, ...x });
+  const prod = (url, o) => { if (/login/i.test(url)) return new Response(JSON.stringify({ access_token: 't' })); const b = JSON.parse(o.body || '{}'); return new Response(JSON.stringify({ type: '200', response: b.orderNumber === O ? [{ orderNumber: 'PFC033720-' + O, code: '1', amount: '1.00', currency: 'USD', environment: 'Production', capture: 'Capture', id_tilopay: 9 }] : [{ orderNumber: 'PFC033720-' + b.orderNumber, code: '54', amount: '1.00' }] })); };
+  const mapa = (c, mas = {}) => ({ 'negocios/ppp': { id: 'ppp', slug: 'ppp', nombre: 'P' }, 'negocios/ppp/privado/pagos': { key: 'k', apiuser: 'u', password: 'p' }, 'negocios/ppp/bookings/bb1': c, 'negocios/ppp/ocupado/bb1': { staffId: 'm1', inicio: c.inicio, dur: 30, estado: c.estado }, ...mas });
+  const PG = await fresco('./pagos.js'), aDonde = async r => r.headers.get('location') || await r.text(), va = (d = '') => PG.retorno(new Request('https://w/pagos/retorno?t=abono&tid=ppp&bid=bb1' + d), env(), {});
+  let w = mundo(mapa(cita()), { tilopay: prod });
+  try { let r = await va(); assert.match(await aDonde(r), /pago=ok/); let b = w.m.get('negocios/ppp/bookings/bb1'); assert.equal(b.estado, 'confirmada'); assert.equal(b.pago.pagado, 1); await va(); assert.equal(w.m.get('negocios/ppp/bookings/bb1').pago.pagado, 1, 'recargar no suma dos veces'); } finally { w.fin(); }
+  w = mundo(mapa(cita(), { 'porpagar/ppp_bb1': { tid: 'ppp', bid: 'bb1', vence: Date.now() - 1 } }), { tilopay: prod });
+  try { assert.equal(await PG.liberarSinPagar(env()), 0); assert.equal(w.m.get('negocios/ppp/bookings/bb1').estado, 'confirmada', 'pagó y cerró la página'); assert.ok(!w.m.has('porpagar/ppp_bb1')); } finally { w.fin(); }
+  w = mundo(mapa(cita({ estado: 'cancelada', nota: 'Abono no pagado a tiempo' })), { tilopay: prod }); try { await va(); assert.equal(w.m.get('negocios/ppp/bookings/bb1').estado, 'confirmada', 'hora todavía libre'); } finally { w.fin(); }
+  w = mundo(mapa(cita({ estado: 'cancelada', nota: 'Abono no pagado a tiempo' }), { 'negocios/ppp/ocupado/z': { staffId: 'm1', inicio: '2099-01-05T09:30', dur: 30, estado: 'confirmada' } }), { tilopay: prod });
+  try { await va(); const b = w.m.get('negocios/ppp/bookings/bb1'); assert.equal(b.estado, 'cancelada', 'la hora ya es de otro'); assert.equal(b.pago.pagado, 1, 'pero el dinero queda anotado'); } finally { w.fin(); }
+  w = mundo(mapa(cita()), { tilopay: (u, o) => /login/i.test(u) ? new Response(JSON.stringify({ access_token: 't' })) : new Response(JSON.stringify({ response: [] })) });
+  try { assert.match(await aDonde(await va('&description=Transaction%20is%20approved')), /pago=revisar/, 'aprobado pero sin confirmar: nunca se le dice que no se cobró'); assert.match(await aDonde(await va('&description=Expired%20card')), /pago=no/); } finally { w.fin(); }
+});

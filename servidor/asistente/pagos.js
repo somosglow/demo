@@ -82,12 +82,16 @@ async function apartar(env, tid, b) {
   await DB.escribir(env, `porpagar/${tid}_${b.id}`, { tid, bid: b.id, vence: Date.now() + APARTADA_MIN * 60000 }, { soloSiNuevo: true }).catch(() => {});
 }
 /** Lo llama el Cron Trigger: cancela las que vencieron sin pago. */
+const NOTA_SIN_PAGAR = 'Abono no pagado a tiempo';
 export async function liberarSinPagar(env) {
   let n = 0;
   for (const x of (await DB.lista(env, 'porpagar')).filter(x => x.vence < Date.now()).slice(0, 5)) {
     const b = await DB.leer(env, `negocios/${x.tid}/bookings/${x.bid}`);
     if (b?.estado === 'pendiente' && b.pago?.pendiente && !(b.pago?.pagado > 0)) {
-      await DB.escribir(env, `negocios/${x.tid}/bookings/${x.bid}`, { estado: 'cancelada', nota: 'Abono no pagado a tiempo' });
+      /* antes de soltar la hora se le pregunta a Tilopay: pudo pagar y cerrar la página. Si no responde, se deja para la próxima vuelta (hasta 2 h). */
+      if (b.pago.orden && b.pago.via !== 'yappy') { const r = await (async () => { const [n, cred] = await Promise.all([DB.leer(env, `negocios/${x.tid}`), credNegocio(env, x.tid)]); return n && cred ? asentarAbono(env, { ...n, id: x.tid }, { ...b, id: x.bid }, cred) : 'no'; })().catch(e => (console.error('liberar', e.message), 'error'));
+        if (r === 'ok') { await DB.borrarDoc(env, `porpagar/${x.tid}_${x.bid}`); continue; } if (r === 'error' && Date.now() - x.vence < 2 * 3600e3) continue; }
+      await DB.escribir(env, `negocios/${x.tid}/bookings/${x.bid}`, { estado: 'cancelada', nota: NOTA_SIN_PAGAR });
       await DB.escribir(env, `negocios/${x.tid}/ocupado/${x.bid}`, { estado: 'cancelada' }); n++;
     }
     await DB.borrarDoc(env, `porpagar/${x.tid}_${x.bid}`);
@@ -344,6 +348,30 @@ export async function enlaceGlow(req, env, precios) {
   return json({ url: e.url });
 }
 
+/** Pregunta a Tilopay por las órdenes de una cita y, si alguna está pagada, la registra una sola vez y confirma la cita. Devuelve 'ok' o 'no'.
+    La usan el regreso del cliente y el repaso antes de soltar una hora sin pagar (por si cerró la página justo después de pagar). */
+export async function asentarAbono(env, n, b, cred) {
+  const tid = n.id, bid = b.id, esperado = Math.min(Number(b.pago?.deposito || 0), Number(b.total || 0)) - Number(b.pago?.pagado || 0);
+  let v = null, orden = ''; // la última orden y, si no está pagada, las anteriores (abrió el pago más de una vez)
+  for (const o of [b.pago.orden, ...(b.pago.previas || []).map(x => x.orden)].filter(Boolean)) { const x = await TP.asegurarCaptura(cred, await TP.consultar(cred, o)); if (!x.aprobada) continue;
+    if (await DB.leer(env, `procesados/${encodeURIComponent('tpa_' + o)}`)) { if (!(esperado >= 1)) return 'ok'; continue; } v = x; orden = o; break; } // ya registrada: recargó la página
+  if (!v || !montoCuadra(v.monto, Math.max(0, esperado))) return 'no';
+  if (await DB.yaProcesado(env, 'tpa_' + orden)) return 'ok';
+  /* pagó tarde y la hora ya se había soltado: se recupera si sigue libre; si no, queda el pago y el negocio lo ve */
+  let vuelve = b.estado === 'pendiente'; const tarde = b.estado === 'cancelada' && b.nota === NOTA_SIN_PAGAR;
+  if (tarde) { const min = h => +h.slice(11, 13) * 60 + +h.slice(14, 16), a = min(b.inicio), dia = b.inicio.slice(0, 10); vuelve = b.inicio > DB.ahoraPA() && !(await DB.rango(env, `negocios/${tid}`, 'ocupado', 'inicio', dia, dia + '~')).some(o => o.id !== bid && o.staffId === b.staffId && !['cancelada', 'no-show'].includes(o.estado) && min(o.inicio) < a + (b.dur || 30) && min(o.inicio) + (o.dur || 30) > a); }
+  const pago = { ...(b.pago || {}), pagado: Number(b.pago?.pagado || 0) + v.monto, metodo: 'Tilopay', idTilopay: v.id, pagadoEn: DB.ahoraPA(), enLinea: true, estadoEnLinea: 'pagado', pendiente: false, prueba: v.entorno === 'Test' };
+  await DB.escribir(env, `negocios/${tid}/bookings/${bid}`, { pago, ...(vuelve ? { estado: 'confirmada', ...(tarde ? { nota: '' } : {}) } : {}) });
+  if (vuelve) await DB.escribir(env, `negocios/${tid}/ocupado/${bid}`, { estado: 'confirmada' });
+  const c = b.cid ? await DB.leer(env, `negocios/${tid}/clients/${b.cid}`) : null; const ref = orden.replace(/\W/g, '').slice(-12), refPago = v.id || orden;
+  if (c?.tel && vuelve) await DB.escribir(env, `negocios/${tid}/outbox/o${ref}`, { tid, bid, ...avisoAbono(n, b, c, v.monto, refPago) });
+  await DB.escribir(env, `negocios/${tid}/outbox/p${ref}`, { tid, bid, canal: 'Panel', para: 'dueno', tipo: 'Abono en línea', estado: 'entregado', fecha: DB.ahoraPA(), texto: `💳 ${c?.nombre || 'Un cliente'} abonó $${dinero(v.monto)} en línea para su cita ${b.codigo}.${v.entorno === 'Test' ? ' (pago de prueba)' : ''}${tarde && !vuelve ? ' OJO: pagó tarde y su hora ya no está libre. Escríbele para darle otra.' : ''}` });
+  await Promise.all([ // comprobantes por correo (si hay correo y el servicio está activo)
+    c?.email ? CO.enviar(env, { para: c.email, ...CO.abonoCliente(n, b, v.monto, refPago) }) : null,
+    COS.pagado(env, n, { ...b, pago }, v.monto, refPago),
+  ].filter(Boolean)).catch(e => console.error('correo', e.message));
+  return 'ok';
+}
 /** GET /pagos/retorno: Tilopay devuelve al cliente aquí. Consultamos en Tilopay la orden que NOSOTROS guardamos y volvemos a la app. */
 export async function retorno(req, env, { registrarGlow, esperadoGlow }) {
   const q = new URL(req.url).searchParams; const t = q.get('t'); const tid = q.get('tid') || '';
@@ -353,23 +381,10 @@ export async function retorno(req, env, { registrarGlow, esperadoGlow }) {
   if (t === 'abono') {
     const bid = q.get('bid') || ''; const b = /^[\w-]{3,40}$/.test(bid) ? await DB.leer(env, `negocios/${tid}/bookings/${bid}`) : null; const cred = await credNegocio(env, tid);
     if (!b || !cred || !b.pago?.orden) return volver('pago=no');
-    const esperado = Math.min(Number(b.pago?.deposito || 0), Number(b.total || 0)) - Number(b.pago?.pagado || 0);
-    let v = null, orden = b.pago.orden; // la última orden y, si no está pagada, las anteriores (abrió el pago dos veces)
-    for (const o of [b.pago.orden, ...(b.pago.previas || []).map(x => x.orden)]) { const x = await TP.asegurarCaptura(cred, await TP.consultar(cred, o)); v ||= x; if (x.aprobada && !(await DB.leer(env, `procesados/${encodeURIComponent('tpa_' + o)}`) && esperado >= 1)) { v = x; orden = o; break; } }
+    const r = await asentarAbono(env, n, b, cred);
+    if (r === 'ok') return volver(`cita=${b.codigo}&pago=ok`);
     const motivo = encodeURIComponent(String(q.get('description') || '').replace(/[<>]/g, '').slice(0, 140)); // lo que dijo Tilopay o el banco
-    if (!v.aprobada || !montoCuadra(v.monto, Math.max(0, esperado))) return volver(`cita=${b.codigo}&pago=no${motivo ? '&motivo=' + motivo : ''}`);
-    if (await DB.yaProcesado(env, 'tpa_' + orden)) return volver(`cita=${b.codigo}&pago=ok`); // ya se registró (recargó la página)
-    const pago = { ...(b.pago || {}), pagado: Number(b.pago?.pagado || 0) + v.monto, metodo: 'Tilopay', idTilopay: v.id, pagadoEn: DB.ahoraPA(), enLinea: true, prueba: v.entorno === 'Test' };
-    await DB.escribir(env, `negocios/${tid}/bookings/${bid}`, { pago, ...(b.estado === 'pendiente' ? { estado: 'confirmada' } : {}) });
-    const c = b.cid ? await DB.leer(env, `negocios/${tid}/clients/${b.cid}`) : null; const ref = b.pago.orden.replace(/\W/g, '').slice(-12);
-    if (c?.tel) await DB.escribir(env, `negocios/${tid}/outbox/o${ref}`, { tid, bid, ...avisoAbono(n, b, c, v.monto, v.id || b.pago.orden) });
-    await DB.escribir(env, `negocios/${tid}/outbox/p${ref}`, { tid, bid, canal: 'Panel', para: 'dueno', tipo: 'Abono en línea', estado: 'entregado', fecha: DB.ahoraPA(), texto: `💳 ${c?.nombre || 'Un cliente'} abonó $${dinero(v.monto)} en línea para su cita ${b.codigo}.${v.entorno === 'Test' ? ' (pago de prueba)' : ''}` });
-    const refPago = v.id || b.pago.orden;
-    await Promise.all([ // comprobantes por correo (si hay correo y el servicio está activo)
-      c?.email ? CO.enviar(env, { para: c.email, ...CO.abonoCliente(n, b, v.monto, refPago) }) : null,
-      COS.pagado(env, n, { ...b, pago }, v.monto, refPago),
-    ].filter(Boolean)).catch(e => console.error('correo', e.message));
-    return volver(`cita=${b.codigo}&pago=ok`);
+    return volver(`cita=${b.codigo}&pago=${/approv|aprobad/i.test(q.get('description') || '') ? 'revisar' : 'no'}${motivo ? '&motivo=' + motivo : ''}`);
   }
   if (t === 'glow') {
     const todas = await DB.leer(env, `negocios/${tid}/privado/cobroPendiente`); const cred = credGlow(env);
