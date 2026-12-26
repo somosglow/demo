@@ -7,5 +7,11 @@
   <url><loc>https://somosglowapp.com/king-via/</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://somosglowapp.com/wanda-coronado/</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://somosglowapp.com/wanda-vistaalegre/</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://somosglowapp.com/directorio/</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://somosglowapp.com/directorio/coronado/</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://somosglowapp.com/directorio/negocio/king-coronado/</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://somosglowapp.com/directorio/negocio/king-via/</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://somosglowapp.com/directorio/negocio/wanda-coronado/</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://somosglowapp.com/directorio/negocio/wanda-vistaalegre/</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://somosglowapp.com/presentacion/</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
 </urlset>
