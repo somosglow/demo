@@ -495,6 +495,12 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
       await panel(p, 'ajustes'); if (await p.locator('#a-czf').count()) { await p.locator('#a-czf').scrollIntoViewIfNeeded(); await p.locator('#a-czf').fill('2099-12-31'); await p.locator('#a-czh').selectOption('16:00'); if (process.env.FOTO) await p.screenshot({ path: '/tmp/v28b.png' }); await tocar(p, '[data-a=addcz]'); }
       prueba('el dueño agrega un cierre temprano', (await S(p, S => S.tenant('barberia-ejemplo').temprano)).some(x => x.hasta === '16:00' && x.fecha === '2099-12-31'));
       prueba('28 sin errores', !p.errs.length, p.errs.join(' · ')); }
+    console.log('29. Pago real: solo lo que está activo (Tilopay en producción, 26 dic)');
+    { const p = await nueva(br, true); await p.goto(B + '?nube=0#/s/barberia-ejemplo'); await esperar(p, 900);
+      const ver = async o => { await p.evaluate(async o => { const U = await import(new URL('js/ui.js', location.href.split(/[?#]/)[0]).href); U.closeSheet(); await new Promise(r => setTimeout(r, 400)); U.pagoSheet({ monto: 1, a: 'GLOW APP', concepto: 'Prueba', enLinea: async () => {}, ...o, yappyReal: o.y ? () => {} : null }); }, o); await esperar(p, 500); return p.locator('.sheet').last().innerText(); };
+      const a = await ver({ metodos: ['Tarjeta', 'ACH'], guardar: true }); prueba('link de pago: va directo a la tarjeta, sin ACH sin cuenta ni Amex', /Pago seguro/.test(a) && !/ACH|Amex|Otro método|Yappy/.test(a), a);
+      const b = await ver({ metodos: ['Tarjeta', 'Yappy', 'ACH'], y: 1 }); prueba('con Yappy real salen los dos', /Yappy/.test(b) && /Visa o Mastercard/.test(b) && !/ACH/.test(b), b);
+      prueba('29 sin errores', !p.errs.length, p.errs.join(' · ')); }
   } finally { await br.close(); srv.kill(); }
   console.log(`\n${ok} bien · ${mal} mal`); process.exit(mal ? 1 : 0);
 })();
