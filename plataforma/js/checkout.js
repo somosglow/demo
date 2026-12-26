@@ -4,7 +4,8 @@
    donde el servidor consulta la orden en Tilopay antes de registrar nada.
    Si el SDK no carga (red, bloqueador), seguimos con la página de pago de Tilopay como respaldo. */
 import * as PG from './pagos.js';
-import { $, $$, esc, ic, sheet, closeSheet, toast } from './ui.js';
+import { VERSION as TERMINOS } from './terminos.js';
+import { $, $$, esc, ic, sheet, closeSheet, toast, casillaAcepto } from './ui.js';
 
 const SDK = 'https://app.tilopay.com/sdk/v2/sdk_tpay.min.js';
 /* 26 dic 2026, primer cobro en producción: con tarjetas reales el SDK carga piezas de otros sitios para cifrar (TokenEx) y para la verificación del
@@ -67,8 +68,8 @@ async function enTilopay({ cab, m, respaldo, alCancelar, suscripcion, nota }) {
     try { await PG.irAPagar(respaldo.ruta, respaldo.datos); } catch (e) { PG.reportar('tilopay-abrir', e); closeSheet(); throw e; }
   };
   if (!nota) return ir();
-  sheet(`${cab}<p class="sm mut" style="margin:16px 0;line-height:1.5">${esc(nota)}</p><button class="btn w" id="tp-ir">${ic('lock', 16)} ${suscripcion ? 'Aceptar y continuar' : `Pagar ${m}`}</button><p class="xs dim c" style="margin-top:10px">Pagas con Visa o Mastercard en la página segura de Tilopay.</p>`, { onClose: () => { if (!yendo && alCancelar) alCancelar(); } });
-  $('#tp-ir').onclick = () => ir().catch(e => { toast(e.message, 'x'); alCancelar && alCancelar(); });
+  sheet(`${cab}<p class="sm mut" style="margin:16px 0;line-height:1.5">${esc(nota)}</p>${casillaAcepto('tp-a', suscripcion ? ' y autorizo este cobro automático hasta que cancele.' : '.')}<button class="btn w" id="tp-ir" style="margin-top:14px">${ic('lock', 16)} ${suscripcion ? 'Aceptar y continuar' : `Pagar ${m}`}</button><p class="xs dim c" style="margin-top:10px">Pagas con Visa o Mastercard en la página segura de Tilopay.</p>`, { onClose: () => { if (!yendo && alCancelar) alCancelar(); } });
+  $('#tp-ir').onclick = () => { if (!$('#tp-a').checked) { $('#tp-a').focus(); return toast('Marca que aceptas los Términos para continuar', 'x'); } respaldo = { ...respaldo, datos: { ...respaldo.datos, acepto: { version: TERMINOS } } }; ir().catch(e => { toast(e.message, 'x'); alCancelar && alCancelar(); }); };
 }
 
 /**

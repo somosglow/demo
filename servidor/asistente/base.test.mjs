@@ -254,3 +254,13 @@ test('suscripción completa: guarda la tarjeta, cobra sola, manda comprobante; s
     w.m.set('negocios/sus1/privado/cobroPendiente', { orden: 'gl-sus1-segunda9', concepto: 'mensualidad', monto: 1, via: 'tilopay', guardar: true }); await vuelve(); assert.equal(doc().estado, 'activo'); assert.equal(doc().cobro.fallos, 0); assert.ok(doc().cobro.proximo > hoy);
   } finally { w.fin(); }
 });
+
+test('contrato: sin aceptar no se activa el cobro automático; al aceptar queda la prueba donde solo llega el servidor', async () => {
+  const E = env({ TILOPAY_KEY: 'k', TILOPAY_USER: 'u', TILOPAY_PASS: 'p' }), w = mundo({ 'negocios/con1': { id: 'con1', slug: 'con', nombre: 'Con', plan: 'Pro', cobro: { credito: 1 } } }, { tilopay: u => new Response(JSON.stringify(/login/i.test(u) ? { access_token: 't' } : { type: '100', url: 'https://t/x' })) });
+  try { const PG = await fresco('./pagos.js'), C = await fresco('./cobros.js'), pide = b => PG.enlaceGlow(new Request('https://w/cobros/enlace', { method: 'POST', body: JSON.stringify({ tid: 'con1', c: 'mensualidad', ...b }) }), E, C);
+    const no = await pide({ guardar: true }); assert.equal(no.status, 400); assert.match((await no.json()).error, /Acepta los Términos/); assert.equal((await pide({ guardar: true, acepto: { version: '<x>' } })).status, 400);
+    assert.equal((await pide({ guardar: true, acepto: { version: '2026-12d' } })).status, 200); const k = [...w.m.keys()].filter(x => x.startsWith('contratos/')); assert.equal(k.length, 1); const c = w.m.get(k[0]);
+    assert.equal(c.version, '2026-12d'); assert.equal(c.auto, true); assert.equal(c.mensual, 79); assert.equal(c.monto, 78); assert.equal(c.tid, 'con1'); assert.equal(w.m.get('negocios/con1/privado/cobroPendiente').acepto.version, '2026-12d');
+    const CO = await import('./correo.js'), h = CO.pagoGlow({ nombre: 'Con', plan: 'Pro', cobro: {} }, { concepto: 'mensualidad', monto: 78, metodo: 'Tilopay', fecha: '2026-12-26T05:00', id: 'pg1' }, c).html; assert.match(h, /Autorizaste el cobro automático de \$79\.00/); assert.match(h, /2026-12d/);
+  } finally { w.fin(); }
+});

@@ -109,7 +109,7 @@ export const pfConsultar = async (env, orden) => { const c = PF.credGlow(env); r
 /* ---------- Escritura en Firestore ---------- */
 const uid = p => p + Math.random().toString(36).slice(2, 10);
 const outbox = (env, ruta, m) => { const id = uid('o'); return DB.escribir(env, `${ruta}/${id}`, { ...m, id }); };
-export async function registrar(env, n, { concepto, monto, metodo, codOper, guardar, ultimos = '' }) {
+export async function registrar(env, n, { concepto, monto, metodo, codOper, guardar, ultimos = '', acepto = null }) {
   const hoy = DB.hoyPA(); const fecha = DB.ahoraPA();
   const p = { id: uid('pg'), tid: n.id, concepto, monto, metodo, nota: codOper ? `${metodo === 'Yappy' ? 'Yappy' : 'Tilopay'} ${codOper}` : '', fecha };
   let c = n.cobro || {};
@@ -120,7 +120,7 @@ export async function registrar(env, n, { concepto, monto, metodo, codOper, guar
   await DB.escribir(env, `negocios/glow/pagos/${p.id}`, p);
   await DB.escribir(env, `negocios/${n.id}`, { cobro: c, ...(n.estado === 'pausado' && concepto === 'mensualidad' ? { estado: 'activo' } : {}) });
   await VEN.pago(env, n, p);
-  await CO.enviar(env, { para: [await CO.delDueno(env, n), env.CORREO_GLOW].filter(Boolean), ...CO.pagoGlow({ ...n, cobro: c }, p) }).catch(e => console.error('correo', e.message));
+  await CO.enviar(env, { para: [await CO.delDueno(env, n), env.CORREO_GLOW].filter(Boolean), ...CO.pagoGlow({ ...n, cobro: c }, p, acepto) }).catch(e => console.error('correo', e.message));
   if (n.tel) await outbox(env, `negocios/${n.id}/outbox`, { tid: n.id, canal: 'WhatsApp', para: 'dueno', tipo: 'Comprobante Glow', tel: n.tel, texto: textoComprobante({ ...n, cobro: c }, p), estado: 'pendiente', fecha });
   return p;
 }
@@ -136,7 +136,7 @@ export async function aviso(req, env) {
   for (const o of PF.conPrevias(todas).filter(o => o.via !== 'yappy')) { const x = await pfConsultar(env, o.orden); if (x.aprobada && (TP.montoCuadra(x.monto, esperado(n, o.concepto)) || TP.montoCuadra(x.monto, o.monto))) { v = x; pend = o; break; } }
   if (!v) return new Response('no aprobada', { status: 402 });
   if (await DB.yaProcesado(env, 'tp_' + pend.orden)) return new Response('ok'); // el mismo pago dos veces no registra dos pagos
-  const p = await registrar(env, n, { concepto: pend.concepto, monto: v.monto, metodo: 'Tilopay', codOper: v.id || pend.orden, guardar: false }); // la tarjeta guardada (crd) solo llega con el regreso del cliente: ahí se activa el cobro automático
+  const p = await registrar(env, n, { concepto: pend.concepto, monto: v.monto, metodo: 'Tilopay', codOper: v.id || pend.orden, guardar: false, acepto: pend.acepto || null }); // la tarjeta guardada (crd) solo llega con el regreso del cliente: ahí se activa el cobro automático
   return new Response(JSON.stringify({ ok: true, pago: p.id }), { headers: { 'content-type': 'application/json' } });
 }
 
@@ -151,7 +151,7 @@ Entre más lo compartas, más citas te llegan solas. Si necesitas ayuda, respond
 • ${numeros.citas || 0} citas reservadas solas
 • ${numeros.app || 0} desde tu link, sin que tuvieras que contestar
 • ${numeros.abonos ? '$' + numeros.abonos.toFixed(2) + ' en abonos cobrados' : 'Recordatorios enviados antes de cada cita'}
-${n.cobro?.auto ? `Tu prueba termina en 3 días. Ese día se cobra tu primer mes ($${montoMensual(n)}) a tu tarjeta guardada. Si no quieres seguir, cancela antes en tu panel → Mi plan Glow y no se te cobra.` : `Tu prueba termina en 3 días. Para seguir sin interrupción, deja tu tarjeta en tu panel → Mi plan Glow ($${P}/mes, sin contrato).`}` };
+${n.cobro?.auto ? `Tu prueba termina en 3 días. Ese día se cobra tu primer mes ($${montoMensual(n)}) a tu tarjeta guardada. Si no quieres seguir, cancela antes en tu panel → Mi plan Glow y no se te cobra.` : `Tu prueba termina en 3 días. Para seguir sin interrupción, deja tu tarjeta en tu panel → Mi plan Glow ($${P}/mes, sin permanencia).`}` };
   if (faltan === 1) return { clave: 'p14', texto: `⏰ Tu prueba gratis de Glow termina mañana. ${n.cobro?.auto ? `Mañana se cobra tu primer mes ($${montoMensual(n)}) a tu tarjeta guardada; no tienes que hacer nada. Si no quieres seguir, cancela hoy en Mi plan Glow.` : `Deja tu tarjeta en tu panel → Mi plan Glow para que tus clientes sigan reservando sin parar.`}` };
   return null;
 }

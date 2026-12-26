@@ -3,7 +3,7 @@ import { setBrand } from './ui.js';
 
 /* Términos del servicio de Glow para los negocios (salones, barberías, spas, uñas).
    Si cambias el texto, sube VERSION: el registro guarda qué versión aceptó cada dueño. */
-export const VERSION = '2026-12b';
+export const VERSION = '2026-12d';
 
 export function render(el) {
   setBrand(null); document.title = 'Términos del servicio · Glow';
@@ -22,7 +22,8 @@ export function render(el) {
 
     <h3>3. Planes y pagos</h3>
     <p>Precios mensuales: Personal ${$$(p.Personal ?? 25)}, Básico ${$$(p['Básico'] ?? 49)}, Pro ${$$(p.Pro ?? 79)} y Business ${$$(p.Business ?? 119)}, más ITBMS cuando corresponda. La mensualidad se paga por adelantado y te enviamos tu factura. Los mensajes de WhatsApp y de campañas tienen un límite por plan; si lo pasas, el extra se suma a tu próxima mensualidad según los precios que ves en tu panel, en Mi plan Glow.</p>
-    <p>Si un pago se atrasa te avisamos. Con más de 10 días de atraso podemos pausar la reserva en línea hasta que te pongas al día. Si cambiamos los precios, te avisamos con al menos 30 días.</p>
+    <p><b>Cobro automático.</b> Si guardas tu tarjeta y lo aceptas al pagar, autorizas a Glow a cobrar tu mensualidad a esa tarjeta cada 30 días, hasta que canceles. Te avisamos por correo 3 días antes de cada cobro y te enviamos el comprobante. La tarjeta la guarda Tilopay, no Glow. Si el cobro es rechazado te enviamos un link para pagar y lo intentamos dos veces más, a los 3 y a los 5 días; si tampoco pasa, pausamos la reserva en línea hasta que pagues. Puedes apagar el cobro automático cuando quieras en Mi plan Glow.</p>
+    <p>Si pagas mes a mes sin cobro automático y te atrasas, te avisamos. Con más de 10 días de atraso podemos pausar la reserva en línea hasta que te pongas al día. Si cambiamos los precios, te avisamos con al menos 30 días.</p>
 
     <h3>4. Cancelar</h3>
     <p>Puedes cancelar cuando quieras escribiéndonos o desde tu panel. Sigues usando Glow hasta el final del mes que ya pagaste; no devolvemos meses parciales. Durante 90 días después puedes pedir tus datos (clientes, citas y ventas) en un archivo; luego se borran, salvo lo que la ley obligue a guardar.</p>
