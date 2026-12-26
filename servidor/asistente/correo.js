@@ -10,13 +10,13 @@ export const plata = n => '$' + Number(n || 0).toFixed(2);
 export const correoValido = c => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(c || ''));
 
 /** HTML del comprobante (simple, se ve bien en el celular). filas = [[etiqueta, valor], ...] */
-export function comprobanteHTML({ titulo, negocio, filas, pie = '' }) {
+export function comprobanteHTML({ titulo, negocio, filas, pie = '', nota = 'Pago procesado de forma segura por Tilopay · Glow', boton = '', link = '' }) {
   return `<!doctype html><html><body style="margin:0;background:#f6f4f0;font-family:Arial,Helvetica,sans-serif;color:#1d1b18">
 <div style="max-width:480px;margin:0 auto;padding:24px"><div style="background:#fff;border-radius:16px;padding:24px">
 <div style="font-size:13px;color:#7a746c">${esc(negocio)}</div><h1 style="font-size:22px;margin:6px 0 16px">${esc(titulo)}</h1>
 <table style="width:100%;border-collapse:collapse;font-size:15px">${filas.map(([k, v]) => `<tr><td style="padding:8px 0;color:#7a746c;border-top:1px solid #eee">${esc(k)}</td><td style="padding:8px 0;text-align:right;font-weight:bold;border-top:1px solid #eee">${esc(v)}</td></tr>`).join('')}</table>
-${pie ? `<p style="font-size:13px;color:#7a746c;margin-top:16px">${esc(pie)}</p>` : ''}</div>
-<p style="font-size:12px;color:#9a948c;text-align:center">Pago procesado de forma segura por Tilopay · Glow</p></div></body></html>`;
+${pie ? `<p style="font-size:13px;color:#7a746c;margin-top:16px">${esc(pie)}</p>` : ''}${link ? `<p style="margin:20px 0 0"><a href="${esc(link)}" style="display:inline-block;background:#FF7A59;color:#1d1b18;font-weight:bold;text-decoration:none;padding:13px 20px;border-radius:12px">${esc(boton)}</a></p>` : ''}</div>
+<p style="font-size:12px;color:#9a948c;text-align:center">${esc(nota)}</p></div></body></html>`;
 }
 
 /** Mensaje sencillo para el dueño de un negocio, con un botón. */
@@ -44,7 +44,5 @@ export async function enviar(env, { para, asunto, html }, fetcher = fetch) {
 
 export const abonoCliente = (n, b, monto, ref) => ({ asunto: `Comprobante de tu abono · ${n.nombre}`, html: comprobanteHTML({ titulo: 'Recibimos tu abono', negocio: n.nombre,
   filas: [['Monto', plata(monto)], ['Cita', `${b.inicio.slice(0, 10)} · ${b.inicio.slice(11, 16)}`], ['Código de cita', b.codigo || ''], ['Referencia', ref]], pie: 'El abono se descuenta del total de tu cita.' }) });
-export const abonoNegocio = (n, b, monto, ref, cliente) => ({ asunto: `Abono recibido: ${plata(monto)} · ${cliente || 'cliente'}`, html: comprobanteHTML({ titulo: 'Te llegó un abono en línea', negocio: n.nombre,
-  filas: [['Cliente', cliente || '—'], ['Monto', plata(monto)], ['Cita', `${b.inicio.slice(0, 10)} · ${b.inicio.slice(11, 16)}`], ['Código', b.codigo || ''], ['Referencia', ref]], pie: 'El dinero lo deposita Tilopay en tu cuenta según tu calendario de liquidación.' }) });
 export const pagoGlow = (n, p) => ({ asunto: `Comprobante Glow · ${p.concepto === 'instalacion' ? 'Instalación' : p.concepto === 'verificacion' ? 'Tarjeta verificada' : 'Mensualidad'} ${plata(p.monto)}`, html: comprobanteHTML({ titulo: 'Gracias por tu pago', negocio: 'GLOW APP',
   filas: [['Negocio', n.nombre], ['Concepto', p.concepto === 'instalacion' ? 'Instalación' : p.concepto === 'verificacion' ? 'Verificación de tarjeta (se descuenta de tu primer mes)' : 'Mensualidad plan ' + n.plan], ['Monto', plata(p.monto)], ['Método', p.metodo], ['Fecha', p.fecha.slice(0, 10)], ['N.º', p.id.toUpperCase()], ['Próximo cobro', n.cobro?.proximo || '—']] }) });

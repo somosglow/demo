@@ -8,6 +8,7 @@
    consultamos ESA orden en Tilopay; solo si está aprobada y el monto cuadra la registramos (una sola vez). */
 import * as DB from './db.js';
 import * as TP from './tilopay.js';
+import * as COS from './correos.js';
 import * as CO from './correo.js';
 import * as YP from './yappy.js';
 import * as WL from './wallet.js';
@@ -186,7 +187,7 @@ export async function yappyIpn(req, env) {
   const c = b.cid ? await DB.leer(env, `negocios/${tid}/clients/${b.cid}`) : null; const ref = q.orderId.slice(-12);
   if (c?.tel) await DB.escribir(env, `negocios/${tid}/outbox/y${ref}`, { tid, bid, ...avisoAbono(n, b, c, monto, pago.idYappy) });
   await DB.escribir(env, `negocios/${tid}/outbox/q${ref}`, { tid, bid, canal: 'Panel', para: 'dueno', tipo: 'Abono por Yappy', estado: 'entregado', fecha: DB.ahoraPA(), texto: `💙 ${c?.nombre || 'Un cliente'} abonó $${dinero(monto)} por Yappy para su cita ${b.codigo}. Ya está en tu Yappy Comercial.` });
-  await Promise.all([c?.email ? CO.enviar(env, { para: c.email, ...CO.abonoCliente(n, b, monto, q.orderId) }) : null, n.email ? CO.enviar(env, { para: n.email, ...CO.abonoNegocio(n, b, monto, q.orderId, c?.nombre) }) : null].filter(Boolean)).catch(e => console.error('correo', e.message));
+  await Promise.all([c?.email ? CO.enviar(env, { para: c.email, ...CO.abonoCliente(n, b, monto, q.orderId) }) : null, COS.pagado(env, n, { ...b, pago }, monto, q.orderId)].filter(Boolean)).catch(e => console.error('correo', e.message));
   return ok({ success: true, confirmation: q.orderId });
 }
 /** POST /pagos/yappy/regalo { tid, gid, regalo, tel }: tarjeta de regalo pagada con Yappy, directo al salón.
@@ -366,7 +367,7 @@ export async function retorno(req, env, { registrarGlow, esperadoGlow }) {
     const refPago = v.id || b.pago.orden;
     await Promise.all([ // comprobantes por correo (si hay correo y el servicio está activo)
       c?.email ? CO.enviar(env, { para: c.email, ...CO.abonoCliente(n, b, v.monto, refPago) }) : null,
-      n.email ? CO.enviar(env, { para: n.email, ...CO.abonoNegocio(n, b, v.monto, refPago, c?.nombre) }) : null,
+      COS.pagado(env, n, { ...b, pago }, v.monto, refPago),
     ].filter(Boolean)).catch(e => console.error('correo', e.message));
     return volver(`cita=${b.codigo}&pago=ok`);
   }

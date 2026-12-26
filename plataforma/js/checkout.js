@@ -4,9 +4,13 @@
    donde el servidor consulta la orden en Tilopay antes de registrar nada.
    Si el SDK no carga (red, bloqueador), seguimos con la página de pago de Tilopay como respaldo. */
 import * as PG from './pagos.js';
-import { $, $$, esc, ic, sheet, toast } from './ui.js';
+import { $, $$, esc, ic, sheet, closeSheet, toast } from './ui.js';
 
 const SDK = 'https://app.tilopay.com/sdk/v2/sdk_tpay.min.js';
+/* 26 dic 2026, primer cobro en producción: con tarjetas reales el SDK carga piezas de otros sitios para cifrar (TokenEx) y para la verificación del
+   banco (3DS) que la seguridad de esta página bloquea, y el pago moría sin llegar a Tilopay. En vez de abrir la seguridad, se paga en la página de
+   Tilopay, que trae todo eso, y el cliente vuelve solo a Glow. DENTRO = true vuelve a usar el formulario de Glow. */
+export const DENTRO = false;
 let cargando = null;
 function cargarSDK() {
   if (window.Tilopay?.Init) return Promise.resolve(window.Tilopay);
@@ -19,7 +23,7 @@ function cargarSDK() {
   });
 }
 /** Se llama al llegar a confirmar la cita: el SDK queda descargado antes de que el cliente toque pagar. */
-export const precargar = () => { cargarSDK().catch(() => {}); };
+export const precargar = () => { if (DENTRO) cargarSDK().catch(() => {}); };
 
 /** Pide al servidor los datos del pago (reintenta si la cita todavía no llegó a la nube). */
 async function pedir(datos, intentos = 5) {
@@ -39,6 +43,21 @@ async function pedir(datos, intentos = 5) {
 const luhn = n => { let s = 0; for (let i = 0; i < n.length; i++) { let d = +n[n.length - 1 - i]; if (i % 2) { d *= 2; if (d > 9) d -= 9; } s += d; } return n.length >= 13 && s % 10 === 0; };
 const MARCA = { visa: 'Visa', mastercard: 'Mastercard', amex: 'Amex', 'american express': 'Amex' };
 
+/** Lleva a la página segura de Tilopay. Si hay condiciones que leer (suscripción), primero se muestran y la persona decide continuar. */
+async function enTilopay({ cab, m, respaldo, alCancelar, suscripcion, nota }) {
+  let yendo = false;
+  const ir = async () => {
+    yendo = true;
+    sheet(`${cab}<div class="card flat c" style="margin-top:16px" role="status"><div class="b sm">Abriendo la página segura de Tilopay…</div><div class="xs mut" style="margin-top:4px">Ahí pones tu tarjeta. Al terminar vuelves solo a Glow; no cierres la página.</div><div class="cargando" style="margin:12px auto 0"></div></div>`);
+    /* si vuelve con «atrás», el celular muestra la página tal como quedó: se quita el aviso para que pueda seguir */
+    addEventListener('pageshow', ev => { if (ev.persisted) { closeSheet(); alCancelar && alCancelar(); } }, { once: true });
+    try { await PG.irAPagar(respaldo.ruta, respaldo.datos); } catch (e) { PG.reportar('tilopay-abrir', e); closeSheet(); throw e; }
+  };
+  if (!nota) return ir();
+  sheet(`${cab}<p class="sm mut" style="margin:16px 0;line-height:1.5">${esc(nota)}</p><button class="btn w" id="tp-ir">${ic('lock', 16)} ${suscripcion ? 'Aceptar y continuar' : `Pagar ${m}`}</button><p class="xs dim c" style="margin-top:10px">Pagas con Visa o Mastercard en la página segura de Tilopay.</p>`, { onClose: () => { if (!yendo && alCancelar) alCancelar(); } });
+  $('#tp-ir').onclick = () => ir().catch(e => { toast(e.message, 'x'); alCancelar && alCancelar(); });
+}
+
 /**
  * Abre el pago dentro de Glow.
  * @param {object} o  { datos: cuerpo para /pagos/sdk, respaldo: { ruta, datos } para la página de Tilopay, monto, a, concepto, alCancelar }
@@ -46,6 +65,7 @@ const MARCA = { visa: 'Visa', mastercard: 'Mastercard', amex: 'Amex', 'american 
 export async function pagarAqui({ datos, respaldo, monto, a, concepto, alCancelar, suscripcion = false, nota = '' }) {
   const m = '$' + Number(monto).toFixed(2).replace(/\.00$/, '');
   const cab = `<div class="c"><div class="xs mut">${esc(concepto)}</div><div style="font-size:40px;font-weight:800;letter-spacing:-.03em;margin:4px 0 2px">${m}</div><div class="xs mut">Para ${esc(a)}</div></div>`;
+  if (!DENTRO) return enTilopay({ cab, m, respaldo, alCancelar, suscripcion, nota });
   let cancelado = false;
   /* El SDK busca los campos al iniciar (Init): el formulario tiene que estar en pantalla ANTES de llamar a Init. */
   sheet(`${cab}<div id="tp-zona" style="margin-top:16px">

@@ -3,6 +3,7 @@
    encendido, Claude responde usando herramientas que leen y escriben la agenda real → contestamos por el mismo canal. */
 import { PISTA_VOZ, escuchar } from './voz.js';
 import * as AVI from './avisos.js';
+import * as COS from './correos.js';
 import * as DB from './db.js';
 import { enviarPendientes, permitido, estados } from './envios.js';
 import * as COB from './cobros.js';
@@ -124,6 +125,7 @@ export default {
     ctx.waitUntil(SAL.latido(env, 'cron').then(() => generarRecordatorios(env)).then(() => SAL.latido(env, 'okRecordatorios')).catch(e => SAL.falla(env, 'recordatorios', e)).then(() => enviarPendientes(env)).then(() => SAL.latido(env, 'okEnvios')).catch(e => SAL.falla(env, 'envios', e)).then(() => campanas(env)).then(() => SAL.latido(env, 'okCampanas')).catch(e => SAL.falla(env, 'campanas', e)));
     // Cobro automático de mensualidades: una vez al día, 8:00 a. m. de Panamá (13:00 UTC).
     ctx.waitUntil(AVI.repasar(env).catch(e => console.error('avisos', e.message)));
+    ctx.waitUntil(COS.repasar(env).catch(e => console.error('correos', e.message)));
     ctx.waitUntil(PAG.liberarSinPagar(env).catch(e => console.error('liberar', e.message)));
     ctx.waitUntil(GLOW.repasar(env).catch(e => console.error('repaso', e.message)));
     ctx.waitUntil(GLOW.suscribir(env).catch(e => console.error('glow suscribir', e)));

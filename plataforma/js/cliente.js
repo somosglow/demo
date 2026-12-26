@@ -439,8 +439,8 @@ export function render(el, [slug]) {
     const dir = suc()?.dir || t.zona || ''; const mapa = b.domicilio ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.domicilio.direccion + ' ' + b.domicilio.zona + ' Panamá')}` : t.geo?.lat ? `https://www.google.com/maps/search/?api=1&query=${t.geo.lat},${t.geo.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.nombre + ' ' + dir)}`;
     const accion = (k, icono, txt, extra = '') => `<button class="btn ghost sm" data-a="${k}" ${extra} style="flex-direction:column;gap:4px;padding:12px 4px;height:auto;border-radius:16px;white-space:nowrap">${ic(icono, 18)}<span class="xs">${txt}</span></button>`;
     shell(`<section class="c" style="padding-top:22px">
-      <div class="ico in" style="margin:0 auto;width:72px;height:72px;border-radius:24px;background:var(--grad);color:var(--ink);border:0;box-shadow:0 20px 50px -16px var(--brand)">${ic('check', 36)}</div>
-      <h1 class="in2" style="font-size:32px;margin-top:14px">¡Listo, ${esc(c.nombre.split(' ')[0])}!</h1>
+      <div class="ico in" style="margin:0 auto;width:72px;height:72px;border-radius:24px;background:var(--grad);color:var(--ink);border:0;box-shadow:0 20px 50px -16px var(--brand)">${ic(debeAbono(b) ? 'lock' : 'check', 36)}</div>
+      <h1 class="in2" style="font-size:32px;margin-top:14px">${debeAbono(b) ? 'Falta tu abono' : `¡Listo, ${esc(c.nombre.split(' ')[0])}!`}</h1>
       <p class="mut in2" style="margin:4px auto 0;max-width:340px">${pend ? 'Tu hora quedó apartada. Paga el abono para confirmarla.' : 'Tu cita quedó confirmada. ' + pw('Te recordamos por WhatsApp antes de tu cita.', 'Guárdala en tu calendario para que no se te pase.')}</p>
       ${b.domicilio ? `<div class="pill in2" style="margin-top:10px">A domicilio · ${esc(b.domicilio.direccion)}</div>` : ''}
       ${b.pago?.pagado ? `<div class="pill ok in2" style="margin-top:10px">${ic('lock', 14)} Abonaste ${S.money(b.pago.pagado)} con ${esc(b.pago.metodo)} · se descuenta de tu total</div>` : ''}
@@ -456,17 +456,20 @@ export function render(el, [slug]) {
       </div>
       ${b.bienvenida || !S.daSellos(t) ? '' : `<div class="in4" style="margin-top:18px">${tarjetaFid(t, { nombre: c.nombre, n: c.sellos || 0 })}<div id="ls-fid"></div></div>`}
       <button class="btn w in4" style="margin-top:16px" data-a="inicio">Volver al inicio</button>`, '', false);
-    scrollTo(0, 0); confetti([t.color2, t.color, '#0F1420']);
+    scrollTo(0, 0); if (debeAbono(b)) return; confetti([t.color2, t.color, '#0F1420']);
     /* Guardar en Google Wallet: el pase de la cita y la tarjeta de fidelidad (solo si Glow lo tiene activado) */
     botonGuardar($('#ls-wallet'), t, { bid: b.id }); botonGuardar($('#ls-fid'), t, { cid: c.id });
   }
+  /* cita con abono obligatorio sin pagar: la hora está apartada pero no confirmada, así que no se enseña un pase que parezca listo */
+  const debeAbono = b => b.estado === 'pendiente' && Number(b.pago?.deposito || 0) > Number(b.pago?.pagado || 0) && b.inicio > S.iso(new Date());
+  const pagarPendiente = async bid => { const b = S.booking(bid); try { await pagarAbono(b, Number(b.pago.deposito) - Number(b.pago.pagado || 0), 'Abono para separar tu cita', { alPagar: nb => listo(nb), alCancelar: () => listo(S.booking(bid)) }); } catch (e) { closeSheet(); toast(e.message, 'x'); listo(S.booking(bid)); } };
   function pase(b) {
     const t = T(); const m = S.member(b.staffId); const f = S.parse(b.inicio); const hoy = b.inicio.slice(0, 10) === S.ymd(new Date());
     return `<div class="pass tilt in3" style="margin-top:16px"><div class="hd pop"><div class="row sp"><span class="b">${esc(t.nombre)}</span><span class="pill">${esc(b.estado)}</span></div>
       <div style="font-size:24px;font-weight:700;margin-top:10px">${fechaL(f)}</div><div style="font-size:36px;font-weight:800;line-height:1.05">${h12(b.inicio.slice(11))}</div></div>
       <div class="cut"></div><div style="padding:16px" class="c"><div class="sm">${b.items.map(i => esc(S.service(i)?.nombre)).join(' + ')}${(b.extras || []).length ? ' + extras' : ''} · con ${esc(m?.nombre)}</div>
-      <div class="qr" style="margin:12px auto 6px;padding:8px;border:1px solid var(--line)">${qrSvg(location.href.split('#')[0] + '#/s/' + t.slug + '?cita=' + b.codigo, 150)}</div><div class="b" style="letter-spacing:.12em">${esc(b.codigo)}</div><div class="xs mut">Muestra este pase al llegar</div>
-      ${hoy && b.estado === 'confirmada' ? `<button class="btn w" style="margin-top:12px" data-a="llegue" data-b="${b.id}">${ic('check', 18)} Ya llegué</button>` : ''}</div></div>`;
+      ${debeAbono(b) ? `<div class="b" style="margin-top:14px;font-size:17px">Falta pagar tu abono de ${S.money(Number(b.pago.deposito) - Number(b.pago.pagado || 0))}</div><div class="xs mut" style="margin-top:4px">Tu cita todavía no está confirmada. Te guardamos la hora 30 minutos; tu pase con QR sale aquí al pagar.</div>${PG.abonoReal(t) || t.demo ? `<button class="btn w" style="margin-top:12px" data-a="pagarab" data-b="${b.id}">${ic('lock', 16)} Pagar ${S.money(Number(b.pago.deposito) - Number(b.pago.pagado || 0))} y confirmar</button>` : ''}</div></div>` : `<div class="qr" style="margin:12px auto 6px;padding:8px;border:1px solid var(--line)">${qrSvg(location.href.split('#')[0] + '#/s/' + t.slug + '?cita=' + b.codigo, 150)}</div><div class="b" style="letter-spacing:.12em">${esc(b.codigo)}</div><div class="xs mut">Muestra este pase al llegar</div>
+      ${hoy && b.estado === 'confirmada' ? `<button class="btn w" style="margin-top:12px" data-a="llegue" data-b="${b.id}">${ic('check', 18)} Ya llegué</button>` : ''}</div></div>`}`;
   }
 
   /* ================= CUENTA (opcional): Google rellena sus datos y guarda sus citas para cualquier teléfono ================= */
@@ -539,7 +542,7 @@ export function render(el, [slug]) {
     sheet(pase(b) + (puede ? `<div class="row" style="margin-top:14px"><button class="btn ghost g" id="ps-cam">${ic('edit', 16)} Cambiar hora</button><button class="btn danger g" id="ps-can">Cancelar cita</button></div>`
       : viva ? `<p class="xs mut c" style="margin-top:12px">Faltan menos de ${S.horasCambio(t)} h: para cambiarla o cancelarla escríbele al negocio${t.tel ? ` <a target="_blank" href="${wa(t.tel, `Hola ${t.nombre}, necesito cambiar mi cita de ${fechaL(S.parse(b.inicio))} a las ${h12(b.inicio.slice(11, 16))} (código ${b.codigo}).`)}">por WhatsApp</a>` : ''}.</p>`
       : b.estado === 'cancelada' ? `<button class="btn w" style="margin-top:14px" id="ps-otra">${ic('cal', 16)} Reservar otra hora</button>` : ''));
-    tilt(document.querySelector('.sheet')); const ll = $('.sheet [data-a=llegue]'); if (ll) ll.onclick = () => llegue(bid);
+    tilt(document.querySelector('.sheet')); const pa = $('.sheet [data-a=pagarab]'); if (pa) pa.onclick = () => pagarPendiente(bid); const ll = $('.sheet [data-a=llegue]'); if (ll) ll.onclick = () => llegue(bid);
     const cm = $('#ps-cam'), cn = $('#ps-can'), ot = $('#ps-otra'); if (cm) cm.onclick = () => cambiarHora(bid); if (ot) ot.onclick = () => { closeSheet(); inicio(); };
     if (cn) cn.onclick = async () => { if (!dosToques(cn, '¿Seguro? Toca otra vez')) return; cn.disabled = true; if (await cancelarMia(bid)) { closeSheet(); inicio(); } else cn.disabled = false; };
   }
@@ -734,6 +737,7 @@ export function render(el, [slug]) {
     if (k === 'mis') mis();
     if (k === 'pase' && exts.poner(a.dataset.b)) verPase(a.dataset.b);
     if (k === 'llegue') llegue(a.dataset.b);
+    if (k === 'pagarab') pagarPendiente(a.dataset.b);
     if (k === 'ics') { const b = S.booking(a.dataset.b); ics({ titulo: `${T().nombre}: ${b.items.map(i => S.service(i).nombre).join(' + ')}`, inicio: S.parse(b.inicio), dur: b.dur, lugar: suc()?.dir || T().zona }); }
     if (k === 'inicio') { Object.assign(st, { items: [], extras: [], staffId: null, fecha: null, hora: null, diseno: '', ref: {} }); inicio(); }
     if (k === 'scrollsvc') { $('#svcs')?.scrollIntoView({ behavior: 'smooth' }); toast('Elige uno o varios servicios', 'scissors'); }
