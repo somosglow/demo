@@ -24,6 +24,7 @@ export function render(el, [slug]) {
   /* regreso de Tilopay: el servidor ya verificó y registró el pago */
   const vuelta = new URLSearchParams(location.hash.split('?')[1] || '').get('pago');
   if (vuelta === 'ok') { confetti(); return caja(`<div class="card glass c in" style="margin-top:20px"><div class="ico" style="margin:0 auto;width:64px;height:64px;border-radius:22px;background:var(--grad);color:var(--ink);border:0">${ic('check', 30)}</div><h2 style="margin:14px 0 6px">¡Pago recibido!</h2><p class="mut sm">Gracias, ${esc(t.nombre)}. Te llega el comprobante por WhatsApp.</p>${S.tenant(slug).capacitacion ? '' : `<div class="card flat" style="margin-top:14px;text-align:left">${CAP.html(t.id)}</div>`}</div>`), el.querySelector('#cap') && CAP.bind(el, t.id); }
+  if (vuelta === 'revisar') return caja(`<div class="card glass c in" style="margin-top:20px"><h2 style="margin:4px 0 6px">Estamos confirmando tu pago</h2><p class="mut sm">Tu banco lo aprobó y falta que quede registrado. <b>No pagues otra vez.</b> Escríbenos por WhatsApp y lo revisamos contigo.</p></div>`);
   if (vuelta === 'no') setTimeout(() => import('./ui.js').then(u => u.toast('El pago no se completó. Puedes intentarlo de nuevo.', 'x')), 300);
   const pinta = () => {
     const tt = t.cobro ? S.tenant(slug) : { ...t, cobro: { inst: 'propia' } };

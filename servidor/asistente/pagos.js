@@ -391,10 +391,13 @@ export async function retorno(req, env, { registrarGlow, esperadoGlow }) {
     if (!todas?.orden || !cred) return volver('pago=no');
     let v = null, pend = null; // la última orden y, si no está pagada, las anteriores que quedaron abiertas
     for (const o of conPrevias(todas).filter(o => o.via !== 'yappy')) { const x = await TP.asegurarCaptura(cred, await TP.consultar(cred, o.orden)); if (x.aprobada && montoCuadra(x.monto, esperadoGlow(n, o.concepto) || o.monto) || x.aprobada && montoCuadra(x.monto, o.monto)) { v = x; pend = o; break; } }
-    if (!v) return volver('pago=no');
-    if (await DB.yaProcesado(env, 'tp_' + pend.orden)) return volver('pago=ok');
+    if (!v) return volver(/approv|aprobad/i.test(q.get('description') || '') ? 'pago=revisar' : 'pago=no');
     const crd = q.get('crd') || '';
-    if (pend.guardar && TP.tokenValido(crd)) await DB.escribir(env, `negocios/${tid}/privado/cobro`, { token: crd, ultimos: v.ultimos || '', desde: DB.ahoraPA() }); // tarjeta para la mensualidad: solo la lee el servidor
+    if (await DB.yaProcesado(env, 'tp_' + pend.orden)) { /* el aviso de Tilopay llegó antes que el cliente: el pago ya está, falta la tarjeta (una sola vez por orden) */
+      if (pend.guardar && TP.tokenValido(crd) && (await DB.leer(env, `negocios/${tid}/privado/cobro`))?.orden !== pend.orden) { await DB.escribir(env, `negocios/${tid}/privado/cobro`, { token: crd, ultimos: v.ultimos || '', orden: pend.orden, desde: DB.ahoraPA() });
+        await DB.escribir(env, `negocios/${tid}`, { cobro: { ...(n.cobro || {}), auto: true, cancelada: null, token: 'tilopay', tarjeta: v.ultimos ? 'Tarjeta •••• ' + String(v.ultimos).slice(-4) : 'Tarjeta guardada' } }); }
+      return volver('pago=ok'); }
+    if (pend.guardar && TP.tokenValido(crd)) await DB.escribir(env, `negocios/${tid}/privado/cobro`, { token: crd, ultimos: v.ultimos || '', orden: pend.orden, desde: DB.ahoraPA() }); // tarjeta para la mensualidad: solo la lee el servidor
     if (pend.guardar && !TP.tokenValido(crd)) { // se suscribió pero Tilopay no devolvió la tarjeta: avisar a Glow para revisarlo (el cobro de cada mes no correría solo)
       console.warn('suscripcion sin crd', tid, [...q.keys()].join(','));
       await DB.escribir(env, `negocios/glow/outbox/o${Date.now().toString(36)}`, { id: `o${Date.now().toString(36)}`, canal: 'Panel', estado: 'entregado', tipo: 'Revisar suscripción', texto: `${n.nombre} pagó su suscripción, pero Tilopay no devolvió la tarjeta guardada. Su próximo mes no se cobraría solo: revisar.`, fecha: DB.ahoraPA() }); }

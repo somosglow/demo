@@ -72,3 +72,10 @@ test('tarjeta para la prueba: $1 de verificación que se descuenta del primer me
   assert.equal(faltaTarjeta({ cobro: { requiereTarjeta: true, pagos: 1 } }), false);
   assert.equal(faltaTarjeta({ cobro: {} }), false);
 });
+test('mensualidad: aviso 3 días antes, link de pago sin sesión y sin doble cobro al volver de una pausa', async () => {
+  const C = await import('./cobros.js'); const n = { nombre: 'Uno', slug: 'uno', plan: 'Pro', cobro: { proximo: '2027-02-10', pagos: 2, auto: true, token: 'tilopay', tarjeta: 'Tarjeta •••• 1111' } };
+  assert.match(C.mensajeMensual(n, 3).texto, /El 10 de febrero se cobra \$79 a tu tarjeta •••• 1111/); assert.equal(C.mensajeMensual(n, 0), null); assert.equal(C.mensajeMensual({ ...n, cobro: { ...n.cobro, fallos: 1 } }, -3), null); assert.equal(C.mensajeMensual({ ...n, cobro: { ...n.cobro, cancelada: 'x' } }, 3), null);
+  const a = { ...n, cobro: { proximo: '2027-02-10', pagos: 1 } }; for (const d of [3, 0, -3, -7]) assert.match(C.mensajeMensual(a, d).link, /#\/pagar\/uno\?c=mensualidad$/); assert.equal(C.mensajeMensual(a, 1), null);
+  assert.match(C.textoFallo(n, 79, { pausar: false, cobro: { reintento: '2027-02-13' } }), /#\/pagar\/uno/); assert.match(C.textoFallo(n, 79, { pausar: true }), /#\/pagar\/uno/);
+  assert.equal(C.trasPago({ proximo: '2027-01-01', pagos: 1 }, '2027-02-20').proximo, '2027-03-22');
+});

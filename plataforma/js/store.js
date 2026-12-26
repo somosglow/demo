@@ -1256,6 +1256,7 @@ export function pagarComision(id, metodo = 'Transferencia') {
 const c0 = t => t.cobro?.pagos ? mensualidad(t) : primerMes(t);
 /** Recordatorios de cobro a los dueños y avisos a Glow. En la versión real corre cada día en el servidor. */
 export function procesarGlow() {
+  if (_nube.hook) return; /* negocios reales: cobra, recuerda y registra SOLO el servidor (cobros.js). Aquí se anotaría como pagado algo que nadie cobró. */
   enLote(() => db.tenants.filter(t => t.cobro && !t.demo).forEach(t => {
     const e = estadoCobro(t); const av = t.cobro.avisos || {}; const k = t.cobro.proximo;
     const aviso = (clave, texto, glow) => { if (av[clave] === k) return; msg(t.id, { canal: 'WhatsApp', para: 'dueno', tipo: 'Cobro Glow', tel: t.tel, texto }); if (glow) msgGlow('glow', { tipo: 'Cobro', texto: glow }); put('tenants', { id: t.id, cobro: { ...t.cobro, avisos: { ...av, [clave]: k } } }); };

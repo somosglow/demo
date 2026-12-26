@@ -235,3 +235,22 @@ test('abono en producción: la orden vuelve con un código delante, se registra 
   w = mundo(mapa(cita()), { tilopay: (u, o) => /login/i.test(u) ? new Response(JSON.stringify({ access_token: 't' })) : new Response(JSON.stringify({ response: [] })) });
   try { assert.match(await aDonde(await va('&description=Transaction%20is%20approved')), /pago=revisar/, 'aprobado pero sin confirmar: nunca se le dice que no se cobró'); assert.match(await aDonde(await va('&description=Expired%20card')), /pago=no/); } finally { w.fin(); }
 });
+
+test('suscripción completa: guarda la tarjeta, cobra sola, manda comprobante; si falla, correo con link; y al pagar por el link vuelve', async () => {
+  const hoy = DB.hoyPA(), correos = []; let pasa = true; const E = env({ TILOPAY_KEY: 'k', TILOPAY_USER: 'u', TILOPAY_PASS: 'p', RESEND_API_KEY: 'x', COBRO_REAL: '1' });
+  const w = mundo({ 'negocios/sus1': { id: 'sus1', slug: 'sus', nombre: 'Sus', plan: 'Básico', estado: 'activo', cobro: { precioEspecial: 1, proximo: '' } }, 'negocios/sus1/privado/acceso': { duenoCorreo: 'd@sus.com' }, 'negocios/sus1/privado/cobroPendiente': { orden: 'gl-sus1-abcdefgh', concepto: 'mensualidad', monto: 1, via: 'tilopay', guardar: true } },
+    { tilopay: (u, o) => { const J = x => new Response(JSON.stringify(x)); if (u.includes('resend')) { correos.push(JSON.parse(o.body)); return J({}); } if (/login/i.test(u)) return J({ access_token: 't' }); const b = JSON.parse(o.body || '{}');
+      if (/processRecurrentPayment/.test(u)) { assert.equal(b.card, '411111_TOKEN1111'); return J(pasa ? { response: '1' } : { response: '0', description: 'Do not honor' }); }
+      return J({ type: '200', response: [{ orderNumber: 'PFC033720-' + b.orderNumber, code: /^gl/.test(b.orderNumber) || pasa ? '1' : '05', amount: '1.00', last: '1111', capture: 'Capture', environment: 'Production', id_tilopay: 7 }] }); } });
+  const doc = () => w.m.get('negocios/sus1');
+  try { const PG = await fresco('./pagos.js'), C = await fresco('./cobros.js'); const vuelve = () => PG.retorno(new Request('https://w/pagos/retorno?t=glow&tid=sus1&code=1&crd=411111_TOKEN1111'), E, { registrarGlow: C.registrar, esperadoGlow: C.esperado });
+    assert.equal((await C.aviso(new Request('https://w/cobros/aviso?tid=sus1', { method: 'POST', body: '{}' }), E)).status, 200); assert.ok(!doc().cobro.auto, 'sin tarjeta guardada no promete cobro automático');
+    assert.match((await vuelve()).headers.get('location'), /pago=ok/); assert.equal(doc().cobro.pagos, 1); assert.equal(doc().cobro.auto, true); assert.equal(w.m.get('negocios/sus1/privado/cobro').token, '411111_TOKEN1111');
+    assert.ok(correos.some(c => c.to.includes('d@sus.com') && /Comprobante/.test(c.subject))); await vuelve(); assert.equal(doc().cobro.pagos, 1);
+    let atras = 0; const toca = () => { const f = new Date(Date.parse(hoy + 'T12:00Z') - atras++ * 864e5).toISOString().slice(0, 10); w.m.set('negocios/sus1', { ...doc(), cobro: { ...doc().cobro, proximo: f, ...(doc().cobro.reintento ? { reintento: f } : {}) } }); };
+    correos.length = 0; toca(hoy); await C.cobrosDelDia(E); assert.equal(doc().cobro.pagos, 2); assert.equal(correos.length, 1); assert.match(correos[0].subject, /Comprobante/); await C.cobrosDelDia(E); assert.equal(doc().cobro.pagos, 2, 'no cobra dos veces');
+    correos.length = 0; pasa = false; toca(hoy); await C.cobrosDelDia(E); assert.equal(doc().cobro.fallos, 1); assert.match(correos[0].subject, /No pudimos/); assert.match(correos[0].html, /#\/pagar\/sus\?c=mensualidad/); assert.doesNotMatch(correos[0].html.replace(/href="[^"]*"/g, ''), /https:/);
+    for (let i = 0; i < 2; i++) { toca(hoy); await C.cobrosDelDia(E); } assert.equal(doc().estado, 'pausado'); assert.match(correos.at(-1).html, /en pausa/);
+    w.m.set('negocios/sus1/privado/cobroPendiente', { orden: 'gl-sus1-segunda9', concepto: 'mensualidad', monto: 1, via: 'tilopay', guardar: true }); await vuelve(); assert.equal(doc().estado, 'activo'); assert.equal(doc().cobro.fallos, 0); assert.ok(doc().cobro.proximo > hoy);
+  } finally { w.fin(); }
+});

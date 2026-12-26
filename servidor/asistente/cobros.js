@@ -51,7 +51,8 @@ export function terminaSuscripcion(n, hoy) {
 /** Cambios al cobro después de un pago aprobado. La fecha sigue desde la fecha que tocaba, no desde hoy. */
 export function trasPago(c, hoy) {
   const base = c.proximo && c.proximo > hoy ? c.proximo : (c.proximo || hoy);
-  return { ...c, pagos: (c.pagos || 0) + 1, proximo: sumarDias(base, 30), fallos: 0, reintento: null, ultimoPago: hoy, credito: 0 };
+  let proximo = sumarDias(base, 30); if (proximo <= hoy) proximo = sumarDias(hoy, 30); // pagó tarde (estuvo en pausa): el mes corre desde hoy y no se cobra dos veces seguidas
+  return { ...c, pagos: (c.pagos || 0) + 1, proximo, fallos: 0, reintento: null, ultimoPago: hoy, credito: 0 };
 }
 /** Cambios después de un cobro rechazado: reintento o pausa al tercer fallo. */
 export function trasFallo(c, hoy) {
@@ -60,13 +61,34 @@ export function trasFallo(c, hoy) {
   return { cobro: { ...c, fallos, reintento: sumarDias(hoy, DIAS_REINTENTO[fallos - 1]) }, pausar: false, fallos };
 }
 const plata = n => '$' + Number(n).toFixed(2).replace(/\.00$/, '');
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const dia = f => `${+f.slice(8, 10)} de ${MESES[+f.slice(5, 7) - 1]}`;
+/** Link para pagar la mensualidad sin iniciar sesión: tarjeta nueva o la misma, y la app se activa al instante. */
+export const linkPago = n => `https://somosglowapp.com/plataforma/?nube=1#/pagar/${n.slug}?c=mensualidad`;
+/** Aviso de la mensualidad. faltan = días para la fecha de cobro (negativo = atraso). null = hoy no toca avisar. */
+export function mensajeMensual(n, faltan) {
+  const c = n.cobro || {}, m = plata(montoMensual(n)), f = c.proximo ? dia(c.proximo) : ''; if (!f || c.cancelada || c.fallos) return null; // con un cobro rechazado ya va su propio aviso
+  if (c.auto && c.token) return faltan === 3 ? { clave: 'd3', asunto: `El ${f} se cobra tu plan de Glow`, texto: `Hola, ${n.nombre}. El ${f} se cobra ${m} a tu ${(c.tarjeta || 'tarjeta guardada').replace(/^Tarjeta/, 'tarjeta')}. No tienes que hacer nada.\n\nSi cambiaste de tarjeta o quieres cancelar, entra antes a Mi plan Glow.`, boton: 'Ver mi plan', link: `https://somosglowapp.com/plataforma/?nube=1#/s/${n.slug}/panel/plan` } : null;
+  const t = { 3: ['d3', `Tu plan de Glow vence el ${f}`, `Tu mensualidad de ${m} vence el ${f}. Puedes pagarla desde ya con el botón, sin iniciar sesión.`], 0: ['d0', 'Hoy vence tu plan de Glow', `Hoy vence tu mensualidad de ${m}. Págala con el botón y sigues sin interrupción.`],
+    '-3': ['a3', 'Tu plan de Glow está vencido', `Tu mensualidad de ${m} venció el ${f}. Ponte al día para que tus clientes sigan reservando.`], '-7': ['a7', 'Tu mensualidad de Glow sigue pendiente', `Tu mensualidad de ${m} venció hace una semana. Si tuviste un problema para pagar, responde este correo y lo resolvemos.`] }[faltan];
+  return t ? { clave: t[0], asunto: t[1], texto: `Hola, ${n.nombre}. ${t[2]}\n\nSi guardas tu tarjeta al pagar, los próximos meses se cobran solos.`, boton: `Pagar ${m}`, link: linkPago(n) } : null;
+}
+async function avisosMes(env, negocios, hoy) {
+  for (const n of negocios.filter(x => !x.demo && x.cobro?.proximo && !faltaTarjeta(x) && x.estado !== 'pausado' && !(x.cobro.prueba && !x.cobro.pagos))) try { // en la prueba gratis avisan los mensajes de la prueba
+    const m = mensajeMensual(n, diasEntre(hoy, n.cobro.proximo)); if (!m || n.cobro.avisosMes?.[m.clave] === n.cobro.proximo) continue;
+    if (env.COBRO_REAL !== '1') { console.log(`[ensayo aviso] ${n.nombre}: ${m.asunto}`); continue; }
+    n.cobro = { ...n.cobro, avisosMes: { ...(n.cobro.avisosMes || {}), [m.clave]: n.cobro.proximo } }; await DB.escribir(env, `negocios/${n.id}`, { cobro: n.cobro }); // se anota antes: mejor perder uno que repetirlo
+    await CO.enviar(env, { para: await CO.delDueno(env, n), asunto: m.asunto, html: CO.avisoHTML({ titulo: m.asunto, texto: m.texto, boton: m.boton, link: m.link }) }).catch(e => console.error('correo', e.message));
+    if (n.tel) await outbox(env, `negocios/${n.id}/outbox`, { tid: n.id, canal: 'WhatsApp', para: 'dueno', tipo: 'Cobro Glow', tel: n.tel, texto: `${m.texto}\n${m.link}`, estado: 'pendiente', fecha: DB.ahoraPA() });
+  } catch (e) { console.error('aviso mes', n.id, e.message); }
+}
 export function textoComprobante(n, p) {
   return `✅ Comprobante de pago Glow\nNegocio: ${n.nombre}\nConcepto: ${nombreConcepto(p.concepto, n.plan)}\nMonto: ${plata(p.monto)}\nMétodo: ${p.metodo}\nFecha: ${p.fecha.slice(0, 10)}\nN.º ${p.id.toUpperCase()}\nPróximo cobro: ${n.cobro?.proximo || '-'}\n(Este comprobante no es una factura fiscal.)`;
 }
 export function textoFallo(n, monto, r) {
   return r.pausar
-    ? `⚠️ No pudimos cobrar la mensualidad de Glow (${plata(monto)}) por tercera vez. Tu app quedó en pausa: tus clientes no pueden reservar en línea. Tus datos están guardados. Paga desde tu panel (Mi plan Glow) y se activa al instante.`
-    : `⚠️ No pudimos cobrar la mensualidad de Glow (${plata(monto)}) a tu tarjeta. Lo intentamos de nuevo el ${r.cobro.reintento}. Si cambiaste de tarjeta, actualízala en tu panel, en Mi plan Glow.`;
+    ? `⚠️ No pudimos cobrar la mensualidad de Glow (${plata(monto)}) por tercera vez. Tu app quedó en pausa: tus clientes no pueden reservar en línea. Tus datos están guardados. Paga aquí y se activa al instante, sin iniciar sesión: ${linkPago(n)}`
+    : `⚠️ No pudimos cobrar la mensualidad de Glow (${plata(monto)}) a tu tarjeta. Lo intentamos de nuevo el ${r.cobro.reintento}. Si cambiaste de tarjeta o prefieres pagar ya, hazlo aquí: ${linkPago(n)}`;
 }
 
 /* ---------- Tilopay ---------- */
@@ -114,7 +136,7 @@ export async function aviso(req, env) {
   for (const o of PF.conPrevias(todas).filter(o => o.via !== 'yappy')) { const x = await pfConsultar(env, o.orden); if (x.aprobada && (TP.montoCuadra(x.monto, esperado(n, o.concepto)) || TP.montoCuadra(x.monto, o.monto))) { v = x; pend = o; break; } }
   if (!v) return new Response('no aprobada', { status: 402 });
   if (await DB.yaProcesado(env, 'tp_' + pend.orden)) return new Response('ok'); // el mismo pago dos veces no registra dos pagos
-  const p = await registrar(env, n, { concepto: pend.concepto, monto: v.monto, metodo: 'Tilopay', codOper: v.id || pend.orden, guardar: !!pend.guardar });
+  const p = await registrar(env, n, { concepto: pend.concepto, monto: v.monto, metodo: 'Tilopay', codOper: v.id || pend.orden, guardar: false }); // la tarjeta guardada (crd) solo llega con el regreso del cliente: ahí se activa el cobro automático
   return new Response(JSON.stringify({ ok: true, pago: p.id }), { headers: { 'content-type': 'application/json' } });
 }
 
@@ -166,6 +188,7 @@ export async function cobrosDelDia(env) {
   const hoy = DB.hoyPA(); const real = env.COBRO_REAL === '1'; const negocios = await DB.lista(env, 'negocios');
   const fallos = [];
   await avisosPrueba(env, negocios, hoy).catch(e => console.error('prueba', e.message));
+  await avisosMes(env, negocios, hoy).catch(e => console.error('avisos mes', e.message));
   // Suscripción cancelada: al terminar el mes pagado se pausa la reserva en línea (sin cobrar) y se le avisa al dueño una vez.
   for (const n of negocios.filter(x => terminaSuscripcion(x, hoy))) {
     if (!real) { console.log(`[ensayo] ${n.nombre}: terminaría su suscripción cancelada`); continue; }
@@ -186,7 +209,7 @@ export async function cobrosDelDia(env) {
     const f = trasFallo(n.cobro, hoy);
     await DB.escribir(env, `negocios/${n.id}`, { cobro: f.cobro, ...(f.pausar ? { estado: 'pausado' } : {}) });
     if (n.tel) await outbox(env, `negocios/${n.id}/outbox`, { tid: n.id, canal: 'WhatsApp', para: 'dueno', tipo: 'Cobro rechazado', tel: n.tel, texto: textoFallo(n, monto, f), estado: 'pendiente', fecha: DB.ahoraPA() });
-    await CO.enviar(env, { para: await CO.delDueno(env, n), asunto: 'No pudimos cobrar tu plan de Glow', html: CO.avisoHTML({ titulo: 'Tu tarjeta no pasó', texto: textoFallo(n, monto, f), boton: 'Revisar mi tarjeta', link: `https://somosglowapp.com/plataforma/?nube=1#/s/${n.slug}/panel/plan` }) }).catch(e => console.error('correo', e.message));
+    await CO.enviar(env, { para: await CO.delDueno(env, n), asunto: 'No pudimos cobrar tu plan de Glow', html: CO.avisoHTML({ titulo: f.pausar ? 'Tu app está en pausa' : 'Tu tarjeta no pasó', texto: textoFallo(n, monto, f).replace(/^⚠️ /, '').replace(/( hazlo aquí:| aquí y se activa al instante, sin iniciar sesión:) https:\S+/, (x, y) => /hazlo/.test(y) ? ' usa el botón. No tienes que iniciar sesión.' : ' con el botón y se activa al instante, sin iniciar sesión.'), boton: `Pagar ${plata(monto)} ahora`, link: linkPago(n) }) }).catch(e => console.error('correo', e.message));
     await outbox(env, 'negocios/glow/outbox', { canal: 'Panel', estado: 'entregado', tipo: 'Cobro rechazado', texto: `${n.nombre}: tarjeta rechazada (${r.mensaje}). Intento ${f.fallos}${f.pausar ? ' · cuenta en pausa' : ''}.`, fecha: DB.ahoraPA() });
     } catch (e) { console.error('cobro', n.id, e.message); fallos.push(`${n.nombre}: ${e.message}`); } // un negocio con problema no frena a los demás
   }
