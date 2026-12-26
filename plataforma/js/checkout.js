@@ -5,7 +5,7 @@
    Si el SDK no carga (red, bloqueador), seguimos con la página de pago de Tilopay como respaldo. */
 import * as PG from './pagos.js';
 import { VERSION as TERMINOS } from './terminos.js';
-import { $, $$, esc, ic, sheet, closeSheet, toast, casillaAcepto } from './ui.js';
+import { $, $$, esc, ic, sheet, closeSheet, toast, botonAcepta } from './ui.js';
 
 const SDK = 'https://app.tilopay.com/sdk/v2/sdk_tpay.min.js';
 /* 26 dic 2026, primer cobro en producción: con tarjetas reales el SDK carga piezas de otros sitios para cifrar (TokenEx) y para la verificación del
@@ -57,8 +57,8 @@ async function pedir(datos, intentos = 5) {
 const luhn = n => { let s = 0; for (let i = 0; i < n.length; i++) { let d = +n[n.length - 1 - i]; if (i % 2) { d *= 2; if (d > 9) d -= 9; } s += d; } return n.length >= 13 && s % 10 === 0; };
 const MARCA = { visa: 'Visa', mastercard: 'Mastercard', amex: 'Amex', 'american express': 'Amex' };
 
-/** Lleva a la página segura de Tilopay. Si hay condiciones que leer (suscripción), primero se muestran y la persona decide continuar. */
-async function enTilopay({ cab, m, respaldo, alCancelar, suscripcion, nota }) {
+/** Lleva a la página segura de Tilopay. `nota` = { txt, sub, auto }: el botón de un toque con lo que se acepta (suscripción). */
+async function enTilopay({ cab, respaldo, alCancelar, nota }) {
   let yendo = false;
   const ir = async () => {
     yendo = true;
@@ -68,18 +68,18 @@ async function enTilopay({ cab, m, respaldo, alCancelar, suscripcion, nota }) {
     try { await PG.irAPagar(respaldo.ruta, respaldo.datos); } catch (e) { PG.reportar('tilopay-abrir', e); closeSheet(); throw e; }
   };
   if (!nota) return ir();
-  sheet(`${cab}<p class="sm mut" style="margin:16px 0;line-height:1.5">${esc(nota)}</p>${casillaAcepto('tp-a', suscripcion ? ' y autorizo este cobro automático hasta que cancele.' : '.')}<button class="btn w" id="tp-ir" style="margin-top:14px">${ic('lock', 16)} ${suscripcion ? 'Aceptar y continuar' : `Pagar ${m}`}</button><p class="xs dim c" style="margin-top:10px">Pagas con Visa o Mastercard en la página segura de Tilopay.</p>`, { onClose: () => { if (!yendo && alCancelar) alCancelar(); } });
-  $('#tp-ir').onclick = () => { if (!$('#tp-a').checked) { $('#tp-a').focus(); return toast('Marca que aceptas los Términos para continuar', 'x'); } respaldo = { ...respaldo, datos: { ...respaldo.datos, acepto: { version: TERMINOS } } }; ir().catch(e => { toast(e.message, 'x'); alCancelar && alCancelar(); }); };
+  sheet(`${cab}${botonAcepta({ id: 'tp-ir', ...nota })}<p class="xs dim c" style="margin-top:12px">Pagas con Visa o Mastercard en la página segura de Tilopay.</p>`, { onClose: () => { if (!yendo && alCancelar) alCancelar(); } });
+  $('#tp-ir').onclick = () => { respaldo = { ...respaldo, datos: { ...respaldo.datos, acepto: { version: TERMINOS } } }; ir().catch(e => { toast(e.message, 'x'); alCancelar && alCancelar(); }); };
 }
 
 /**
  * Abre el pago dentro de Glow.
  * @param {object} o  { datos: cuerpo para /pagos/sdk, respaldo: { ruta, datos } para la página de Tilopay, monto, a, concepto, alCancelar }
  */
-export async function pagarAqui({ datos, respaldo, monto, a, concepto, alCancelar, suscripcion = false, nota = '' }) {
+export async function pagarAqui({ datos, respaldo, monto, a, concepto, alCancelar, suscripcion = false, nota = null }) {
   const m = '$' + Number(monto).toFixed(2).replace(/\.00$/, '');
   const cab = `<div class="c"><div class="xs mut">${esc(concepto)}</div><div style="font-size:40px;font-weight:800;letter-spacing:-.03em;margin:4px 0 2px">${m}</div><div class="xs mut">Para ${esc(a)}</div></div>`;
-  if (!DENTRO) return enTilopay({ cab, m, respaldo, alCancelar, suscripcion, nota });
+  if (!DENTRO) return enTilopay({ cab, respaldo, alCancelar, nota });
   let cancelado = false;
   /* El SDK busca los campos al iniciar (Init): el formulario tiene que estar en pantalla ANTES de llamar a Init. */
   sheet(`${cab}<div id="tp-zona" style="margin-top:16px">
@@ -100,7 +100,7 @@ export async function pagarAqui({ datos, respaldo, monto, a, concepto, alCancela
         <div class="xs mut" style="margin:-4px 0 8px">Se abre Yappy para que apruebes el pago y vuelves aquí.</div></div>
       <button class="btn w" id="tp-pagar" type="submit" style="margin-top:6px" disabled>Preparando el pago seguro…</button>
     </form>
-    ${nota ? `<p class="xs mut c" style="margin:10px 4px 0;line-height:1.5">${esc(nota)}</p>` : ''}<div id="responseTilopay" style="margin-top:12px"></div>
+    <div id="responseTilopay" style="margin-top:12px"></div>
     </div>`,
     { onClose: () => { cancelado = true; alCancelar && alCancelar(); } });
 
