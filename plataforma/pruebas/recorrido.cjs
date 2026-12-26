@@ -525,7 +525,7 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
         await v.goto('about:blank'); await v.goto(B + '?nube=0#/pagar/barberia-ejemplo?c=mensualidad'); await esperar(v, 1000); const tp = await texto(v); if (process.env.FOTO) await v.screenshot({ path: '/tmp/v31.png', fullPage: true });
         prueba('link de mensualidad: un solo botón con el precio, la renovación y lo que se acepta', /Suscribirme por \$49 al mes/.test(tp) && /Se renueva cada 30 días por \$49/.test(tp) && /autorizas el cobro de \$49 cada 30 días/.test(tp) && (await v.locator('main input').count()) === 0, tp.slice(0, 500));
         await v.locator('#pg-sus').click(); await esperar(v, 900); prueba('un toque: va a pagar con la suscripción y su aceptación', pide.length === 1 && pide[0].guardar === true && /^20/.test(pide[0].acepto?.version || ''), JSON.stringify(pide));
-        await v.goto('about:blank'); await v.goto(B + '?nube=0#/pagar/barberia-ejemplo?c=mensualidad'); await esperar(v, 1000); await v.locator('#pg-una').click(); await esperar(v, 900); prueba('pagar solo este mes no guarda la tarjeta', pide.length === 2 && pide[1].guardar === false && !pide[1].acepto, JSON.stringify(pide[1])); prueba('link de pago sin errores', !errs.length, errs.join(' · ')); await c3.close(); }
+        prueba('la mensualidad es solo por suscripción: no ofrece pagar un mes suelto', !/solo este mes/.test(tp)); prueba('link de pago sin errores', !errs.length, errs.join(' · ')); await c3.close(); }
       prueba('29 sin errores', !p.errs.length, p.errs.join(' · ')); }
   } finally { await br.close(); srv.kill(); }
   console.log(`\n${ok} bien · ${mal} mal`); process.exit(mal ? 1 : 0);
