@@ -264,3 +264,20 @@ test('contrato: sin aceptar no se activa el cobro automático; al aceptar queda 
     const CO = await import('./correo.js'), h = CO.pagoGlow({ nombre: 'Con', plan: 'Pro', cobro: {} }, { concepto: 'mensualidad', monto: 78, metodo: 'Tilopay', fecha: '2026-12-26T05:00', id: 'pg1' }, c).html; assert.match(h, /Autorizaste el cobro automático de \$79\.00/); assert.match(h, /2026-12d/);
   } finally { w.fin(); }
 });
+
+test('cobro mensual: usa el mismo correo con el que Tilopay guardó la tarjeta, aunque el dueño cambie el suyo', async () => {
+  const E = env({ TILOPAY_KEY: 'k', TILOPAY_USER: 'u', TILOPAY_PASS: 'p', COBRO_REAL: '1' });
+  for (const email of ['', 'dueno@salon.com']) {
+    let guardado = '', enviado = '';
+    const w = mundo({ 'negocios/cor1': { id: 'cor1', slug: 'cor', nombre: 'Cor', plan: 'Básico', estado: 'activo', email, cobro: { precioEspecial: 1, proximo: '' } } },
+      { tilopay: (u, o) => { const J = x => new Response(JSON.stringify(x)); if (/login/i.test(u)) return J({ access_token: 't' }); const b = JSON.parse(o.body || '{}');
+        if (/processPayment/.test(u)) { guardado = b.billToEmail; return J({ type: '100', url: 'https://pago' }); }
+        if (/processRecurrentPayment/.test(u)) { enviado = b.email; return J(b.email === guardado ? { response: '1' } : { response: '0', description: 'The card registered with the indicated email was not found' }); }
+        return J({ type: '200', response: [{ orderNumber: 'PFC033720-' + b.orderNumber, code: /^gl/.test(b.orderNumber) || enviado === guardado ? '1' : '05', amount: '1.00', last: '1111', capture: 'Capture', id_tilopay: 7 }] }); } });
+    try { const PG = await fresco('./pagos.js'), C = await fresco('./cobros.js'), doc = () => w.m.get('negocios/cor1');
+      const r = await PG.enlaceGlow(new Request('https://w/cobros/enlace', { method: 'POST', body: JSON.stringify({ tid: 'cor1', c: 'mensualidad', guardar: true, acepto: { version: '2026-12d' } }) }), E, { montoMensual: C.montoMensual, cuotaInstalacion: () => 0 }); assert.equal(r.status, 200);
+      await PG.retorno(new Request('https://w/pagos/retorno?t=glow&tid=cor1&code=1&crd=411111_TOKEN1111'), E, { registrarGlow: C.registrar, esperadoGlow: C.esperado }); assert.equal(doc().cobro.auto, true); assert.equal(w.m.get('negocios/cor1/privado/cobro').correo, guardado);
+      w.m.set('negocios/cor1', { ...doc(), email: 'otro@correo.com', cobro: { ...doc().cobro, proximo: DB.hoyPA() } }); await C.cobrosDelDia(E); assert.equal(enviado, guardado); assert.equal(doc().cobro.pagos, 2); assert.equal(doc().cobro.fallos, 0);
+    } finally { w.fin(); }
+  }
+});

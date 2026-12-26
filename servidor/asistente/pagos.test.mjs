@@ -51,9 +51,10 @@ test('cobro a tarjeta guardada: aprobado solo si Tilopay y consult lo confirman'
   const hacer = (resp, code) => async (url) => ({ json: async () => url.endsWith('/login') ? { access_token: 'T', expires_in: 86400 }
     : url.endsWith('/processRecurrentPayment') ? resp : { response: [{ orderNumber: 'rc-1-x', code, amount: '49.00' }] } });
   const cred = () => ({ apiuser: 'u' + Math.random(), password: 'p', key: 'K' });
-  assert.equal((await cobrarGuardada(cred(), { monto: 49, orden: 'rc-1-x', token: 'tok_abcdef12' }, hacer({ response: '1' }, '1'))).ok, true);
-  assert.equal((await cobrarGuardada(cred(), { monto: 49, orden: 'rc-1-x', token: 'tok_abcdef12' }, hacer({ response: '0' }, '0'))).ok, false);
-  await assert.rejects(() => cobrarGuardada(cred(), { monto: 49, orden: 'rc-1-x', token: '' }, hacer({}, '1')));
+  assert.equal((await cobrarGuardada(cred(), { monto: 49, orden: 'rc-1-x', email: 'a@b.co', token: 'tok_abcdef12' }, hacer({ response: '1' }, '1'))).ok, true);
+  assert.equal((await cobrarGuardada(cred(), { monto: 49, orden: 'rc-1-x', email: 'a@b.co', token: 'tok_abcdef12' }, hacer({ response: '0' }, '0'))).ok, false);
+  await assert.rejects(() => cobrarGuardada(cred(), { monto: 49, orden: 'rc-1-x', email: 'a@b.co', token: '' }, hacer({}, '1')));
+  await assert.rejects(() => cobrarGuardada(cred(), { monto: 49, orden: 'rc-1-x', email: '', token: 'tok_abcdef12' }, hacer({ response: '1' }, '1')), /correo/, 'sin el correo de la tarjeta no intenta cobrar');
 });
 test('abono máximo según la regla del negocio', async () => {
   const { abonoMaximo } = await import('./pagos.js');

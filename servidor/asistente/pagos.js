@@ -326,7 +326,7 @@ export async function calentar(req, env) {
 /* Órdenes anteriores que siguen abiertas: si alguien abre el pago dos veces y paga la primera, el pago también cuenta. */
 export const PREVIAS = 4;
 export const conPrevias = p => p?.orden ? [p, ...(p.previas || [])] : [];
-const previasGlow = async (env, tid) => conPrevias(await DB.leer(env, `negocios/${tid}/privado/cobroPendiente`)).slice(0, PREVIAS).map(({ orden, concepto, monto, via, guardar, acepto }) => ({ orden, concepto, monto, via: via || 'tilopay', guardar: !!guardar, acepto: acepto || null }));
+const previasGlow = async (env, tid) => conPrevias(await DB.leer(env, `negocios/${tid}/privado/cobroPendiente`)).slice(0, PREVIAS).map(({ orden, concepto, monto, via, guardar, acepto, correo }) => ({ orden, concepto, monto, via: via || 'tilopay', guardar: !!guardar, acepto: acepto || null, correo: correo || '' }));
 async function prepararGlow(req, env, { tid, c, guardar, acepto }, { montoMensual, cuotaInstalacion }) {
   const n = /^[\w-]{3,40}$/.test(tid || '') ? await DB.leer(env, `negocios/${tid}`) : null; if (!n) return { error: 'no existe', status: 404 };
   const cred = credGlow(env); if (!cred) return { error: 'Glow todavía no tiene Tilopay conectado', status: 409 };
@@ -339,10 +339,11 @@ async function prepararGlow(req, env, { tid, c, guardar, acepto }, { montoMensua
   const orden = TP.nuevaOrden('gl', tid), contrato = version ? { version, fecha: DB.ahoraPA(), auto: !!guardar, mensual: montoMensual({ ...n, cobro: { ...(n.cobro || {}), pagos: 1 } }) } : null;
   /* prueba de lo que aceptó, en un lugar que solo toca el servidor (ni el negocio ni la app lo pueden leer o cambiar) */
   if (contrato) await DB.escribir(env, `contratos/${orden}`, { ...contrato, tid, negocio: n.nombre || '', concepto, monto, equipo: (req.headers.get('user-agent') || '').slice(0, 160) });
-  await DB.escribir(env, `negocios/${tid}/privado/cobroPendiente`, { orden, concepto, monto, via: 'tilopay', guardar: !!guardar, acepto: contrato, fecha: DB.ahoraPA(), previas: await previasGlow(env, tid) });
+  const correo = TP.correoTarjeta(tid, n.email); // se guarda con la tarjeta: el cobro de cada mes usa el mismo aunque el dueño cambie su correo
+  await DB.escribir(env, `negocios/${tid}/privado/cobroPendiente`, { orden, concepto, monto, via: 'tilopay', correo, guardar: !!guardar, acepto: contrato, fecha: DB.ahoraPA(), previas: await previasGlow(env, tid) });
   const o = new URL(req.url).origin;
   return { n, cred, concepto, monto, orden, retorno: `${o}/pagos/retorno?t=glow&tid=${tid}`, webhook: `${o}/cobros/aviso?tid=${tid}`,
-    cliente: { nombre: n.dueno || n.nombre, tel: n.tel, email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(n.email || '') ? n.email : `negocio-${tid}@somosglow.app` } };
+    cliente: { nombre: n.dueno || n.nombre, tel: n.tel, email: correo } };
 }
 /** POST /cobros/enlace { tid, c: instalacion|mensualidad, guardar } → { url } para que el negocio le pague a Glow en la página de Tilopay. */
 export async function enlaceGlow(req, env, precios) {
@@ -398,10 +399,10 @@ export async function retorno(req, env, { registrarGlow, esperadoGlow }) {
     if (!v) return volver(/approv|aprobad/i.test(q.get('description') || '') ? 'pago=revisar' : 'pago=no');
     const crd = q.get('crd') || '';
     if (await DB.yaProcesado(env, 'tp_' + pend.orden)) { /* el aviso de Tilopay llegó antes que el cliente: el pago ya está, falta la tarjeta (una sola vez por orden) */
-      if (pend.guardar && TP.tokenValido(crd) && (await DB.leer(env, `negocios/${tid}/privado/cobro`))?.orden !== pend.orden) { await DB.escribir(env, `negocios/${tid}/privado/cobro`, { token: crd, ultimos: v.ultimos || '', orden: pend.orden, desde: DB.ahoraPA() });
+      if (pend.guardar && TP.tokenValido(crd) && (await DB.leer(env, `negocios/${tid}/privado/cobro`))?.orden !== pend.orden) { await DB.escribir(env, `negocios/${tid}/privado/cobro`, { token: crd, correo: pend.correo || TP.correoTarjeta(tid, n.email), ultimos: v.ultimos || '', orden: pend.orden, desde: DB.ahoraPA() });
         await DB.escribir(env, `negocios/${tid}`, { cobro: { ...(n.cobro || {}), auto: true, cancelada: null, token: 'tilopay', tarjeta: v.ultimos ? 'Tarjeta •••• ' + String(v.ultimos).slice(-4) : 'Tarjeta guardada' } }); }
       return volver('pago=ok'); }
-    if (pend.guardar && TP.tokenValido(crd)) await DB.escribir(env, `negocios/${tid}/privado/cobro`, { token: crd, ultimos: v.ultimos || '', orden: pend.orden, desde: DB.ahoraPA() }); // tarjeta para la mensualidad: solo la lee el servidor
+    if (pend.guardar && TP.tokenValido(crd)) await DB.escribir(env, `negocios/${tid}/privado/cobro`, { token: crd, correo: pend.correo || TP.correoTarjeta(tid, n.email), ultimos: v.ultimos || '', orden: pend.orden, desde: DB.ahoraPA() }); // tarjeta para la mensualidad: solo la lee el servidor
     if (pend.guardar && !TP.tokenValido(crd)) { // se suscribió pero Tilopay no devolvió la tarjeta: avisar a Glow para revisarlo (el cobro de cada mes no correría solo)
       console.warn('suscripcion sin crd', tid, [...q.keys()].join(','));
       await DB.escribir(env, `negocios/glow/outbox/o${Date.now().toString(36)}`, { id: `o${Date.now().toString(36)}`, canal: 'Panel', estado: 'entregado', tipo: 'Revisar suscripción', texto: `${n.nombre} pagó su suscripción, pero Tilopay no devolvió la tarjeta guardada. Su próximo mes no se cobraría solo: revisar.`, fecha: DB.ahoraPA() }); }

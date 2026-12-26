@@ -98,7 +98,7 @@ export async function pfRecurrente(env, { tid, monto, email = '' }) {
   const cred = PF.credGlow(env); if (!cred) return { ok: false, sinSoporte: true, mensaje: 'Glow sin Tilopay' };
   const g = await DB.leer(env, `negocios/${tid}/privado/cobro`); if (!g?.token) return { ok: false, mensaje: 'Sin tarjeta guardada' };
   const orden = TP.nuevaOrden('rc', tid);
-  try { const r = await TP.cobrarGuardada(cred, { monto, orden, email, token: g.token }); return { ok: r.ok, codOper: r.id || orden, mensaje: r.mensaje }; }
+  try { const r = await TP.cobrarGuardada(cred, { monto, orden, email: g.correo || TP.correoTarjeta(tid, email), token: g.token }); return { ok: r.ok, codOper: r.id || orden, mensaje: r.mensaje }; }
   catch (e) { // sin respuesta de Tilopay: antes de darlo por rechazado, preguntamos si el cobro sí pasó
     const v = await pfConsultar(env, orden).catch(() => null);
     return v?.aprobada && TP.montoCuadra(v.monto, monto) ? { ok: true, codOper: v.id || orden, mensaje: '' } : { ok: false, codOper: orden, mensaje: e.message }; }
