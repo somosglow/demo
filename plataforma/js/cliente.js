@@ -468,7 +468,7 @@ export function render(el, [slug]) {
     return `<div class="pass tilt in3" style="margin-top:16px"><div class="hd pop"><div class="row sp"><span class="b">${esc(t.nombre)}</span><span class="pill">${esc(b.estado)}</span></div>
       <div style="font-size:24px;font-weight:700;margin-top:10px">${fechaL(f)}</div><div style="font-size:36px;font-weight:800;line-height:1.05">${h12(b.inicio.slice(11))}</div></div>
       <div class="cut"></div><div style="padding:16px" class="c"><div class="sm">${b.items.map(i => esc(S.service(i)?.nombre)).join(' + ')}${(b.extras || []).length ? ' + extras' : ''} · con ${esc(m?.nombre)}</div>
-      ${debeAbono(b) ? `<div class="b" style="margin-top:14px;font-size:17px">Falta pagar tu abono de ${S.money(Number(b.pago.deposito) - Number(b.pago.pagado || 0))}</div><div class="xs mut" style="margin-top:4px">Tu cita todavía no está confirmada. Te guardamos la hora 30 minutos; tu pase con QR sale aquí al pagar.</div>${PG.abonoReal(t) || t.demo ? `<button class="btn w" style="margin-top:12px" data-a="pagarab" data-b="${b.id}">${ic('lock', 16)} Pagar ${S.money(Number(b.pago.deposito) - Number(b.pago.pagado || 0))} y confirmar</button>` : ''}</div></div>` : `<div class="qr" style="margin:12px auto 6px;padding:8px;border:1px solid var(--line)">${qrSvg(location.href.split('#')[0] + '#/s/' + t.slug + '?cita=' + b.codigo, 150)}</div><div class="b" style="letter-spacing:.12em">${esc(b.codigo)}</div><div class="xs mut">Muestra este pase al llegar</div>
+      ${debeAbono(b) ? `<div class="b" style="margin-top:14px;font-size:17px">Falta pagar tu abono de ${S.money(Number(b.pago.deposito) - Number(b.pago.pagado || 0))}</div><div class="xs mut" style="margin-top:4px">Tu cita todavía no está confirmada. Te guardamos la hora 30 minutos; tu pase con QR sale aquí al pagar.</div>${PG.abonoReal(t) || t.demo ? `<button class="btn w" style="margin-top:12px" data-a="pagarab" data-b="${b.id}">${ic('lock', 16)} Pagar ${S.money(Number(b.pago.deposito) - Number(b.pago.pagado || 0))} y confirmar</button>` : ''}</div></div>` : `<div class="qr" style="margin:12px auto 6px;padding:8px;border:1px solid var(--line)">${qrSvg(location.href.split('#')[0] + '#/s/' + t.slug + '?cita=' + b.codigo + '&b=' + b.id, 150)}</div><div class="b" style="letter-spacing:.12em">${esc(b.codigo)}</div><div class="xs mut">Muestra este pase al llegar</div>
       ${hoy && b.estado === 'confirmada' ? `<button class="btn w" style="margin-top:12px" data-a="llegue" data-b="${b.id}">${ic('check', 18)} Ya llegué</button>` : ''}</div></div>`}`;
   }
 
@@ -767,7 +767,8 @@ export function render(el, [slug]) {
   /* regreso de la pasarela: si el pago no pasó, lo decimos claro y se puede reintentar ahí mismo */
   const cita = qs.get('cita'); const bq = cita ? S.bookings(tid).find(x => x.codigo === cita) : null;
   if (qs.get('pago') === 'revisar') sheet(`<div class="c"><h3 style="margin:8px 0 4px">Estamos confirmando tu pago</h3><p class="sm mut" style="margin:0">Tu banco lo aprobó y falta que quede registrado en tu cita. <b>No pagues otra vez.</b> Lo revisamos solos en unos minutos; si no cambia, escríbele al negocio con tu código ${esc(qs.get('cita') || '')}.</p></div><button class="btn w" id="pr-x" style="margin-top:16px">Entendido</button>`), $('#pr-x').onclick = () => closeSheet();
-  if (qs.get('pago') === 'no' && bq && PG.abonoReal(T())) {
+  /* la cita puede no estar en este celular (el pago volvió en otra pestaña): se le pide al servidor con su identificador */
+  const pagoNo = bq => {
     const falta = Number(bq.pago?.deposito || 0) - Number(bq.pago?.pagado || 0); const motivo = (qs.get('motivo') || '').slice(0, 140);
     sheet(`<div class="c"><div class="ico" style="margin:0 auto;width:56px;height:56px;border-radius:18px;background:rgba(229,72,77,.12);color:#C2363B;border:0">${ic('x', 26)}</div>
       <h3 style="margin:12px 0 4px">Tu abono no se completó</h3><p class="sm mut" style="margin:0">${esc(CK.motivoBanco(motivo))} No se te cobró nada.</p>
@@ -776,9 +777,12 @@ export function render(el, [slug]) {
     $('#ab-ver').onclick = () => { closeSheet(); verPase(bq.id); };
     $('#ab-re').onclick = async () => { const cuerpo = { tid, bid: bq.id, cita: bq };
       try { await pagarAbono(bq, falta, 'Abono de tu cita', { alCancelar: () => verPase(bq.id), alPagar: nb => verPase(nb.id) }); } catch (e) { toast(e.message, 'x'); } };
-  } else if (cita) abrirCita(cita, qs.get('b'), false);
+  };
+  const pagoR = qs.get('pago'), bidQ = qs.get('b');
+  if (pagoR === 'no' && cita && PG.abonoReal(T())) { if (bq) pagoNo(bq); else if (bidQ) PG.miCita(tid, { id: bidQ, codigo: cita }, 'ver').then(j => { if (!el.isConnected) return; const x = S.booking(guardaExt(j)); if (Number(x.pago?.deposito || 0) > Number(x.pago?.pagado || 0)) pagoNo(x); else verPase(x.id); }).catch(() => abrirCita(cita, bidQ, false)); }
+  else if (cita && pagoR !== 'revisar') abrirCita(cita, bidQ, false);
   if (qs.get('pago') === 'ok') { confetti(); toast('¡Abono recibido! Tu cita quedó apartada', 'check'); }
-  if (qs.get('pago') === 'no' && !(bq && PG.abonoReal(T()))) toast('El pago no se completó. Puedes intentarlo de nuevo desde Mis citas.', 'x');
+  if (pagoR === 'no' && !((bq || bidQ) && PG.abonoReal(T()))) toast('El pago no se completó. Puedes intentarlo de nuevo desde Mis citas.', 'x');
   const conf = qs.get('confirmar'); if (conf) abrirCita(conf, qs.get('b'), true);
   const res = qs.get('resena'); if (res) { const b = S.bookings(tid).find(x => x.codigo === res); if (b && b.estado === 'completada' && !S.reviews(tid).some(r => r.bid === b.id)) setTimeout(() => resena(b.id, S.client(b.cid)), 400); }
   return () => { clearInterval(pasa); document.querySelector('.un')?.remove(); document.body.classList.remove('un-on'); off(); el.onclick = null; cv3 && cv3.destruir(); };

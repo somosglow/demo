@@ -16,7 +16,7 @@ export function foto(tid) {
   const ult = bs.filter(b => b.inicio < ya && !['cancelada', 'no-show'].includes(b.estado) && !fut.includes(b)).sort((a, b) => b.inicio.localeCompare(a.inicio))[0];
   const x = { t: { id: t.id, slug: t.slug, nombre: t.nombre, tipo: t.tipo, modo: t.modo, color: t.color, color2: t.color2, zona: t.zona || '', logo: String(t.logo || '').length < 30000 ? t.logo || '' : '', fidelidad: t.fidelidad || {}, demo: !!t.demo },
     cid: c.id, nombre: c.nombre, n: S.daSellos(t) ? c.sellos || 0 : null, premios: S.premiosDe(tid, c.id).map(v => ({ titulo: v.titulo, codigo: v.codigo, vence: v.vence || '' })),
-    citas: fut.map(b => ({ cod: b.codigo, inicio: b.inicio, txt: nom(b), con: (S.member(b.staffId)?.nombre || '').split(' ')[0], estado: b.estado })),
+    citas: fut.map(b => ({ cod: b.codigo, bid: b.id, inicio: b.inicio, txt: nom(b), con: (S.member(b.staffId)?.nombre || '').split(' ')[0], estado: b.estado })),
     ult: ult && ult.items?.length ? { inicio: ult.inicio, txt: nom(ult), svc: ult.items[0] } : o[tid]?.ult || null };
   if (JSON.stringify({ ...o[tid], f: 0 }) === JSON.stringify({ ...x, f: 0 })) return false;
   o[tid] = { ...x, f: Date.now() }; poner(K, o); return true;

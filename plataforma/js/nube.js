@@ -110,6 +110,9 @@ export async function tidPorSlug(slug) {
   if (q.empty) return local?.id || null; const d = q.docs[0]; S._remoto('tenants', [limpio({ id: d.id, ...d.data() })]); return d.id;
 }
 
+/** Trae la ficha del negocio recién leída de la base (el precio y el plan de un link de pago no pueden salir de lo guardado en el celular). */
+export async function refrescar(tid) { try { const d = await plazo(fb.getDoc(fb.doc(fs, 'negocios', tid)), 6000); if (d?.exists?.()) S._remoto('tenants', [limpio({ id: d.id, ...d.data() })]); } catch (e) { console.warn('refrescar', e.code || e.message); } }
+
 /* ---------- suscripciones ---------- */
 function limpiarSubs() { subs.forEach(f => { try { f(); } catch (e) {} }); subs = []; dirAbierto = false; }
 /* Firestore no acepta listas dentro de listas (por ejemplo, el horario [["09:00","18:00"]]): se guardan como texto y se recuperan al leer. */

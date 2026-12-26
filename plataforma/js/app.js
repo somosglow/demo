@@ -59,7 +59,7 @@ async function guardia(hq) {
     return true;
   }
   const mpg = hq.match(/^#\/pagar\/([^/?]+)/);
-  if (mpg) { if (!N.user()) await N.anonimo(); await N.tidPorSlug(decodeURIComponent(mpg[1])); return true; } // link de pago a Glow: carga el negocio de la nube
+  if (mpg) { if (!N.user()) await N.anonimo(); const tid = await N.tidPorSlug(decodeURIComponent(mpg[1])); if (tid) await N.refrescar(tid); return true; } // link de pago a Glow: carga el negocio de la nube
   if (/^#?\/?$/.test(hq) || /^#\/(negocios|mio)/.test(hq)) { await N.abrirDirectorio(); }
   return true;
 }

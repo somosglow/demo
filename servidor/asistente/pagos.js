@@ -248,7 +248,7 @@ export async function wallet(req, env) {
   if (bid) {
     const b = await DB.leer(env, `negocios/${tid}/bookings/${bid}`); if (!b) return new Response('no existe', { status: 404 });
     const [svs, m] = await Promise.all([DB.lista(env, `negocios/${tid}/services`), b.staffId ? DB.leer(env, `negocios/${tid}/staff/${b.staffId}`) : null]);
-    pase = WL.paseCita(env.GOOGLE_WALLET_ISSUER, { n, b, servicios: (b.items || []).map(i => svs.find(s => s.id === i)?.nombre).filter(Boolean).join(' + '), profesional: m?.nombre, url: app + '?cita=' + encodeURIComponent(b.codigo || '') });
+    pase = WL.paseCita(env.GOOGLE_WALLET_ISSUER, { n, b, servicios: (b.items || []).map(i => svs.find(s => s.id === i)?.nombre).filter(Boolean).join(' + '), profesional: m?.nombre, url: app + '?cita=' + encodeURIComponent(b.codigo || '') + '&b=' + encodeURIComponent(q.get('bid') || b.id || '') });
   } else {
     const c = await DB.leer(env, `negocios/${tid}/clients/${cid}`); if (!c) return new Response('no existe', { status: 404 });
     pase = WL.paseFidelidad(env.GOOGLE_WALLET_ISSUER, { n, c, url: app });
@@ -382,9 +382,9 @@ export async function retorno(req, env, { registrarGlow, esperadoGlow }) {
     const bid = q.get('bid') || ''; const b = /^[\w-]{3,40}$/.test(bid) ? await DB.leer(env, `negocios/${tid}/bookings/${bid}`) : null; const cred = await credNegocio(env, tid);
     if (!b || !cred || !b.pago?.orden) return volver('pago=no');
     const r = await asentarAbono(env, n, b, cred);
-    if (r === 'ok') return volver(`cita=${b.codigo}&pago=ok`);
+    if (r === 'ok') return volver(`cita=${b.codigo}&b=${bid}&pago=ok`);
     const motivo = encodeURIComponent(String(q.get('description') || '').replace(/[<>]/g, '').slice(0, 140)); // lo que dijo Tilopay o el banco
-    return volver(`cita=${b.codigo}&pago=${/approv|aprobad/i.test(q.get('description') || '') ? 'revisar' : 'no'}${motivo ? '&motivo=' + motivo : ''}`);
+    return volver(`cita=${b.codigo}&b=${bid}&pago=${/approv|aprobad/i.test(q.get('description') || '') ? 'revisar' : 'no'}${motivo ? '&motivo=' + motivo : ''}`);
   }
   if (t === 'glow') {
     const todas = await DB.leer(env, `negocios/${tid}/privado/cobroPendiente`); const cred = credGlow(env);
