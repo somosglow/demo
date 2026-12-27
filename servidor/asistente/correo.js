@@ -42,8 +42,14 @@ export async function enviar(env, { para, asunto, html }, fetcher = fetch) {
   return r.ok;
 }
 
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+/** '2026-12-27' o '2026-12-27T15:30' → '27 de diciembre de 2026' ('27 de diciembre de 2026, 3:30 p. m.' con conHora). */
+export function fechaLarga(f, conHora = false) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(f || ''); if (!m) return f || '—';
+  const h = +m[4]; return `${+m[3]} de ${MESES[+m[2] - 1]} de ${m[1]}${conHora && m[4] ? `, ${h % 12 || 12}:${m[5]} ${h < 12 ? 'a. m.' : 'p. m.'}` : ''}`;
+}
 export const abonoCliente = (n, b, monto, ref) => ({ asunto: `Comprobante de tu abono · ${n.nombre}`, html: comprobanteHTML({ titulo: 'Recibimos tu abono', negocio: n.nombre,
-  filas: [['Monto', plata(monto)], ['Cita', `${b.inicio.slice(0, 10)} · ${b.inicio.slice(11, 16)}`], ['Código de cita', b.codigo || ''], ['Referencia', ref]], pie: 'El abono se descuenta del total de tu cita.' }) });
+  filas: [['Monto', plata(monto)], ['Cita', fechaLarga(b.inicio, true)], ['Código de cita', b.codigo || ''], ['Referencia', ref]], pie: 'El abono se descuenta del total de tu cita.' }) });
 export const pagoGlow = (n, p, acepto = null) => ({ asunto: `Comprobante Glow · ${p.concepto === 'instalacion' ? 'Instalación' : p.concepto === 'verificacion' ? 'Tarjeta verificada' : 'Mensualidad'} ${plata(p.monto)}`, html: comprobanteHTML({ titulo: 'Gracias por tu pago', negocio: 'GLOW APP',
-  filas: [['Negocio', n.nombre], ['Concepto', p.concepto === 'instalacion' ? 'Instalación' : p.concepto === 'verificacion' ? 'Verificación de tarjeta (se descuenta de tu primer mes)' : 'Mensualidad plan ' + n.plan], ['Monto', plata(p.monto)], ['Método', p.metodo], ['Fecha', p.fecha.slice(0, 10)], ['N.º', p.id.toUpperCase()], ['Próximo cobro', n.cobro?.proximo || '—'], ...(acepto ? [['Términos aceptados', `Versión ${acepto.version}, ${acepto.fecha.replace('T', ' ')}`]] : [])],
+  filas: [['Negocio', n.nombre], ['Concepto', p.concepto === 'instalacion' ? 'Instalación' : p.concepto === 'verificacion' ? 'Verificación de tarjeta (se descuenta de tu primer mes)' : 'Mensualidad plan ' + n.plan], ['Monto', plata(p.monto)], ['Método', p.metodo], ['Fecha', fechaLarga(p.fecha)], ['N.º', p.id.toUpperCase()], ['Próximo cobro', fechaLarga(n.cobro?.proximo)], ...(acepto ? [['Términos aceptados', `Versión ${acepto.version}, ${fechaLarga(acepto.fecha, true)}`]] : [])],
   pie: acepto?.auto ? `Autorizaste el cobro automático de ${plata(acepto.mensual)} cada 30 días. Te avisamos 3 días antes y lo apagas cuando quieras en Mi plan Glow. Términos: https://somosglowapp.com/plataforma/#/terminos` : '' }) });

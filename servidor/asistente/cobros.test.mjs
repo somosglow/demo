@@ -32,6 +32,7 @@ test('fechas y comprobante', () => {
   assert.equal(sumarDias('2027-12-20', 30), '2028-01-19');
   const t = textoComprobante({ nombre: 'Salón A', plan: 'Pro', cobro: { proximo: '2027-03-03' } }, { id: 'pgabc', concepto: 'mensualidad', monto: 79, metodo: 'Tarjeta (automático)', fecha: '2027-02-01T08:00' });
   assert.match(t, /Mensualidad plan Pro/); assert.match(t, /\$79/); assert.match(t, /no es una factura fiscal/);
+  assert.match(t, /Fecha: 1 de febrero de 2027/); assert.match(t, /Próximo cobro: 3 de marzo de 2027/); assert.doesNotMatch(t, /\d{4}-\d{2}/);
 });
 
 test('prueba de 15 días: mensajes de los días 3, 12 y 14', async () => {
@@ -78,4 +79,12 @@ test('mensualidad: aviso 3 días antes, link de pago sin sesión y sin doble cob
   const a = { ...n, cobro: { proximo: '2027-02-10', pagos: 1 } }; for (const d of [3, 0, -3, -7]) assert.match(C.mensajeMensual(a, d).link, /#\/pagar\/uno\?c=mensualidad$/); assert.equal(C.mensajeMensual(a, 1), null);
   assert.match(C.textoFallo(n, 79, { pausar: false, cobro: { reintento: '2027-02-13' } }), /#\/pagar\/uno/); assert.match(C.textoFallo(n, 79, { pausar: true }), /#\/pagar\/uno/);
   assert.equal(C.trasPago({ proximo: '2027-01-01', pagos: 1 }, '2027-02-20').proximo, '2027-03-22');
+});
+
+test('correos de pago: las fechas se leen en palabras', async () => {
+  const CO = await import('./correo.js'), C = await import('./cobros.js');
+  assert.equal(CO.fechaLarga('2026-12-27'), '27 de diciembre de 2026'); assert.equal(CO.fechaLarga('2026-12-27T00:05', true), '27 de diciembre de 2026, 12:05 a. m.'); assert.equal(CO.fechaLarga('2026-12-27T15:30', true), '27 de diciembre de 2026, 3:30 p. m.'); assert.equal(CO.fechaLarga(''), '—');
+  const n = { nombre: 'Uno', slug: 'uno', plan: 'Básico', cobro: { proximo: '2027-01-26' } }, h = CO.pagoGlow(n, { concepto: 'mensualidad', monto: 1, metodo: 'x', fecha: '2026-12-27T08:00', id: 'pg1' }, { version: '2026-12d', fecha: '2026-12-26T05:31', auto: true, mensual: 1 }).html;
+  assert.match(h, /26 de enero de 2027/); assert.match(h, /26 de diciembre de 2026, 5:31 a. m./); assert.doesNotMatch(h, /\d{4}-\d{2}-\d{2}/);
+  assert.doesNotMatch(CO.abonoCliente({ nombre: 'Uno' }, { inicio: '2026-12-28T09:00' }, 5, 'r').html, /\d{4}-\d{2}-\d{2}/); assert.match(C.textoFallo(n, 1, { pausar: false, cobro: { reintento: '2026-12-29' } }), /de nuevo el 29 de diciembre\./);
 });

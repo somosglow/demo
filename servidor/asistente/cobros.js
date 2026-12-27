@@ -83,12 +83,12 @@ async function avisosMes(env, negocios, hoy) {
   } catch (e) { console.error('aviso mes', n.id, e.message); }
 }
 export function textoComprobante(n, p) {
-  return `✅ Comprobante de pago Glow\nNegocio: ${n.nombre}\nConcepto: ${nombreConcepto(p.concepto, n.plan)}\nMonto: ${plata(p.monto)}\nMétodo: ${p.metodo}\nFecha: ${p.fecha.slice(0, 10)}\nN.º ${p.id.toUpperCase()}\nPróximo cobro: ${n.cobro?.proximo || '-'}\n(Este comprobante no es una factura fiscal.)`;
+  return `✅ Comprobante de pago Glow\nNegocio: ${n.nombre}\nConcepto: ${nombreConcepto(p.concepto, n.plan)}\nMonto: ${plata(p.monto)}\nMétodo: ${p.metodo}\nFecha: ${CO.fechaLarga(p.fecha)}\nN.º ${p.id.toUpperCase()}\nPróximo cobro: ${CO.fechaLarga(n.cobro?.proximo)}\n(Este comprobante no es una factura fiscal.)`;
 }
 export function textoFallo(n, monto, r) {
   return r.pausar
     ? `⚠️ No pudimos cobrar la mensualidad de Glow (${plata(monto)}) por tercera vez. Tu app quedó en pausa: tus clientes no pueden reservar en línea. Tus datos están guardados. Paga aquí y se activa al instante, sin iniciar sesión: ${linkPago(n)}`
-    : `⚠️ No pudimos cobrar la mensualidad de Glow (${plata(monto)}) a tu tarjeta. Lo intentamos de nuevo el ${r.cobro.reintento}. Si cambiaste de tarjeta o prefieres pagar ya, hazlo aquí: ${linkPago(n)}`;
+    : `⚠️ No pudimos cobrar la mensualidad de Glow (${plata(monto)}) a tu tarjeta. Lo intentamos de nuevo el ${dia(r.cobro.reintento)}. Si cambiaste de tarjeta o prefieres pagar ya, hazlo aquí: ${linkPago(n)}`;
 }
 
 /* ---------- Tilopay ---------- */
@@ -202,7 +202,7 @@ export async function cobrosDelDia(env) {
     try {
     // Candado: este cobro (negocio + fecha que toca + intento) se hace UNA sola vez. Si una corrida anterior cobró y no pudo guardar el pago,
     // no se vuelve a cobrar: se avisa para revisarlo a mano en Tilopay.
-    if (await DB.yaProcesado(env, claveCobro(n))) { await outbox(env, 'negocios/glow/outbox', { canal: 'Panel', estado: 'entregado', tipo: 'Revisar cobro', texto: `${n.nombre}: el cobro de $${monto} del ${n.cobro.proximo} quedó sin confirmar. Revisa en Tilopay si pasó antes de cobrar de nuevo.`, fecha: DB.ahoraPA() }); fallos.push(`${n.nombre}: cobro sin confirmar, revísalo en Tilopay`); continue; }
+    if (await DB.yaProcesado(env, claveCobro(n))) { await outbox(env, 'negocios/glow/outbox', { canal: 'Panel', estado: 'entregado', tipo: 'Revisar cobro', texto: `${n.nombre}: el cobro de $${monto} del ${dia(n.cobro.proximo)} quedó sin confirmar. Revisa en Tilopay si pasó antes de cobrar de nuevo.`, fecha: DB.ahoraPA() }); fallos.push(`${n.nombre}: cobro sin confirmar, revísalo en Tilopay`); continue; }
     const r = await pfRecurrente(env, { tid: n.id, monto, email: n.email || '' });
     if (r.sinSoporte) { console.log(`[cobro] ${n.nombre}: cobro automático no activado; recibe su link de pago`); await DB.borrarDoc(env, 'procesados/' + encodeURIComponent(claveCobro(n))); continue; }
     if (r.ok) { await registrar(env, n, { concepto: 'mensualidad', monto, metodo: 'Tarjeta (automático)', codOper: r.codOper, guardar: true }); continue; }
