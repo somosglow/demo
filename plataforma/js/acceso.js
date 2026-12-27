@@ -12,6 +12,7 @@ const LOGO = {
 };
 /* Google no deja iniciar sesión dentro del navegador de Instagram, Facebook, TikTok y parecidos: ahí se ofrece el correo o abrir en Safari/Chrome. */
 export const dentroDeApp = (ua = navigator.userAgent) => /Instagram|FBAN|FBAV|FB_IAB|musical_ly|TikTok|Bytedance|Line\/|Snapchat|; wv\)/i.test(ua);
+const k2 = b => b.dataset.prov === 'apple' ? 'Apple' : 'Google';
 /** Botones de Google/Apple. `listo(usuario)` corre al entrar; los errores van a `falla(texto)`. Devuelve false si aquí no se pueden usar. */
 export function rapidos(donde, { listo, falla = t => toast(t, 'x') }) {
   if (!donde || !PROVEEDORES.length || dentroDeApp()) return false;
@@ -19,9 +20,12 @@ export function rapidos(donde, { listo, falla = t => toast(t, 'x') }) {
   N.prepararProveedor();
   donde.querySelectorAll('[data-prov]').forEach(b => b.onclick = async () => {
     if (b.disabled) return; b.disabled = true; const t = $('span', b), antes = t.textContent; t.textContent = 'Un momento…';
-    try { const u = await N.conProveedor(b.dataset.prov); await listo(u); }
+    // En el iPhone la página de Google abre en otra pestaña o el navegador la bloquea sin avisar: a los 8 s se explica qué hacer y se puede intentar otra vez.
+    const intento = b._n = (b._n || 0) + 1, suelta = () => { if (b._n === intento) { b.disabled = false; t.textContent = antes; } };
+    const espera = setTimeout(() => { if (b._n !== intento || !b.isConnected) return; suelta(); falla(`Si no ves la ventana de ${k2(b)}, búscala en tus otras pestañas. Si no está, toca el botón otra vez y permite las ventanas emergentes, o entra con tu correo.`); }, 8000);
+    try { const u = await N.conProveedor(b.dataset.prov); clearTimeout(espera); await listo(u); }
     catch (x) { if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/user-cancelled'].includes(x?.code)) { console.warn('entrada', x?.code || x); falla(err(x)); } }
-    b.disabled = false; t.textContent = antes;
+    clearTimeout(espera); suelta();
   });
   return true;
 }

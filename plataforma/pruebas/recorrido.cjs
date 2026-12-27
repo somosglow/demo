@@ -17,7 +17,8 @@ const prueba = (nombre, cond, extra = '') => { if (cond) { ok++; console.log('  
 const RELOJ = (() => {
   if (process.env.RELOJ === 'real') return null; if (process.env.RELOJ) return new Date(process.env.RELOJ);
   const pa = new Date(Date.now() - 5 * 3600e3); const h = pa.getUTCHours();
-  if (h >= 9 && h < 17) return null;
+  const domingo = pa.getUTCDay() === 0; if (domingo) pa.setUTCDate(pa.getUTCDate() + 1); // los negocios de ejemplo cierran el domingo: se prueba como si fuera lunes
+  if (!domingo && h >= 9 && h < 17) return null;
   return new Date(`${pa.toISOString().slice(0, 10)}T10:30:00-05:00`);
 })();
 if (RELOJ) console.log(`(reloj del navegador: ${RELOJ.toISOString()} · hora de Panamá ${new Date(RELOJ - 5 * 3600e3).toISOString().slice(11, 16)})`);
@@ -526,6 +527,9 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
         prueba('link de mensualidad: un solo botón con el precio, la renovación y lo que se acepta', /Suscribirme por \$49 al mes/.test(tp) && /Se renueva cada 30 días por \$49/.test(tp) && /autorizas el cobro de \$49 cada 30 días/.test(tp) && (await v.locator('main input').count()) === 0, tp.slice(0, 500));
         await v.locator('#pg-sus').click(); await esperar(v, 900); prueba('un toque: va a pagar con la suscripción y su aceptación', pide.length === 1 && pide[0].guardar === true && /^20/.test(pide[0].acepto?.version || ''), JSON.stringify(pide));
         prueba('la mensualidad es solo por suscripción: no ofrece pagar un mes suelto', !/solo este mes/.test(tp)); prueba('link de pago sin errores', !errs.length, errs.join(' · ')); await c3.close(); }
+      { const c4 = await br.newContext({ viewport: { width: 375, height: 740 }, bypassCSP: true }), v = await c4.newPage(); await v.route(/gstatic|googleapis|apis\.google|firebaseapp/, () => {}); await v.goto(B + '?nube=1#/terminos'); await esperar(v, 600);
+        const g = await v.evaluate(async () => { const A = await import(new URL('js/acceso.js', location.href.split('?')[0]).href), d = document.createElement('div'); document.body.append(d); let aviso = ''; A.rapidos(d, { listo() {}, falla: t => { aviso = t; } }); const b = d.querySelector('button'); b.click(); const antes = b.disabled && /momento/.test(b.textContent); await new Promise(r => setTimeout(r, 8600)); const r = { antes, libre: !b.disabled, txt: b.textContent, aviso }; b.click(); r.otra = b.disabled; return r; });
+        prueba('Google no abre: a los 8 s explica qué hacer y deja intentar otra vez', g.antes && g.libre && /Continuar con Google/.test(g.txt) && /otras pestañas/.test(g.aviso) && g.otra, JSON.stringify(g)); await c4.close(); }
       prueba('29 sin errores', !p.errs.length, p.errs.join(' · ')); }
   } finally { await br.close(); srv.kill(); }
   console.log(`\n${ok} bien · ${mal} mal`); process.exit(mal ? 1 : 0);
