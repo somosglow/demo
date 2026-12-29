@@ -126,6 +126,17 @@ async function panel(p, sec = '') { await p.goto(B + '#/s/barberia-ejemplo/panel
       prueba('?nube=0 apaga la nube en esa misma carga', (await p.locator('a:visible', { hasText: 'Crear mi app' }).count()) === 1); }
 
     console.log('7. Asistente IA (Probarlo)');
+    { const c5 = await br.newContext({ viewport: { width: 375, height: 740 }, bypassCSP: true }), v = await c5.newPage(), errs = [], pide = []; v.on('pageerror', e => errs.push(e.message)); if (RELOJ) await c5.clock.install({ time: RELOJ });
+      await v.addInitScript(() => { window.__dicho = []; window.SpeechSynthesisUtterance = function (t) { this.text = t; }; Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => [], cancel() {}, speak(u) { window.__dicho.push(u.text); setTimeout(() => u.onend && u.onend(), 30); } } });
+        const oye = ['quiero un corte mañana', '']; window.webkitSpeechRecognition = window.SpeechRecognition = function () { this.start = () => setTimeout(() => { const t = oye.shift(); if (t) this.onresult({ results: [[{ transcript: t }]] }); this.onend(); }, 60); this.stop = this.abort = () => {}; }; });
+      await v.route('**/js/nube.js*', async r => { const x = await r.fetch(); await r.fulfill({ response: x, body: (await x.text()).replace(/export async function idToken\(\) \{[^\n]*/, "export async function idToken() { return 'tok'; }") }); });
+      await v.route('**/llamadas/probar', r => { pide.push({ b: r.request().postData(), h: r.request().headers().authorization }); return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify(pide.filter(x => x.b).length > 1 ? { texto: 'Gracias por llamar.', fin: true } : { texto: 'Tengo a las diez con Carlos. ¿Te queda bien?' }) }); });
+      await panel(v, 'asistente'); await v.locator('[data-at="llamadas"]').click(); await esperar(v, 300); await v.locator('[data-a="llamar"]').click(); await esperar(v, 1500); const t1 = await v.locator('#ll-c').innerText();
+      if (process.env.FOTO) await v.screenshot({ path: '/tmp/llamada.png' });
+      prueba('llamada de prueba: saluda como asistente virtual, escucha y contesta en voz alta', /asistente virtual/.test(t1) && /quiero un corte mañana/.test(t1) && /diez con Carlos/.test(t1) && (await v.evaluate(() => window.__dicho.length)) === 2, t1);
+      await v.locator('#ll-i').fill('no, gracias'); await v.locator('#ll-i').press('Enter'); await esperar(v, 700); const p1 = pide.filter(x => x.b), u1 = JSON.parse(p1[1].b);
+      prueba('escribir también sirve, manda la charla con la sesión y al final cuelga', u1.msgs.length === 4 && p1[1].h === 'Bearer tok' && /terminada/.test(await v.locator('#ll-e').innerText()) && await v.locator('#ll-m').isDisabled(), p1[1].b);
+      prueba('llamada sin errores', !errs.length, errs.join(' · ')); await c5.close(); }
     { const p = await nueva(br); await panel(p, 'asistente');
       const decir = async m => { await p.fill('#ia-in', m); await p.press('#ia-in', 'Enter'); await esperar(p, 1400); const t = await texto(p); return t.slice(t.lastIndexOf(m)); };
       await decir('Hola'); await decir('quiero un corte clásico mañana en la tarde'); await decir('1');

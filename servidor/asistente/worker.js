@@ -9,6 +9,7 @@ import { enviarPendientes, permitido, estados } from './envios.js';
 import * as COB from './cobros.js';
 import * as PAG from './pagos.js';
 import * as REG from './registro.js';
+import * as LLA from './llamadas.js';
 import * as MER from './mercado.js';
 import * as WA from './whatsapp.js';
 import * as SAL from './salud.js';
@@ -56,6 +57,14 @@ export default {
     if (url.pathname === '/negocios/funciones') { PAG.fijarOrigen(req, env); return new Response(JSON.stringify({ avisos: env.ENVIO_REAL === '1' && permitido(env, { id: url.searchParams.get('tid') || '-', slug: url.searchParams.get('slug') || '-' }), ia: !!env.ANTHROPIC_API_KEY, yappyGlow: !!PAG.credYappyGlow(env), paypal: PP.idPublico(env), paypalEstado: PP.estado(env) }), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=300', ...PAG.cors() } }); }
     // Pagos en línea con Tilopay: abono de citas (al negocio) y cobros de Glow (a los negocios)
     // Conectar el WhatsApp del negocio (Embedded Signup de Meta)
+    if (url.pathname === '/llamadas/probar') { // el dueño habla con su asistente desde el panel
+      const origenOk = PAG.fijarOrigen(req, env), H = { 'content-type': 'application/json', 'cache-control': 'no-store', ...PAG.cors() }, R = (o, st) => new Response(JSON.stringify(o), { status: st, headers: H });
+      if (req.method === 'OPTIONS') return new Response(null, { status: origenOk ? 204 : 403, headers: { ...PAG.cors(), 'access-control-allow-headers': 'content-type, authorization' } });
+      if (req.method !== 'POST' || !origenOk) return new Response('no', { status: 403 }); if (PAG.demasiados(req, 25)) return R({ error: 'Vas muy rápido. Espera un minuto.' }, 429);
+      if (!env.ANTHROPIC_API_KEY) return R({ error: 'El asistente todavía no está activo' }, 503); const u = await WA.usuario(env, req); if (!u) return R({ error: 'Inicia sesión en tu panel para probarlo' }, 401);
+      return LLA.probar(env, u, await req.json().catch(() => ({}))).then(({ o, st }) => R(o, st)).catch(e => { console.error('probar llamada', e.message); return R({ error: 'No pudo contestar. Intenta otra vez.' }, 502); });
+    }
+    if (url.pathname.startsWith('/llamadas/')) return LLA.ruta(req, env, ctx);
     if (url.pathname === '/whatsapp/conectar') {
       const origenOk = PAG.fijarOrigen(req, env);
       if (req.method === 'OPTIONS') return new Response(null, { status: origenOk ? 204 : 403, headers: { ...PAG.cors(), 'access-control-allow-headers': 'content-type, authorization' } });

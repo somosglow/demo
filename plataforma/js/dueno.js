@@ -13,6 +13,7 @@ import { canjear as canjearCupon } from './canje.js';
 import { $, $$, esc, ic, ini, h12, fechaL, durL, DIAS, MESES, MESES_L, toast, sheet, closeSheet, tilt, setBrand, vibrar, contar, wa, confetti, leerImagen, estrellas, avatar , quieto, pickerEstilos, ESTILOS , tarjetaFid , DISENOS, DISENO_TIPO , premioBanner , celebrarPremio, candado , disenoHtml , pagoSheet } from './ui.js';
 import qrcode from '../vendor/qrcode.mjs';
 import { FLUJOS, GRUPOS, PARA, VARIABLES, flujo, rellenar } from './flujos.js';
+import * as LL from './llamada.js';
 import * as A from './agente.js';
 import * as CAP from './capacitacion.js';
 import * as Q from './buscar.js';
@@ -837,7 +838,7 @@ export function render(el, [slug, sec = 'inicio']) {
     const chs = S.chats(tid).slice().sort((a, b) => (b.actualizado || '').localeCompare(a.actualizado || ''));
     const porIA = S.bookings(tid).filter(b => b.nota === 'Agendada por el asistente');
     const tab = st.atab || 'probar'; const can = st.acan || 'whatsapp';
-    const icCanal = k => ({ whatsapp: ic('wa', 15), instagram: ic('camera', 15), facebook: ic('globe', 15) }[k]);
+    const icCanal = k => ({ whatsapp: ic('wa', 15), instagram: ic('camera', 15), facebook: ic('globe', 15), telefono: ic('bell', 15) }[k] || ic('spark', 15));
     const conectado = k => !!(t.canales || {})[k]?.conectado || (k === 'whatsapp' && !!t.whatsapp?.conectado);
     const canales = `<div class="grid g3 rsp stagger">${Object.entries(A.CANALES).map(([k, l]) => `<div class="card flat"><div class="row sp"><b>${icCanal(k)} ${l}</b><span class="pill ${conectado(k) ? 'ok' : 'warn'}">${conectado(k) ? 'Conectado' : 'Por conectar'}</span></div>
       <p class="xs mut" style="margin:8px 0 0">${k === 'whatsapp' ? 'Con el WhatsApp Business oficial de tu negocio.' : k === 'instagram' ? 'Mensajes directos de tu cuenta de Instagram profesional.' : 'Mensajes de tu página de Facebook (Messenger).'} ${k === 'whatsapp' ? (conectado(k) ? `Número ${esc(t.whatsapp?.numero || '')} conectado: los recordatorios salen desde él y el asistente contesta solo.` : 'Tu número sigue funcionando en tu teléfono.') : 'Escríbenos por WhatsApp y lo conectamos contigo.'}</p>${k === 'whatsapp' && !conectado(k) ? `<button class="btn sm w" data-a="wa-con" style="margin-top:10px">${ic('wa', 15)} Conectar WhatsApp</button>` : ''}</div>`).join('')}</div>`;
@@ -853,8 +854,9 @@ export function render(el, [slug, sec = 'inicio']) {
     layout(`${head('Asistente IA', 'Responde y agenda solo por WhatsApp, Instagram y Facebook, las 24 horas.')}
       <div class="grid in" style="grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px"><div class="kpi"><div class="l">Chats</div><div class="v">${chs.filter(c => !String(c.clave).startsWith('prueba-')).length}</div></div><div class="kpi"><div class="l">Citas agendadas</div><div class="v grad-t">${porIA.length}</div></div><div class="kpi"><div class="l">Te necesitan</div><div class="v">${chs.filter(c => c.estado === 'humano').length}</div></div></div>
       ${canales}
-      <div class="seg in" style="margin:16px 0 12px">${[['probar', 'Probarlo'], ['conv', 'Conversaciones'], ['ajustes', 'Ajustes']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-at="${k}">${l}</button>`).join('')}</div>
-      ${tab === 'probar' ? probar : tab === 'conv' ? convs : ajustes}`);
+      <div class="seg in ia-tabs" style="margin:16px 0 12px">${[['probar', 'Probarlo'], ['llamadas', 'Llamadas'], ['conv', 'Conversaciones'], ['ajustes', 'Ajustes']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-at="${k}">${l}</button>`).join('')}</div>
+      ${tab === 'probar' ? probar : tab === 'llamadas' ? LL.tarjeta(t) : tab === 'conv' ? convs : ajustes}`);
+    $('[data-a="llamar"]', el) && ($('[data-a="llamar"]', el).onclick = () => LL.abrir(T()));
     const box = $('#ia-chat', el); if (box) box.scrollTop = box.scrollHeight;
     $$('[data-at]', el).forEach(b => b.onclick = () => { st.atab = b.dataset.at; asistente(); });
     $$('[data-can]', el).forEach(b => b.onclick = () => { st.acan = b.dataset.can; asistente(); });
@@ -877,10 +879,10 @@ export function render(el, [slug, sec = 'inicio']) {
   }
   function verChat(id) {
     const c = S.chat(id); if (!c) return;
-    sheet(`<h2>${esc(c.contacto.nombre || c.contacto.handle || c.contacto.tel || 'Cliente')}</h2><p class="xs mut" style="margin:2px 0 10px">${A.CANALES[c.canal]} · ${c.estado === 'humano' ? 'Esperando a una persona' : 'Lo atiende el asistente'}</p>
+    sheet(`<h2>${esc(c.contacto.nombre || c.contacto.handle || c.contacto.tel || 'Cliente')}</h2><p class="xs mut" style="margin:2px 0 10px">${A.CANALES[c.canal] || 'Teléfono'} · ${c.estado === 'humano' ? 'Esperando a una persona' : 'Lo atiende el asistente'}</p>
       <div class="col" style="gap:8px;max-height:46vh;overflow:auto;padding:8px;border-radius:16px;background:var(--surf)">${c.msgs.map(m => `<div class="bub ${m.de === 'cliente' ? 'ia' : 'yo'}" style="white-space:pre-wrap;overflow-wrap:anywhere">${m.de === 'humano' ? '<b>Tú:</b> ' : ''}${esc(m.t)}</div>`).join('')}</div>
-      <form id="h-f" class="row" style="gap:8px;margin-top:10px"><input id="h-in" placeholder="Responder como persona…"><button class="btn" aria-label="Enviar">${ic('next', 16)}</button></form>
-      ${c.estado === 'humano' ? `<button class="btn ghost w" id="h-ia" style="margin-top:8px">Devolver al asistente</button>` : ''}`);
+      ${c.canal === 'telefono' ? (c.contacto.tel ? `<div class="grid g2" style="margin-top:10px"><a class="btn" href="tel:+${esc(String(c.contacto.tel).replace(/\D/g, ''))}">Llamar</a><a class="btn ghost" target="_blank" rel="noopener" href="${wa(c.contacto.tel, `Hola, te escribimos de ${T().nombre} por tu llamada.`)}">${ic('wa', 16)} WhatsApp</a></div>` : '') : `<form id="h-f" class="row" style="gap:8px;margin-top:10px"><input id="h-in" placeholder="Responder como persona…"><button class="btn" aria-label="Enviar">${ic('next', 16)}</button></form>`}
+      ${c.canal !== 'telefono' && c.estado === 'humano' ? `<button class="btn ghost w" id="h-ia" style="margin-top:8px">Devolver al asistente</button>` : ''}`);
     $('#h-f').onsubmit = e => { e.preventDefault(); const v = $('#h-in').value.trim(); if (!v) return; A.responderHumano(id, v); verChat(id); };
     $('#h-ia') && ($('#h-ia').onclick = () => { A.devolverAIA(id); closeSheet(); toast('El asistente vuelve a atender'); });
   }
