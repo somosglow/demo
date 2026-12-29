@@ -1,4 +1,5 @@
 /* Mi Glow: todas las tarjetas, premios y citas de la persona en un solo lugar, de cualquier negocio de Glow. */
+import * as AYU from './ayuda.js';
 import * as S from './store.js';
 import * as M from './mio.js';
 import * as N from './nube.js';
@@ -32,7 +33,7 @@ export function render(el) {
       ${otra.length ? `<section><h2>Repite lo de siempre</h2>${otra.map(x => `<a class="mio-f" href="#/s/${esc(x.t.slug)}?svc=${esc(x.ult.svc)}">${logo(x.t)}<div class="g"><b>${esc(x.ult.txt || 'Tu último servicio')}</b><span>${esc(x.t.nombre)}, ${hace(dias(x.ult.inicio))}</span></div><span class="btn ghost sm">Repetir</span></a>`).join('')}</section>` : ''}
       ${fav.length ? `<section><h2>Guardados</h2>${fav.map(t => `<div class="mio-f"><a class="mio-fa" href="#/s/${esc(t.slug)}">${logo(t)}<div class="g"><b>${esc(t.nombre)}</b><span>${esc(S.TIPOS[t.tipo] || '')}${t.horario && MK.abierto(t) ? ', ' + MK.abierto(t).t.toLowerCase() : ''}</span></div></a><button class="ico mio-x" data-fav="${t.id}" aria-label="Quitar ${esc(t.nombre)} de guardados">${ic('heart', 19)}</button></div>`).join('')}</section>` : ''}
       <section class="mio-fin" id="mio-cta"></section>
-      <section><button class="mio-f mio-pd" data-pedir>${ic('plus', 22)}<div class="g"><b>¿Falta tu lugar favorito?</b><span>Dinos cuál es y lo invitamos</span></div></button></section></main>`;
+      <section><button class="mio-f mio-pd" data-pedir>${ic('plus', 22)}<div class="g"><b>¿Falta tu lugar favorito?</b><span>Dinos cuál es y lo invitamos</span></div></button><button class="mio-f mio-pd" data-ayuda>${ic('spark', 22)}<div class="g"><b>¿Tienes una duda?</b><span>Escríbele o háblale al asistente de Glow</span></div></button></section></main>`;
     cuenta();
   };
   /* con cuenta, las tarjetas aparecen en cualquier celular */
@@ -41,6 +42,6 @@ export function render(el) {
     const A = await import('./acceso.js'), g = $('#mio-g', el); if (g && !A.rapidos(g, { listo: async () => { toast('Listo, tus tarjetas quedan en tu cuenta', 'check'); await traer(); pinta(); } })) d.remove(); }
   async function traer() { if (!N.activa()) return; try { await N.iniciar(); if (!N.user()) return; const h = Object.keys(M.fotos()).filter(id => !S.tenant(id)?.demo); for (const id of await N.refrescarMios([...h, ...M.favs()], h)) M.foto(id); } catch (e) { console.warn('mi glow', e.code || e.message); } }
   el.onclick = e => { const h = e.target.closest('.mio-h'); if (h) { const id = h.parentElement.dataset.tj; abierta = abierta === id ? '' : id; return pinta(); }
-    const f = e.target.closest('[data-fav]'); if (f) { M.cambiarFav(f.dataset.fav); toast('Quitado de guardados', 'heart'); return pinta(); } if (e.target.closest('[data-pedir]')) pedir(); };
+    const f = e.target.closest('[data-fav]'); if (f) { M.cambiarFav(f.dataset.fav); toast('Quitado de guardados', 'heart'); return pinta(); } if (e.target.closest('[data-ayuda]')) return AYU.abrir('clientes'); if (e.target.closest('[data-pedir]')) pedir(); };
   pinta(); let vivo = true; traer().then(() => vivo && pinta()); return () => { vivo = false; el.onclick = null; };
 }

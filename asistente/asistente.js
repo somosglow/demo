@@ -1,7 +1,7 @@
 /* Asistente virtual de Glow 24/7 — burbuja de chat para las páginas de Glow.
-   Usa la IA del backend (Apps Script, acción "chat") si está activa; si no, responde con la base de conocimiento local. */
+   Contesta la misma IA que atiende el WhatsApp de Glow (/glow/ayuda), por escrito o hablando; sin conexión, usa las respuestas preparadas. */
 (()=>{
-const CRM=window.GLOW_CRM||"",WA="50760029723";
+const WA="50760029723";
 const css=`#gx-btn{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:999;width:60px;height:60px;border-radius:50%;border:0;background:#FF7A59;box-shadow:0 8px 22px rgba(0,0,0,.35);color:#17120D;display:grid;place-items:center;transition:transform .35s cubic-bezier(.34,1.7,.5,1);cursor:pointer}
 #gx-btn:hover{transform:scale(1.08) rotate(-6deg)}#gx-btn:active{transform:scale(.92)}
 #gx-tip{position:fixed;right:84px;bottom:calc(30px + env(safe-area-inset-bottom));z-index:999;background:#2A251E;color:#fff;border:1px solid #4A4236;border-radius:14px 14px 4px 14px;padding:9px 12px;font:500 13px Poppins,system-ui,sans-serif;box-shadow:0 10px 25px rgba(0,0,0,.4);max-width:210px}
@@ -11,6 +11,7 @@ const css=`#gx-btn{position:fixed;right:16px;bottom:calc(18px + env(safe-area-in
 #gx header{display:flex;align-items:center;gap:10px;padding:13px 14px;background:#26211B;border-bottom:1px solid #3A332A}
 #gx header i{width:38px;height:38px;border-radius:12px;background:#FF7A59;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:19px}
 #gx header b{font-size:14.5px;display:block}#gx header small{font-size:11.5px;color:#4DD98C}#gx header button{margin-left:auto;background:none;border:0;color:#B3AB9C;font-size:22px;cursor:pointer}
+#gx header #gx-l{width:42px;height:42px;border-radius:50%;background:#FF7A59;color:#17120D;display:grid;place-items:center}#gx header #gx-l.on{background:#4DD98C}#gx header #gx-l+button{margin-left:0;min-width:40px;height:42px}
 #gx-m{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
 .gx-b{max-width:86%;padding:9px 12px;border-radius:16px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word}
 .gx-b.bot{background:#2A251E;border:1px solid #3A332A;border-bottom-left-radius:5px;align-self:flex-start}.gx-b.me{background:#FF7A59;color:#111;border-bottom-right-radius:5px;align-self:flex-end;font-weight:500}
@@ -21,9 +22,9 @@ const css=`#gx-btn{position:fixed;right:16px;bottom:calc(18px + env(safe-area-in
 .gx-t{align-self:flex-start;color:#B3AB9C;font-size:12px}.gx-f{text-align:center;color:#8F8676;font-size:10.5px;padding:0 10px 8px}`;
 document.head.insertAdjacentHTML("beforeend",`<style>${css}</style>`);
 document.body.insertAdjacentHTML("beforeend",`<div id="gx-tip">¿Tienes dudas? Pregúntame, respondo al instante</div><button id="gx-btn" aria-label="Abrir asistente de Glow"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.6-4.6A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8.7 11.6h.01M12.5 11.6h.01M16.3 11.6h.01"/></svg></button>
-<div id="gx" role="dialog" aria-label="Asistente de Glow"><header><i style="color:#17120D"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.6-4.6A8.5 8.5 0 1 1 21 11.5Z"/></svg></i><div><b>Asistente de Glow</b><small>● En línea 24/7</small></div><button aria-label="Cerrar" id="gx-x">×</button></header>
-<div id="gx-m"></div><div class="gx-q" id="gx-q"></div><form id="gx-f"><input id="gx-i" placeholder="Escribe tu pregunta…" maxlength="400" autocomplete="off"><button aria-label="Enviar">➤</button></form><div class="gx-f">Asistente virtual de Glow · Wander te atiende personalmente en la demo</div></div>`);
-const $=id=>document.getElementById(id),M=$("gx-m"),H=[];
+<div id="gx" role="dialog" aria-label="Asistente de Glow"><header><i style="color:#17120D"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.6-4.6A8.5 8.5 0 1 1 21 11.5Z"/></svg></i><div><b>Asistente de Glow</b><small id="gx-e" role="status">● En línea 24/7</small></div><button id="gx-l" type="button" aria-label="Hablar con el asistente"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h4l2 5-2.5 1.8a12 12 0 0 0 5.7 5.7L16 13l5 2v4a2 2 0 0 1-2.2 2A17 17 0 0 1 3 5.2 2 2 0 0 1 5 3Z"/></svg></button><button aria-label="Cerrar" id="gx-x">×</button></header>
+<div id="gx-m"></div><div class="gx-q" id="gx-q"></div><form id="gx-f"><input id="gx-i" placeholder="Escribe tu pregunta…" maxlength="400" autocomplete="off"><button aria-label="Enviar">➤</button></form><div class="gx-f">Asistente virtual de Glow · Puede equivocarse. No escribas claves ni datos de pago</div></div>`);
+const $=id=>document.getElementById(id),M=$("gx-m");
 const neg=new URLSearchParams(location.search).get("negocio")||"";
 const pagina=location.pathname.includes("presentacion")?"presentacion":location.pathname.includes("propuesta")?"propuesta":"demo";
 const agendar=pagina==="demo"?`<a href="#" data-go="pn3">Agendar mi demo aquí</a>`:`<a href="https://somosglowapp.com/${neg?"?negocio="+encodeURIComponent(neg):""}">Agendar mi demo aquí</a>`;
@@ -41,21 +42,32 @@ const K=[
  [/fresha|booksy|agendapro|otra app|ya uso|competencia|diferencia|cambiarme/i,`Con Glow tu cliente reserva en tu propia app, con tu nombre y tu marca. Nosotros pasamos tus clientes y servicios, dejamos el material en tu local y capacitamos a tu equipo, con soporte aquí en Panamá. ${agendar}`],
  [/descarg|app store|play store|instalar la app|registr/i,`Tus clientes no tienen que descargar nada: reservan desde un link o el QR de tu local en 3 toques, sin registrarse. Si quieren, la pueden agregar a su pantalla de inicio como una app.`],
  [/cancel|contrato|permanencia|salir|garant/i,`No hay contrato: cancelas cuando quieras, sin multa. Y tienes 15 días gratis: si no te sirve, lo cancelas antes del día 16 y no pagas nada.`],
- [/humano|persona|wander|juan|hablar con|asesor|llamar/i,`¡Claro! Wander, de Glow, te atiende personalmente: ${wa} o ${agendar}.`],
+ [/humano|persona|wander|hablar con|asesor|llamar/i,`¡Claro! Wander, de Glow, te atiende personalmente: ${wa} o ${agendar}.`],
  [/hola|buenas|hey|saludos/i,`¡Hola! 👋 Soy el asistente virtual de Glow. Te ayudo con precios, cómo funciona la app o a agendar tu demo gratis. ¿Qué te gustaría saber?`],
  [/gracias|perfecto|ok|genial|listo/i,`¡Con gusto! 😊 Si quieres verlo funcionando con tu negocio, ${agendar}.`],
 ];
 function local(t){for(const[r,a]of K)if(r.test(t))return a;return `Buena pregunta. Para no darte una respuesta incorrecta, Wander te la responde personalmente: ${wa}. También puedes ${agendar.replace("Agendar","agendar")}.`}
 function add(t,who){const d=document.createElement("div");d.className="gx-b "+who;if(who==="bot")d.innerHTML=t;else d.textContent=t;M.appendChild(d);M.scrollTop=M.scrollHeight;d.querySelectorAll("[data-go]").forEach(a=>a.onclick=e=>{e.preventDefault();cerrar();if(window.tab)tab(a.dataset.go)})}
 const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
-async function responder(t){add(t,"me");H.push({role:"user",content:t});const w=document.createElement("div");w.className="gx-t";w.textContent="Escribiendo…";M.appendChild(w);M.scrollTop=M.scrollHeight;
- let r="";if(CRM){try{const j=await fetch(CRM,{method:"POST",body:JSON.stringify({action:"chat",pagina,negocio:neg,mensajes:H.slice(-10)})}).then(x=>x.json());if(j.ok&&j.reply)r=esc(j.reply).replace(/(https?:\/\/\S+)/g,'<a target="_blank" rel="noopener" href="$1">$1</a>').replace(/\n/g,"<br>")}catch(e){}}
- if(!r){await new Promise(x=>setTimeout(x,500+Math.random()*500));r=local(t)}
- w.remove();add(r,"bot");H.push({role:"assistant",content:r.replace(/<[^>]+>/g,"")})}
-const Q=["💰 ¿Cuánto cuesta?","📲 ¿Qué incluye?","🗓️ Lanzamiento 10 dic","📅 Quiero una demo","💜 Plan Pro"];
-$("gx-q").innerHTML=Q.map(q=>`<button>${q}</button>`).join("");$("gx-q").querySelectorAll("button").forEach(b=>b.onclick=()=>{responder(b.textContent.replace(/^\S+\s/,""))});
-function abrir(){$("gx").classList.add("on");$("gx-tip").remove?.();if(!M.children.length)add(`¡Hola! 👋 Soy el asistente virtual de Glow${neg?", aquí para ayudarte con la app de <b>"+esc(neg)+"</b>":""}. Pregúntame lo que quieras sobre precios, cómo funciona o cómo agendar tu demo gratis.`,"bot");setTimeout(()=>$("gx-i").focus(),200)}
-function cerrar(){$("gx").classList.remove("on")}
+const SRV="https://glow-asistente.somosglowapp.workers.dev";let ID="",ocupado=false,llamada=false,oido=null,V=0;const Oir=window.SpeechRecognition||window.webkitSpeechRecognition;
+try{ID=sessionStorage.getItem("glow.ayuda.id")||""}catch(e){}if(!ID){ID=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,"0")).join("");try{sessionStorage.setItem("glow.ayuda.id",ID)}catch(e){}}
+const estado=t=>{$("gx-e").textContent=t||"● En línea 24/7"};
+async function responder(t){if(ocupado)return;ocupado=true;add(t,"me");const w=document.createElement("div");w.className="gx-t";w.textContent="Escribiendo…";M.appendChild(w);M.scrollTop=M.scrollHeight;if(llamada)estado("Un momento…");
+ let r="",fin=false,dicho="";try{const x=await fetch(SRV+"/glow/ayuda",{method:"POST",signal:AbortSignal.timeout(45000),headers:{"content-type":"application/json"},body:JSON.stringify({id:ID,texto:t,donde:"web",negocio:neg,voz:llamada})}),j=await x.json();if(x.ok&&j.texto){dicho=j.texto;fin=!!j.fin;r=esc(j.texto).replace(/https?:\/\/[^\s<]+[^\s<.,;)]/g,u=>`<a target="_blank" rel="noopener" href="${u}">${u.replace(/^https?:\/\//,"")}</a>`)}else if(x.status===429&&j.error)r=esc(j.error)+" "+wa+"."}catch(e){}
+ if(!r)r=local(t); // sin conexión con la IA: respuestas preparadas
+ w.remove();ocupado=false;add(r,"bot");if(llamada)leer(dicho||M.lastChild.textContent,()=>fin?colgar():oye())}
+/* Hablar en vez de escribir: el micrófono y la voz son los del navegador */
+function calla(){V++;try{oido&&oido.abort()}catch(e){}oido=null;window.speechSynthesis&&speechSynthesis.cancel()}
+function leer(t,luego){calla();const v=V;let ya=false;const sigue=()=>{if(ya||v!==V)return;ya=true;clearTimeout(tm);luego()},tm=setTimeout(sigue,2500+t.length*90);estado("Hablando…");if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;
+ try{const u=new SpeechSynthesisUtterance(t),vs=speechSynthesis.getVoices();u.lang="es-MX";u.voice=vs.find(x=>/es[-_](PA|MX|US|419)/i.test(x.lang))||vs.find(x=>/^es/i.test(x.lang))||null;u.onend=u.onerror=sigue;speechSynthesis.speak(u)}catch(e){}}
+function oye(){if(!llamada||ocupado)return;calla();let d="";const r=oido=new Oir();r.lang="es-PA";r.onresult=e=>{d=[...e.results].map(x=>x[0].transcript).join(" ").trim()};r.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){colgar();add("Permite el micrófono en tu navegador para hablar, o escríbeme aquí.","bot")}};r.onend=()=>{if(oido!==r)return;oido=null;if(d)responder(d);else if(llamada)estado("Toca el teléfono y dime")};estado("Te escucho…");try{r.start()}catch(e){colgar()}}
+function colgar(){llamada=false;calla();estado();$("gx-l").classList.remove("on");$("gx-l").setAttribute("aria-label","Hablar con el asistente")}
+function llamar(){if(ocupado)return;if(llamada){if(oido||speechSynthesis.speaking)return colgar();return oye()}llamada=true;$("gx-l").classList.add("on");$("gx-l").setAttribute("aria-label","Colgar");const h="Hola, gracias por llamar a Glow. Soy el asistente virtual. ¿En qué te ayudo?";add(h,"bot");leer(h,oye)}
+if(Oir)$("gx-l").onclick=llamar;else $("gx-l").remove();
+const Q=["¿Cuánto cuesta?","¿Qué incluye?","¿Cómo empiezo?","Quiero una demo"];
+$("gx-q").innerHTML=Q.map(q=>`<button>${q}</button>`).join("");$("gx-q").querySelectorAll("button").forEach(b=>b.onclick=()=>{$("gx-q").replaceChildren();responder(b.textContent)});
+function abrir(){$("gx").classList.add("on");$("gx-tip")?.remove();if(!M.children.length)add(`¡Hola! 👋 Soy el asistente virtual de Glow${neg?", aquí para ayudarte con la app de <b>"+esc(neg)+"</b>":""}. Escríbeme o toca el teléfono y hablamos: precios, cómo funciona o cómo empezar.`,"bot");setTimeout(()=>$("gx-i").focus(),200)}
+function cerrar(){colgar();$("gx").classList.remove("on")}
 $("gx-btn").onclick=()=>$("gx").classList.contains("on")?cerrar():abrir();$("gx-x").onclick=cerrar;
 $("gx-f").onsubmit=e=>{e.preventDefault();const t=$("gx-i").value.trim();if(!t)return;$("gx-i").value="";responder(t)};
 setTimeout(()=>{const t=$("gx-tip");if(t)t.style.display="none"},9000);

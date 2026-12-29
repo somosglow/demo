@@ -1,3 +1,4 @@
+import * as AYU from './ayuda.js';
 import * as S from './store.js';
 import { OFICIOS, icoTipo } from './oficios.js';
 import { img3d } from './tres.js';
@@ -60,7 +61,8 @@ export function render(el) {
       <section style="margin-top:46px" id="ex-voces"></section>
       <section class="ex-negcta" style="margin-top:46px"><div class="ex-negin"><span class="pill" style="background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.25)">Glow para negocios</span><h2>¿Tienes un negocio?</h2><p>Recibe reservas a toda hora, da tu tarjeta de sellos y aparece aquí cuando alguien busca cerca de ti.</p><a class="btn" href="../" style="background:#fff;color:#0F1420">Conoce Glow para negocios ${ic('next', 16)}</a></div></section>
       <nav class="ex-nav"><a href="#/" data-nav="top">${ic('home', 20)}<span>Inicio</span></a><a href="#/" data-nav="ai">${ic('spark', 20)}<span>Asistente</span></a><a href="#/" data-nav="mapa">${ic('globe', 20)}<span>Mapa</span></a><a href="#/mio">${ic('wallet', 20)}<span>Mi Glow</span></a></nav>
-      <p class="c dim xs" style="margin-top:26px">Glow · Hecho en Panamá para Latinoamérica · Los negocios marcados como ejemplo son de muestra.</p>
+      <p class="c" style="margin-top:26px"><button class="btn ghost" data-a="ayuda">${ic('spark', 16)} ¿Tienes una duda? Pregúntale a Glow</button></p>
+      <p class="c dim xs" style="margin-top:16px">Glow · Hecho en Panamá para Latinoamérica · Los negocios marcados como ejemplo son de muestra.</p>
     </div>
   </main>`;
   if (!document.getElementById('css-mapa')) { const s0 = document.createElement('style'); s0.id = 'css-mapa'; s0.textContent = CSS_MAPA; document.head.append(s0); }
@@ -309,6 +311,7 @@ export function render(el) {
     if (x.dataset.a === 'apurado') return apurado({ negocios: () => { const { yo } = datos(); return MK.visibles().map(t => ({ t, d: S.km(yo, S.geoDe(t)) })).filter(y => y.d <= Math.max(25, st.radio)); }, km, logo });
     if (x.dataset.a === 'pedir') return pedir(x.dataset.n || '');
     if (x.dataset.a === 'ubic') return cambiarUbic();
+    if (x.dataset.a === 'ayuda') return AYU.abrir('clientes');
     if (x.dataset.a === 'mapa') return abrirMapa();
     if (x.dataset.a === 'cerrarpop') { $('#ex-pop', cuerpo).innerHTML = ''; $$('.ex-card', cuerpo).forEach(c => c.classList.remove('sel')); }
   };

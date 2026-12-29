@@ -7,12 +7,15 @@
    Seguridad: el número de quien llama se puede falsificar; por teléfono NO se leen, cambian ni cancelan citas ya hechas: se deja recado. */
 import * as DB from './db.js';
 import * as CIT from './citas.js';
+import * as AYU from './ayuda.js';
 import { flujo, rellenar, valoresWA } from '../../plataforma/js/flujos.js';
 import { variables, texto as plantilla, activo } from './recordatorios.js';
 
 export const TOPES = { minutosLlamada: 6, turnos: 24, porPersona: 8, minutosMes: 200, pruebasDia: 80 };
 const LENTO = 8000, CADA = 700, esperar = ms => new Promise(r => setTimeout(r, ms));
 const VOZ = 'Polly.Mia-Neural', IDIOMA = 'es-PA'; // idioma en que se escucha; la voz es español de México
+/** La línea de Glow (tid 'glow') atiende dudas de Glow; las demás, las de su negocio. */
+const negocio = async (env, tid) => { if (tid === 'glow') return { id: 'glow', nombre: 'Glow', deGlow: true }; const n = await DB.leer(env, `negocios/${tid}`); return n; };
 const uid = p => p + crypto.randomUUID().replace(/-/g, '').slice(0, 14);
 
 /* ---------- la línea (Twilio) ---------- */
@@ -73,6 +76,7 @@ export async function usar(env, n, ses, nombre, inp = {}, prueba = false) {
   if (nombre === 'horas_libres') { const { cita_id, ...x } = inp; return CIT.usarCitas(env, n, ses.de, nombre, x); }
   if (nombre === 'terminar_llamada') { ses.fin = true; return { ok: true }; }
   if (nombre === 'dejar_recado') {
+    if (n.deGlow) { ses.recado = true; return AYU.recado(env, ses, inp.recado); }
     const tel = numeroDe(ses.de) || digitos(inp.telefono); if (prueba) return { ok: true, nota: 'El recado quedó anotado.' };
     await DB.escribir(env, `negocios/${n.id}/outbox/${uid('r')}`, { tid: n.id, canal: 'Panel', estado: 'entregado', para: 'dueno', tipo: 'Recado por teléfono', texto: `📞 ${ses.nombre || 'Alguien'} llamó${tel ? ` (+${tel})` : ''}: ${String(inp.recado || '').slice(0, 300)}`, fecha: DB.ahoraEn(DB.tzDe(n)) });
     ses.recado = true; return { ok: true, nota: 'El recado quedó anotado. Dile que el equipo lo verá en su panel; no prometas una hora.' };
@@ -100,6 +104,7 @@ async function confirmar(env, n, r, { inicio, quien, tel, inp }) {
 
 /** Una vuelta de conversación. ses.msgs = [{ de: 'cliente' | 'ia', t }]. Devuelve lo que se dice; ses.fin = true si hay que colgar. */
 export async function conversar(env, n, ses, { prueba = false } = {}) {
+  if (n.deGlow) return AYU.porTelefono(env, ses);
   const servicios = await DB.servicios(env, n.id, n), mensajes = [];
   for (const m of ses.msgs) { const role = m.de === 'cliente' ? 'user' : 'assistant', u = mensajes.at(-1); if (u?.role === role) u.content += '\n' + m.t; else if (u || role === 'user') mensajes.push({ role, content: m.t }); }
   for (let v = 0; v < 6; v++) {
@@ -137,7 +142,7 @@ export async function ruta(req, env, ctx, { lento = LENTO } = {}) {
   return new Response('no', { status: 404 });
 }
 async function entrada(env, sid, c) {
-  const l = await DB.leer(env, `lineas/${digitos(c.To)}`), n = l?.activo && l.tid ? await DB.leer(env, `negocios/${l.tid}`) : null;
+  const l = await DB.leer(env, `lineas/${digitos(c.To)}`), n = l?.activo && l.tid ? await negocio(env, l.tid) : null;
   if (!n || n.estado === 'pausado') return adios('Este número no está disponible en este momento. Gracias por llamar.');
   const quien = numeroDe(c.From) || 'oculto', dia = DB.hoyEn(DB.tzDe(n)), tope = `usoLlamadas/${n.id}_${dia}_${quien}`;
   const [u, p] = await Promise.all([DB.leer(env, uso(n)), DB.leer(env, tope)]);
@@ -156,11 +161,11 @@ async function turno(env, ctx, sid, c, t, lento) {
   if (ses.pensando === t) return sigue(env, sid, t, 1, lento);
   const dijo = String(c.SpeechResult || '').trim().slice(0, 600);
   if (!dijo) { const v = (ses.vacios || 0) + 1; await DB.escribir(env, S(sid), { vacios: v }); return v >= 3 ? adios('Parece que no te escucho bien. Por favor vuelve a llamar. ¡Hasta luego!') : twiml(escucha(v === 1 ? 'Perdona, no te escuché. ¿Qué necesitas?' : 'Sigo sin escucharte. ¿Puedes hablar un poquito más fuerte?', t)); }
-  if (t > TOPES.turnos || Date.now() - ses.inicio > TOPES.minutosLlamada * 60e3) { const n = await DB.leer(env, `negocios/${ses.tid}`); await usar(env, n, ses, 'dejar_recado', { recado: 'Llamada larga sin terminar. Lo último que dijo: ' + dijo }); return adios('Para ayudarte mejor, le dejo tu mensaje al equipo. ¡Gracias por llamar!'); }
+  if (t > TOPES.turnos || Date.now() - ses.inicio > TOPES.minutosLlamada * 60e3) { const n = await negocio(env, ses.tid); await usar(env, n, ses, 'dejar_recado', { recado: 'Llamada larga sin terminar. Lo último que dijo: ' + dijo }); return adios('Para ayudarte mejor, le dejo tu mensaje al equipo. ¡Gracias por llamar!'); }
   ses.msgs = [...(ses.msgs || []), { de: 'cliente', t: dijo }]; await DB.escribir(env, S(sid), { msgs: ses.msgs, pensando: t, vacios: 0 });
-  const trabajo = (async () => { let r;
-    try { const n = await DB.leer(env, `negocios/${ses.tid}`); const texto = await conversar(env, n, ses); r = { t, texto, fin: !!ses.fin, recado: !!ses.recado }; }
-    catch (e) { console.error('llamada', e.message); const n = await DB.leer(env, `negocios/${ses.tid}`).catch(() => null); if (n) await usar(env, n, ses, 'dejar_recado', { recado: 'El asistente no pudo terminar. Dijo: ' + dijo }).catch(() => {}); r = { t, texto: 'Perdona, tuve un problema. Ya le dejé tu mensaje al equipo.', fin: true, recado: true }; }
+  const trabajo = (async () => { let r; ses.sid = sid;
+    try { const n = await negocio(env, ses.tid); const texto = await conversar(env, n, ses); r = { t, texto, fin: !!ses.fin, recado: !!ses.recado }; }
+    catch (e) { console.error('llamada', e.message); const n = await negocio(env, ses.tid).catch(() => null); if (n) await usar(env, n, ses, 'dejar_recado', { recado: 'El asistente no pudo terminar. Dijo: ' + dijo }).catch(() => {}); r = { t, texto: 'Perdona, tuve un problema. Ya le dejé tu mensaje al equipo.', fin: true, recado: true }; }
     await DB.escribir(env, S(sid), { msgs: [...ses.msgs, { de: 'ia', t: r.texto }], resp: r, nombre: ses.nombre || '', citas: ses.citas || 0, recado: !!ses.recado }); return r; })();
   ctx.waitUntil(trabajo.catch(e => console.error('llamada', e.message)));
   const r = await Promise.race([trabajo, esperar(lento).then(() => null)]);
@@ -173,9 +178,9 @@ async function sigue(env, sid, t, v, lento) {
 /** Al colgar: suma los segundos del mes y deja la conversación en el panel del negocio. */
 async function fin(env, sid, c) {
   const ses = await DB.leer(env, S(sid)); if (!ses || c.CallStatus !== 'completed' || await DB.yaProcesado(env, 'fin_' + sid)) return new Response('ok');
-  const n = await DB.leer(env, `negocios/${ses.tid}`), seg = Math.max(0, +c.CallDuration || 0), u = await DB.leer(env, uso(n));
+  const n = await negocio(env, ses.tid), seg = Math.max(0, +c.CallDuration || 0), u = await DB.leer(env, uso(n));
   await DB.escribir(env, uso(n), { tid: n.id, mes: mesDe(n), segundos: (u?.segundos || 0) + Math.ceil(seg / 60) * 60, llamadas: (u?.llamadas || 0) + 1, citas: (u?.citas || 0) + (ses.citas || 0) });
-  if ((ses.msgs || []).length > 1) { const id = uid('ch'), ahora = new Date().toISOString(); await DB.escribir(env, `negocios/${n.id}/chats/${id}`, { id, tid: n.id, canal: 'telefono', clave: sid, contacto: { nombre: ses.nombre || '', tel: ses.de || '', handle: '' }, msgs: ses.msgs.slice(-80).map(m => ({ ...m, fecha: ahora })), paso: 'ia', datos: { segundos: seg }, estado: ses.recado ? 'humano' : 'ia', creado: ahora, actualizado: ahora }); }
+  if (!n.deGlow && (ses.msgs || []).length > 1) { const id = uid('ch'), ahora = new Date().toISOString(); await DB.escribir(env, `negocios/${n.id}/chats/${id}`, { id, tid: n.id, canal: 'telefono', clave: sid, contacto: { nombre: ses.nombre || '', tel: ses.de || '', handle: '' }, msgs: ses.msgs.slice(-80).map(m => ({ ...m, fecha: ahora })), paso: 'ia', datos: { segundos: seg }, estado: ses.recado ? 'humano' : 'ia', creado: ahora, actualizado: ahora }); }
   await DB.borrarDoc(env, S(sid)).catch(() => {}); return new Response('ok');
 }
 

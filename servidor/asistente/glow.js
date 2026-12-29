@@ -34,9 +34,11 @@ const HERRAMIENTAS = [
   { name: 'registrar_interesado', description: 'Guarda a la persona como interesado en Glow Ventas y avisa a Wander. Úsala cuando tengas al menos su nombre o su negocio.',
     input_schema: { type: 'object', properties: { nombre: { type: 'string' }, negocio: { type: 'string' }, tipo_negocio: { type: 'string' }, zona: { type: 'string' }, whatsapp: { type: 'string' }, email: { type: 'string' }, resumen: { type: 'string', description: 'Qué busca, en una línea' } }, required: ['resumen'] } },
   { name: 'pasar_a_wander', description: 'Avisa a Wander para que le escriba él. Úsala una vez por asunto; si la persona sigue escribiendo, sigue conversando con ella.',
-    input_schema: { type: 'object', properties: { motivo: { type: 'string' } }, required: ['motivo'] } },
+    input_schema: { type: 'object', properties: { motivo: { type: 'string' }, whatsapp: { type: 'string', description: 'Obligatorio en el chat de la página y en llamadas: el número que dio para que le contesten' } }, required: ['motivo'] } },
 ];
 
+/* Chat y llamada de la página, la app o la línea de Glow: no hay un canal por donde escribirle después, así que hace falta su WhatsApp para contestarle. */
+const DIRECTO = c => c === 'web' || c === 'telefono';
 const ruta = m => `glow_chats/${m.canal}_${String(m.de).replace(/[^\w-]/g, '')}`;
 
 export { NOTA_VOZ, RESPUESTA_VOZ };
@@ -157,22 +159,22 @@ async function responderComentario(env, c, texto) {
 }
 
 /** Guarda el mensaje, decide si la IA contesta y devuelve la respuesta ('' si no toca contestar). */
-async function atender(env, m, deps = {}) {
+export async function atender(env, m, deps = {}) {
   const doc = (await DB.leer(env, ruta(m))) || {};
   const msgs = (doc.msgs || []).concat({ de: 'cliente', t: m.texto, f: Date.now(), id: String(m.id || '') }).slice(-30);
   const nuevo = !doc.msgs?.length;
-  await DB.escribir(env, ruta(m), { canal: m.canal, de: String(m.de), msgs, actualizado: Date.now(), ...(m.nombre ? { nombre: m.nombre } : {}) });
+  await DB.escribir(env, ruta(m), { canal: m.canal, de: String(m.de), msgs, actualizado: Date.now(), ...(m.nombre ? { nombre: m.nombre } : {}), ...(m.donde ? { donde: m.donde } : {}) });
   if (m.canal === 'whatsapp' && m.cli === undefined) m.cli = await clienteDe(env, m);
-  if (nuevo && !m.cli) aviso(env, `💬 Nuevo mensaje a Glow por ${m.canal}`, m.texto);
+  if (nuevo && !m.cli && !DIRECTO(m.canal)) aviso(env, `💬 Nuevo mensaje a Glow por ${m.canal}`, m.texto);
   if ((doc.callarHasta || 0) > Date.now()) { if (!nuevo && doc.manual) aviso(env, `💬 ${m.nombre || doc.nombre || 'Un cliente'} te contestó por ${m.canal}`, `${m.texto}\nRespóndele en tu panel: ${PANEL}`); return ''; }
   if (!env.ANTHROPIC_API_KEY) return '';
   // Marca como leído y muestra "escribiendo…". Si la persona manda varios mensajes seguidos, se contesta una sola vez, al último.
-  let hilo = msgs; const espera = deps.espera ?? (deps.pensar || String(m.de).startsWith('mc_') ? 0 : 3500);
+  let hilo = msgs; const espera = deps.espera ?? (deps.pensar || DIRECTO(m.canal) || String(m.de).startsWith('mc_') ? 0 : 3500);
   if (!deps.pensar && m.canal === 'whatsapp') await escribiendo(env, m);
   if (espera) { await new Promise(ok => setTimeout(ok, espera)); hilo = (await DB.leer(env, ruta(m)).catch(() => null))?.msgs || msgs; const u = hilo.filter(x => x.de === 'cliente').pop(); if (u?.id && u.id !== String(m.id)) return ''; }
   const respuesta = m.voz ? RESPUESTA_VOZ : await (deps.pensar || pensar)(env, m, hilo, doc);
   m.fallo = respuesta ? '' : doc.fallo || 'sin motivo';
-  if (!respuesta) aviso(env, `⚠️ La IA no pudo contestar un mensaje por ${m.canal}`, m.texto + (m.canal === 'whatsapp' ? contactoWA(m) : '\nContéstale tú desde la bandeja.'));
+  if (!respuesta) aviso(env, `⚠️ La IA no pudo contestar un mensaje por ${m.canal}`, m.texto + (m.canal === 'whatsapp' ? contactoWA(m) : DIRECTO(m.canal) ? '' : '\nContéstale tú desde la bandeja.'));
   if (respuesta) await DB.escribir(env, ruta(m), { msgs: (espera ? (await DB.leer(env, ruta(m)).catch(() => null))?.msgs || hilo : hilo).concat({ de: 'ia', t: respuesta, f: Date.now() }).slice(-30) });
   return respuesta || '';
 }
@@ -202,14 +204,14 @@ const turnos = msgs => msgs.map(x => ({ role: x.de === 'cliente' ? 'user' : 'ass
 const PAUSA_MANUAL = 2 * 3600e3, DIA_MS = 24 * 3600e3;
 const resumen = c => { const u = c.msgs?.[c.msgs.length - 1], uc = [...(c.msgs || [])].reverse().find(x => x.de === 'cliente');
   return { id: c.id, canal: c.canal, nombre: c.nombre || '', tel: c.canal === 'whatsapp' && esTel(c.de) ? c.de : '', ultimo: u ? { de: u.de, t: String(u.t).slice(0, 120), f: u.f } : null, actualizado: c.actualizado || 0,
-    nuevo: !!uc && uc.f > (c.visto || 0), pide: c.pide && !c.pide.listo ? c.pide : null, pausada: (c.callarHasta || 0) > Date.now() ? c.callarHasta : 0, abierto: !!uc && Date.now() - uc.f < DIA_MS, puede: !String(c.de).startsWith('mc_') }; };
+    nuevo: !!uc && uc.f > (c.visto || 0), pide: c.pide && !c.pide.listo ? c.pide : null, pausada: (c.callarHasta || 0) > Date.now() ? c.callarHasta : 0, abierto: !!uc && Date.now() - uc.f < DIA_MS, puede: !DIRECTO(c.canal) && !String(c.de).startsWith('mc_') }; };
 export async function bandeja(req, env, { verificar, enviar: mandar = enviar, db = DB } = {}) {
   const json = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
   let u; try { u = await verificar(env, (req.headers.get('authorization') || '').replace(/^Bearer\s*/i, '')); } catch (e) { return json({ error: 'Entra a tu cuenta de Glow otra vez.' }, 401); }
   if (!(await db.leer(env, 'admins/' + u.uid))) return json({ error: 'Esta cuenta no administra Glow.' }, 403);
   const b = await req.json().catch(() => ({}));
   if (b.accion === 'lista') { const cs = await db.rango(env, '', 'glow_chats', 'actualizado', Date.now() - 90 * DIA_MS, Date.now() + 60e3); return json({ chats: cs.map(resumen).sort((x, y) => !!y.pide - !!x.pide || y.actualizado - x.actualizado).slice(0, 200) }); }
-  const id = String(b.id || ''); if (!/^(whatsapp|instagram|facebook)_[\w-]{1,120}$/.test(id)) return json({ error: 'Chat inválido' }, 400);
+  const id = String(b.id || ''); if (!/^(whatsapp|instagram|facebook|web|telefono)_[\w-]{1,120}$/.test(id)) return json({ error: 'Chat inválido' }, 400);
   const r = 'glow_chats/' + id, c = await db.leer(env, r); if (!c) return json({ error: 'Ese chat ya no existe.' }, 404); c.id = id;
   const ver = x => ({ ...resumen({ ...c, ...x }), msgs: (x?.msgs || c.msgs || []).map(({ de, t, f }) => ({ de, t, f })) });
   if (b.accion === 'ver') { await db.escribir(env, r, { visto: Date.now() }); return json({ chat: ver({ visto: Date.now() }) }); }
@@ -217,7 +219,7 @@ export async function bandeja(req, env, { verificar, enviar: mandar = enviar, db
   if (b.accion === 'listo') { const x = { pide: { ...(c.pide || {}), listo: Date.now() } }; await db.escribir(env, r, x); return json({ chat: ver(x) }); }
   if (b.accion === 'responder') {
     const t = String(b.texto || '').trim().slice(0, 1900); if (!t) return json({ error: 'Escribe un mensaje.' }, 400);
-    const k = resumen(c); if (!k.puede) return json({ error: 'Este chat llegó por ManyChat: contéstalo desde Instagram.' }, 409);
+    const k = resumen(c); if (!k.puede) return json({ error: DIRECTO(c.canal) ? 'Esta persona escribió desde la página o llamó: contéstale al WhatsApp que dejó.' : 'Este chat llegó por ManyChat: contéstalo desde Instagram.' }, 409);
     if (!k.abierto) return json({ error: 'Pasaron más de 24 horas desde su último mensaje y Meta ya no deja contestar por aquí. Escríbele desde tu WhatsApp.' }, 409);
     const res = await mandar(env, { canal: c.canal, de: c.de }, t); if (res && !res.ok) { const j = await res.json().catch(() => ({})); console.error('bandeja', res.status, j.error?.code); return json({ error: `Meta no lo envió (${j.error?.code || res.status}). Intenta otra vez.` }, 502); }
     const hoy = (await db.leer(env, r).catch(() => null)) || c, x = { msgs: (hoy.msgs || []).concat({ de: 'wander', t, f: Date.now() }).slice(-30), manual: true, visto: Date.now(), actualizado: Date.now(), callarHasta: Math.max(c.callarHasta || 0, Date.now() + PAUSA_MANUAL), ...(c.pide && !c.pide.listo ? { pide: { ...c.pide, listo: Date.now() } } : {}) };
@@ -280,24 +282,31 @@ async function pensar(env, m, msgs, doc) {
   const neg = cli ? await DB.leer(env, 'negocios/' + cli.tid) : null; if (neg) neg.id = cli.tid; else cli = null;
   if (cli) msgs = msgs.filter((x, i) => x.f >= Math.max(cli.f - 12 * 3600e3, Date.now() - 24 * 3600e3) || i === msgs.length - 1); // solo la conversación de estos días: lo anterior era otra cosa
   const mensajes = turnos(msgs);
-  const sys = cli ? sistemaCliente(cli, neg || {}) : SISTEMA + `\nCanal: ${m.canal}.${m.canal === 'whatsapp' ? ` ${esTel(m.de) ? `El WhatsApp de esta persona es ${m.de}.` : 'No tenemos su teléfono: si se interesa, pídeselo.'}` : ''}${doc.registrado ? ' Esta persona ya quedó registrada como interesada.' : ''}`;
+  const sys = cli ? sistemaCliente(cli, neg || {}) : SISTEMA + `\nCanal: ${m.canal}.${m.canal === 'whatsapp' ? ` ${esTel(m.de) ? `El WhatsApp de esta persona es ${m.de}.` : 'No tenemos su teléfono: si se interesa, pídeselo.'}` : ''}${doc.registrado ? ' Esta persona ya quedó registrada como interesada.' : ''}${m.extra || ''}`;
   for (let vuelta = 0; vuelta < (cli ? 8 : 4); vuelta++) {
     const pedir = () => fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
       headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ inference_geo: 'us', model: env.MODELO, max_tokens: 2000, output_config: { effort: 'low' }, system: sys + PISTA_VOZ, tools: cli ? HERR_CITAS : HERRAMIENTAS, messages: mensajes }) });
+      body: JSON.stringify({ inference_geo: 'us', model: env.MODELO, max_tokens: 2000, output_config: { effort: 'low' }, system: sys + PISTA_VOZ, tools: cli ? HERR_CITAS : [...HERRAMIENTAS, ...(m.herramientas || [])], messages: mensajes }) });
     let r = await pedir(); if (r.status === 429 || r.status >= 500) { await new Promise(ok => setTimeout(ok, 2500)); r = await pedir(); } // un segundo intento si la IA está ocupada
     if (!r.ok) { const j = await r.json().catch(() => ({})); doc.fallo = `IA ${r.status} ${j.error?.type || ''}: ${String(j.error?.message || '').slice(0, 160)}`; console.error('glow ia', doc.fallo); return ''; }
     const res = await r.json(); doc.fallo = `IA sin texto: fin ${res.stop_reason}, bloques ${(res.content || []).map(c => c.type).join(',') || 'ninguno'}, tokens ${res.usage?.output_tokens}`;
     mensajes.push({ role: 'assistant', content: res.content });
+    const dicho = res.content.filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
     if (res.stop_reason !== 'tool_use') return res.content.filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
     const out = [];
     for (const c of res.content) if (c.type === 'tool_use') { const o = { type: 'tool_result', tool_use_id: c.id, content: JSON.stringify(cli ? await usarCitas(env, neg, String(m.de), c.name, c.input || {}, { quien: m.nombre || doc.nombre || '' }).catch(e => { console.error('citas chat', c.name, e.message); return { error: 'No se pudo en este momento: ' + String(e.message).slice(0, 120) }; }) : await herramienta(env, m, doc, c.name, c.input || {})) }; out.push(o); if (cli && !['mis_citas', 'ver_servicios'].includes(c.name)) doc.hechos = [...(doc.hechos || []), { f: Date.now(), t: `${c.name} ${JSON.stringify(c.input || {}).replace(/"(cita_id|servicio_id|profesional_id)":"[^"]*",?/g, '').slice(0, 90)} → ${/"error"/.test(o.content) ? 'no se pudo' : /"disponible":false|no hay espacio|"cerrado":true/.test(o.content) ? 'sin espacio' : 'ok'}` }].slice(-8); }
+    if (m.fin) return dicho || '¡Gracias por llamar a Glow! Que tengas un lindo día.';
     mensajes.push({ role: 'user', content: out });
     if (cli) await DB.escribir(env, ruta(m), { hechos: doc.hechos || [] }).catch(() => {});
   }
   return cli ? `Aquí puedes ver, cambiar o cancelar tu cita: ${cli.link}` : 'Te paso con Wander para terminar de ayudarte 🙌';
 }
 
+/** Recado directo a Wander cuando la llamada no se pudo terminar. */
+export async function recado(env, m, motivo) {
+  await DB.escribir(env, ruta(m), { canal: m.canal, de: String(m.de), pide: { f: Date.now(), motivo: `${String(motivo || '').slice(0, 200)}${m.tel ? ` · WhatsApp ${m.tel}` : ''}` }, actualizado: Date.now() });
+  aviso(env, '📞 Recado de una llamada a Glow', `${String(motivo || '').slice(0, 300)}${m.tel ? `\nNúmero: ${m.tel}` : ''}`);
+}
 async function herramienta(env, m, doc, nombre, inp) {
   const s = (v, n = 120) => String(v || '').slice(0, n);
   if (nombre === 'registrar_interesado') {
@@ -307,8 +316,12 @@ async function herramienta(env, m, doc, nombre, inp) {
     await DB.escribir(env, ruta(m), { registrado: true }); doc.registrado = true;
     return { ok: true };
   }
+  if (nombre === 'terminar_llamada') { m.fin = true; return { ok: true }; }
   if (nombre === 'pasar_a_wander') {
-    await DB.escribir(env, ruta(m), { pide: { f: Date.now(), motivo: s(inp.motivo, 200) } });
+    const tel = String(m.tel || inp.whatsapp || '').replace(/\D/g, '').slice(0, 15);
+    if (DIRECTO(m.canal) && tel.length < 8) return { error: 'Pídele primero su número de WhatsApp: sin él no hay cómo contestarle.' };
+    await DB.escribir(env, ruta(m), { pide: { f: Date.now(), motivo: s(inp.motivo, 200) + (DIRECTO(m.canal) ? ` · WhatsApp ${tel}` : '') } });
+    if (DIRECTO(m.canal)) { m.recado = true; aviso(env, `🙋 Alguien pide hablar contigo (${m.canal === 'web' ? 'chat de la página' : 'llamada'})`, `${s(inp.motivo, 300)}\nWhatsApp: ${tel}\nhttps://wa.me/${tel.length === 8 ? '507' + tel : tel}`); return { ok: true, nota: 'Dile que Wander le escribe a ese WhatsApp. No prometas una hora.' }; }
     // En WhatsApp la IA sigue acompañando hasta que Wander conteste. En Instagram y Facebook se calla para que conteste él.
     if (m.canal !== 'whatsapp') await DB.escribir(env, ruta(m), { callarHasta: Date.now() + SILENCIO_MS });
     aviso(env, `🙋 Alguien pide hablar contigo por ${m.canal}`, s(inp.motivo, 300) + (m.canal === 'whatsapp' ? contactoWA(m) : '\nContéstale desde la bandeja de Meta Business Suite.'));

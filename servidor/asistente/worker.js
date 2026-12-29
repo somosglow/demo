@@ -9,6 +9,7 @@ import { enviarPendientes, permitido, estados } from './envios.js';
 import * as COB from './cobros.js';
 import * as PAG from './pagos.js';
 import * as REG from './registro.js';
+import * as AYU from './ayuda.js';
 import * as LLA from './llamadas.js';
 import * as MER from './mercado.js';
 import * as WA from './whatsapp.js';
@@ -63,6 +64,12 @@ export default {
       if (req.method !== 'POST' || !origenOk) return new Response('no', { status: 403 }); if (PAG.demasiados(req, 25)) return R({ error: 'Vas muy rápido. Espera un minuto.' }, 429);
       if (!env.ANTHROPIC_API_KEY) return R({ error: 'El asistente todavía no está activo' }, 503); const u = await WA.usuario(env, req); if (!u) return R({ error: 'Inicia sesión en tu panel para probarlo' }, 401);
       return LLA.probar(env, u, await req.json().catch(() => ({}))).then(({ o, st }) => R(o, st)).catch(e => { console.error('probar llamada', e.message); return R({ error: 'No pudo contestar. Intenta otra vez.' }, 502); });
+    }
+    if (url.pathname === '/glow/ayuda') { // dudas sobre Glow desde la página o la app, por chat o hablando
+      const origenOk = PAG.fijarOrigen(req, env), R = (o, st) => new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...PAG.cors() } });
+      if (req.method === 'OPTIONS') return new Response(null, { status: origenOk ? 204 : 403, headers: PAG.cors() });
+      if (req.method !== 'POST' || !origenOk || !req.headers.get('origin')) return new Response('no', { status: 403 }); if (PAG.demasiados(req, 15)) return R({ error: 'Vas muy rápido. Espera un minuto.' }, 429);
+      return AYU.web(env, await req.json().catch(() => ({}))).then(({ o, st }) => R(o, st)).catch(e => { console.error('ayuda', e.message); return R({ error: 'No pude contestar. Intenta otra vez.' }, 502); });
     }
     if (url.pathname.startsWith('/llamadas/')) return LLA.ruta(req, env, ctx);
     if (url.pathname === '/whatsapp/conectar') {
