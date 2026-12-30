@@ -1,0 +1,5 @@
+// Todos los archivos de la app se pueden leer: un error de escritura en una pantalla que se carga aparte no lo ve nadie hasta que alguien la abre.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readdirSync, readFileSync, writeFileSync, mkdtempSync } from 'node:fs'; import { spawnSync } from 'node:child_process'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+test('la app no tiene archivos con errores de escritura', () => { const d = new URL('../../plataforma/js/', import.meta.url).pathname, t = mkdtempSync(join(tmpdir(), 'glow-')), malos = [];
+  for (const f of readdirSync(d).filter(f => f.endsWith('.js'))) { const c = readFileSync(d + f, 'utf8'), a = join(t, f.replace(/\.js$/, /^\s*(import|export)\b/m.test(c) ? '.mjs' : '.cjs')); writeFileSync(a, c); const r = spawnSync(process.execPath, ['--check', a]); if (r.status) malos.push(f + ': ' + String(r.stderr).split('\n').find(x => /Error/.test(x))); }
+  assert.deepEqual(malos, []); });
