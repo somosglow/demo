@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Habla con Glow</title><meta name="description" content="Habla con el asistente virtual de Glow: precios, cómo funciona y cómo empezar con tu negocio."><link rel="canonical" href="https://somosglowapp.com/llamar/">
+<meta property="og:type" content="website"><meta property="og:title" content="Habla con Glow"><meta property="og:description" content="Pregúntale lo que quieras sobre Glow. Te contesta hablando, a cualquier hora."><meta property="og:url" content="https://somosglowapp.com/llamar/"><meta property="og:image" content="https://somosglowapp.com/logo.png"><meta name="theme-color" content="#17120D">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://glow-asistente.somosglowapp.workers.dev; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<link rel="icon" href="/logo.png"><link rel="stylesheet" href="llamar.css?v=1"></head>
+<body data-e="inicio">
+<header><a href="/" aria-label="Glow, inicio">Glow</a></header>
+<main>
+  <button id="orbe" type="button" aria-label="Llamar a Glow"><i></i><i></i><span><svg viewBox="0 0 24 24" width="54" height="54" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-2.5 1.8a12 12 0 0 0 5.7 5.7L16 13l5 2v4a2 2 0 0 1-2.2 2A17 17 0 0 1 3 5.2 2 2 0 0 1 5 3Z"/></svg></span></button>
+  <h1 id="estado" role="status" aria-live="polite">Habla con Glow</h1>
+  <p id="ayuda">Soy el asistente virtual. Toca el botón y pregúntame lo que quieras.</p>
+  <div id="charla" aria-live="polite"></div>
+  <div id="ideas"><button type="button">¿Cuánto cuesta para 4 barberos?</button><button type="button">¿Por qué dejar el cuaderno?</button><button type="button">¿Cómo empiezo?</button></div>
+</main>
+<footer>
+  <form id="f"><input id="t" maxlength="300" autocomplete="off" placeholder="O escríbeme aquí" aria-label="Escribe tu pregunta"><button aria-label="Enviar">Enviar</button></form>
+  <button id="colgar" type="button" hidden>Colgar</button>
+  <nav><a href="/crear/">Crear mi app gratis</a><a href="https://wa.me/50760029723?text=Hola%20Glow%2C%20quiero%20saber%20m%C3%A1s." rel="noopener">WhatsApp</a></nav>
+  <small>Puede equivocarse. No digas claves ni datos de pago.</small>
+</footer>
+<script src="llamar.js?v=1"></script></body></html>

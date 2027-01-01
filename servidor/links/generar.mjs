@@ -19,7 +19,7 @@ do { const r = await fetch(`${base}/negocios?pageSize=300&mask.fieldPaths=slug&m
   negocios.push(...(j.documents || []).map(d => Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, val(v)])))); pt = j.nextPageToken || ''; } while (pt);
 
 if (!negocios.length) throw new Error('La base respondió sin negocios. Por seguridad no se borra ningún link.');
-const RESERVADOS = new Set(['app', 'asistente', 'glow-demo', 'onboarding', 'plataforma', 'presentacion', 'propuesta', 'ventas', 'servidor', 'glow', 'crear', 'negocios', 'aliado', 'salud', 'assets', 'img', 'privacidad', 'terminos', 'eliminar-datos', 'panel', 'equipo', 'recepcion', 'admin', 'login', 'api', 'www', 'directorio']);
+const RESERVADOS = new Set(['app', 'asistente', 'glow-demo', 'onboarding', 'plataforma', 'presentacion', 'propuesta', 'ventas', 'servidor', 'glow', 'crear', 'llamar', 'negocios', 'aliado', 'salud', 'assets', 'img', 'privacidad', 'terminos', 'eliminar-datos', 'panel', 'equipo', 'recepcion', 'admin', 'login', 'api', 'www', 'directorio']);
 const esc = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const TIPO = { barberia: 'Barbería', salon: 'Salón de belleza', spa: 'Spa', unas: 'Salón de uñas', estetica: 'Estética', pestanas: 'Cejas y pestañas', facial: 'Faciales', tatuajes: 'Tatuajes y piercing', dental: 'Clínica dental', fisio: 'Fisioterapia' };
 const pagina = (n, ruta, destino, indexar) => {
